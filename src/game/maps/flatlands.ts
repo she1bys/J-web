@@ -22,7 +22,9 @@ export const flatlands: MapDefinition = {
     w.fill(0, 1, 0, w.sx - 1, GROUND - 1, w.sz - 1, Block.Dirt);
     w.fill(0, GROUND, 0, w.sx - 1, GROUND, w.sz - 1, Block.Grass);
 
-    const spawn = { x: 40, z: 60 };
+    // Landmarks are laid out for the map's normal size; bigger worlds keep them in the middle.
+    const ox = (w.sx - 80) >> 1, oz = (w.sz - 80) >> 1;
+    const spawn = { x: 40 + ox, z: 60 + oz };
     return {
       spawn: { x: spawn.x + 0.5, y: GROUND + 1, z: spawn.z + 0.5, yaw: 0 },
     };

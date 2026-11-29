@@ -91,6 +91,10 @@ Then open the address Vite prints (usually http://localhost:5173).
 a mode and an optional seed (same seed = same terrain). Worlds are saved in the browser,
 including everything built, your inventory, health and position.
 
+**World size:** Normal (80–96 blocks across), Large (×2) or Huge (×3, up to 288 × 288). Worlds are
+generated in a background thread while the intro plays; chunks near you are drawn first and the rest
+appear as you come into view, so big worlds stay smooth.
+
 | | Survival | Creative |
 | --- | --- | --- |
 | Health, hunger, air | Yes: fall damage, drowning, starving | No |

@@ -285,8 +285,67 @@ export class ChunkRenderer {
     scene.add(this.group);
   }
 
+  /** Chunks not meshed yet ("cx,cz"). They're built nearest-first as you come into range. */
+  private unbuilt = new Set<string>();
+  /** Chunks farther than this (in blocks, centre to centre) aren't drawn or built. */
+  viewDistance = Infinity;
+
   buildAll(): void {
     for (let cz = 0; cz < this.cz; cz++) for (let cx = 0; cx < this.cx; cx++) this.rebuild(cx, cz);
+  }
+
+  /**
+   * Build the chunks within `radius` blocks of (x, z) now, and leave the rest to `update`
+   * so a big world opens quickly.
+   */
+  buildAround(x: number, z: number, radius: number): void {
+    for (let cz = 0; cz < this.cz; cz++) {
+      for (let cx = 0; cx < this.cx; cx++) {
+        if (this.chunkDistance(cx, cz, x, z) <= radius) this.rebuild(cx, cz);
+        else this.unbuilt.add(`${cx},${cz}`);
+      }
+    }
+  }
+
+  get pending(): number {
+    return this.unbuilt.size;
+  }
+
+  private chunkDistance(cx: number, cz: number, x: number, z: number): number {
+    // Distance to the nearest point of the chunk, so chunks you're beside count as close.
+    const dx = Math.max(cx * CHUNK - x, 0, x - (cx + 1) * CHUNK);
+    const dz = Math.max(cz * CHUNK - z, 0, z - (cz + 1) * CHUNK);
+    return Math.hypot(dx, dz);
+  }
+
+  /**
+   * Once a frame: build a few waiting chunks (closest first, within `budgetMs`) and hide
+   * chunks beyond the view distance.
+   */
+  update(x: number, z: number, budgetMs = 4): void {
+    const reach = this.viewDistance + CHUNK;
+    if (this.unbuilt.size) {
+      const start = performance.now();
+      const near = [...this.unbuilt]
+        .map(k => {
+          const [cx, cz] = k.split(",").map(Number);
+          return { k, cx, cz, d: this.chunkDistance(cx, cz, x, z) };
+        })
+        .filter(c => c.d <= reach)
+        .sort((a, b) => a.d - b.d);
+      for (const c of near) {
+        this.unbuilt.delete(c.k);
+        this.rebuild(c.cx, c.cz);
+        if (performance.now() - start > budgetMs) break;
+      }
+    }
+    if (this.viewDistance < Infinity) {
+      for (const [k, list] of this.meshes) {
+        const [cx, cz] = k.split(",").map(Number);
+        const show = this.chunkDistance(cx, cz, x, z) <= reach;
+        for (const m of list) m.visible = show;
+      }
+    }
   }
 
   /** Mark the chunk holding (x, z) for rebuilding, plus neighbours when on a border. */
@@ -319,7 +378,8 @@ export class ChunkRenderer {
   flush(): void {
     for (const k of this.dirty) {
       const [cx, cz] = k.split(",").map(Number);
-      if (cx >= 0 && cz >= 0 && cx < this.cx && cz < this.cz) this.rebuild(cx, cz);
+      // Chunks not built yet will be built with the change when you get near.
+      if (cx >= 0 && cz >= 0 && cx < this.cx && cz < this.cz && !this.unbuilt.has(k)) this.rebuild(cx, cz);
     }
     this.dirty.clear();
   }

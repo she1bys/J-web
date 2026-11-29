@@ -42,6 +42,8 @@ import type { CommandContext } from "./commands/types";
 import type { CommandRegistry } from "./commands/registry";
 import { Hud } from "./hud/Hud";
 import { Fluids } from "./world/Fluids";
+import type { BuiltWorld } from "./world/generate";
+export { prepareWorld } from "./world/prepareWorld";
 import { lookColors } from "../config/character";
 import { FallingBlocks } from "./entities/FallingBlocks";
 import { InventoryScreen } from "./hud/InventoryScreen";
@@ -63,6 +65,8 @@ export interface GameOptions {
   settings: Settings;
   /** The saved world to play. */
   world: WorldMeta;
+  /** Its blocks, already generated and lit (see prepareWorld). */
+  built: BuiltWorld;
   audio: AudioEngine;
   /** The player asked to pause (button, Esc, or the mouse was released). */
   onPause: () => void;
@@ -161,14 +165,14 @@ export class Game {
     this.camMode = this.settings.camera;
     this.rng = createRng(this.meta.seed ^ 0x5bd1e995);
 
-    // World: generate from the seed, then re-apply everything the player changed.
-    const { size } = this.map;
-    this.world = new World(size.x, size.y, size.z);
-    const layout = this.map.generate(this.world, { seed: this.meta.seed, rng: createRng(this.meta.seed) });
+    // World: generated from the seed with the player's changes applied and lit (in a worker).
+    const built = opts.built;
+    const size = { x: built.sx, y: built.sy, z: built.sz };
+    this.world = new World(built.sx, built.sy, built.sz, built);
     const save = loadWorld(this.meta.id);
-    if (save) this.world.applyEdits(save.edits);
+    if (save) this.world.applyEdits(save.edits); // (already applied; this records them as edits)
     this.world.recording = true;
-    this.spawn = save?.spawn ? { ...save.spawn, yaw: layout.spawn.yaw } : layout.spawn;
+    this.spawn = save?.spawn ? { ...save.spawn, yaw: built.spawn.yaw } : built.spawn;
     this.time = save?.time ?? this.map.startTime;
     this.mode = save?.mode ?? this.meta.mode;
     this.rules = { ...DEFAULT_RULES, ...save?.rules };
@@ -193,7 +197,6 @@ export class Game {
     this.tipStep = save?.progress?.tip ?? 0;
     // Light the world, and find anything still growing.
     this.lighting = new Lighting(this.world);
-    this.lighting.computeAll();
     const { data } = this.world;
     for (let i = 0; i < data.length; i++) if (data[i] === Block.Wheat || data[i] === Block.Sapling) this.growing.add(i);
 
@@ -210,7 +213,10 @@ export class Game {
     this.texture.colorSpace = THREE.SRGBColorSpace;
 
     this.chunks = new ChunkRenderer(this.world, this.texture, this.scene);
-    this.chunks.buildAll();
+    // Draw as far as the fog lets you see; build what's around the player now, the rest as it comes into view.
+    this.chunks.viewDistance = this.map.fog[1] + 8;
+    const start = save?.player ?? this.spawn;
+    this.chunks.buildAround(start.x, start.z, 40);
     this.sky = new Sky(this.scene, this.map.sky, this.map.fog);
     this.clouds = new Clouds(this.scene, size.x, size.z, size.y + 2, this.meta.seed);
     this.debris = new Debris(this.scene, this.world);
@@ -601,6 +607,7 @@ export class Game {
       return left;
     });
 
+    this.chunks.update(player.pos.x, player.pos.z);
     if (alive) {
       this.updateTarget();
       this.updateMining(dt);

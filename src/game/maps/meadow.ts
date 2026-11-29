@@ -5,7 +5,7 @@ import { cabin, oakTree } from "./shared/structures";
 import { findDrySpawn } from "./shared/spawn";
 import { bedrock, carveCaves, placeOres } from "./shared/underground";
 
-/** Rolling green hills, a pond, a little cabin and the name floating in the sky. */
+/** Rolling green hills, a pond and a little cabin. */
 export const meadow: MapDefinition = {
   id: "meadow",
   name: "Meadow",
@@ -21,7 +21,9 @@ export const meadow: MapDefinition = {
 
   generate(w, { seed, rng }) {
     const WATER = 8;
-    const spawn = { x: 40, z: 64 };
+    // Landmarks are laid out for the map's normal size; bigger worlds keep them in the middle.
+    const ox = (w.sx - 80) >> 1, oz = (w.sz - 80) >> 1;
+    const spawn = { x: 40 + ox, z: 64 + oz };
     const natural = (x: number, z: number) => 7 + fbm2(x / 26, z / 26, seed, 3) * 10 + valueNoise2(x / 6, z / 6, seed + 1) * 2;
     const spawnH = natural(spawn.x, spawn.z);
     const height = (x: number, z: number) => {

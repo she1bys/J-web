@@ -1,4 +1,4 @@
-import { MAPS } from "../maps";
+import { MAPS, WORLD_SIZES } from "../maps";
 import { createWorld, getWorld, listWorlds, loadWorld, saveWorld, type WorldMeta, type WorldSave } from "./WorldStore";
 
 /**
@@ -9,7 +9,7 @@ interface WorldFile {
   format: "gracia-world";
   version: 1;
   exported: number;
-  meta: Pick<WorldMeta, "name" | "mapId" | "mode" | "seed" | "created">;
+  meta: Pick<WorldMeta, "name" | "mapId" | "mode" | "seed" | "created" | "size">;
   save: WorldSave | null;
 }
 
@@ -23,7 +23,7 @@ export function worldToFile(id: string): File | null {
     format: "gracia-world",
     version: 1,
     exported: Date.now(),
-    meta: { name: meta.name, mapId: meta.mapId, mode: meta.mode, seed: meta.seed, created: meta.created },
+    meta: { name: meta.name, mapId: meta.mapId, mode: meta.mode, seed: meta.seed, created: meta.created, ...(meta.size && meta.size !== "normal" ? { size: meta.size } : {}) },
     save: loadWorld(id),
   };
   return new File([JSON.stringify(data)], `${safeName(meta.name)}.gracia`, { type: "application/json" });
@@ -63,7 +63,8 @@ export async function importWorldFile(file: File): Promise<WorldMeta> {
   const taken = new Set(listWorlds().map(w => w.name));
   let name = data.meta.name || "Imported world";
   if (taken.has(name)) name = `${name} (copy)`;
-  const meta = createWorld({ name, mapId: data.meta.mapId, mode: data.meta.mode, seed: data.meta.seed });
+  const size = WORLD_SIZES.some(s => s.id === data.meta.size) ? data.meta.size : undefined;
+  const meta = createWorld({ name, mapId: data.meta.mapId, mode: data.meta.mode, seed: data.meta.seed, size });
   if (data.save) saveWorld(meta.id, data.save);
   return meta;
 }

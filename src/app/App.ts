@@ -15,12 +15,13 @@ import { Particles } from "../title/Particles";
 import { PixelTrail } from "../title/PixelTrail";
 import { TitleScreen } from "../title/TitleScreen";
 import { Menu, button, input, text, title, type MenuItem } from "../ui/Menu";
-import { MAPS, getMap } from "../game/maps";
+import { MAPS, WORLD_SIZES, getMap, worldDimensions } from "../game/maps";
 import { MODE_NAMES, type GameMode } from "../game/modes";
 import {
   DEFAULT_RULES, createWorld, deleteWorld, listWorlds, migrateLegacySaves, saveWorld, seedFromText, type WorldMeta,
 } from "../game/world/WorldStore";
 import type { Game } from "../game/Game";
+import type { BuiltWorld } from "../game/world/generate";
 
 type Screen = "main" | "achievements" | "install" | "worlds" | "world" | "create" | "confirm-delete" | "settings" | "character" | "music" | "howto" | "credits" | "pause";
 
@@ -75,7 +76,7 @@ export class App {
   /** World picked on the worlds screen. */
   private selected: WorldMeta | null = null;
   /** The "New world" form. */
-  private draft: { name: string; map: number; mode: GameMode; seed: string; glooms: boolean } = { name: "", map: 0, mode: "survival", seed: "", glooms: true };
+  private draft: { name: string; map: number; mode: GameMode; seed: string; glooms: boolean; size: number } = { name: "", map: 0, mode: "survival", seed: "", glooms: true, size: 0 };
 
   constructor(root: HTMLElement) {
     root.innerHTML = `
@@ -334,7 +335,7 @@ export class App {
         if (!w) return [button("Back", () => this.back())];
         return [
           title(w.name),
-          text(`${escapeHtml(getMap(w.mapId).name)} · ${MODE_NAMES[w.mode]}<br>Seed ${w.seed}`),
+          text(`${escapeHtml(getMap(w.mapId).name)} · ${MODE_NAMES[w.mode]}${w.size && w.size !== "normal" ? ` · ${w.size}` : ""}<br>Seed ${w.seed}`),
           button("Play", () => void this.play(w)),
           button("Export world", () => {
             const file = worldToFile(w.id);
@@ -362,6 +363,10 @@ export class App {
           d.map = (d.map + dir + MAPS.length) % MAPS.length;
           this.render(false, this.menu.focusedIndex());
         };
+        const cycleSize = (dir: number) => {
+          d.size = (d.size + dir + WORLD_SIZES.length) % WORLD_SIZES.length;
+          this.render(false, this.menu.focusedIndex());
+        };
         return [
           title("New world"),
           input("Name", d.name, v => (d.name = v), { placeholder: "New world" }),
@@ -374,9 +379,16 @@ export class App {
             d.glooms = !d.glooms;
             this.render(false, this.menu.focusedIndex());
           }, { detail: d.glooms ? "Glooms come out at night in survival" : "Peaceful nights" }),
+          button(`Size: ${WORLD_SIZES[d.size].name}`, () => cycleSize(1), {
+            detail: (() => {
+              const dim = worldDimensions(map, WORLD_SIZES[d.size].id);
+              return `${dim.x} × ${dim.z} blocks${d.size === 2 ? " · takes longer to load" : ""}`;
+            })(),
+            onAdjust: cycleSize,
+          }),
           input("Seed", d.seed, v => (d.seed = v), { placeholder: "Random", maxLength: 24 }),
           button("Create world", () => {
-            const w = createWorld({ name: d.name, mapId: map.id, mode: d.mode, seed: seedFromText(d.seed) });
+            const w = createWorld({ name: d.name, mapId: map.id, mode: d.mode, seed: seedFromText(d.seed), size: WORLD_SIZES[d.size].id });
             if (!d.glooms) saveWorld(w.id, { v: 2, mode: d.mode, edits: [], rules: { ...DEFAULT_RULES, nightCreatures: false } });
             void this.play(w);
           }),
@@ -548,7 +560,7 @@ export class App {
   private newWorld(): void {
     const n = listWorlds().length + 1;
     const map = this.draft.map;
-    this.draft = { name: `World ${n}`, map, mode: MAPS[map].defaultMode ?? "survival", seed: "", glooms: true };
+    this.draft = { name: `World ${n}`, map, mode: MAPS[map].defaultMode ?? "survival", seed: "", glooms: true, size: 0 };
     this.go("create");
   }
 
@@ -574,12 +586,23 @@ export class App {
     Viewport.requestLandscape();
     this.menuEl.hidden = true;
     const loading = import("../game/Game");
+    // Build the world in the background while the animations play.
+    const preparing = loading.then(m => m.prepareWorld(world));
+    preparing.catch(() => {});
     const r = this.nameEl.getBoundingClientRect();
     await this.title.mine(r.left + r.width / 2, r.top + r.height / 2);
     if (this.settings.intro && !this.reduce) await this.intro.play();
     try {
       const { Game } = await loading;
-      this.startGame(Game, world);
+      const note = document.createElement("p");
+      note.className = "loading-note";
+      note.textContent = "Building world…";
+      const showNote = setTimeout(() => document.body.appendChild(note), 250);
+      const built = await preparing.finally(() => {
+        clearTimeout(showNote);
+        note.remove();
+      });
+      this.startGame(Game, world, built);
     } catch {
       this.busy = false;
       this.menuEl.hidden = false;
@@ -590,7 +613,7 @@ export class App {
     }
   }
 
-  private startGame(GameClass: typeof Game, world: WorldMeta): void {
+  private startGame(GameClass: typeof Game, world: WorldMeta, built: BuiltWorld): void {
     this.playLayer.hidden = false;
     this.viewport.setActive(true);
     this.game = new GameClass({
@@ -598,6 +621,7 @@ export class App {
       viewport: this.viewport,
       settings: this.settings,
       world,
+      built,
       audio: this.audio,
       onPause: () => this.showPause(),
       onExitToMenu: () => void this.toMainMenu(),

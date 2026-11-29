@@ -1,6 +1,7 @@
 import { GAME } from "../../config/game";
 import { readJSON, writeJSON, removeKey } from "../../core/storage";
 import type { GameMode } from "../modes";
+import type { WorldSize } from "../maps";
 import type { SavedInventory } from "../items/Inventory";
 import type { ProgressSave } from "../progress/Achievements";
 
@@ -16,6 +17,8 @@ export interface WorldMeta {
   /** Mode the world was created in (can change in game with /gamemode). */
   mode: GameMode;
   seed: number;
+  /** World size across (worlds made before sizes existed are "normal"). */
+  size?: WorldSize;
   created: number;
   lastPlayed: number;
 }
@@ -65,7 +68,7 @@ export function getWorld(id: string): WorldMeta | undefined {
   return listWorlds().find(w => w.id === id);
 }
 
-export function createWorld(fields: Pick<WorldMeta, "name" | "mapId" | "mode" | "seed">): WorldMeta {
+export function createWorld(fields: Pick<WorldMeta, "name" | "mapId" | "mode" | "seed" | "size">): WorldMeta {
   const now = Date.now();
   const meta: WorldMeta = {
     ...fields,

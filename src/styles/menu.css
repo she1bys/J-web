@@ -97,3 +97,19 @@
   margin: 0 auto;
   image-rendering: pixelated;
 }
+
+/* Shown if a big world is still being built when the intro ends */
+.loading-note {
+  position: fixed;
+  inset: auto 0 12vh;
+  margin: 0;
+  text-align: center;
+  font: 700 14px/1 "Silkscreen", monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #111;
+  z-index: 50;
+  pointer-events: none;
+  animation: loading-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes loading-pulse { from { opacity: 0.35; } to { opacity: 1; } }

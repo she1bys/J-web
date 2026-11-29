@@ -20,9 +20,11 @@ export const desert: MapDefinition = {
   startTime: 0.18,
 
   generate(w, { seed, rng }) {
-    const spawn = { x: 48, z: 80 };
-    const oasis = { x: 70, z: 40, r: 8 };
-    const pyr = { x: 28, z: 34, half: 9 };
+    // Landmarks are laid out for the map's normal size; bigger worlds keep them in the middle.
+    const ox = (w.sx - 96) >> 1, oz = (w.sz - 96) >> 1;
+    const spawn = { x: 48 + ox, z: 80 + oz };
+    const oasis = { x: 70 + ox, z: 40 + oz, r: 8 };
+    const pyr = { x: 28 + ox, z: 34 + oz, half: 9 };
     const WATER = 8;
 
     for (let z = 0; z < w.sz; z++) {

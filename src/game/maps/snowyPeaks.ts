@@ -22,7 +22,9 @@ export const snowyPeaks: MapDefinition = {
   generate(w, { seed, rng }) {
     const LAKE = 12;
     const SNOWLINE = 27;
-    const spawn = { x: 40, z: 66 };
+    // Landmarks are laid out for the map's normal size; bigger worlds keep them in the middle.
+    const ox = (w.sx - 80) >> 1, oz = (w.sz - 80) >> 1;
+    const spawn = { x: 40 + ox, z: 66 + oz };
     // Ridged noise makes sharp peaks with valleys between them.
     const natural = (x: number, z: number) => {
       const ridge = 1 - Math.abs(fbm2(x / 34, z / 34, seed + 8, 4) * 2 - 1);

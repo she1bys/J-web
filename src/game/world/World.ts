@@ -20,10 +20,13 @@ export class World {
     readonly sx: number,
     readonly sy: number,
     readonly sz: number,
+    /** Blocks made elsewhere (e.g. generated in a worker) to use as they are. */
+    buffers?: { data: Uint8Array; meta: Uint8Array; light: Uint8Array },
   ) {
-    this.data = new Uint8Array(sx * sy * sz);
-    this.meta = new Uint8Array(sx * sy * sz);
-    this.light = new Uint8Array(sx * sy * sz);
+    const n = sx * sy * sz;
+    this.data = buffers?.data ?? new Uint8Array(n);
+    this.meta = buffers?.meta ?? new Uint8Array(n);
+    this.light = buffers?.light ?? new Uint8Array(n);
   }
 
   index(x: number, y: number, z: number): number {
