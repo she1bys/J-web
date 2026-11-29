@@ -121,6 +121,14 @@ const SPRITES: Record<number, Painter> = {
   ),
 };
 
+/** Which pixels of a block icon to keep for each shape (front view). */
+const SHAPE_MASK: Record<string, ((x: number, y: number) => boolean) | undefined> = {
+  slab: (_x, y) => y >= 8,
+  stairs: (x, y) => y >= 8 || x >= 8,
+  fence: (x, y) => (x >= 2 && x <= 4) || (x >= 11 && x <= 13) || ((y === 3 || y === 4 || y === 9 || y === 10) && x > 4 && x < 11),
+  door: (x, _y) => x >= 4 && x <= 11,
+};
+
 let atlas: HTMLCanvasElement | null = null;
 const cache = new Map<number, HTMLCanvasElement>();
 
@@ -141,6 +149,9 @@ export function itemIcon(id: number): HTMLCanvasElement {
     atlas ??= paintAtlas();
     const t = BLOCKS[def.block]?.tiles[1] ?? 0;
     g.drawImage(atlas, (t % ATLAS_COLS) * TILE_SIZE, Math.floor(t / ATLAS_COLS) * TILE_SIZE, TILE_SIZE, TILE_SIZE, 0, 0, TILE_SIZE, TILE_SIZE);
+    // Shaped blocks show their outline: cut away what isn't there.
+    const keep = SHAPE_MASK[BLOCKS[def.block]?.shape.kind ?? "cube"];
+    if (keep) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (!keep(x, y)) g.clearRect(x, y, 1, 1);
   } else {
     SPRITES[id]?.((x, y, col) => {
       g.fillStyle = col;

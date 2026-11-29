@@ -65,4 +65,5 @@ export function placeOres(w: World, rng: Rng): void {
   };
   vein(Block.CoalOre, Math.round(40 * area), [5, 10], (x, z) => w.surfaceY(x, z) - 2);
   vein(Block.IronOre, Math.round(22 * area), [3, 7], (x, z) => Math.min(w.surfaceY(x, z) - 5, Math.floor(w.sy * 0.6)));
+  vein(Block.Gravel, Math.round(14 * area), [6, 14], (x, z) => w.surfaceY(x, z) - 3);
 }

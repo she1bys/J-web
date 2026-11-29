@@ -34,6 +34,22 @@ export const Block = {
   Wheat: 29,
   Sapling: 30,
   Bed: 31,
+  PlankSlab: 32,
+  CobbleSlab: 33,
+  PlankStairs: 34,
+  CobbleStairs: 35,
+  Fence: 36,
+  Door: 37,
+  WhiteClay: 38,
+  PinkClay: 39,
+  RedClay: 40,
+  OrangeClay: 41,
+  YellowClay: 42,
+  GreenClay: 43,
+  BlueClay: 44,
+  PurpleClay: 45,
+  BlackClay: 46,
+  Gravel: 47,
 } as const;
 export type BlockId = (typeof Block)[keyof typeof Block];
 
@@ -48,6 +64,8 @@ export const Tile = {
   FurnaceFront: 33, FurnaceSide: 34, FurnaceTop: 35, ChestFront: 36, ChestSide: 37, ChestTop: 38,
   Torch: 39, FarmlandTop: 40, Wheat0: 41, Wheat1: 42, Wheat2: 43, Wheat3: 44,
   Sapling: 45, PineSapling: 46, BedTop: 47, BedSide: 48,
+  ClayWhite: 49, ClayPink: 50, ClayRed: 51, ClayOrange: 52, ClayYellow: 53, ClayGreen: 54, ClayBlue: 55,
+  ClayPurple: 56, ClayBlack: 57, Door: 58, Gravel: 59,
 } as const;
 export type TileId = (typeof Tile)[keyof typeof Tile];
 
@@ -60,12 +78,23 @@ export type TileId = (typeof Tile)[keyof typeof Tile];
 export type RenderPass = "opaque" | "cutout" | "water";
 
 /**
- * Shape of the mesh:
- * - cube:  a full block
- * - cross: two crossed quads (plants, torches); `size` shrinks it
- * - box:   a lower box of `height` (bed)
+ * Shape of the block (for drawing and collisions):
+ * - cube:   a full block
+ * - cross:  two crossed quads (plants, torches); `size` shrinks it
+ * - box:    a lower box of `height` (bed)
+ * - slab:   half a block; meta 0 bottom, 1 top
+ * - stairs: a bottom half plus a back half; meta = facing (which way they climb)
+ * - fence:  a post joined to neighbouring fences and walls
+ * - door:   a thin panel, two blocks tall; meta = facing | 4 if open | 8 for the top half
  */
-export type Shape = { kind: "cube" } | { kind: "cross"; size: number; height: number } | { kind: "box"; height: number };
+export type Shape =
+  | { kind: "cube" }
+  | { kind: "cross"; size: number; height: number }
+  | { kind: "box"; height: number }
+  | { kind: "slab" }
+  | { kind: "stairs" }
+  | { kind: "fence" }
+  | { kind: "door" };
 
 export interface BlockDef {
   id: BlockId;
@@ -86,8 +115,12 @@ export interface BlockDef {
   light: number;
   /** Needs a block underneath (torches, plants): breaks if that block is removed. */
   needsSupport?: boolean;
-  /** Does something when used (chests, crafting table, furnace, bed). */
+  /** Does something when used (chests, crafting table, furnace, bed, doors). */
   interactive?: boolean;
+  /** Full block this is a part of (two slabs make one). */
+  full?: BlockId;
+  /** Falls when nothing is under it (sand, gravel). */
+  falls?: boolean;
 }
 
 const CUBE: Shape = { kind: "cube" };
@@ -101,6 +134,8 @@ interface Extra {
   variants?: readonly TileId[];
   needsSupport?: boolean;
   interactive?: boolean;
+  full?: BlockId;
+  falls?: boolean;
 }
 
 const def = (
@@ -115,6 +150,8 @@ const def = (
   variants: extra.variants,
   needsSupport: extra.needsSupport,
   interactive: extra.interactive,
+  full: extra.full,
+  falls: extra.falls,
 });
 
 const PLANT: Extra = { pass: "cutout", shape: { kind: "cross", size: 0.9, height: 0.9 }, solid: false, needsSupport: true };
@@ -125,7 +162,7 @@ const all: BlockDef[] = [
   def(Block.Stone, "Stone", [Tile.Stone, Tile.Stone, Tile.Stone], "stone", 1.1),
   def(Block.Wood, "Wood", [Tile.WoodTop, Tile.WoodSide, Tile.WoodTop], "wood", 0.8),
   def(Block.Leaves, "Leaves", [Tile.Leaves, Tile.Leaves, Tile.Leaves], "leaves", 0.15, { pass: "cutout" }),
-  def(Block.Sand, "Sand", [Tile.Sand, Tile.Sand, Tile.Sand], "sand", 0.35),
+  def(Block.Sand, "Sand", [Tile.Sand, Tile.Sand, Tile.Sand], "sand", 0.35, { falls: true }),
   def(Block.Planks, "Planks", [Tile.Planks, Tile.Planks, Tile.Planks], "wood", 0.7),
   def(Block.Rose, "Rose", [Tile.Rose, Tile.Rose, Tile.Rose], "glass", 0.5),
   def(Block.Snow, "Snow", [Tile.Snow, Tile.Snow, Tile.Snow], "snow", 0.3),
@@ -159,6 +196,22 @@ const all: BlockDef[] = [
   def(Block.Bed, "Bed", [Tile.BedTop, Tile.BedSide, Tile.Planks], "wood", 0.4, {
     pass: "cutout", shape: { kind: "box", height: 0.56 }, interactive: true,
   }),
+  def(Block.PlankSlab, "Plank slab", [Tile.Planks, Tile.Planks, Tile.Planks], "wood", 0.6, { pass: "cutout", shape: { kind: "slab" }, full: Block.Planks }),
+  def(Block.CobbleSlab, "Cobblestone slab", [Tile.Cobble, Tile.Cobble, Tile.Cobble], "stone", 0.9, { pass: "cutout", shape: { kind: "slab" }, full: Block.Cobble }),
+  def(Block.PlankStairs, "Plank stairs", [Tile.Planks, Tile.Planks, Tile.Planks], "wood", 0.7, { pass: "cutout", shape: { kind: "stairs" } }),
+  def(Block.CobbleStairs, "Cobblestone stairs", [Tile.Cobble, Tile.Cobble, Tile.Cobble], "stone", 1.0, { pass: "cutout", shape: { kind: "stairs" } }),
+  def(Block.Fence, "Fence", [Tile.Planks, Tile.Planks, Tile.Planks], "wood", 0.7, { pass: "cutout", shape: { kind: "fence" } }),
+  def(Block.Door, "Door", [Tile.Door, Tile.Door, Tile.Door], "wood", 0.7, { pass: "cutout", shape: { kind: "door" }, interactive: true }),
+  def(Block.WhiteClay, "White clay", [Tile.ClayWhite, Tile.ClayWhite, Tile.ClayWhite], "stone", 0.7),
+  def(Block.PinkClay, "Pink clay", [Tile.ClayPink, Tile.ClayPink, Tile.ClayPink], "stone", 0.7),
+  def(Block.RedClay, "Red clay", [Tile.ClayRed, Tile.ClayRed, Tile.ClayRed], "stone", 0.7),
+  def(Block.OrangeClay, "Orange clay", [Tile.ClayOrange, Tile.ClayOrange, Tile.ClayOrange], "stone", 0.7),
+  def(Block.YellowClay, "Yellow clay", [Tile.ClayYellow, Tile.ClayYellow, Tile.ClayYellow], "stone", 0.7),
+  def(Block.GreenClay, "Green clay", [Tile.ClayGreen, Tile.ClayGreen, Tile.ClayGreen], "stone", 0.7),
+  def(Block.BlueClay, "Blue clay", [Tile.ClayBlue, Tile.ClayBlue, Tile.ClayBlue], "stone", 0.7),
+  def(Block.PurpleClay, "Purple clay", [Tile.ClayPurple, Tile.ClayPurple, Tile.ClayPurple], "stone", 0.7),
+  def(Block.BlackClay, "Black clay", [Tile.ClayBlack, Tile.ClayBlack, Tile.ClayBlack], "stone", 0.7),
+  def(Block.Gravel, "Gravel", [Tile.Gravel, Tile.Gravel, Tile.Gravel], "dirt", 0.5, { falls: true }),
 ];
 
 /** Lookup table indexed by block id. */

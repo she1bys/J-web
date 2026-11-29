@@ -6,7 +6,12 @@ import { Item, type ToolInfo, type ToolType } from "./items";
 const BEST_TOOL: Partial<Record<number, ToolType>> = {
   [Block.Stone]: "pickaxe", [Block.Cobble]: "pickaxe", [Block.Brick]: "pickaxe", [Block.Sandstone]: "pickaxe",
   [Block.Ice]: "pickaxe", [Block.Lantern]: "pickaxe", [Block.CoalOre]: "pickaxe", [Block.IronOre]: "pickaxe",
-  [Block.Furnace]: "pickaxe",
+  [Block.Furnace]: "pickaxe", [Block.CobbleSlab]: "pickaxe", [Block.CobbleStairs]: "pickaxe",
+  [Block.WhiteClay]: "pickaxe", [Block.PinkClay]: "pickaxe", [Block.RedClay]: "pickaxe", [Block.OrangeClay]: "pickaxe",
+  [Block.YellowClay]: "pickaxe", [Block.GreenClay]: "pickaxe", [Block.BlueClay]: "pickaxe", [Block.PurpleClay]: "pickaxe",
+  [Block.BlackClay]: "pickaxe",
+  [Block.PlankSlab]: "axe", [Block.PlankStairs]: "axe", [Block.Fence]: "axe", [Block.Door]: "axe",
+  [Block.Gravel]: "shovel",
   [Block.Wood]: "axe", [Block.PalmWood]: "axe", [Block.Planks]: "axe", [Block.Cactus]: "axe",
   [Block.CraftingTable]: "axe", [Block.Chest]: "axe", [Block.Bed]: "axe",
   [Block.Grass]: "shovel", [Block.Dirt]: "shovel", [Block.Sand]: "shovel", [Block.Snow]: "shovel",
@@ -16,7 +21,7 @@ const BEST_TOOL: Partial<Record<number, ToolType>> = {
 /** Blocks that only drop when mined with a pickaxe of at least this tier (1 wood, 2 stone, 3 iron). */
 const NEEDS_PICKAXE: Partial<Record<number, number>> = {
   [Block.Stone]: 1, [Block.Cobble]: 1, [Block.Brick]: 1, [Block.Sandstone]: 1, [Block.CoalOre]: 1,
-  [Block.Furnace]: 1, [Block.IronOre]: 2,
+  [Block.Furnace]: 1, [Block.IronOre]: 2, [Block.CobbleSlab]: 1, [Block.CobbleStairs]: 1,
 };
 
 export interface MiningInfo {

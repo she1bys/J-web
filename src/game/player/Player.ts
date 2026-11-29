@@ -112,8 +112,23 @@ export class Player {
     }
 
     const fallSpeed = v.y;
-    const bx = this.moveAxis("x", v.x * dt);
-    const bz = this.moveAxis("z", v.z * dt);
+    const startX = p.x;
+    const startZ = p.z;
+    let bx = this.moveAxis("x", v.x * dt);
+    let bz = this.moveAxis("z", v.z * dt);
+    // Step up onto slabs and stairs (half a block) without jumping.
+    if ((bx || bz) && this.onGround && !this.flying) {
+      const before = p.clone();
+      const gone = Math.hypot(p.x - startX, p.z - startZ);
+      this.moveAxis("y", 0.55);
+      const sx = this.moveAxis("x", v.x * dt - (p.x - startX));
+      const sz = this.moveAxis("z", v.z * dt - (p.z - startZ));
+      this.moveAxis("y", -0.6);
+      if (Math.hypot(p.x - startX, p.z - startZ) > gone + 1e-3 && p.y - before.y <= 0.56) {
+        bx = sx;
+        bz = sz;
+      } else p.copy(before);
+    }
     // Hop up one block automatically when walking into it (touch), or to climb out of water.
     if ((bx || bz) && m > 0.3 && !this.flying) {
       if ((autoJump && this.onGround) || (this.inWater && input.jump)) {

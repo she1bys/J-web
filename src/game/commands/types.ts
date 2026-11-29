@@ -37,7 +37,7 @@ export interface CommandContext {
   readonly worldSize: Vec3;
   getBlock(x: number, y: number, z: number): number;
   /** Set many blocks at once; returns how many changed. */
-  setBlocks(blocks: Iterable<[x: number, y: number, z: number, id: number]>): number;
+  setBlocks(blocks: Iterable<[x: number, y: number, z: number, id: number, meta?: number]>): number;
 
   readonly seed: number;
   readonly worldName: string;

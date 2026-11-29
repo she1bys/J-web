@@ -1,4 +1,5 @@
 import { GAME } from "./game";
+import type { CharacterLook } from "./character";
 import { readJSON, writeJSON } from "../core/storage";
 
 export type CameraMode = "first" | "third";
@@ -26,6 +27,8 @@ export interface Settings {
   showFps: boolean;
   /** Getting-started tips in new worlds. */
   tips: boolean;
+  /** Character colours (indexes into the lists in config/character). */
+  appearance: CharacterLook;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -42,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dayCycle: true,
   showFps: false,
   tips: true,
+  appearance: { skin: 0, hair: 0, outfit: 0, accent: 0 },
 };
 
 const KEY = `${GAME.storagePrefix}.settings`;
@@ -57,6 +61,7 @@ export function loadSettings(): Settings {
   const saved = readJSON<Partial<Settings> & { version?: number; sound?: boolean }>(KEY, {});
   const { version, sound, ...rest } = saved;
   const settings = { ...DEFAULT_SETTINGS, ...rest };
+  settings.appearance = { ...DEFAULT_SETTINGS.appearance, ...(typeof rest.appearance === "object" ? rest.appearance : {}) };
   if ((version ?? 1) < 2) settings.retro = DEFAULT_SETTINGS.retro;
   if ((version ?? 1) < 3 && sound === false) settings.sfxVolume = settings.ambienceVolume = 0;
   if (version !== SETTINGS_VERSION) saveSettings(settings);

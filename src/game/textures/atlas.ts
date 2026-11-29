@@ -210,6 +210,27 @@ export function paintAtlas(): HTMLCanvasElement {
     return y < 2 ? "#ffd6e6" : "#ff6fa5";
   });
 
+  // Clay in nine colours: smooth with a faint speckle
+  const clay = (t: TileId, base: string, light: string, dark: string) =>
+    paint(t, (x, y) => ((x * 7 + y * 13) % 23 === 0 ? light : (x * 5 + y * 3) % 29 === 0 ? dark : base));
+  clay(Tile.ClayWhite, "#ecebe6", "#f8f8f5", "#d8d6cf");
+  clay(Tile.ClayPink, "#f2a2bd", "#f8c0d3", "#df88a6");
+  clay(Tile.ClayRed, "#c4433d", "#d65c55", "#a8352f");
+  clay(Tile.ClayOrange, "#e88a3a", "#f2a35a", "#cc7228");
+  clay(Tile.ClayYellow, "#eccf4a", "#f4de72", "#d4b631");
+  clay(Tile.ClayGreen, "#5e9e46", "#76b45c", "#4a8436");
+  clay(Tile.ClayBlue, "#4a78c9", "#6890dc", "#3a62ae");
+  clay(Tile.ClayPurple, "#8a5ac0", "#a274d4", "#7146a4");
+  clay(Tile.ClayBlack, "#2c2c30", "#3c3c42", "#1e1e22");
+
+  // Door (top half): plank frame with a small four-pane window
+  paint(Tile.Door, (x, y) => {
+    if (x === 0 || x === 15 || y === 0) return "#6a4428";
+    if (x > 3 && x < 12 && y > 3 && y < 11) return x === 7 || x === 8 || y === 7 ? "#6a4428" : "#cfe6f2";
+    return y % 4 === 3 ? "#7d5a33" : pick(PL);
+  });
+  paint(Tile.Gravel, () => pick(["#8a8682", "#9c9894", "#706c68", "#b0aca6", "#7c7874"]));
+
   // Crack overlays for mining: more cracks per stage, transparent elsewhere.
   const crackPaths = [
     [[7, 7], [8, 8], [8, 6], [6, 8]],

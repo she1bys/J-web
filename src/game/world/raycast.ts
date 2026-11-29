@@ -5,6 +5,8 @@ export interface RayHit {
   x: number; y: number; z: number;
   /** The empty cell just before the hit: where a new block would be placed. */
   px: number; py: number; pz: number;
+  /** Where the ray met the block. */
+  hx: number; hy: number; hz: number;
 }
 
 interface Vec3Like { x: number; y: number; z: number }
@@ -28,7 +30,7 @@ export function raycast(world: World, o: Vec3Like, dir: Vec3Like, maxDist: numbe
   let pz = z;
   let t = 0;
   while (t <= maxDist) {
-    if (isTargetable(world.get(x, y, z))) return { x, y, z, px, py, pz };
+    if (isTargetable(world.get(x, y, z))) return { x, y, z, px, py, pz, hx: o.x + dir.x * t, hy: o.y + dir.y * t, hz: o.z + dir.z * t };
     px = x;
     py = y;
     pz = z;

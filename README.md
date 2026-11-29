@@ -110,6 +110,17 @@ including everything built, your inventory, health and position.
 
 Food: apples, bread, cooked meat. Select it and press *use* to eat.
 
+### Building
+
+- **Slabs** (half blocks) go on the lower or upper half depending on where you aim; two make a full block.
+  You walk up slabs and **stairs** without jumping. Stairs climb away from you when placed.
+- **Fences** are too tall to jump over. **Doors** are two blocks tall; *use* opens and closes them.
+- **Clay** in nine colours: sand + dirt → white clay; white clay + apple / wheat / leaves / ice / coal /
+  fluff → red, yellow, green, blue, black, pink (and mixes for orange and purple).
+- **Water flows**: it spreads up to 7 blocks from a source, pours over edges and drains when the source
+  is gone. Two sources side by side make a new one. **Sand and gravel fall** when nothing holds them up.
+- `/setblock x y z block [state]` takes an optional state (facing for stairs, 1 for an upper slab…).
+
 ### Creatures and weather
 
 - **Fluffbun** (friendly): a fluffy hopper; drops **fluff** for beds. Likes seeds, wheat, apples.
@@ -190,6 +201,13 @@ Also update `<title>` in `index.html` and the names in `public/manifest.webmanif
 **Computer:** WASD move · mouse look · Space jump (double-tap to fly in creative) · Shift sprint ·
 hold left click to mine · right click to build or eat · 1–9 or wheel to pick · E inventory ·
 T or / commands · Q drop (Ctrl+Q whole stack) · V camera · Esc pause.
+
+**Controller** (Xbox, PlayStation, Switch Pro… in Chrome, Edge, Safari, Firefox): left stick move
+(click to sprint) · right stick look · A jump · B sneak / fly down · RT mine · LT use · LB/RB or d-pad
+←/→ change slot · Y inventory · X drop · View/Back camera · d-pad ↑ fly · d-pad ↓ commands ·
+Start pause. In menus: d-pad or stick to move, A to choose, B to go back.
+
+**Character:** *Settings → Character* picks skin, hair, outfit and heart colours.
 
 **Phone / tablet (landscape):** left thumb anywhere for the joystick (push to the edge to sprint) ·
 drag on the right to look · hold MINE · tap USE to build or eat · JUMP (double-tap to fly in creative) ·

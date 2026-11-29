@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { Block, BLOCKS, faceTile, isOpaque, type BlockDef } from "./blocks";
+import { Block, BLOCKS, Tile, faceTile, isOpaque, type BlockDef } from "./blocks";
+import { blockBoxes, type Box } from "./shapes";
 import { tileUV } from "../textures/atlas";
 import { brightness } from "./Lighting";
 import type { World } from "./World";
@@ -78,6 +79,11 @@ export function buildChunk(world: World, cx: number, cz: number) {
           crossQuads(buf, world, x, y, z, def, meta, def.shape.size, def.shape.height);
           continue;
         }
+        if (def.shape.kind !== "cube" && def.shape.kind !== "box") {
+          const boxes = blockBoxes(world, x, y, z, id, meta, "render");
+          if (boxes) for (const b of boxes) boxQuads(buf, world, x, y, z, def, meta, b);
+          continue;
+        }
         const height = def.shape.kind === "box" ? def.shape.height : 1;
         const waterTop = def.pass === "water" && world.get(x, y + 1, z) !== Block.Water;
 
@@ -90,7 +96,9 @@ export function buildChunk(world: World, cx: number, cz: number) {
           // Skip faces hidden behind a neighbour (a low box's top is never hidden).
           const fullFace = height === 1 || f.dir[1] !== 1;
           if (fullFace && isOpaque(nb)) continue;
-          if (def.pass !== "opaque" && nb === id && height === 1) continue;
+          // Water shows its side where the water next to it is lower.
+          const stepDown = def.pass === "water" && waterTop && f.dir[1] === 0 && nb === id && world.getMeta(nx, ny, nz) > meta && !BLOCKS[world.get(nx, ny + 1, nz)]?.solid;
+          if (def.pass !== "opaque" && nb === id && height === 1 && !stepDown) continue;
           if (def.pass === "water" && BLOCKS[nb]?.pass === "cutout" && BLOCKS[nb]?.shape.kind === "cube") continue;
 
           const tile = faceTile(def, meta, f.dir[1] === 1 ? "top" : f.dir[1] === -1 ? "bottom" : "side", f.dir as unknown as [number, number, number]);
@@ -108,7 +116,8 @@ export function buildChunk(world: World, cx: number, cz: number) {
 
           for (const c of f.corners) {
             let cy = y + c[1] * height;
-            if (waterTop && c[1] === 1) cy -= 0.12; // water surface sits a little lower
+            // Water's surface sits a little lower, and flowing water thins out with distance.
+            if (waterTop && c[1] === 1) cy -= 0.12 + Math.min(meta, 7) * 0.1;
             buf.pos.push(x + c[0], cy, z + c[2]);
             // Side faces of a low box only show the matching part of the texture.
             const vv = f.dir[1] === 0 ? c[4] * height : c[4];
@@ -152,6 +161,49 @@ export function buildChunk(world: World, cx: number, cz: number) {
     cutout: out.cutout.toGeometry(),
     water: out.water.toGeometry(),
   };
+}
+
+/**
+ * Draw one box of a shaped block (slab, stair step, fence rail, door panel). Faces on the
+ * cell's edge are hidden behind opaque neighbours; textures are cropped to the box so they
+ * line up like the full block's.
+ */
+function boxQuads(buf: Buffers, world: World, x: number, y: number, z: number, def: BlockDef, meta: number, b: Box): void {
+  const e = 0.0015;
+  for (const f of FACES) {
+    const [dx, dy, dz] = f.dir;
+    // Is this face on the cell boundary? Then a solid neighbour hides it.
+    const onEdge = (dx === 1 && b[3] === 1) || (dx === -1 && b[0] === 0) || (dy === 1 && b[4] >= 1) ||
+      (dy === -1 && b[1] === 0) || (dz === 1 && b[5] === 1) || (dz === -1 && b[2] === 0);
+    if (onEdge && isOpaque(world.get(x + dx, y + dy, z + dz))) continue;
+    const lx = onEdge ? x + dx : x, ly = onEdge ? y + dy : y, lz = onEdge ? z + dz : z;
+    const sl = brightness(Math.max(world.skyLight(lx, ly, lz), world.skyLight(x, y, z)));
+    const bl = brightness(Math.max(world.blockLight(lx, ly, lz), world.blockLight(x, y, z)));
+    let tile = faceTile(def, meta, dy === 1 ? "top" : dy === -1 ? "bottom" : "side", [dx, dy, dz]);
+    if (def.shape.kind === "door" && !(meta & 8)) tile = Tile.Planks; // the bottom half has no window
+    const [u0, v0, u1, v1] = tileUV(tile);
+    const n = buf.pos.length / 3;
+    for (const c of f.corners) {
+      const px = c[0] ? b[3] : b[0];
+      const py = c[1] ? b[4] : b[1];
+      const pz = c[2] ? b[5] : b[2];
+      buf.pos.push(x + px, y + py, z + pz);
+      // Texture coordinates from the box's position in the cell (so slabs and steps line up)
+      let u: number, v: number;
+      if (dy !== 0) {
+        u = px;
+        v = pz;
+      } else {
+        u = dx !== 0 ? pz : px;
+        if ((dx === 1) || (dz === -1)) u = 1 - u;
+        v = Math.min(1, py);
+      }
+      buf.uv.push(u0 + e + u * (u1 - u0 - 2 * e), v0 + e + v * (v1 - v0 - 2 * e));
+      buf.col.push(f.shade, f.shade, f.shade);
+      buf.light.push(sl, bl);
+    }
+    buf.ind.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
+  }
 }
 
 /** Two crossed quads for plants and torches, lit by their own cell. */

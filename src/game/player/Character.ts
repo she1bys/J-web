@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { DEFAULT_SETTINGS } from "../../config/settings";
+import { lookColors, type CharacterLook } from "../../config/character";
 
 /** A box whose faces are shaded by direction, so flat colours still read as 3D. */
 export function shadedBox(w: number, h: number, d: number, color: THREE.ColorRepresentation): THREE.Mesh {
@@ -14,7 +16,7 @@ export function shadedBox(w: number, h: number, d: number, color: THREE.ColorRep
   return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
 }
 
-/** The player's character: an original blocky figure in black and white with a pink heart. */
+/** The player's character: an original blocky figure, coloured to the player's choice (Settings → Character). */
 export class Character {
   readonly root = new THREE.Group();
   private legL: THREE.Group;
@@ -23,17 +25,18 @@ export class Character {
   private armR: THREE.Group;
   private phase = 0;
 
-  constructor() {
-    const ink = 0x1a1a1a;
+  constructor(look: CharacterLook = DEFAULT_SETTINGS.appearance) {
+    const c = lookColors(look);
+    const ink = c.outfit;
     this.legL = this.limb(0.24, 0.72, 0.26, ink, -0.13, 0.72);
     this.legR = this.limb(0.24, 0.72, 0.26, ink, 0.13, 0.72);
     this.armL = this.limb(0.18, 0.64, 0.22, ink, -0.36, 1.36);
     this.armR = this.limb(0.18, 0.64, 0.22, ink, 0.36, 1.36);
     this.add(shadedBox(0.52, 0.66, 0.3, ink), 0, 1.05, 0);
-    this.add(shadedBox(0.14, 0.12, 0.02, 0xff5c9a), 0, 1.18, -0.16); // heart on the chest
-    this.add(shadedBox(0.48, 0.46, 0.48, 0xf6f2ee), 0, 1.6, 0); // head
-    this.add(shadedBox(0.52, 0.12, 0.52, 0x111111), 0, 1.86, 0); // hair
-    this.add(shadedBox(0.52, 0.34, 0.08, 0x111111), 0, 1.66, 0.24);
+    this.add(shadedBox(0.14, 0.12, 0.02, c.accent), 0, 1.18, -0.16); // heart on the chest
+    this.add(shadedBox(0.48, 0.46, 0.48, c.skin), 0, 1.6, 0); // head
+    this.add(shadedBox(0.52, 0.12, 0.52, c.hair), 0, 1.86, 0); // hair
+    this.add(shadedBox(0.52, 0.34, 0.08, c.hair), 0, 1.66, 0.24);
     this.add(shadedBox(0.08, 0.1, 0.02, 0x111111), -0.11, 1.62, -0.245); // eyes
     this.add(shadedBox(0.08, 0.1, 0.02, 0x111111), 0.11, 1.62, -0.245);
   }

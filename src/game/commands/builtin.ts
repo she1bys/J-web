@@ -180,7 +180,7 @@ const fly: Command = {
 
 const setblock: Command = {
   name: "setblock",
-  usage: "/setblock <x> <y> <z> <block>",
+  usage: "/setblock <x> <y> <z> <block> [state]",
   description: "Place or remove one block",
   run(args, ctx) {
     const p = ctx.position;
@@ -188,7 +188,9 @@ const setblock: Command = {
     const y = Math.floor(coord(args[1], p.y, "y"));
     const z = Math.floor(coord(args[2], p.z, "z"));
     const id = block(args[3]);
-    const n = ctx.setBlocks([[x, y, z, id]]);
+    // The optional state is the block's meta: facing for stairs and furnaces, 1 = upper slab, water level…
+    const state = Math.max(0, Math.min(15, Math.floor(Number(args[4] ?? 0)) || 0));
+    const n = ctx.setBlocks([[x, y, z, id, state]]);
     return n ? `Set block at ${x} ${y} ${z}` : "Nothing changed (outside the world or already that block)";
   },
   complete: (i, args, ctx) => (i === 3 ? matching(BLOCK_NAMES, args[3]) : completeCoords(i, ctx)),

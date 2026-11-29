@@ -41,12 +41,16 @@ import { createCommands } from "./commands/builtin";
 import type { CommandContext } from "./commands/types";
 import type { CommandRegistry } from "./commands/registry";
 import { Hud } from "./hud/Hud";
+import { Fluids } from "./world/Fluids";
+import { lookColors } from "../config/character";
+import { FallingBlocks } from "./entities/FallingBlocks";
 import { InventoryScreen } from "./hud/InventoryScreen";
 import { CommandBar } from "./hud/CommandBar";
 import { DeathScreen } from "./hud/DeathScreen";
 import { emptyInput, type InputActions } from "./input/InputState";
 import { KeyboardMouse } from "./input/KeyboardMouse";
 import { TouchControls } from "./input/TouchControls";
+import { GamepadControls } from "./input/GamepadControls";
 
 /** One in-game day, in seconds. */
 const DAY_SECONDS = 600;
@@ -92,13 +96,17 @@ export class Game {
   private chunks: ChunkRenderer;
   private player: Player;
   private rig: CameraRig;
-  private character = new Character();
+  private character: Character;
   private held: HeldItem;
   private sky: Sky;
   private clouds: Clouds;
   private debris: Debris;
   private selection: BlockSelection;
   private items: ItemEntities;
+  private fluids: Fluids;
+  private pad: GamepadControls;
+  private falling: FallingBlocks;
+  private flowTimer = 0;
   private creatures: Creatures;
   private weather: Weather;
   private attackCooldown = 0;
@@ -149,7 +157,7 @@ export class Game {
     this.opts = opts;
     this.meta = opts.world;
     this.map = getMap(this.meta.mapId);
-    this.settings = { ...opts.settings };
+    this.settings = { ...opts.settings, appearance: { ...opts.settings.appearance } };
     this.camMode = this.settings.camera;
     this.rng = createRng(this.meta.seed ^ 0x5bd1e995);
 
@@ -208,11 +216,15 @@ export class Game {
     this.debris = new Debris(this.scene, this.world);
     this.selection = new BlockSelection(this.scene, this.texture);
     this.items = new ItemEntities(this.scene, this.world, this.texture);
+    this.fluids = new Fluids(this.world);
+    this.falling = new FallingBlocks(this.scene, this.world, this.texture);
     this.creatures = new Creatures(this.scene);
     this.weather = new Weather(this.scene, opts.audio, this.map.weather, createRng(this.meta.seed + 99));
     this.scene.add(this.camera); // so the held item (a child of the camera) renders
     this.ambience = new Ambience(opts.audio, this.map.ambience);
     this.held = new HeldItem(this.camera, this.texture);
+    this.character = new Character(this.settings.appearance);
+    this.applyLook();
 
     // Player
     this.player = new Player(this.world);
@@ -250,6 +262,16 @@ export class Game {
         if (!locked && !this.paused && !this.uiOpen) this.pause();
       });
     }
+    this.pad = new GamepadControls(this.input, actions, {
+      uiOpen: () => this.uiOpen && !this.death.isOpen,
+      closeUi: () => (this.invScreen.isOpen ? this.invScreen.close() : this.cmdBar.close()),
+      dead: () => this.death.isOpen,
+      respawn: () => this.respawn(),
+      onConnect: () => {
+        this.hud.showHint(false);
+        this.hud.toast("Controller connected · Start for menu", 3500);
+      },
+    });
     this.invScreen = new InventoryScreen(
       opts.container,
       this.inventory,
@@ -326,9 +348,22 @@ export class Game {
     if (notify) this.opts.onPause();
   }
 
+  /** Match the first-person hand to the character's colours. */
+  private applyLook(): void {
+    const c = lookColors(this.settings.appearance);
+    this.held.setColors(c.outfit, c.skin);
+  }
+
   setSettings(s: Settings): void {
     const cameraChanged = s.camera !== this.settings.camera;
-    this.settings = { ...s };
+    const lookChanged = JSON.stringify(s.appearance) !== JSON.stringify(this.settings.appearance);
+    this.settings = { ...s, appearance: { ...s.appearance } };
+    if (lookChanged) {
+      this.character.dispose();
+      this.character = new Character(this.settings.appearance);
+      this.scene.add(this.character.root);
+      this.applyLook();
+    }
     if (cameraChanged) this.camMode = s.camera;
     this.hud.setFpsVisible(s.showFps);
     this.resize();
@@ -356,6 +391,7 @@ export class Game {
     this.debris.dispose();
     this.selection.dispose();
     this.items.dispose();
+    this.falling.dispose();
     this.creatures.dispose();
     this.weather.dispose();
     this.ambience.dispose();
@@ -426,6 +462,7 @@ export class Game {
     const audio = this.opts.audio;
     const feet = { x: player.pos.x, y: player.pos.y, z: player.pos.z };
 
+    if (!this.paused) this.pad.poll(dt);
     // Look
     const sens = (0.0008 + settings.look * 0.00045) * (this.touch ? 2.4 : 1);
     player.yaw -= input.lookX * sens;
@@ -535,6 +572,22 @@ export class Game {
       this.growTimer = 0;
       this.grow();
     }
+    // Water flows and sand falls a few times a second.
+    this.flowTimer += dt;
+    if (this.flowTimer >= 0.25 && this.fluids.pending) {
+      this.flowTimer = 0;
+      const { edits, falling } = this.fluids.step();
+      for (const [x, y, z, id, meta] of falling) this.falling.spawn(id, meta, x, y, z);
+      this.editBlocks([...edits, ...falling.map(([x, y, z]) => [x, y, z, Block.Air, 0] as [number, number, number, number, number])]);
+    }
+    this.falling.update(dt, here, (id, meta, x, y, z) => {
+      const spot = this.world.get(x, y, z);
+      if (this.world.inBounds(x, y, z) && (spot === Block.Air || spot === Block.Water)) {
+        this.editBlocks([[x, y, z, id, meta]]);
+        const d = blockDef(id);
+        if (d) audio.place(d.sound, { x: x + 0.5, y: y + 0.5, z: z + 0.5 });
+      } else if (this.rulesNow.drops) for (const s of blockDrops(id, this.rng, meta)) this.items.spawn(s, x + 0.5, y + 0.5, z + 0.5);
+    });
 
     // Dropped items fly into the inventory when you walk over them
     this.items.update(dt, player.pos, here, stack => {
@@ -722,6 +775,7 @@ export class Game {
       else this.growing.delete(i);
       if (was === Block.Chest && id !== Block.Chest) this.spillChest(i, x, y, z);
       if (!blockDef(id)?.solid) removed.push([x, y, z]);
+      this.fluids.touch(x, y, z);
       this.chunks.markDirty(x, z);
       x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);
       n++;
@@ -794,16 +848,35 @@ export class Game {
     }
   }
 
+  /** The other half of a door (doors are two blocks tall; meta bit 8 marks the top). */
+  private doorPartner(x: number, y: number, z: number): number {
+    const top = (this.world.getMeta(x, y, z) & 8) !== 0;
+    const oy = top ? y - 1 : y + 1;
+    return this.world.get(x, oy, z) === Block.Door ? oy : -1;
+  }
+
+  private toggleDoor(x: number, y: number, z: number): void {
+    const meta = this.world.getMeta(x, y, z) ^ 4;
+    const cells: [number, number, number, number, number][] = [[x, y, z, Block.Door, meta]];
+    const oy = this.doorPartner(x, y, z);
+    if (oy >= 0) cells.push([x, oy, z, Block.Door, this.world.getMeta(x, oy, z) ^ 4]);
+    // Don't swing shut on the player.
+    if ((meta & 4) === 0 && cells.some(c => this.player.overlapsBlock(c[0], c[1], c[2]))) return;
+    this.editBlocks(cells);
+    this.opts.audio.play(meta & 4 ? "open" : "close", { at: { x: x + 0.5, y: y + 0.5, z: z + 0.5 }, volume: 0.8 });
+  }
+
   private breakBlock(t: RayHit, drops: boolean): void {
     const id = this.world.get(t.x, t.y, t.z);
     const meta = this.world.getMeta(t.x, t.y, t.z);
+    if (id === Block.Door) {
+      const oy = this.doorPartner(t.x, t.y, t.z);
+      if (oy >= 0) this.editBlocks([[t.x, oy, t.z, Block.Air]]);
+    }
     const def = blockDef(id);
     this.progress.mined(id, meta);
-    // Water next to the hole flows into it.
-    const w = this.world;
-    const wet = w.isWater(t.x, t.y + 1, t.z) || w.isWater(t.x + 1, t.y, t.z) || w.isWater(t.x - 1, t.y, t.z) ||
-      w.isWater(t.x, t.y, t.z + 1) || w.isWater(t.x, t.y, t.z - 1);
-    this.editBlocks([[t.x, t.y, t.z, wet ? Block.Water : Block.Air]]);
+    // Any water next to the hole flows into it (see Fluids).
+    this.editBlocks([[t.x, t.y, t.z, Block.Air]]);
     this.debris.burst(t.x, t.y, t.z, this.colorOf(id));
     if (def) this.opts.audio.breakBlock(def.sound, { x: t.x + 0.5, y: t.y + 0.5, z: t.z + 0.5 });
     navigator.vibrate?.(12);
@@ -837,6 +910,7 @@ export class Game {
         this.held.swing();
         if (tid === Block.Chest) return this.openChest(t.x, t.y, t.z);
         if (tid === Block.Bed) return this.sleep(t.x, t.y, t.z);
+        if (tid === Block.Door) return this.toggleDoor(t.x, t.y, t.z);
         return this.openInventory();
       }
     }
@@ -885,22 +959,56 @@ export class Game {
     if (def.block === undefined) return;
 
     if (!t) return;
+    const bdef = blockDef(def.block);
+    const kind = bdef?.shape.kind;
+    // A slab on a matching slab makes a whole block.
+    if (kind === "slab" && this.world.get(t.x, t.y, t.z) === def.block && bdef?.full !== undefined) {
+      const top = (this.world.getMeta(t.x, t.y, t.z) & 1) === 1;
+      if ((!top && t.py > t.y) || (top && t.py < t.y)) {
+        this.editBlocks([[t.x, t.y, t.z, bdef.full]]);
+        return this.placed(def.block, t.x, t.y, t.z);
+      }
+    }
     const { px, py, pz } = t;
     if (!this.world.inBounds(px, py, pz)) return;
-    const here = this.world.get(px, py, pz);
-    if (here !== Block.Air && here !== Block.Water) return;
-    const bdef = blockDef(def.block);
+    const free = (x: number, y: number, z: number) => {
+      const id = this.world.get(x, y, z);
+      return this.world.inBounds(x, y, z) && (id === Block.Air || id === Block.Water);
+    };
+    if (!free(px, py, pz)) return;
     if (bdef?.solid && this.player.overlapsBlock(px, py, pz)) return;
     if (bdef?.needsSupport && !blockDef(this.world.get(px, py - 1, pz))?.solid) {
       this.hud.toast(`${bdef.name}: place it on top of a block`);
       return;
     }
-    // Furnaces and chests face you when placed.
-    const meta = bdef?.front ? facingToward(px, pz, this.player.pos.x, this.player.pos.z) : 0;
-    this.editBlocks([[px, py, pz, def.block, meta]]);
-    this.progress.placedBlock(def.block);
+    const toward = facingToward(px, pz, this.player.pos.x, this.player.pos.z);
+    // Furnaces and chests face you; stairs climb away from you.
+    let meta = bdef?.front ? toward : 0;
+    if (kind === "stairs") meta = (toward + 2) & 3;
+    if (kind === "slab") {
+      // Upper half when placed against a ceiling or the top half of a block's side.
+      const top = py < t.y || (py === t.y && t.hy - Math.floor(t.hy) > 0.5);
+      meta = top ? 1 : 0;
+    }
+    if (kind === "door") {
+      if (!free(px, py + 1, pz) || this.player.overlapsBlock(px, py + 1, pz)) {
+        this.hud.toast("Doors need two blocks of space");
+        return;
+      }
+      if (!blockDef(this.world.get(px, py - 1, pz))?.solid) {
+        this.hud.toast("Door: place it on top of a block");
+        return;
+      }
+      this.editBlocks([[px, py, pz, def.block, toward], [px, py + 1, pz, def.block, toward | 8]]);
+    } else this.editBlocks([[px, py, pz, def.block, meta]]);
+    this.placed(def.block, px, py, pz);
+  }
+
+  /** After placing a block: count it, use it up, and give feedback. */
+  private placed(block: number, px: number, py: number, pz: number): void {
+    this.progress.placedBlock(block);
     if (!this.rulesNow.infiniteBlocks) this.inventory.takeOne(this.slot);
-    const bd = blockDef(def.block);
+    const bd = blockDef(block);
     if (bd) this.opts.audio.place(bd.sound, { x: px + 0.5, y: py + 0.5, z: pz + 0.5 });
     this.held.swing();
     navigator.vibrate?.(8);

@@ -90,3 +90,10 @@
   -webkit-user-select: text; user-select: text;
 }
 .field input:focus { background: #fff4f8; }
+
+/* Character preview in Settings → Character */
+.look-preview {
+  display: block;
+  margin: 0 auto;
+  image-rendering: pixelated;
+}

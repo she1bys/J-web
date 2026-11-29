@@ -17,9 +17,22 @@ export class HeldItem {
   private bobT = 0;
   private materials: THREE.Material[] = [];
 
+  /** Sleeve and hand colours for the empty hand (from the character's look). */
+  private sleeveColor = 0x1a1a1a;
+  private skinColor = 0xf6f2ee;
+
   constructor(camera: THREE.Camera, private texture: THREE.Texture) {
     this.group.position.set(0.42, -0.38, -0.62);
     camera.add(this.group);
+  }
+
+  setColors(sleeve: number, skin: number): void {
+    if (sleeve === this.sleeveColor && skin === this.skinColor) return;
+    this.sleeveColor = sleeve;
+    this.skinColor = skin;
+    const id = this.currentId;
+    this.currentId = -2;
+    this.show(id);
   }
 
   set visible(on: boolean) {
@@ -96,10 +109,10 @@ export class HeldItem {
       obj.rotation.set(0, 0.9, 0.3);
       obj.position.set(0.02, 0.08, 0);
     } else {
-      // Empty hand: black sleeve, white hand
+      // Empty hand: the character's sleeve and hand
       const arm = new THREE.Group();
-      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.5), this.mat({ color: 0x1a1a1a }));
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.14), this.mat({ color: 0xf6f2ee }));
+      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.5), this.mat({ color: this.sleeveColor }));
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.14), this.mat({ color: this.skinColor }));
       hand.position.z = -0.3;
       arm.add(sleeve, hand);
       arm.position.set(0.08, -0.08, 0.1);

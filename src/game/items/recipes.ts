@@ -58,6 +58,25 @@ export const RECIPES: readonly Recipe[] = [
   r("table", Block.Brick, 2, [Block.Cobble, 2], [Block.Sand, 2]),
   r("table", Block.Lantern, 1, [Block.Glass, 1], [Block.Torch, 1]),
   r("table", Block.Rose, 1, [Item.Apple, 1], [Block.Glass, 1]),
+  // Building shapes
+  r("table", Block.PlankSlab, 6, [Block.Planks, 3]),
+  r("table", Block.CobbleSlab, 6, [Block.Cobble, 3]),
+  r("table", Block.PlankStairs, 4, [Block.Planks, 6]),
+  r("table", Block.CobbleStairs, 4, [Block.Cobble, 6]),
+  r("table", Block.Fence, 3, [Block.Planks, 4], [Item.Stick, 2]),
+  r("table", Block.Door, 3, [Block.Planks, 6]),
+  // Clay: white from sand and dirt, coloured with things found in the world
+  r("table", Block.WhiteClay, 4, [Block.Sand, 2], [Block.Dirt, 2]),
+  ...([
+    [Block.RedClay, [Item.Apple]],
+    [Block.YellowClay, [Item.Wheat]],
+    [Block.GreenClay, [Block.Leaves]],
+    [Block.BlueClay, [Block.Ice]],
+    [Block.BlackClay, [Item.Coal]],
+    [Block.PinkClay, [Item.Fluff]],
+    [Block.OrangeClay, [Item.Apple, Item.Wheat]],
+    [Block.PurpleClay, [Item.Apple, Block.Ice]],
+  ] as [number, number[]][]).map(([out, dyes]) => r("table", out, 4, [Block.WhiteClay, 4], ...dyes.map(d => [d, 1] as [number, number]))),
   // In a furnace
   ...smelt(Block.IronOre, Item.IronIngot),
   ...smelt(Block.Sand, Block.Glass),

@@ -1,5 +1,7 @@
 import { GAME } from "../config/game";
 import { loadSettings, saveSettings, type Settings } from "../config/settings";
+import { PAD, PadReader } from "../core/gamepad";
+import { ACCENT, HAIR, OUTFIT, SKIN, lookPreviewSvg, type CharacterLook, type Swatch } from "../config/character";
 import { AudioEngine } from "../audio/AudioEngine";
 import { MusicPlayer } from "../core/MusicPlayer";
 import { addDeviceSongs, clearDeviceSongs } from "../core/songStore";
@@ -20,7 +22,7 @@ import {
 } from "../game/world/WorldStore";
 import type { Game } from "../game/Game";
 
-type Screen = "main" | "achievements" | "install" | "worlds" | "world" | "create" | "confirm-delete" | "settings" | "music" | "howto" | "credits" | "pause";
+type Screen = "main" | "achievements" | "install" | "worlds" | "world" | "create" | "confirm-delete" | "settings" | "character" | "music" | "howto" | "credits" | "pause";
 
 /** "just now", "5 min ago", "3 days ago" */
 const ago = (t: number): string => {
@@ -170,6 +172,7 @@ export class App {
       if (this.settings.trail && !this.game && !this.reduce) this.trail.warm(e.clientX, e.clientY);
     });
     addEventListener("keydown", e => this.onKey(e));
+    addEventListener("gamepadconnected", () => this.startMenuPad());
     // Pause and go quiet when the tab or app is hidden.
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
@@ -181,8 +184,51 @@ export class App {
     });
   }
 
+  /** Menus with a controller: d-pad or stick to move, A to choose, B to go back. */
+  private padLoop = 0;
+  private pausedAt = 0;
+  private startMenuPad(): void {
+    if (this.padLoop) return;
+    const reader = new PadReader();
+    let repeatAt = 0;
+    let lastDir = "";
+    const tick = (now: number) => {
+      const pad = reader.read();
+      if (!pad) {
+        this.padLoop = 0;
+        return;
+      }
+      this.padLoop = requestAnimationFrame(tick);
+      if (this.game && this.pauseEl.hidden) return; // playing: the game reads the controller
+      if (this.intro.playing) {
+        if (pad.pressed(PAD.A) || pad.pressed(PAD.Start)) this.intro.skip();
+        return;
+      }
+      const key = (k: string) => this.onKey(new KeyboardEvent("keydown", { key: k }));
+      const dir =
+        pad.held(PAD.Up) || pad.ly < -0.6 ? "ArrowUp" :
+        pad.held(PAD.Down) || pad.ly > 0.6 ? "ArrowDown" :
+        pad.held(PAD.Left) || pad.lx < -0.6 ? "ArrowLeft" :
+        pad.held(PAD.Right) || pad.lx > 0.6 ? "ArrowRight" : "";
+      if (dir && (dir !== lastDir || now >= repeatAt)) {
+        repeatAt = now + (dir === lastDir ? 120 : 380);
+        key(dir);
+      }
+      lastDir = dir;
+      if (pad.pressed(PAD.A)) {
+        const el = document.activeElement;
+        if (el instanceof HTMLButtonElement && !el.closest("[hidden]")) el.click();
+        else key("Enter");
+      }
+      if (pad.pressed(PAD.B)) key("Escape");
+      // (The press that paused the game shouldn't also resume it.)
+      if (pad.pressed(PAD.Start) && this.game && now - this.pausedAt > 400) this.resumeGame();
+    };
+    this.padLoop = requestAnimationFrame(tick);
+  }
+
   private onKey(e: KeyboardEvent): void {
-    if ((e.target as HTMLElement).closest?.("input")) return; // typing a world name or seed
+    if ((e.target as HTMLElement | null)?.closest?.("input")) return; // typing a world name or seed
     const inGame = !!this.game;
     if (inGame && this.pauseEl.hidden) return; // the game handles its own keys
     if (!this.menuOpen && !inGame) {
@@ -340,6 +386,7 @@ export class App {
       settings: () => [
         title("Settings"),
         button("Music", () => this.go("music")),
+        button("Character", () => this.go("character")),
         button(`Sound effects: ${s.sfxVolume || "Off"}`, () => sfx(s.sfxVolume >= 10 ? -10 : 1), { onAdjust: sfx }),
         button(`Ambience: ${s.ambienceVolume || "Off"}`, () => amb(s.ambienceVolume >= 10 ? -10 : 1), { onAdjust: amb }),
         button(`Camera: ${s.camera === "first" ? "1st" : "3rd"} person`, () => {
@@ -356,6 +403,26 @@ export class App {
         button(`Tips: ${onOff(s.tips)}`, toggle("tips")),
         button("Back", () => this.back()),
       ],
+      character: () => {
+        const a = s.appearance;
+        const part = (label: string, key: keyof CharacterLook, list: Swatch[]) => {
+          const n = list.length;
+          const shift = (d: number) => {
+            a[key] = (((a[key] + d) % n) + n) % n;
+            this.saveSettings();
+          };
+          return button(`${label}: ${list[((a[key] % n) + n) % n].name}`, () => shift(1), { onAdjust: shift });
+        };
+        return [
+          title("Character"),
+          text(lookPreviewSvg(a)),
+          part("Skin", "skin", SKIN),
+          part("Hair", "hair", HAIR),
+          part("Outfit", "outfit", OUTFIT),
+          part("Heart", "accent", ACCENT),
+          button("Back", () => this.back()),
+        ];
+      },
       music: () => {
         const { game, device } = this.music.count;
         const current = this.music.current;
@@ -542,6 +609,7 @@ export class App {
   private showPause(): void {
     this.stack = ["pause"];
     this.pauseEl.hidden = false;
+    this.pausedAt = performance.now();
     this.render();
   }
 

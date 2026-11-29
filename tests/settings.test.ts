@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "../src/config/settings";
+import { HAIR, SKIN, lookColors, lookPreviewSvg } from "../src/config/character";
 
 /** A tiny in-memory localStorage for node. */
 beforeEach(() => {
@@ -27,5 +28,19 @@ describe("settings", () => {
   it("respects turning it back on afterwards", () => {
     saveSettings({ ...DEFAULT_SETTINGS, retro: true });
     expect(loadSettings().retro).toBe(true);
+  });
+
+  it("remembers the character's look, and old saves get the default", () => {
+    expect(loadSettings().appearance).toEqual(DEFAULT_SETTINGS.appearance);
+    saveSettings({ ...DEFAULT_SETTINGS, appearance: { skin: 2, hair: 4, outfit: 1, accent: 3 } });
+    expect(loadSettings().appearance).toEqual({ skin: 2, hair: 4, outfit: 1, accent: 3 });
+    expect(DEFAULT_SETTINGS.appearance.skin).toBe(0); // the default wasn't changed by loading
+  });
+
+  it("looks wrap around their colour lists", () => {
+    const c = lookColors({ skin: SKIN.length + 1, hair: -1, outfit: 0, accent: 0 });
+    expect(c.skin).toBe(SKIN[1].color);
+    expect(c.hair).toBe(HAIR[HAIR.length - 1].color);
+    expect(lookPreviewSvg({ skin: 0, hair: 0, outfit: 0, accent: 0 })).toContain("<svg");
   });
 });
