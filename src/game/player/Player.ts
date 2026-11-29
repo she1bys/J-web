@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { World } from "../world/World";
+import { boxCollides, moveBox } from "../physics";
 
 /** What the controls are asking the player to do this frame. */
 export interface MoveIntent {
@@ -61,19 +62,7 @@ export class Player {
 
   /** Does the player's box overlap any solid block? */
   collides(): boolean {
-    const p = this.pos;
-    const x0 = Math.floor(p.x - HALF_WIDTH + 1e-4);
-    const x1 = Math.floor(p.x + HALF_WIDTH - 1e-4);
-    const y0 = Math.floor(p.y + 1e-4);
-    const y1 = Math.floor(p.y + HEIGHT - 1e-4);
-    const z0 = Math.floor(p.z - HALF_WIDTH + 1e-4);
-    const z1 = Math.floor(p.z + HALF_WIDTH - 1e-4);
-    for (let y = y0; y <= y1; y++) {
-      for (let z = z0; z <= z1; z++) {
-        for (let x = x0; x <= x1; x++) if (this.world.isSolid(x, y, z)) return true;
-      }
-    }
-    return false;
+    return boxCollides(this.world, this.pos, HALF_WIDTH, HEIGHT);
   }
 
   /** Would a block at (x, y, z) overlap the player? (So you can't build inside yourself.) */
@@ -84,17 +73,8 @@ export class Player {
       y + 1 > p.y && y < p.y + HEIGHT;
   }
 
-  /** Move along one axis; on contact, snap flush against the block. Returns true if blocked. */
   private moveAxis(axis: "x" | "y" | "z", d: number): boolean {
-    if (!d) return false;
-    const before = this.pos[axis];
-    this.pos[axis] += d;
-    if (!this.collides()) return false;
-    const p = this.pos;
-    if (axis === "y") p.y = d < 0 ? Math.floor(p.y) + 1 : Math.floor(p.y + HEIGHT) - HEIGHT - 1e-4;
-    else p[axis] = d > 0 ? Math.floor(p[axis] + HALF_WIDTH) - HALF_WIDTH - 1e-4 : Math.floor(p[axis] - HALF_WIDTH) + 1 + HALF_WIDTH + 1e-4;
-    if (this.collides()) p[axis] = before;
-    return true;
+    return moveBox(this.world, this.pos, HALF_WIDTH, HEIGHT, axis, d);
   }
 
   update(dt: number, input: MoveIntent, autoJump: boolean): PlayerEvents {

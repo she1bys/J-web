@@ -1,6 +1,7 @@
 import type { Rng } from "../../core/random";
 import type { GameMode } from "../modes";
 import type { AmbienceProfile } from "../../audio/Ambience";
+import type { WeatherProfile } from "../effects/Weather";
 import type { BlockId } from "../world/blocks";
 import type { World } from "../world/World";
 
@@ -26,6 +27,8 @@ export interface MapDefinition {
   sky: SkyPalette;
   /** Background sounds: how much wind, birdsong, surf and crickets (0–1 each). */
   ambience: AmbienceProfile;
+  /** How often it rains (or snows) here. */
+  weather: WeatherProfile;
   /** Fog start and end distance. */
   fog: [near: number, far: number];
   /** Blocks in the item bar (up to 9). */

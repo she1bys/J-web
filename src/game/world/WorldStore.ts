@@ -23,6 +23,10 @@ export interface WorldMeta {
 export interface WorldRules {
   keepInventory: boolean;
   dayCycle: boolean;
+  /** Friendly animals appear. */
+  animals: boolean;
+  /** Night creatures appear (survival). */
+  nightCreatures: boolean;
 }
 
 export interface WorldSave {
@@ -44,7 +48,7 @@ export interface WorldSave {
   progress?: ProgressSave;
 }
 
-export const DEFAULT_RULES: WorldRules = { keepInventory: false, dayCycle: true };
+export const DEFAULT_RULES: WorldRules = { keepInventory: false, dayCycle: true, animals: true, nightCreatures: true };
 
 const INDEX = `${GAME.storagePrefix}.worlds`;
 const dataKey = (id: string) => `${GAME.storagePrefix}.world.${id}`;

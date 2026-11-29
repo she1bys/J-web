@@ -109,6 +109,15 @@ including everything built, your inventory, health and position.
 6. **Saplings** (from leaves) grow into trees. **Chests** store 27 stacks. A **bed** sets your respawn point and skips the night.
 
 Food: apples, bread, cooked meat. Select it and press *use* to eat.
+
+### Creatures and weather
+
+- **Fluffbun** (friendly): a fluffy hopper; drops **fluff** for beds. Likes seeds, wheat, apples.
+- **Mossback** (friendly): a slow grazer with a mossy shell; drops **meat** (cook it in a furnace).
+- **Gloom** (night creature): comes out in darkness, can't appear near torchlight, fades at sunrise.
+  Turn off per world with *Night creatures: Off* when creating it, or `/gamerule nightCreatures false`.
+- Hold mine/attack on a creature to hit it (swords hit hardest). Use food on an animal to feed it.
+- Weather: rain, thunderstorms, snow on cold maps. `/weather clear|rain|storm`, `/summon <creature>`.
 Switch any time with `/gamemode survival` or `/gamemode creative`.
 
 ## Commands

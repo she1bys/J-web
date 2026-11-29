@@ -221,6 +221,69 @@ Object.assign(SOUNDS, {
       crunch(v, 0.04, 0.25, 6, [900, 3000], 1, [0.05, 0.12], [0.008, 0.02]);
     },
   },
+
+  /* ---------- Creatures ---------- */
+  "creature.fluffbun": {
+    seconds: 0.35, variants: 4, volume: 0.45, pitch: 0.12,
+    design: v => {
+      sweep(v, 0, 1400 + v.rng() * 400, 2400 + v.rng() * 500, 0.07, 0.25, "sine", 0.005);
+      if (v.rng() < 0.6) sweep(v, 0.1, 1700, 2900, 0.05, 0.16);
+    },
+  },
+  "creature.mossback": {
+    seconds: 0.9, variants: 3, volume: 0.55, pitch: 0.08,
+    design: v => {
+      // A low, soft hum with a slow wobble
+      const base = 95 + v.rng() * 25;
+      for (let k = 0; k < 3; k++) sweep(v, k * 0.06, base * (1 + k * 0.5), base * (0.92 + k * 0.48), 0.6, 0.18 / (k + 1), "triangle", 0.08);
+      grain(v, 0.05, 0.4, 300, 0.8, 0.05, "lowpass");
+    },
+  },
+  "creature.gloom": {
+    seconds: 1.2, variants: 3, volume: 0.5, pitch: 0.1,
+    design: v => {
+      swoosh(v, 0, 0.9, 1800, 600, 0.18, 2.5);
+      sweep(v, 0, 70, 55, 1, 0.12, "sine", 0.3);
+    },
+  },
+  "creature.gloom.attack": {
+    seconds: 0.5, variants: 2, volume: 0.7, pitch: 0.06,
+    design: v => {
+      swoosh(v, 0, 0.25, 3000, 900, 0.3, 1.5);
+      sweep(v, 0.03, 160, 60, 0.2, 0.45);
+    },
+  },
+  "creature.hurt": {
+    seconds: 0.3, variants: 3, volume: 0.6, pitch: 0.15,
+    design: v => {
+      sweep(v, 0, 900, 500, 0.08, 0.25, "triangle");
+      grain(v, 0, 0.05, 1200, 0.8, 0.2);
+    },
+  },
+  "creature.defeat": {
+    seconds: 0.7, variants: 2, volume: 0.65, pitch: 0.08,
+    design: v => {
+      swoosh(v, 0, 0.45, 600, 3200, 0.25, 0.9);
+      sweep(v, 0, 600, 180, 0.35, 0.2, "triangle");
+      for (let i = 0; i < 4; i++) sweep(v, 0.1 + i * 0.05, 1200 + i * 300, 2000 + i * 300, 0.06, 0.06);
+    },
+  },
+  feed: {
+    seconds: 0.8, variants: 2, volume: 0.55, pitch: 0.05,
+    design: v => {
+      for (let i = 0; i < 2; i++) crunch(v, i * 0.14, 0.06, 6, [700, 2400], 1.1, [0.12, 0.28], [0.01, 0.025]);
+      bell(v, 0.3, 1175, 0.08, 0.5);
+      bell(v, 0.38, 1568, 0.07, 0.45);
+    },
+  },
+  thunder: {
+    seconds: 2, variants: 3, volume: 0.9, pitch: 0.1,
+    design: v => {
+      // A sharp crack, then a long rolling rumble
+      grain(v, 0, 0.08, 2500, 0.5, 0.5, "highpass");
+      for (let i = 0; i < 7; i++) grain(v, 0.05 + v.rng() * 1.2, 0.35 + v.rng() * 0.4, 90 + v.rng() * 120, 0.6, 0.35 + v.rng() * 0.3, "lowpass");
+    },
+  },
 } satisfies Record<string, SoundDesign>);
 
 export type SoundName = keyof typeof SOUNDS;

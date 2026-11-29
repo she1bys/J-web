@@ -27,6 +27,8 @@ import { Clouds } from "./effects/Clouds";
 import { Debris } from "./effects/Debris";
 import { BlockSelection } from "./effects/BlockSelection";
 import { ItemEntities } from "./entities/ItemEntities";
+import { Creatures, FAVOURITE_FOOD, creatureDrops, type Creature, type CreatureKind } from "./entities/Creatures";
+import { Weather } from "./effects/Weather";
 import { Inventory, type ItemStack } from "./items/Inventory";
 import { itemDef } from "./items/items";
 import type { Station } from "./items/recipes";
@@ -97,6 +99,9 @@ export class Game {
   private debris: Debris;
   private selection: BlockSelection;
   private items: ItemEntities;
+  private creatures: Creatures;
+  private weather: Weather;
+  private attackCooldown = 0;
 
   private inventory = new Inventory();
   private vitals = new Vitals();
@@ -203,6 +208,8 @@ export class Game {
     this.debris = new Debris(this.scene, this.world);
     this.selection = new BlockSelection(this.scene, this.texture);
     this.items = new ItemEntities(this.scene, this.world, this.texture);
+    this.creatures = new Creatures(this.scene);
+    this.weather = new Weather(this.scene, opts.audio, this.map.weather, createRng(this.meta.seed + 99));
     this.scene.add(this.camera); // so the held item (a child of the camera) renders
     this.ambience = new Ambience(opts.audio, this.map.ambience);
     this.held = new HeldItem(this.camera, this.texture);
@@ -349,6 +356,8 @@ export class Game {
     this.debris.dispose();
     this.selection.dispose();
     this.items.dispose();
+    this.creatures.dispose();
+    this.weather.dispose();
     this.ambience.dispose();
     this.held.dispose();
     this.character.dispose();
@@ -489,15 +498,37 @@ export class Game {
       this.tipTimer = 0;
       this.updateTip();
     }
-    this.sky.update(this.time, this.camera, this.rig.underwater());
+    const eyeCell = player.eye;
+    const covered = this.world.skyLight(Math.floor(eyeCell.x), Math.floor(eyeCell.y), Math.floor(eyeCell.z)) < 12;
+    const wx = this.weather.update(dt, this.camera.position, covered);
+    this.hud.lightning(wx.flash);
+    this.sky.update(this.time, this.camera, this.rig.underwater(), wx.dim);
     const light = this.sky.light;
     // How bright the open sky is (0 night … 1 day); caves and shade come from the light map.
-    const daylight = 0.16 + 0.84 * Math.max(0, Math.min(1, (light - 0.3) / 0.7));
+    const daylight = (0.16 + 0.84 * Math.max(0, Math.min(1, (light - 0.3) / 0.7))) * (1 - wx.dim * 0.7) + wx.flash * 0.6;
     this.chunks.setDaylight(daylight);
     const here = this.lightAt(player.eye.x, player.eye.y, player.eye.z, daylight);
     this.clouds.update(dt, light);
     this.debris.update(dt, here);
     this.held.update(dt, player.onGround ? player.speed : 0, here);
+
+    // Creatures: friendly animals by day, glooms in the dark (survival only)
+    const res = this.creatures.update(dt, {
+      world: this.world,
+      rng: this.rng,
+      player: player.pos,
+      daylight,
+      hostile: this.rules.nightCreatures && this.mode === "survival" && alive,
+      animals: this.rules.animals,
+      lightLevel: (x, y, z) => Math.max(Math.round(this.world.skyLight(x, y, z) * daylight), this.world.blockLight(x, y, z)),
+    });
+    for (const snd of res.sounds) audio.play(snd.name, { at: snd.at });
+    if (res.hits && this.rulesNow.vitals && alive && this.vitals.damage(res.hits, "creature") > 0) {
+      this.hud.flashHurt();
+      audio.play("hurt");
+      navigator.vibrate?.(40);
+      if (this.vitals.dead) this.die();
+    }
     this.character.setLight(this.lightAt(player.pos.x, player.pos.y + 0.5, player.pos.z, daylight));
     this.growTimer += dt;
     if (this.growTimer >= 1) {
@@ -576,8 +607,48 @@ export class Game {
     if (!this.target) this.selection.hide();
   }
 
+  /** The creature under the crosshair, if one is within reach and nearer than any block. */
+  private targetCreature(): Creature | null {
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    const extra = this.camMode === "third" ? this.camera.position.distanceTo(this.player.eye) : 0;
+    const hit = this.creatures.raycast(this.camera.position, dir, 3.6 + extra);
+    if (!hit) return null;
+    const t = this.target;
+    if (t && this.camera.position.distanceTo(new THREE.Vector3(t.x + 0.5, t.y + 0.5, t.z + 0.5)) < hit.distance - 0.4) return null;
+    return hit.creature;
+  }
+
+  /** Swing at a creature: weapons hit harder, and wear down a little each hit. */
+  private attack(c: Creature): void {
+    const def = this.heldStack ? itemDef(this.heldStack.id) : undefined;
+    const damage = def?.damage ?? (def?.tool ? 2 : 1);
+    this.attackCooldown = 0.45;
+    this.held.swing();
+    const defeated = this.creatures.hurt(c, damage, this.player.pos);
+    this.opts.audio.play(defeated ? "creature.defeat" : "creature.hurt", { at: c.pos });
+    if (def?.tool && !this.rulesNow.infiniteBlocks && this.inventory.wear(this.slot)) this.opts.audio.play("toolBreak");
+    if (defeated) {
+      if (this.rulesNow.drops) for (const d of creatureDrops(c.kind, this.rng)) this.items.spawn(d, c.pos.x, c.pos.y + 0.5, c.pos.z);
+      this.debris.burst(c.pos.x - 0.5, c.pos.y, c.pos.z - 0.5, c.kind === "gloom" ? [0.35, 0.2, 0.5] : c.kind === "fluffbun" ? [1, 1, 1] : [0.45, 0.55, 0.3], 16);
+      if (c.kind === "gloom") this.progress.unlock("hunter");
+      this.creatures.remove(c);
+    }
+    if (this.rulesNow.vitals) this.vitals.exert(0.2);
+  }
+
   private updateMining(dt: number): void {
     this.mineCooldown -= dt;
+    this.attackCooldown -= dt;
+    if (this.input.mining) {
+      const c = this.targetCreature();
+      if (c) {
+        this.selection.hide();
+        this.mineProgress = 0;
+        if (this.attackCooldown <= 0) this.attack(c);
+        return;
+      }
+    }
     const t = this.target;
     if (!t) {
       this.mineProgress = 0;
@@ -744,6 +815,20 @@ export class Game {
   /** Use whatever you're pointing at or holding: open a chest, sleep, eat, till, plant, or place a block. */
   private use(): void {
     if (this.paused || this.death.isOpen) return;
+    // Feed a friendly animal its favourite food
+    const c = this.targetCreature();
+    const held = this.heldStack;
+    if (c && held && FAVOURITE_FOOD[c.kind]?.includes(held.id)) {
+      if (!this.rulesNow.infiniteBlocks) this.inventory.takeOne(this.slot);
+      this.opts.audio.play("feed", { at: c.pos });
+      this.debris.burst(c.pos.x - 0.5, c.pos.y + 0.6, c.pos.z - 0.5, [1, 0.36, 0.6], 8);
+      c.fleeing = 0;
+      c.think = 3;
+      c.wantX = c.wantZ = 0;
+      this.progress.unlock("friend");
+      this.held.swing();
+      return;
+    }
     const t = this.target;
     // Blocks that do something when used take priority over placing.
     if (t) {
@@ -1005,6 +1090,13 @@ export class Game {
       setBlocks: cells => g.editBlocks(cells),
       get seed() { return g.meta.seed; },
       get worldName() { return g.meta.name; },
+      get weather() { return g.weather.label; },
+      setWeather: (kind, minutes) => g.weather.set(kind, minutes),
+      summon: (kind, x, y, z) => {
+        if (kind !== "fluffbun" && kind !== "mossback" && kind !== "gloom") return false;
+        g.creatures.add(kind as CreatureKind, x, y, z);
+        return true;
+      },
     };
   }
 

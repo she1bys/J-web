@@ -16,7 +16,7 @@ import { Menu, button, input, text, title, type MenuItem } from "../ui/Menu";
 import { MAPS, getMap } from "../game/maps";
 import { MODE_NAMES, type GameMode } from "../game/modes";
 import {
-  createWorld, deleteWorld, listWorlds, migrateLegacySaves, seedFromText, type WorldMeta,
+  DEFAULT_RULES, createWorld, deleteWorld, listWorlds, migrateLegacySaves, saveWorld, seedFromText, type WorldMeta,
 } from "../game/world/WorldStore";
 import type { Game } from "../game/Game";
 
@@ -73,7 +73,7 @@ export class App {
   /** World picked on the worlds screen. */
   private selected: WorldMeta | null = null;
   /** The "New world" form. */
-  private draft: { name: string; map: number; mode: GameMode; seed: string } = { name: "", map: 0, mode: "survival", seed: "" };
+  private draft: { name: string; map: number; mode: GameMode; seed: string; glooms: boolean } = { name: "", map: 0, mode: "survival", seed: "", glooms: true };
 
   constructor(root: HTMLElement) {
     root.innerHTML = `
@@ -324,9 +324,14 @@ export class App {
             d.mode = d.mode === "survival" ? "creative" : "survival";
             this.render(false, this.menu.focusedIndex());
           }, { detail: d.mode === "survival" ? "Health, hunger · gather and craft" : "Every block · fly · can't get hurt" }),
+          button(`Night creatures: ${d.glooms ? "On" : "Off"}`, () => {
+            d.glooms = !d.glooms;
+            this.render(false, this.menu.focusedIndex());
+          }, { detail: d.glooms ? "Glooms come out at night in survival" : "Peaceful nights" }),
           input("Seed", d.seed, v => (d.seed = v), { placeholder: "Random", maxLength: 24 }),
           button("Create world", () => {
             const w = createWorld({ name: d.name, mapId: map.id, mode: d.mode, seed: seedFromText(d.seed) });
+            if (!d.glooms) saveWorld(w.id, { v: 2, mode: d.mode, edits: [], rules: { ...DEFAULT_RULES, nightCreatures: false } });
             void this.play(w);
           }),
           button("Back", () => this.back()),
@@ -476,7 +481,7 @@ export class App {
   private newWorld(): void {
     const n = listWorlds().length + 1;
     const map = this.draft.map;
-    this.draft = { name: `World ${n}`, map, mode: MAPS[map].defaultMode ?? "survival", seed: "" };
+    this.draft = { name: `World ${n}`, map, mode: MAPS[map].defaultMode ?? "survival", seed: "", glooms: true };
     this.go("create");
   }
 

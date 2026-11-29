@@ -36,6 +36,7 @@ export class Hud {
     this.root.innerHTML = `
       <div class="h-hurt"></div>
       <div class="h-sleep"></div>
+      <div class="h-flash"></div>
       <div class="h-cross"></div>
       <div class="h-fps" hidden></div>
       <div class="h-flying" hidden>Flying</div>
@@ -156,6 +157,11 @@ export class Hud {
     el.classList.add("show");
     clearTimeout(this.achTimer);
     this.achTimer = window.setTimeout(() => el.classList.remove("show"), 4200);
+  }
+
+  /** Lightning: brief white flash (0–1). */
+  lightning(amount: number): void {
+    this.root.querySelector<HTMLElement>(".h-flash")!.style.opacity = String(amount * 0.55);
   }
 
   /** Fade to black and back (sleeping through the night). */

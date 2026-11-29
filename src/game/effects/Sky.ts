@@ -56,14 +56,18 @@ export class Sky {
     scene.add(this.group);
   }
 
-  update(time: number, camera: THREE.Camera, underwater: boolean): void {
+  private grey = new THREE.Color(0x8a9098);
+
+  /** `dim`: how overcast it is (0 clear … 0.5 stormy). */
+  update(time: number, camera: THREE.Camera, underwater: boolean, dim = 0): void {
     const angle = time * Math.PI * 2;
     const sunH = Math.sin(angle);
     this.light = 0.3 + 0.7 * smoothstep(-0.12, 0.22, sunH);
     const dayAmt = smoothstep(-0.2, 0.3, sunH);
     const duskAmt = Math.max(0, 1 - Math.abs(sunH) / 0.3) * 0.6;
 
-    this.color.copy(this.night).lerp(this.day, dayAmt).lerp(this.dusk, duskAmt);
+    this.color.copy(this.night).lerp(this.day, dayAmt).lerp(this.dusk, duskAmt * (1 - dim * 1.5));
+    if (dim > 0) this.color.lerp(this.grey.clone().multiplyScalar(0.35 + 0.65 * dayAmt), dim * 1.4);
     const fog = this.scene.fog as THREE.Fog;
     if (underwater) {
       fog.color.copy(this.water).multiplyScalar(this.light);
@@ -72,8 +76,8 @@ export class Sky {
       (this.scene.background as THREE.Color).copy(fog.color);
     } else {
       fog.color.copy(this.color);
-      fog.near = this.fogRange[0];
-      fog.far = this.fogRange[1];
+      fog.near = this.fogRange[0] * (1 - dim);
+      fog.far = this.fogRange[1] * (1 - dim * 0.6);
     }
 
     // Sun and moon travel across the sky, always facing the camera.
@@ -83,7 +87,9 @@ export class Sky {
     this.moon.position.copy(dir).multiplyScalar(-120);
     this.sun.lookAt(camera.position);
     this.moon.lookAt(camera.position);
-    (this.stars.material as THREE.PointsMaterial).opacity = 1 - smoothstep(-0.25, 0.05, sunH);
+    (this.stars.material as THREE.PointsMaterial).opacity = (1 - smoothstep(-0.25, 0.05, sunH)) * (1 - dim * 2);
+    (this.sun.material as THREE.MeshBasicMaterial).opacity = 1 - dim * 1.8;
+    (this.moon.material as THREE.MeshBasicMaterial).opacity = 1 - dim * 1.8;
     this.stars.rotation.y = angle * 0.2;
   }
 

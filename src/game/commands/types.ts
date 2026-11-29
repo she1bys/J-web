@@ -41,6 +41,11 @@ export interface CommandContext {
 
   readonly seed: number;
   readonly worldName: string;
+
+  readonly weather: string;
+  setWeather(kind: "clear" | "rain" | "storm", minutes?: number): void;
+  /** Spawn a creature; returns false if the kind is unknown. */
+  summon(kind: string, x: number, y: number, z: number): boolean;
 }
 
 /** Thrown for bad input; the message is shown to the player in red. */

@@ -234,6 +234,38 @@ const seed: Command = {
   run: (_a, ctx) => `Seed of "${ctx.worldName}": ${ctx.seed}`,
 };
 
+const weather: Command = {
+  name: "weather",
+  usage: "/weather <clear|rain|storm> [minutes]",
+  description: "Change the weather",
+  run(args, ctx) {
+    const k = args[0]?.toLowerCase();
+    if (!k) return `The weather is ${ctx.weather}`;
+    if (k !== "clear" && k !== "rain" && k !== "storm") throw new CommandError("Choose clear, rain or storm");
+    const minutes = args[1] === undefined ? undefined : int(args[1], "minutes", 1, 120);
+    ctx.setWeather(k, minutes);
+    return `Weather set to ${ctx.weather}`;
+  },
+  complete: (i, args) => (i === 0 ? matching(["clear", "rain", "storm"], args[0]) : []),
+};
+
+const CREATURES = ["fluffbun", "mossback", "gloom"];
+const summon: Command = {
+  name: "summon",
+  usage: "/summon <fluffbun|mossback|gloom> [x y z]",
+  description: "Bring a creature into the world",
+  run(args, ctx) {
+    const kind = args[0]?.toLowerCase() ?? "";
+    const p = ctx.position;
+    const x = args.length > 1 ? coord(args[1], p.x, "x") : p.x;
+    const y = args.length > 1 ? coord(args[2], p.y, "y") : p.y;
+    const z = args.length > 1 ? coord(args[3], p.z, "z") : p.z - 3;
+    if (!ctx.summon(kind, x, y, z)) throw new CommandError(`Unknown creature "${args[0] ?? ""}"`);
+    return `Summoned a ${kind}`;
+  },
+  complete: (i, args, ctx) => (i === 0 ? matching(CREATURES, args[0]) : completeCoords(i, ctx, 1)),
+};
+
 const blocks: Command = {
   name: "items",
   aliases: ["blocks"],
@@ -245,7 +277,7 @@ const blocks: Command = {
 /** All built-in commands. */
 export function createCommands(): CommandRegistry {
   const reg = new CommandRegistry();
-  reg.register(gamemode, tp, give, clear, time, gamerule, heal, feed, kill, spawn, setspawn, fly, setblock, fill, pos, seed, blocks);
+  reg.register(gamemode, tp, give, clear, time, weather, summon, gamerule, heal, feed, kill, spawn, setspawn, fly, setblock, fill, pos, seed, blocks);
   reg.register(help(reg));
   return reg;
 }

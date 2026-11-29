@@ -1,5 +1,5 @@
 /** Health, hunger and air for survival mode. All values are in half-icons (20 = 10 full hearts). */
-export type DamageCause = "fall" | "drown" | "starve" | "void" | "command";
+export type DamageCause = "fall" | "drown" | "starve" | "void" | "command" | "creature";
 
 export interface VitalsInput {
   sprinting: boolean;
@@ -122,6 +122,7 @@ export class Vitals {
       case "drown": return "You ran out of air";
       case "starve": return "You starved";
       case "void": return "You fell out of the world";
+      case "creature": return "A gloom got you in the dark";
       default: return "You died";
     }
   }

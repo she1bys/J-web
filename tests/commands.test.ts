@@ -17,7 +17,7 @@ function fakeGame() {
     spawn: { x: 1, y: 2, z: 3 },
     time: 0.25,
     flying: false,
-    rules: { keepInventory: false, dayCycle: true },
+    rules: { keepInventory: false, dayCycle: true, animals: true, nightCreatures: true },
     healed: false,
   };
   const ctx: CommandContext = {
@@ -43,6 +43,9 @@ function fakeGame() {
     setBlocks: cells => { let n = 0; for (const [x, y, z, id] of cells) if (world.inBounds(x, y, z) && world.get(x, y, z) !== id) { world.set(x, y, z, id); n++; } return n; },
     seed: 42,
     worldName: "Test",
+    weather: "clear",
+    setWeather: () => {},
+    summon: kind => ["fluffbun", "mossback", "gloom"].includes(kind),
   };
   return { ctx, state, world, inv };
 }
