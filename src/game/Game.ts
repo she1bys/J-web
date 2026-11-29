@@ -1,3 +1,4 @@
+import { GAME } from "../config/game";
 import * as THREE from "three";
 import type { Settings, CameraMode } from "../config/settings";
 import type { AudioEngine } from "../audio/AudioEngine";
@@ -43,6 +44,9 @@ import type { CommandRegistry } from "./commands/registry";
 import { Hud } from "./hud/Hud";
 import { Fluids } from "./world/Fluids";
 import type { BuiltWorld } from "./world/generate";
+import type { NetSession } from "../net/NetSession";
+import type { NetCell } from "../net/protocol";
+import { RemotePlayers } from "./entities/RemotePlayers";
 export { prepareWorld } from "./world/prepareWorld";
 import { lookColors } from "../config/character";
 import { FallingBlocks } from "./entities/FallingBlocks";
@@ -55,7 +59,7 @@ import { TouchControls } from "./input/TouchControls";
 import { GamepadControls } from "./input/GamepadControls";
 
 /** One in-game day, in seconds. */
-const DAY_SECONDS = 600;
+const DAY_SECONDS = GAME.daySeconds;
 const REACH = 5;
 
 export interface GameOptions {
@@ -67,6 +71,8 @@ export interface GameOptions {
   world: WorldMeta;
   /** Its blocks, already generated and lit (see prepareWorld). */
   built: BuiltWorld;
+  /** Playing online: the connection to the shared world. */
+  net?: NetSession;
   audio: AudioEngine;
   /** The player asked to pause (button, Esc, or the mouse was released). */
   onPause: () => void;
@@ -108,6 +114,9 @@ export class Game {
   private selection: BlockSelection;
   private items: ItemEntities;
   private fluids: Fluids;
+  private remote: RemotePlayers | null = null;
+  /** True while applying someone else's changes (so they aren't sent back). */
+  private applyingRemote = false;
   private pad: GamepadControls;
   private falling: FallingBlocks;
   private flowTimer = 0;
@@ -173,8 +182,8 @@ export class Game {
     if (save) this.world.applyEdits(save.edits); // (already applied; this records them as edits)
     this.world.recording = true;
     this.spawn = save?.spawn ? { ...save.spawn, yaw: built.spawn.yaw } : built.spawn;
-    this.time = save?.time ?? this.map.startTime;
-    this.mode = save?.mode ?? this.meta.mode;
+    this.time = opts.net?.time ?? save?.time ?? this.map.startTime;
+    this.mode = opts.net?.world.mode ?? save?.mode ?? this.meta.mode;
     this.rules = { ...DEFAULT_RULES, ...save?.rules };
     if (save?.inventory) this.inventory.load(save.inventory);
     else if (this.mode === "creative") this.map.hotbar.forEach((id, i) => this.inventory.set(i, { id, count: 1 }));
@@ -293,6 +302,7 @@ export class Game {
       () => this.closeUi(),
     );
     this.death = new DeathScreen(opts.container, () => this.respawn(), () => opts.onExitToMenu());
+    if (opts.net) this.goOnline(opts.net);
 
     this.unsubscribers.push(this.inventory.onChange(() => this.refreshHotbar()));
     this.hud.onTipDismiss(() => {
@@ -402,6 +412,8 @@ export class Game {
     this.weather.dispose();
     this.ambience.dispose();
     this.held.dispose();
+    this.remote?.dispose();
+    this.opts.net?.close();
     this.character.dispose();
     this.texture.dispose();
     this.renderer.dispose();
@@ -608,6 +620,10 @@ export class Game {
     });
 
     this.chunks.update(player.pos.x, player.pos.z);
+    if (this.remote) {
+      this.remote.update(dt, here);
+      this.opts.net?.move(player.pos.x, player.pos.y, player.pos.z, player.yaw, player.pitch);
+    }
     if (alive) {
       this.updateTarget();
       this.updateMining(dt);
@@ -771,6 +787,7 @@ export class Game {
     let n = 0;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     const removed: [number, number, number][] = [];
+    const changed: NetCell[] = [];
     for (const [x, y, z, id, meta = 0] of cells) {
       if (!w.inBounds(x, y, z)) continue;
       const i = w.index(x, y, z);
@@ -782,18 +799,78 @@ export class Game {
       else this.growing.delete(i);
       if (was === Block.Chest && id !== Block.Chest) this.spillChest(i, x, y, z);
       if (!blockDef(id)?.solid) removed.push([x, y, z]);
+      changed.push([x, y, z, id + meta * 256]);
       this.fluids.touch(x, y, z);
       this.chunks.markDirty(x, z);
       x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);
       n++;
     }
     if (!n) return 0;
+    if (this.opts.net && !this.applyingRemote) this.opts.net.edit(changed);
     this.chunks.markChunks(this.lighting.updateBox(x0, z0, x1, z1));
     this.chunks.flush();
     this.dirty = true;
     // Torches and plants fall off when the block holding them up goes.
     for (const [x, y, z] of removed) this.checkSupport(x, y + 1, z);
     return n;
+  }
+
+  /** Copy a box of blocks (id + meta × 256), to see what changed later. */
+  private snapshot(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): number[] {
+    const out: number[] = [];
+    const w = this.world;
+    for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) out.push(w.get(x, y, z) + w.getMeta(x, y, z) * 256);
+    return out;
+  }
+
+  private diff(before: number[], x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): NetCell[] {
+    const now = this.snapshot(x0, y0, z0, x1, y1, z1);
+    const out: NetCell[] = [];
+    let k = 0;
+    for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++, k++) {
+      if (now[k] !== before[k] && this.world.inBounds(x, y, z)) out.push([x, y, z, now[k]]);
+    }
+    return out;
+  }
+
+  /** Show the other players and keep the world in sync with them. */
+  private goOnline(net: NetSession): void {
+    const remote = (this.remote = new RemotePlayers(this.scene));
+    const names = new Map<number, string>();
+    for (const p of net.players) {
+      remote.add(p);
+      names.set(p.id, p.name);
+    }
+    net.on("join", p => {
+      remote.add(p);
+      names.set(p.id, p.name);
+      this.cmdBar.log(`${p.name} joined`, "info");
+    });
+    net.on("leave", id => {
+      remote.remove(id);
+      this.cmdBar.log(`${names.get(id) ?? "Someone"} left`, "info");
+    });
+    net.on("move", m => remote.moved(m.id, m.x, m.y, m.z, m.yaw));
+    net.on("edit", (_by, cells) => this.applyRemoteEdits(cells));
+    net.on("chat", (name, text) => {
+      this.cmdBar.log(`${name}: ${text}`, "ok");
+      this.opts.audio.play("click", { volume: 0.5 });
+    });
+    net.on("closed", reason => {
+      this.hud.toast(`Offline: ${reason}`, 5000);
+      this.cmdBar.log(`Disconnected (${reason}). Your changes are still saved on this device.`, "error");
+    });
+    this.cmdBar.log(`Online · code ${net.code} · ${net.players.length + 1} here. Type to chat.`, "info");
+  }
+
+  /** Someone else changed blocks. */
+  private applyRemoteEdits(cells: NetCell[]): void {
+    this.applyingRemote = true;
+    try {
+      this.editBlocks(cells.map(([x, y, z, v]) => [x, y, z, v & 255, v >> 8] as [number, number, number, number, number]));
+    } finally {
+      this.applyingRemote = false;
+    }
   }
 
   /** Break a torch or plant at (x, y, z) if nothing solid is under it any more. */
@@ -805,8 +882,9 @@ export class Game {
     const ok = id === Block.Wheat ? below === Block.Farmland : blockDef(below)?.solid;
     if (ok) return;
     const meta = this.world.getMeta(x, y, z);
+    const remote = this.applyingRemote;
     this.editBlocks([[x, y, z, Block.Air]]);
-    if (this.rulesNow.drops) for (const d of blockDrops(id, this.rng, meta)) this.items.spawn(d, x + 0.5, y + 0.3, z + 0.5);
+    if (this.rulesNow.drops && !remote) for (const d of blockDrops(id, this.rng, meta)) this.items.spawn(d, x + 0.5, y + 0.3, z + 0.5);
   }
 
   private spillChest(i: number, x: number, y: number, z: number): void {
@@ -842,10 +920,12 @@ export class Game {
         for (let k = 1; k <= 6 && room; k++) if (w.get(x, y + k, z) !== Block.Air) room = false;
         if (!room) continue;
         const pine = w.meta[i] === 1;
+        const before = this.opts.net ? this.snapshot(x - 3, y, z - 3, x + 3, y + 10, z + 3) : null;
         w.set(x, y, z, Block.Air);
         this.growing.delete(i);
         if (pine) pineTree(w, this.rng, x, y - 1, z);
         else oakTree(w, this.rng, x, y - 1, z);
+        if (before) this.opts.net!.edit(this.diff(before, x - 3, y, z - 3, x + 3, y + 10, z + 3));
         // The tree was written straight into the world: refresh meshes and light around it.
         for (let dz = -3; dz <= 3; dz += 3) for (let dx = -3; dx <= 3; dx += 3) this.chunks.markDirty(x + dx, z + dz);
         this.chunks.markChunks(this.lighting.updateBox(x - 3, z - 3, x + 3, z + 3));
@@ -1159,6 +1239,13 @@ export class Game {
   /* ---------- Commands ---------- */
 
   private runCommand(line: string): void {
+    // Online, plain text (or /say) is chat.
+    const net = this.opts.net;
+    if (net && (!line.startsWith("/") || line.startsWith("/say "))) {
+      const msg = line.replace(/^\/say /, "").trim();
+      if (msg) net.chat(msg);
+      return;
+    }
     const text = line.startsWith("/") ? line : `/${line}`;
     this.cmdBar.log(text, "info");
     const r = this.commands.execute(text, this.commandContext);

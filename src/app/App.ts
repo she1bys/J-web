@@ -18,12 +18,14 @@ import { Menu, button, input, text, title, type MenuItem } from "../ui/Menu";
 import { MAPS, WORLD_SIZES, getMap, worldDimensions } from "../game/maps";
 import { MODE_NAMES, type GameMode } from "../game/modes";
 import {
-  DEFAULT_RULES, createWorld, deleteWorld, listWorlds, migrateLegacySaves, saveWorld, seedFromText, type WorldMeta,
+  DEFAULT_RULES, createWorld, deleteWorld, listWorlds, loadWorld, migrateLegacySaves, saveWorld, seedFromText, updateWorldMeta, type WorldMeta,
 } from "../game/world/WorldStore";
 import type { Game } from "../game/Game";
 import type { BuiltWorld } from "../game/world/generate";
+import { NetSession } from "../net/NetSession";
+import { MAX_NAME, cleanName, isRoomCode, randomRoomCode, type NetCell, type NetWorld } from "../net/protocol";
 
-type Screen = "main" | "achievements" | "install" | "worlds" | "world" | "create" | "confirm-delete" | "settings" | "character" | "music" | "howto" | "credits" | "pause";
+type Screen = "main" | "achievements" | "install" | "worlds" | "world" | "create" | "confirm-delete" | "settings" | "character" | "join" | "host" | "music" | "howto" | "credits" | "pause";
 
 /** "just now", "5 min ago", "3 days ago" */
 const ago = (t: number): string => {
@@ -51,6 +53,11 @@ export class App {
   private worldPicker: HTMLInputElement;
   /** A short message shown on the worlds screen (import result). */
   private notice = "";
+  /** Online play: the code typed on the join screen, the last connection problem, and the live session. */
+  private joinCode = "";
+  private onlineError = "";
+  private connecting = false;
+  private net: NetSession | null = null;
   private readonly touch = isTouchDevice();
   private readonly reduce = prefersReducedMotion();
 
@@ -183,6 +190,78 @@ export class App {
         this.music.setPlaying(true);
       }
     });
+  }
+
+  /** The connection problem (if any) and a hint when no server is set. */
+  private onlineItems(): MenuItem[] {
+    const items: MenuItem[] = [];
+    if (this.onlineError) items.push(text(escapeHtml(this.onlineError)));
+    if (!this.settings.server.trim()) items.push(text("Needs a multiplayer server:<br>see docs/MULTIPLAYER.md"));
+    return items;
+  }
+
+  private onlineFields(): MenuItem[] {
+    const s = this.settings;
+    return [
+      input("Your name", s.playerName, v => {
+        s.playerName = v;
+        saveSettings(s);
+      }, { placeholder: "Player", maxLength: MAX_NAME }),
+      input("Server", s.server, v => {
+        s.server = v.trim();
+        saveSettings(s);
+      }, { placeholder: "your-server.workers.dev", maxLength: 120 }),
+    ];
+  }
+
+  /** Connect to the multiplayer server: host `world`, or join the code typed in (world null). */
+  private async goOnline(world: WorldMeta | null): Promise<void> {
+    if (this.busy || this.connecting) return;
+    const s = this.settings;
+    const code = world ? world.room! : this.joinCode;
+    this.onlineError = "";
+    if (!s.server.trim()) this.onlineError = "Add the server address first";
+    else if (!isRoomCode(code)) this.onlineError = "Codes are 6 letters and numbers";
+    if (this.onlineError) return this.render(false);
+    this.connecting = true;
+    this.render(false);
+    try {
+      let shared: { world: NetWorld; edits: NetCell[] } | undefined;
+      if (world) {
+        // Hosting: share the world and everything changed in it so far.
+        const map = getMap(world.mapId);
+        const dim = worldDimensions(map, world.size);
+        const save = loadWorld(world.id);
+        const flat = save?.edits ?? [];
+        const edits: NetCell[] = [];
+        for (let k = 0; k + 1 < flat.length; k += 2) {
+          const i = flat[k];
+          edits.push([i % dim.x, Math.floor(i / (dim.x * dim.z)), Math.floor(i / dim.x) % dim.z, flat[k + 1]]);
+        }
+        shared = {
+          world: { mapId: world.mapId, seed: world.seed, size: world.size, mode: save?.mode ?? world.mode, sx: dim.x, sy: dim.y, sz: dim.z, time: save?.time ?? map.startTime, daySeconds: GAME.daySeconds },
+          edits,
+        };
+      }
+      const net = await NetSession.connect({ server: s.server, code, name: cleanName(s.playerName), look: s.appearance, ...shared });
+      const now = Date.now();
+      const meta: WorldMeta = world ?? {
+        id: `net-${code}`,
+        name: `Online ${code}`,
+        mapId: net.world.mapId,
+        mode: net.world.mode,
+        seed: net.world.seed,
+        size: (WORLD_SIZES.find(z => z.id === net.world.size)?.id) ?? "normal",
+        created: now,
+        lastPlayed: now,
+      };
+      this.connecting = false;
+      await this.play(meta, net);
+    } catch (e) {
+      this.connecting = false;
+      this.onlineError = e instanceof Error ? e.message : "Couldn't connect";
+      this.render(false);
+    }
   }
 
   /** Menus with a controller: d-pad or stick to move, A to choose, B to go back. */
@@ -319,6 +398,7 @@ export class App {
           title("Worlds"),
           ...(notice ? [text(escapeHtml(notice))] : []),
           button("Create new world", () => this.newWorld()),
+          button("Join a friend", () => this.go("join"), { detail: "Play in a friend's world with their code" }),
           ...worlds.map(w =>
             button(w.name, () => {
               this.selected = w;
@@ -337,6 +417,7 @@ export class App {
           title(w.name),
           text(`${escapeHtml(getMap(w.mapId).name)} · ${MODE_NAMES[w.mode]}${w.size && w.size !== "normal" ? ` · ${w.size}` : ""}<br>Seed ${w.seed}`),
           button("Play", () => void this.play(w)),
+          button("Play online", () => this.go("host"), { detail: w.room ? `Code ${w.room}` : "Friends join with a code" }),
           button("Export world", () => {
             const file = worldToFile(w.id);
             if (file) shareOrDownload(file);
@@ -469,8 +550,35 @@ export class App {
         button("Back", () => this.back()),
       ],
       credits: () => [title("Credits"), text(GAME.credits.join("<br>")), button("Back", () => this.back())],
+      join: () => [
+        title("Join a friend"),
+        ...this.onlineItems(),
+        input("Code", this.joinCode, v => (this.joinCode = v.toUpperCase().replace(/[^A-Z0-9]/g, "")), { placeholder: "ABC234", maxLength: 6 }),
+        ...this.onlineFields(),
+        button(this.connecting ? "Connecting…" : "Join", () => void this.goOnline(null)),
+        button("Back", () => this.back()),
+      ],
+      host: () => {
+        const w = this.selected;
+        if (!w) return [button("Back", () => this.back())];
+        if (!w.room) {
+          w.room = randomRoomCode();
+          updateWorldMeta(w.id, { room: w.room });
+        }
+        return [
+          title("Play online"),
+          text(`Friends join <b>${escapeHtml(w.name)}</b> with this code:<br><span class="room-code">${w.room}</span>`),
+          ...this.onlineItems(),
+          ...this.onlineFields(),
+          button(this.connecting ? "Connecting…" : "Start", () => void this.goOnline(w)),
+          button("Back", () => this.back()),
+        ];
+      },
       pause: () => [
         title("Paused"),
+        ...(this.net ? [text(this.net.connected
+          ? `Online · code <span class="room-code">${this.net.code}</span><br>${this.net.players.length + 1} playing`
+          : "Offline · lost the connection")] : []),
         button("Resume", () => this.resumeGame()),
         button("Achievements", () => this.go("achievements"), {
           detail: (() => {
@@ -499,6 +607,7 @@ export class App {
   }
 
   private go(screen: Screen): void {
+    this.onlineError = "";
     this.stack.push(screen);
     this.render();
   }
@@ -578,7 +687,7 @@ export class App {
     this.render(false);
   }
 
-  private async play(world: WorldMeta): Promise<void> {
+  private async play(world: WorldMeta, net?: NetSession): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     requestPersistentStorage();
@@ -587,7 +696,8 @@ export class App {
     this.menuEl.hidden = true;
     const loading = import("../game/Game");
     // Build the world in the background while the animations play.
-    const preparing = loading.then(m => m.prepareWorld(world));
+    const preparing = loading.then(m => m.prepareWorld(world, net));
+    this.net = net ?? null;
     preparing.catch(() => {});
     const r = this.nameEl.getBoundingClientRect();
     await this.title.mine(r.left + r.width / 2, r.top + r.height / 2);
@@ -602,7 +712,7 @@ export class App {
         clearTimeout(showNote);
         note.remove();
       });
-      this.startGame(Game, world, built);
+      this.startGame(Game, world, built, net);
     } catch {
       this.busy = false;
       this.menuEl.hidden = false;
@@ -613,7 +723,7 @@ export class App {
     }
   }
 
-  private startGame(GameClass: typeof Game, world: WorldMeta, built: BuiltWorld): void {
+  private startGame(GameClass: typeof Game, world: WorldMeta, built: BuiltWorld, net?: NetSession): void {
     this.playLayer.hidden = false;
     this.viewport.setActive(true);
     this.game = new GameClass({
@@ -622,6 +732,7 @@ export class App {
       settings: this.settings,
       world,
       built,
+      net,
       audio: this.audio,
       onPause: () => this.showPause(),
       onExitToMenu: () => void this.toMainMenu(),
@@ -646,6 +757,7 @@ export class App {
   private async toMainMenu(): Promise<void> {
     this.game?.dispose();
     this.game = null;
+    this.net = null;
     this.pauseEl.hidden = true;
     this.playLayer.hidden = true;
     this.viewport.setActive(false);

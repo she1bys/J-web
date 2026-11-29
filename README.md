@@ -36,6 +36,7 @@ Then open the address Vite prints (usually http://localhost:5173).
 | `npm test` | Run the unit tests |
 | `npm run typecheck` | Check types without building |
 | `npm run check` | Type-check, test and build: run this before pushing |
+| `npm run server` | Run the multiplayer server on this computer (port 8787) |
 
 > The game must be served over http(s). Opening `index.html` directly from disk won't work.
 
@@ -49,7 +50,8 @@ Then open the address Vite prints (usually http://localhost:5173).
 │   ├── app/App.ts             The flow: title → menus → intro → game → pause
 │   ├── config/
 │   │   ├── game.ts            Title text and credits  ← rename the game here
-│   │   └── settings.ts        Player settings and their defaults
+│   │   ├── settings.ts        Player settings and their defaults
+│   │   └── character.ts       Character colour choices
 │   ├── audio/                 Sound: engine (3D, reverb, limiter), sound designs, ambience
 │   ├── core/                  Small shared building blocks
 │   │   ├── MusicPlayer.ts     Plays your songs, shuffled
@@ -59,27 +61,30 @@ Then open the address Vite prints (usually http://localhost:5173).
 │   │   ├── storage.ts         Safe localStorage access
 │   │   ├── timeline.ts        Animation timing helpers
 │   │   ├── viewport.ts        Landscape handling on phones
-│   │   └── mobile.ts          Blocks pinch/double-tap zoom
+│   │   ├── mobile.ts          Blocks pinch/double-tap zoom
+│   │   └── gamepad.ts         Reads controllers
 │   ├── assets/music/          Drop song files here to bundle them with the game
 │   ├── fonts/pixelFont.ts     The 6×7 pixel font (A–Z, 0–9)
 │   ├── title/                 Title screen: pixel name, debris, cursor trail
 │   ├── cinematic/             The sunset intro movie
 │   ├── ui/Menu.ts             Menu rendering and keyboard navigation
 │   ├── styles/                CSS, one file per area
+│   ├── net/                   Multiplayer: message protocol and the connection
 │   └── game/
 │       ├── Game.ts            Runs a world: blocks, player, inventory, survival, commands, saving
 │       ├── modes.ts           Survival / creative rules
-│       ├── world/             Blocks, world grid, lighting, chunk meshing, raycasting, saves, world files
+│       ├── world/             Blocks + shapes, world grid, lighting, water, chunk meshing, generation worker, saves
 │       ├── items/             Item list, icons, inventory, crafting recipes, block drops
 │       ├── survival/          Health, hunger and air
-│       ├── entities/          Dropped items lying in the world
+│       ├── entities/          Dropped items, falling blocks, creatures, other players
 │       ├── commands/          The command system (/give, /tp, …), one registry + built-ins
 │       ├── textures/          Pixel-art texture atlas painted in code
 │       ├── player/            Physics, camera rig, character model, item in hand
-│       ├── input/             Keyboard + mouse, and touch controls
+│       ├── input/             Keyboard + mouse, touch controls, gamepad
 │       ├── hud/               Item bar, vitals, inventory screen, command bar, death screen
 │       ├── effects/           Sky + day/night, clouds, debris, block selection
 │       └── maps/              One file per map type, plus shared/ helpers
+├── server/                    Multiplayer server (Cloudflare Worker, or Node for local play)
 ├── tests/                     Unit tests
 ├── docs/                      Guides for extending the game
 └── .github/workflows/         CI: type-check, test, build, deploy to GitHub Pages
@@ -90,6 +95,10 @@ Then open the address Vite prints (usually http://localhost:5173).
 **Play** opens your worlds: load a saved one, or **Create new world** with a name, a map type,
 a mode and an optional seed (same seed = same terrain). Worlds are saved in the browser,
 including everything built, your inventory, health and position.
+
+**Online:** *Play online* on a world gives it a code; friends use **Join a friend** with that code.
+Needs the small multiplayer server in `server/` (free on Cloudflare): see
+[docs/MULTIPLAYER.md](docs/MULTIPLAYER.md). For local play: `npm run server`.
 
 **World size:** Normal (80–96 blocks across), Large (×2) or Huge (×3, up to 288 × 288). Worlds are
 generated in a background thread while the intro plays; chunks near you are drawn first and the rest

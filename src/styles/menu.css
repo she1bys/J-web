@@ -113,3 +113,12 @@
   animation: loading-pulse 1s ease-in-out infinite alternate;
 }
 @keyframes loading-pulse { from { opacity: 0.35; } to { opacity: 1; } }
+
+/* Room code for online play */
+.room-code {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 1.6em;
+  letter-spacing: 0.25em;
+  font-weight: 700;
+}

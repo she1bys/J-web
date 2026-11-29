@@ -19,6 +19,8 @@ export interface WorldMeta {
   seed: number;
   /** World size across (worlds made before sizes existed are "normal"). */
   size?: WorldSize;
+  /** Room code when this world has been played online (so friends can use the same code). */
+  room?: string;
   created: number;
   lastPlayed: number;
 }

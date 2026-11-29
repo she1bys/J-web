@@ -9,4 +9,11 @@ export const GAME = {
    * changing it would make existing saved worlds and settings disappear.
    */
   storagePrefix: "joana",
+  /** Seconds in one day-and-night cycle. */
+  daySeconds: 600,
+  /**
+   * The multiplayer server players use unless they type another one (see docs/MULTIPLAYER.md),
+   * e.g. "gracia-server.yourname.workers.dev". Empty: players enter it themselves.
+   */
+  multiplayerServer: "",
 } as const;

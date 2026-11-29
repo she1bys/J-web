@@ -29,6 +29,10 @@ export interface Settings {
   tips: boolean;
   /** Character colours (indexes into the lists in config/character). */
   appearance: CharacterLook;
+  /** Your name in online worlds. */
+  playerName: string;
+  /** Multiplayer server address. */
+  server: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -46,6 +50,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showFps: false,
   tips: true,
   appearance: { skin: 0, hair: 0, outfit: 0, accent: 0 },
+  playerName: "",
+  server: GAME.multiplayerServer,
 };
 
 const KEY = `${GAME.storagePrefix}.settings`;
