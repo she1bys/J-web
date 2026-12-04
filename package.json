@@ -1,32 +1,31 @@
 {
-  "name": "gracia",
-  "version": "0.2.0",
+  "name": "joanagame",
+  "version": "0.3.0",
   "private": true,
-  "description": "Gracia: a pixel-art block game that runs in the browser.",
+  "description": "Joanagame: a web game platform. A launcher with accounts, and games that run in the browser.",
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "games/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "npm run typecheck && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "check": "npm run typecheck && npm run test && vite build",
-    "server": "node --experimental-strip-types server/dev.ts"
+    "dev": "npm run dev -w apps/launcher",
+    "dev:gracia": "npm run dev -w games/gracia",
+    "build": "npm run build -w apps/launcher && npm run build -w games/gracia",
+    "preview": "vite preview --outDir dist --port 4173",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "check": "npm run typecheck && npm test && npm run build",
+    "server": "npm run server -w games/gracia"
   },
   "engines": {
     "node": ">=20.19"
   },
-  "dependencies": {
-    "@fontsource/silkscreen": "^5.3.0",
-    "three": "^0.187.0"
-  },
   "devDependencies": {
     "@types/node": "^22.20.7",
-    "@types/three": "^0.187.0",
-    "@types/ws": "^8.18.2",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1",
-    "ws": "^8.23.1"
+    "vitest": "^5.1.1"
   }
 }

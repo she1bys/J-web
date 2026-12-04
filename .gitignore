@@ -5,3 +5,6 @@ dist/
 .vite/
 coverage/
 .wrangler/
+.env
+.env.*
+!.env.example

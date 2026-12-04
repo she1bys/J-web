@@ -1,0 +1,83 @@
+# Accounts with Supabase
+
+Joanagame accounts (sign up, sign in, profiles, cloud saves, play time) run on
+[Supabase](https://supabase.com). The free plan is plenty to start with. Until it's set up, the site
+runs in **guest mode**: everything works, and progress is saved on each device.
+
+## 1. Create a project
+
+1. Sign in at [supabase.com](https://supabase.com) and click **New project**.
+2. Pick a name (e.g. `joanagame`), a strong database password (keep it somewhere safe) and the
+   region closest to your players.
+
+## 2. Create the tables
+
+1. In the project, open **SQL Editor** → **New query**.
+2. Paste the whole of [`supabase/migrations/0001_accounts_and_saves.sql`](../supabase/migrations/0001_accounts_and_saves.sql)
+   and click **Run**. It's safe to run again.
+
+This creates:
+
+| Table | What it holds | Who can see it |
+| --- | --- | --- |
+| `profiles` | Username, display name, avatar, join date | Anyone (it's what other players see); only you can change yours |
+| `game_saves` | Each game's saves (Gracia: one per world) | Only you |
+| `game_stats` | Play time and sessions per game | Only you; only changed through `add_play_time` |
+
+Every table has row-level security, so the public key below can only ever reach what the signed-in
+player is allowed to. Usernames are unique (ignoring case) and can't be changed. Deleting an account
+deletes all of its rows.
+
+## 3. Set up sign-in
+
+In **Authentication**:
+
+1. **Sign In / Providers → Email**: make sure Email is enabled. Leave **Confirm email** on: new
+   players get an email with a link before they can sign in.
+2. **URL Configuration**:
+   - **Site URL**: `https://she1bys.github.io/J-web/` (change it to `https://joanagame.com/` once the domain is set up)
+   - **Redirect URLs**: add `https://she1bys.github.io/J-web/**` and, for development, `http://localhost:5173/**`
+     (and `https://joanagame.com/**` later).
+3. Supabase's built-in email sender only sends a few emails an hour, which is fine for trying
+   things out. Before inviting lots of players, add your own email provider under
+   **Project Settings → Authentication → SMTP**, and adjust the email texts under **Emails**.
+
+## 4. Connect the site
+
+In **Project Settings → API** (or **Data API** / **API Keys**), copy:
+
+- the **Project URL**, like `https://abcdefgh.supabase.co`
+- the **anon public** key (or the newer **publishable** key)
+
+Both are meant to be public: they end up in the website's code either way. **Never** use the
+`service_role` / secret key in the site.
+
+**For the live site** (GitHub Pages): in the GitHub repository, open **Settings → Secrets and
+variables → Actions → Variables** and add two repository variables:
+
+| Name | Value |
+| --- | --- |
+| `SUPABASE_URL` | the Project URL |
+| `SUPABASE_ANON_KEY` | the anon / publishable key |
+
+Then re-run the **Check and deploy** workflow (Actions tab), or push any change. The build bakes them in.
+
+**While developing**: copy `.env.example` to `.env.local` at the repository root and fill it in.
+`.env.local` is ignored by git.
+
+## How it fits together
+
+- `packages/shared/src/account.ts`: the account (sign up, sign in, profile, password reset, delete).
+  Supabase's library is only downloaded when it's needed.
+- `packages/shared/src/saves.ts`: cloud saves any game can use (`putSave`, `getSave`, `listSaves`, `deleteSave`).
+- `packages/shared/src/activity.ts`: play time (`addPlayTime`) and *Continue playing* (`recordActivity`).
+- The launcher and the games are on the same website, so signing in once (in the launcher) signs you
+  in everywhere: the session is kept in the browser and shared by every page.
+
+## Checking it works
+
+1. Open the launcher, click **Create account**, fill in the form.
+2. Open the link in the email: you're sent back to the launcher, signed in.
+3. In **Table Editor → profiles**, your row is there. Change your avatar on the **Profile** page and
+   watch `avatar` change.
+4. Play a world in Gracia, quit, and look at `game_saves` and `game_stats`.

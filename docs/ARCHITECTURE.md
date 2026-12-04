@@ -1,0 +1,68 @@
+# How Joanagame is put together
+
+```
+ joanagame.com/                     ← apps/launcher       (the main menu)
+ joanagame.com/games/gracia/        ← games/gracia        (a game)
+ joanagame.com/games/<next-game>/   ← games/<next-game>
+                     │
+                     └── all of them use packages/shared ──► Supabase (accounts, saves, stats)
+```
+
+## One website, many apps
+
+Every app is built separately with Vite and placed in one `dist/` folder:
+
+1. `apps/launcher` builds into `dist/` (it clears the folder first).
+2. Each game builds into `dist/games/<id>/`.
+
+`npm run build` does both, in that order. GitHub Actions runs it on every push to `main` and
+publishes `dist/` to GitHub Pages. All paths are relative (`base: "./"`), so the site works both in
+a sub-folder (`/J-web/`) and at the root of a domain.
+
+Because everything is on one origin (same domain), the games and the launcher share the browser's
+storage: one sign-in covers them all, and the launcher can show what you last played in each game.
+
+## The launcher (`apps/launcher`)
+
+Plain TypeScript and CSS, no framework: pages are built with a tiny `h()` helper
+(`src/components/dom.ts`) that always sets text as text, never as HTML.
+
+| Folder | What's there |
+| --- | --- |
+| `src/app/` | `Launcher.ts` (top bar, side menu, phone tabs, router), `router.ts` (`#/games/gracia` style links, which work on any static host), preferences, install-as-app |
+| `src/views/` | One file per page: `home`, `games`, `game`, `profile`, `settings`, `notFound`; `parts.ts` has the shared pieces (game cards, banner, Play button) |
+| `src/components/` | Sign-in dialog, dialogs, screenshot viewer, toasts, avatar, icons |
+| `src/catalog/catalog.ts` | Finds every game by its `games/*/store/manifest.json` at build time |
+| `src/styles/` | `tokens.css` (colours, sizes, light and dark), `layout.css`, `components.css`, `views.css` |
+
+## Games (`games/<id>`)
+
+A game is any web app that builds into `dist/games/<id>/`. To appear in the launcher it needs a
+`store/` folder (see [ADDING_A_GAME.md](ADDING_A_GAME.md)). To work with accounts it uses
+`@joanagame/shared`.
+
+## Shared package (`packages/shared`)
+
+TypeScript used directly from source (no build step).
+
+| File | What it does |
+| --- | --- |
+| `config.ts` | Platform name, version, domain; the Supabase address |
+| `account.ts` | The signed-in account as a store you can subscribe to |
+| `saves.ts` | Cloud saves per game and slot |
+| `activity.ts` | Play time and recently played |
+| `avatar.ts` | The player's character colours, used by the launcher and the games |
+| `validation.ts` | Username, password, email and display name rules |
+| `vite/serviceWorker.ts` | Makes each app work offline; each one only caches its own files |
+
+## Offline
+
+Each app has its own service worker, limited to its own folder. Pages are fetched fresh when online
+and from the cache when offline; everything else is cached on first use. Guest progress lives in the
+browser; signed-in players' changes wait on the device and upload when they're back online.
+
+## The database (`supabase/migrations`)
+
+See [SUPABASE.md](SUPABASE.md). In short: `profiles` (public), `game_saves` and `game_stats`
+(private to each player), all protected by row-level security. Play time can only grow through
+`add_play_time`, which caps each call at an hour.

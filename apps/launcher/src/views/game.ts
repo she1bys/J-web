@@ -1,0 +1,118 @@
+import { accountStats, formatPlayTime, recentActivity, timeAgo } from "@joanagame/shared";
+import { CONTROL_LABELS, formatDate, gameById, playUrl, type Control, type Game } from "../catalog/catalog";
+import { link } from "../app/router";
+import { append, h } from "../components/dom";
+import { icon } from "../components/icons";
+import { openLightbox } from "../components/lightbox";
+import { empty, hero, playLink, sectionHead, type View, type ViewContext } from "./parts";
+import { NotFoundView } from "./notFound";
+
+/** Show key names like "WASD" or "Space" as keys; everything else as text. */
+function keys(text: string): HTMLElement {
+  const parts = text.split(/(\[[^\]]+\])/g).filter(Boolean);
+  return h("span", null, parts.map(p => (p.startsWith("[") ? h("kbd", null, p.slice(1, -1)) : p)));
+}
+
+function howToPlay(game: Game): HTMLElement {
+  const body = h("div");
+  const controls = game.controls;
+  const tabs = h("div", { class: "tabs", role: "tablist" });
+  const show = (c: Control) => {
+    tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.c === c)));
+    body.replaceChildren(h("table", { class: "howto" },
+      h("tbody", null, game.howToPlay.filter(r => r[c]).map(r => h("tr", null, h("th", { scope: "row" }, r.action), h("td", null, keys(r[c])))))));
+  };
+  for (const c of controls) {
+    tabs.append(h("button", { type: "button", role: "tab", class: "tab", dataset: { c }, onclick: () => show(c) },
+      icon(CONTROL_LABELS[c].icon, 18), CONTROL_LABELS[c].label));
+  }
+  // Start on the tab that fits this device.
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const pad = navigator.getGamepads?.().some(Boolean);
+  show(pad && controls.includes("gamepad") ? "gamepad" : touch && controls.includes("touch") ? "touch" : controls[0]);
+  return h("section", { class: "section" }, sectionHead("How to play"), h("div", { class: "card card-pad" }, tabs, body));
+}
+
+function progressCard(game: Game, ctx: ViewContext): HTMLElement {
+  const body = h("div", { class: "skeleton", style: { height: "110px" } });
+  void accountStats().then(all => {
+    const s = all[game.id];
+    const recent = recentActivity().filter(a => a.game === game.id).slice(0, 4);
+    body.className = "";
+    body.replaceChildren();
+    append(body, [
+      h("dl", { class: "facts" },
+        h("div", null, h("dt", null, icon("clock", 16), "Play time"), h("dd", null, formatPlayTime(s?.play_seconds ?? 0))),
+        h("div", null, h("dt", null, icon("history", 16), "Sessions"), h("dd", null, String(s?.sessions ?? 0))),
+        h("div", null, h("dt", null, icon("calendar", 16), "Last played"), h("dd", null, s?.last_played ? timeAgo(new Date(s.last_played).getTime()) : "Never"))),
+      recent.length > 0 && h("div", { style: { marginTop: "14px", display: "grid", gap: "8px" } },
+        h("b", { style: { fontSize: "13px", color: "var(--muted)" } }, "Jump back in"),
+        recent.map(a => {
+          const el = h("a", { class: "btn btn-sm", href: playUrl(game, a.resume ?? ""), style: { justifyContent: "flex-start" } },
+            icon("play", 14), h("span", { style: { overflow: "hidden", textOverflow: "ellipsis" } }, a.title));
+          if (ctx.prefs.openIn === "new") el.target = "_blank";
+          return el;
+        })),
+    ]);
+  });
+  const signedIn = ctx.account.status === "signed-in";
+  return h("section", { class: "card card-pad" },
+    h("h2", { class: "card-title" }, icon("trophy", 18), "Your progress"),
+    body,
+    !signedIn && ctx.account.status !== "disabled" &&
+      h("p", { class: "note", style: { marginTop: "14px" } }, icon("cloud", 16), "Sign in to keep your progress in the cloud and play on any device."));
+}
+
+function infoCard(game: Game): HTMLElement {
+  const row = (ic: string, label: string, value: string) => h("div", null, h("dt", null, icon(ic, 16), label), h("dd", null, value));
+  return h("section", { class: "card card-pad" },
+    h("h2", { class: "card-title" }, icon("info", 18), "Information"),
+    h("dl", { class: "facts" },
+      row("user", "Developer", game.developer),
+      row("tag", "Version", game.version),
+      row("calendar", "Released", formatDate(game.released)),
+      row("history", "Updated", formatDate(game.updated)),
+      row("users", "Players", game.players.label),
+      row("grid", "Modes", game.modes.join(", ")),
+      row("offline", "Works offline", game.offline ? "Yes" : "No"),
+      row("cloud", "Saves", game.saves)),
+    h("div", { style: { marginTop: "14px" } },
+      h("b", { style: { fontSize: "13px", color: "var(--muted)", display: "block", marginBottom: "8px" } }, "Play with"),
+      h("div", { class: "controls-list" }, game.controls.map(c =>
+        h("span", { title: CONTROL_LABELS[c].label, "aria-label": CONTROL_LABELS[c].label }, icon(CONTROL_LABELS[c].icon, 18))))),
+  );
+}
+
+export const GameView: View = ctx => {
+  const game = gameById(ctx.route.parts[1] ?? "");
+  if (!game) return NotFoundView(ctx);
+  document.title = `${game.title} · Joanagame`;
+
+  const playCard = h("section", { class: "card card-pad play-card" },
+    playLink(game, ctx.prefs, { label: `Play ${game.title}` }),
+    h("div", { class: "sub" }, h("span", null, icon("check", 14), " Free"), h("span", null, "·"), h("span", null, icon("offline", 14), game.offline ? " Works offline" : " Online")));
+
+  return h("div", { class: "page" },
+    h("a", { class: "back", href: link("games") }, icon("chevronLeft", 18), "All games"),
+    hero(game, ctx.prefs, { className: "game-hero" }),
+    h("div", { class: "game-layout" },
+      h("div", null,
+        h("section", { class: "about" }, sectionHead("About"), game.description.map(p => h("p", null, p))),
+        h("section", { class: "section" },
+          sectionHead("Screenshots", h("span", { class: "count" }, String(game.shots.length))),
+          game.shots.length
+            ? h("div", { class: "gallery" }, game.shots.map((s, i) =>
+              h("button", { type: "button", class: "shot", "aria-label": `View screenshot: ${s.caption}`, onclick: () => openLightbox(game.shots, i) },
+                h("img", { src: s.url, alt: s.caption, loading: "lazy" }), h("span", null, s.caption))))
+            : empty("eye", "No screenshots yet", "Screenshots will appear here.")),
+        h("section", { class: "section" }, sectionHead("Features"),
+          h("div", { class: "features" }, game.features.map(f =>
+            h("div", { class: "feature" }, h("span", { class: "ic" }, icon(f.icon, 20)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
+        howToPlay(game),
+        h("section", { class: "section" }, sectionHead("Updates"),
+          h("div", { class: "card card-pad news" }, game.news.map(n =>
+            h("article", { class: "news-item" }, h("time", { datetime: n.date }, formatDate(n.date)),
+              h("div", null, h("h3", null, n.title), h("p", null, n.text))))))),
+      h("aside", { class: "game-aside" }, playCard, progressCard(game, ctx), infoCard(game))),
+  );
+};

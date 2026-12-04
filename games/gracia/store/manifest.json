@@ -1,0 +1,204 @@
+{
+  "id": "gracia",
+  "title": "Gracia",
+  "tagline": "Explore, build and survive in a pixel-art block world",
+  "description": [
+    "Gracia is a block world you can shape any way you like. Mine, gather and craft your way from a wooden pickaxe to iron tools, or switch to creative mode and build with every block at once.",
+    "Five world types to choose from, each with its own sky, weather and sounds: green meadows, desert dunes with a pyramid, snowy peaks, sunset islands and open flatlands. Days turn to nights, rain rolls in, and caves full of ore wait underground.",
+    "Play on your own, or host your world online and invite up to seven friends with a code."
+  ],
+  "path": "games/gracia/",
+  "devUrl": "http://localhost:5174/",
+  "version": "0.4.0",
+  "released": "2026-11-24",
+  "updated": "2026-12-04",
+  "developer": "Joanagame",
+  "accent": "#ff5c9a",
+  "genres": [
+    "Sandbox",
+    "Survival",
+    "Building",
+    "Multiplayer"
+  ],
+  "modes": [
+    "Survival",
+    "Creative"
+  ],
+  "players": {
+    "min": 1,
+    "max": 8,
+    "label": "1 to 8 players online"
+  },
+  "controls": [
+    "keyboard",
+    "touch",
+    "gamepad"
+  ],
+  "offline": true,
+  "saves": "On this device, and in the cloud when you're signed in",
+  "features": [
+    {
+      "icon": "pick",
+      "title": "Survival and creative",
+      "text": "Health, hunger and crafting, or every block and flight."
+    },
+    {
+      "icon": "map",
+      "title": "Five world types",
+      "text": "Meadow, desert, snowy peaks, sunset islands and flatlands, in three sizes up to 288 × 288."
+    },
+    {
+      "icon": "users",
+      "title": "Play with friends",
+      "text": "Host any world online and share a 6-letter code. Up to 8 players."
+    },
+    {
+      "icon": "hammer",
+      "title": "Craft and build",
+      "text": "Tools, furnaces, chests, beds, doors, stairs, fences and clay in nine colours."
+    },
+    {
+      "icon": "sun",
+      "title": "A living world",
+      "text": "Day and night, rain, storms and snow, flowing water, crops and growing trees."
+    },
+    {
+      "icon": "paw",
+      "title": "Original creatures",
+      "text": "Friendly Fluffbuns and Mossbacks by day; Glooms come out at night."
+    },
+    {
+      "icon": "trophy",
+      "title": "Achievements",
+      "text": "17 achievements and tips that guide you through your first day."
+    },
+    {
+      "icon": "gamepad",
+      "title": "Play anywhere",
+      "text": "Keyboard and mouse, touch screens, or a controller. Works offline."
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "shot-meadow.jpg",
+      "caption": "Meadow: rolling hills, woods and a little brick cabin"
+    },
+    {
+      "file": "shot-desert.jpg",
+      "caption": "Desert: dunes, cactus and a stepped pyramid"
+    },
+    {
+      "file": "shot-peaks.jpg",
+      "caption": "Snowy peaks above the pine forest"
+    },
+    {
+      "file": "shot-islands.jpg",
+      "caption": "Sunset islands: palms, beaches and open sea"
+    },
+    {
+      "file": "shot-inventory.jpg",
+      "caption": "Creative inventory with every block, tool and food"
+    }
+  ],
+  "cover": "cover.jpg",
+  "howToPlay": [
+    {
+      "action": "Move",
+      "keyboard": "[W] [A] [S] [D]",
+      "touch": "Left thumb joystick",
+      "gamepad": "Left stick"
+    },
+    {
+      "action": "Look around",
+      "keyboard": "Move the mouse",
+      "touch": "Drag on the right",
+      "gamepad": "Right stick"
+    },
+    {
+      "action": "Jump",
+      "keyboard": "[Space]",
+      "touch": "[JUMP]",
+      "gamepad": "[A]"
+    },
+    {
+      "action": "Sprint",
+      "keyboard": "[Shift]",
+      "touch": "Push the joystick to the edge",
+      "gamepad": "Click the left stick"
+    },
+    {
+      "action": "Mine or attack",
+      "keyboard": "Hold left click",
+      "touch": "Hold [MINE]",
+      "gamepad": "[RT]"
+    },
+    {
+      "action": "Build, use or eat",
+      "keyboard": "Right click",
+      "touch": "[USE]",
+      "gamepad": "[LT]"
+    },
+    {
+      "action": "Pick an item",
+      "keyboard": "[1] to [9], or the wheel",
+      "touch": "Tap the item bar",
+      "gamepad": "[LB] / [RB]"
+    },
+    {
+      "action": "Inventory and crafting",
+      "keyboard": "[E]",
+      "touch": "[BAG]",
+      "gamepad": "[Y]"
+    },
+    {
+      "action": "Commands and chat",
+      "keyboard": "[T] or [/]",
+      "touch": "[CMD]",
+      "gamepad": "D-pad down"
+    },
+    {
+      "action": "Switch camera",
+      "keyboard": "[V]",
+      "touch": "[CAM]",
+      "gamepad": "[View]"
+    },
+    {
+      "action": "Pause",
+      "keyboard": "[Esc]",
+      "touch": "Pause button",
+      "gamepad": "[Start]"
+    }
+  ],
+  "news": [
+    {
+      "date": "2026-12-04",
+      "title": "Now on Joanagame",
+      "text": "Sign in once to keep your worlds in the cloud and use your avatar in every game."
+    },
+    {
+      "date": "2026-11-29",
+      "title": "Play online with friends",
+      "text": "Host a world and share its code. Players see each other, build together and chat."
+    },
+    {
+      "date": "2026-11-29",
+      "title": "Bigger worlds",
+      "text": "Large and Huge world sizes, built in the background while the intro plays."
+    },
+    {
+      "date": "2026-11-29",
+      "title": "Doors, stairs and flowing water",
+      "text": "Slabs, stairs, fences, doors, coloured clay, falling sand, controller support and character colours."
+    },
+    {
+      "date": "2026-11-29",
+      "title": "Creatures and weather",
+      "text": "Fluffbuns, Mossbacks and Glooms, combat and feeding, rain, storms and snow."
+    },
+    {
+      "date": "2026-11-27",
+      "title": "Caves, farming and achievements",
+      "text": "Smooth lighting, caves and ores, furnaces, chests, crops, beds, tips and 17 achievements."
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+import "@fontsource/silkscreen/400.css";
+import "./styles/tokens.css";
+import "./styles/base.css";
+import "./styles/layout.css";
+import "./styles/components.css";
+import "./styles/views.css";
+import { Launcher } from "./app/Launcher";
+import { listenForInstall } from "./app/install";
+
+// Errors from email links can arrive in the hash ("#error=…"); keep them out of the router.
+if (/^#(error|access_token)=/.test(location.hash)) {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const url = new URL(location.href);
+  url.hash = "#/";
+  const desc = params.get("error_description");
+  if (desc) url.searchParams.set("error_description", desc);
+  history.replaceState(null, "", url.toString());
+}
+
+listenForInstall();
+new Launcher(document.getElementById("app")!);
+
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => void navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}

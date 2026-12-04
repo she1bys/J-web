@@ -1,0 +1,19 @@
+{
+  "name": "@joanagame/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared by the launcher and every game: platform config, accounts (Supabase), cloud saves, avatars.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./avatar": "./src/avatar.ts",
+    "./vite": "./vite/serviceWorker.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}
