@@ -19,7 +19,7 @@ Everything else (textures, sound effects, the character, the maps) is made in co
 
 ## Getting started
 
-Gracia is one of the games on [Joanagame](../../README.md). From the repository root:
+Gracia is one of the games on [Joana's Games](../../README.md). From the repository root:
 
 ```bash
 npm install
@@ -39,7 +39,7 @@ npm run dev             # the launcher, at http://localhost:5173 (run both to cl
 
 ## Accounts
 
-When a player is signed in to Joanagame (see [docs/SUPABASE.md](../../docs/SUPABASE.md)):
+When a player is signed in to Joana's Games (see [docs/SUPABASE.md](../../docs/SUPABASE.md)):
 
 - **Worlds go to the cloud.** Each world is one cloud save. Changes upload about 20 seconds after
   you build something, and straight away when you pause or quit. Worlds made as a guest move into
@@ -60,7 +60,7 @@ games/gracia/
 ├── src/
 │   ├── main.ts                Entry point: styles + starts the App
 │   ├── app/App.ts             The flow: title → menus → intro → game → pause
-│   ├── app/cloud.ts           Keeps worlds in the player's Joanagame account
+│   ├── app/cloud.ts           Keeps worlds in the player's Joana's Games account
 │   ├── app/platform.ts        Play time and the link back to the launcher
 │   ├── config/
 │   │   ├── game.ts            Title text and credits  ← rename the game here

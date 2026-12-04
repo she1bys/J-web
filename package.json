@@ -2,7 +2,7 @@
   "name": "joanagame",
   "version": "0.3.0",
   "private": true,
-  "description": "Joanagame: a web game platform. A launcher with accounts, and games that run in the browser.",
+  "description": "Joana's Games: a web game platform. A launcher with accounts, and games that run in the browser.",
   "type": "module",
   "workspaces": [
     "packages/*",

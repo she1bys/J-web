@@ -1,6 +1,6 @@
-# Joanagame
+# Joana's Games
 
-**Play together, right in your browser.** Joanagame is a small game platform: open the launcher,
+**Play together, right in your browser.** Joana's Games is a small game platform: open the launcher,
 make one free account, and play every game with it. Your name, your look, your saves and your play
 time follow you from game to game and from device to device.
 
@@ -13,16 +13,19 @@ Everything (code, art, sounds, music) is original and made for this project.
 
 | Page | What's on it |
 | --- | --- |
-| **Home** | A sky that follows the clock (sunrise, day, sunset, night) with floating blocks to pop, your character to poke, a big Play button, *Jump back in*, every game, what's new |
+| **Home** | Your character on a little ringed planet (poke it), glowing blocks to pop, a big Play button, *Jump back in*, every game, what's new |
 | **Games** | The whole library: search (press `/`), genre filters, sorting |
 | **Game page** | Cover, Play, about, screenshots (click to enlarge), features, how to play for keyboard / touch / controller, updates, your progress, details |
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
-| **Settings** | Email, password, sign out, delete account, light / dark theme, sounds on / off, open games in this tab or a new one, install as an app, clear history |
+| **Settings** | Email, password, sign out, delete account, sounds on / off, open games in this tab or a new one, install as an app, clear history |
 
-The launcher is made to feel alive: little sounds on every point and press, bouncy buttons,
-cards that tilt toward the pointer, and confetti when you press Play. The font is Comic Sans
-(with Comic Neue, an open look-alike, on phones that don't have it). Everything respects the
-system's *reduce motion* setting.
+The launcher is set in deep space: a black sky full of glowing, twinkling stars (with the odd
+shooting star) that drift with depth as you move the pointer and scroll. Pointing at a game tints
+the sky with its colours, like a console home screen. Buttons glow on a pink-to-blue gradient,
+panels are frosted glass, and everything moves with quick, soft easing. Little sounds play on every
+point and press, and Play throws stardust. The font is Comic Sans (with Comic Neue, an open
+look-alike, on phones that don't have it). Everything respects the system's *reduce motion*
+setting.
 
 Signing in is optional. Guests can play everything; their progress stays on their device and moves
 into their account the first time they sign in.

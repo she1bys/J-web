@@ -1,26 +1,32 @@
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
 body {
   margin: 0;
-  background: var(--paper);
+  min-height: 100vh;
+  /* No background here: the page's colour is on <html>, so the starfield (z-index -1) shows through. */
   color: var(--ink);
-  font: 16px/1.5 var(--font);
+  font: 16px/1.55 var(--font);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
 }
 img { display: block; max-width: 100%; }
 a { color: inherit; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
-h1, h2, h3 { margin: 0; line-height: 1.15; font-weight: 700; }
+h1, h2, h3 { margin: 0; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
 p { margin: 0; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-::selection { background: var(--sun); color: #1e1b2e; }
+:focus-visible { outline: 2px solid #c49bff; outline-offset: 3px; border-radius: 10px; }
+::selection { background: rgb(157 107 255 / 0.55); color: #fff; }
+::-webkit-scrollbar { width: 12px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.12); border-radius: 99px; border: 3px solid var(--bg); }
+::-webkit-scrollbar-track { background: transparent; }
 .visually-hidden {
   position: absolute !important; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 .muted { color: var(--muted); }
+.grad-text { background: var(--grad-text); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: grad-pan 8s ease-in-out infinite alternate; }
 .show-phone { display: none; }
 @media (max-width: 720px) {
   .hide-phone { display: none !important; }

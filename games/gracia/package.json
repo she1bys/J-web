@@ -2,7 +2,7 @@
   "name": "@joanagame/gracia",
   "version": "0.4.0",
   "private": true,
-  "description": "Gracia: a pixel-art block world. Runs inside Joanagame at /games/gracia/.",
+  "description": "Gracia: a pixel-art block world. Runs inside Joana's Games at /games/gracia/.",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5174",

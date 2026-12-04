@@ -2,7 +2,9 @@ import { PLATFORM, account, accountsEnabled, linkError, type AccountState } from
 import { openAuth } from "../components/authDialog";
 import { avatar } from "../components/avatar";
 import { h } from "../components/dom";
+import { reveal } from "../components/fx";
 import { icon, logoMark } from "../components/icons";
+import { setAmbientDefault, space } from "../components/space";
 import { setSoundEnabled, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
 import { GameView } from "../views/game";
@@ -12,7 +14,7 @@ import { NotFoundView } from "../views/notFound";
 import type { View, ViewContext } from "../views/parts";
 import { ProfileView } from "../views/profile";
 import { SettingsView } from "../views/settings";
-import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs";
+import { loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { currentRoute, link, navigate } from "./router";
 
 const NAV = [
@@ -39,23 +41,27 @@ export class Launcher {
   private pillMark = h("span", { class: "pill-mark", "aria-hidden": "true" });
   private navLinks: HTMLAnchorElement[] = [];
   private chipSlot = h("div", { class: "chip-slot" });
+  private topbar = h("header", { class: "topbar" });
   private soundBtn = h("button", { type: "button", class: "icon-btn sound-btn", "data-sfx": "" });
   private statusEl = h("span", { class: "status" }, h("i"), h("span"));
   private prefs: Prefs = loadPrefs();
   private acct: AccountState = account.state;
   private lastKey = "";
   private askedRecovery = false;
+  private drawn = false;
 
   constructor(root: HTMLElement) {
-    applyTheme(this.prefs.theme);
     setSoundEnabled(this.prefs.sound);
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(this.prefs.theme));
-    root.replaceChildren(this.frame());
+    root.replaceChildren(space(), this.frame());
     wireSounds(document.body);
     this.drawSound();
 
     window.addEventListener("hashchange", () => this.render(true));
     window.addEventListener("resize", () => this.movePill());
+    // The top bar turns to frosted glass once the page scrolls under it.
+    const onScroll = () => this.topbar.classList.toggle("scrolled", window.scrollY > 8);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
     window.addEventListener("online", () => this.drawStatus());
     window.addEventListener("offline", () => this.drawStatus());
     document.addEventListener("keydown", e => {
@@ -89,6 +95,11 @@ export class Launcher {
   }
 
   private frame(): HTMLElement {
+    this.topbar.append(
+      h("a", { class: "brand", href: link(""), "aria-label": `${PLATFORM.name} home`, "data-sfx": "nav" }, logoMark(40),
+        h("span", { class: "brand-name" }, "Joana's ", h("b", null, "Games"))),
+      this.pills,
+      h("div", { class: "top-right" }, this.soundBtn, this.chipSlot));
     this.pills.append(this.pillMark, ...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")));
     const tabbar = h("nav", { class: "tabbar", "aria-label": "Main" }, NAV.map(n => this.navLink(n.path, n.label, n.icon, "tab-link")));
     this.soundBtn.addEventListener("click", () => {
@@ -98,11 +109,7 @@ export class Launcher {
 
     return h("div", { class: "shell" },
       h("a", { class: "skip-link", href: "#main", onclick: (e: Event) => { e.preventDefault(); this.main.focus(); } }, "Skip to content"),
-      h("header", { class: "topbar" },
-        h("a", { class: "brand", href: link(""), "aria-label": `${PLATFORM.name} home`, "data-sfx": "nav" }, logoMark(40),
-          h("span", { class: "brand-name" }, "Joana", h("b", null, "game"))),
-        this.pills,
-        h("div", { class: "top-right" }, this.soundBtn, this.chipSlot)),
+      this.topbar,
       this.main,
       h("footer", { class: "foot" },
         h("span", null, `${PLATFORM.name} ${PLATFORM.version}`),
@@ -164,12 +171,12 @@ export class Launcher {
   private setPrefs = (patch: Partial<Prefs>): void => {
     this.prefs = { ...this.prefs, ...patch };
     savePrefs(this.prefs);
-    if (patch.theme) applyTheme(this.prefs.theme);
     if (patch.sound !== undefined) {
       setSoundEnabled(this.prefs.sound);
       this.drawSound();
     }
-    if (patch.openIn || patch.sound !== undefined) this.render(false);
+    // Only the Settings page shows these choices (and Play links read openIn).
+    if (patch.openIn || (patch.sound !== undefined && currentRoute().parts[0] === "settings")) this.render(false);
   };
 
   private render(navigated: boolean): void {
@@ -184,7 +191,15 @@ export class Launcher {
     document.title = PLATFORM.name;
     const ctx: ViewContext = { route, account: this.acct, prefs: this.prefs, setPrefs: this.setPrefs };
     const scroll = window.scrollY;
-    this.main.replaceChildren(viewFor(section)(ctx));
+    // Pages that show a game tint the sky with it (see setAmbientDefault in the views).
+    setAmbientDefault("");
+    const page = viewFor(section)(ctx);
+    // Arrive with motion on a new page; redraws of the same page (sign-in, settings) stay still.
+    const animate = navigated || !this.drawn;
+    this.drawn = true;
+    if (!animate) page.classList.add("still");
+    this.main.replaceChildren(page);
+    if (animate) reveal(this.main);
     if (navigated) {
       window.scrollTo(0, 0);
       this.main.focus({ preventScroll: true });

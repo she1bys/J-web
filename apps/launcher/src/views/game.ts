@@ -1,9 +1,10 @@
-import { accountStats, formatPlayTime, recentActivity, timeAgo } from "@joanagame/shared";
+import { PLATFORM, accountStats, formatPlayTime, recentActivity, timeAgo } from "@joanagame/shared";
 import { CONTROL_LABELS, formatDate, gameById, playUrl, type Control, type Game } from "../catalog/catalog";
 import { link } from "../app/router";
 import { append, h } from "../components/dom";
 import { icon } from "../components/icons";
 import { openLightbox } from "../components/lightbox";
+import { setAmbientDefault } from "../components/space";
 import { CANDY, empty, hero, playLink, sectionHead, type View, type ViewContext } from "./parts";
 import { celebrateLink, tilt } from "../components/fx";
 import { NotFoundView } from "./notFound";
@@ -87,7 +88,8 @@ function infoCard(game: Game): HTMLElement {
 export const GameView: View = ctx => {
   const game = gameById(ctx.route.parts[1] ?? "");
   if (!game) return NotFoundView(ctx);
-  document.title = `${game.title} · Joanagame`;
+  document.title = `${game.title} · ${PLATFORM.name}`;
+  setAmbientDefault(game.coverUrl);
 
   const playCard = h("section", { class: "card card-pad play-card" },
     playLink(game, ctx.prefs, { label: `Play ${game.title}` }),

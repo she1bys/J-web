@@ -2,7 +2,7 @@
  * Platform-wide settings. Rename the platform here.
  */
 export const PLATFORM = {
-  name: "Joanagame",
+  name: "Joana's Games",
   /** Shown under the name on the home page. */
   tagline: "Play together, right in your browser",
   domain: "joanagame.com",

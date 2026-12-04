@@ -1,6 +1,6 @@
 import { PLATFORM, account, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
 import { canInstall, install, installed, isIOS } from "../app/install";
-import type { Prefs, Theme } from "../app/prefs";
+import type { Prefs } from "../app/prefs";
 import { openAuth } from "../components/authDialog";
 import { Dialog } from "../components/dialog";
 import { h, type Child } from "../components/dom";
@@ -114,9 +114,7 @@ export const SettingsView: View = ctx => {
     h("div", { class: "settings" },
       accountCard(ctx),
       h("section", { class: "card card-pad" },
-        h("h2", { class: "card-title" }, icon("sun", 18), "Look and sound"),
-        setting("Theme", "Light, dark, or match your device.",
-          segmented<Theme>("Theme", ctx.prefs.theme, [["system", "Auto"], ["light", "Light"], ["dark", "Dark"]], theme => ctx.setPrefs({ theme }))),
+        h("h2", { class: "card-title" }, icon("soundOn", 18), "Sound"),
         setting("Sounds", "Little pops and dings when you point at and press things.",
           segmented<"on" | "off">("Sounds", ctx.prefs.sound ? "on" : "off", [["on", "On"], ["off", "Off"]], v => {
             ctx.setPrefs({ sound: v === "on" });

@@ -1,6 +1,6 @@
 # Accounts with Supabase
 
-Joanagame accounts (sign up, sign in, profiles, cloud saves, play time) run on
+Joana's Games accounts (sign up, sign in, profiles, cloud saves, play time) run on
 [Supabase](https://supabase.com). The free plan is plenty to start with. Until it's set up, the site
 runs in **guest mode**: everything works, and progress is saved on each device.
 

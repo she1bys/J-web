@@ -7,6 +7,7 @@ import { link } from "../app/router";
 import { openAuth } from "../components/authDialog";
 import { Buddy } from "../components/buddy";
 import { h } from "../components/dom";
+import { planetStage } from "../components/planet";
 import { icon } from "../components/icons";
 import { toast } from "../components/toast";
 import { bg, empty, sectionHead, shortTime, type View } from "./parts";
@@ -34,8 +35,8 @@ function statsCard(load: Promise<Record<string, GameStats>>, title: string): HTM
     const all = Object.values(s);
     tiles.replaceChildren(
       h("div", { class: "stat", style: { "--c": "var(--accent)" } }, h("b", null, shortTime(all.reduce((t, x) => t + x.play_seconds, 0))), h("span", null, "Play time")),
-      h("div", { class: "stat", style: { "--c": "var(--sun)" } }, h("b", null, String(all.reduce((t, x) => t + x.sessions, 0))), h("span", null, "Sessions")),
-      h("div", { class: "stat", style: { "--c": "var(--mint)" } }, h("b", null, `${all.filter(x => gameById(x.game)).length}/${GAMES.length}`), h("span", null, "Games tried")));
+      h("div", { class: "stat", style: { "--c": "var(--violet)" } }, h("b", null, String(all.reduce((t, x) => t + x.sessions, 0))), h("span", null, "Sessions")),
+      h("div", { class: "stat", style: { "--c": "var(--cyan)" } }, h("b", null, `${all.filter(x => gameById(x.game)).length}/${GAMES.length}`), h("span", null, "Games tried")));
     list.className = "";
     list.removeAttribute("style");
     list.replaceChildren(gameStatsList(s));
@@ -48,7 +49,7 @@ const PICK_LINES = ["Ooh, nice!", "Love it!", "So stylish!", "Is this me now?", 
 /** Your character, big, with colour pickers beside it. Changes save by themselves. */
 function lookEditor(start: CharacterLook, title: string, subtitle: HTMLElement): HTMLElement {
   const look = { ...start };
-  const buddy = new Buddy(look, { size: "xl", lines: () => ["Hi!", "Boop!", "Dress me up!", "Hehe!", "Do a spin? Poke me more!"] });
+  const buddy = new Buddy(look, { size: "lg", lines: () => ["Hi!", "Boop!", "Dress me up!", "Hehe!", "Do a spin? Poke me more!"] });
   const saved = h("span", { class: "saved", "aria-live": "polite" });
   let timer = 0;
   const save = () => {
@@ -93,7 +94,7 @@ function lookEditor(start: CharacterLook, title: string, subtitle: HTMLElement):
     },
   }, icon("spark", 18), "Surprise me");
   const editor = h("section", { class: "card me-card" },
-    h("div", { class: "me-stage" }, buddy.el),
+    h("div", { class: "me-stage" }, planetStage({ character: buddy.el, blocks: false })),
     h("div", { class: "me-side" },
       h("div", { class: "me-name" }, h("h1", null, title), subtitle),
       row("Skin", "skin", SKIN), row("Hair", "hair", HAIR), row("Outfit", "outfit", OUTFIT), row("Heart", "accent", ACCENT),

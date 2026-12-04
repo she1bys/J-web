@@ -6,13 +6,21 @@ import { Buddy } from "../components/buddy";
 import { h } from "../components/dom";
 import { celebrateLink, tilt } from "../components/fx";
 import { icon } from "../components/icons";
-import { phaseOf, sky } from "../components/sky";
-import { CANDY, bg, gameTile, greetingWord, sectionHead, shortTime, soonTile, type View, type ViewContext } from "./parts";
+import { phaseOf, planetStage } from "../components/planet";
+import { setAmbientDefault } from "../components/space";
+import { CANDY, ambientOnHover, bg, gameTile, greetingWord, sectionHead, shortTime, soonTile, type View, type ViewContext } from "./parts";
+
+const PHASE_KICKER = {
+  dawn: "The stars are fading out",
+  day: "The stars are out, just for you",
+  dusk: "The first stars are out",
+  night: "A clear night full of stars",
+};
 
 const PHASE_LINES = {
   dawn: "The sun's coming up. Early game?",
   day: "What a nice day to play!",
-  dusk: "Ooh, look at that sunset.",
+  dusk: "Ooh, the first stars are out.",
   night: "It's late... just one more game?",
 };
 
@@ -24,7 +32,7 @@ function welcome(ctx: ViewContext): HTMLElement {
   const lastGame = last ? gameById(last.game)! : GAMES[0];
 
   const buddy = new Buddy(signedIn ? s.profile?.avatar : null, {
-    size: "xl",
+    size: "lg",
     label: "Your character: poke to say hi",
     lines: () => [
       name ? `Hi, ${name}!` : "Hi there!",
@@ -38,9 +46,10 @@ function welcome(ctx: ViewContext): HTMLElement {
   });
   setTimeout(() => buddy.say(name ? `Hi, ${name}!` : "Hi! Poke me!", 3200), 700);
 
-  const theSky = sky({
+  const stage = planetStage({
+    character: buddy.el,
     onPop: n => {
-      if (n === 1) buddy.say("Pop!");
+      if (n === 1) buddy.say("Pop! They come back, you know.");
       else if (n === 5) { buddy.react("spin"); buddy.say("Five blocks! You're a natural."); }
       else if (n === 15) buddy.say("Okay okay, you're the block-popping champion!");
     },
@@ -68,14 +77,18 @@ function welcome(ctx: ViewContext): HTMLElement {
       ? h("button", { class: "btn btn-lg", type: "button", onclick: () => openAuth("signup") }, icon("heart", 20), "Make an account")
       : h("a", { class: "btn btn-lg", href: link("profile"), "data-sfx": "nav" }, icon("palette", 20), "Dress me up");
 
+  const title = name
+    ? h("h1", null, `${greetingWord()},`, h("br"), h("span", { class: "grad-text" }, `${name}!`))
+    : h("h1", null, "Welcome to", h("br"), h("span", { class: "grad-text" }, PLATFORM.name));
+
   return h("section", { class: "welcome", "aria-label": "Welcome" },
-    theSky,
     h("div", { class: "welcome-text" },
-      h("h1", null, name ? `${greetingWord()}, ${name}!` : `Welcome to ${PLATFORM.name}!`),
-      h("p", null, name ? "Ready when you are." : `${PLATFORM.tagline}. Free, no downloads.`),
+      h("span", { class: "kicker" }, h("i"), name ? PHASE_KICKER[phaseOf()] : `${greetingWord()}! ${PHASE_KICKER[phaseOf()]}`),
+      title,
+      h("p", null, name ? "Ready when you are. Pick up where you left off, or try something new." : `${PLATFORM.tagline}. Free, and nothing to download.`),
       h("div", { class: "welcome-actions" }, play, second),
       stats),
-    h("div", { class: "welcome-buddy" }, buddy.el),
+    h("div", { class: "welcome-stage" }, stage),
   );
 }
 
@@ -93,7 +106,7 @@ function continuePlaying(ctx: ViewContext): HTMLElement | null {
           h("small", null, a.detail),
           h("small", { class: "muted" }, `${game.title} · ${timeAgo(a.at)}`)));
       if (ctx.prefs.openIn === "new") card.target = "_blank";
-      return tilt(celebrateLink(card), 6);
+      return ambientOnHover(tilt(celebrateLink(card), 4), game.coverUrl);
     })),
   );
 }
@@ -112,8 +125,11 @@ function whatsNew(): HTMLElement | null {
   );
 }
 
-export const HomeView: View = ctx =>
-  h("div", { class: "page home" },
+export const HomeView: View = ctx => {
+  // The sky carries a hint of the game you'd play next.
+  const next = recentActivity().find(a => gameById(a.game));
+  setAmbientDefault((next ? gameById(next.game) : GAMES[0])?.coverUrl ?? "");
+  return h("div", { class: "page home" },
     welcome(ctx),
     continuePlaying(ctx),
     h("section", { class: "section" },
@@ -121,3 +137,4 @@ export const HomeView: View = ctx =>
       h("div", { class: "tiles" }, GAMES.map((g, i) => gameTile(g, ctx.prefs, i)), soonTile())),
     whatsNew(),
   );
+};

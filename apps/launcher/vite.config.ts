@@ -12,5 +12,5 @@ export default defineConfig({
     outDir: "../../dist",
     emptyOutDir: true,
   },
-  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the Joanagame launcher" })],
+  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the Joana's Games launcher" })],
 });

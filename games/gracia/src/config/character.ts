@@ -1,2 +1,2 @@
-// Character colours are shared by every Joanagame game (they belong to your account's avatar).
+// Character colours are shared by every Joana's Games game (they belong to your account's avatar).
 export * from "@joanagame/shared/avatar";

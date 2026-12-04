@@ -5,6 +5,7 @@ import { link, type Route } from "../app/router";
 import { h, type Child } from "../components/dom";
 import { celebrateLink, tilt } from "../components/fx";
 import { icon } from "../components/icons";
+import { resetAmbient, setAmbient } from "../components/space";
 
 /** What every page gets to draw itself. */
 export interface ViewContext {
@@ -18,8 +19,18 @@ export type View = (ctx: ViewContext) => HTMLElement;
 
 export const bg = (url: string): Record<string, string> => (url ? { backgroundImage: `url("${url}")` } : {});
 
-/** Candy colours, handed out in turn to decorate lists. */
-export const CANDY = ["var(--accent)", "var(--sun)", "var(--mint)", "var(--sky)", "var(--grape)", "var(--tangerine)"];
+/** Accent colours, handed out in turn to decorate lists. */
+export const CANDY = ["var(--accent)", "var(--violet)", "var(--cyan)", "var(--gold)", "var(--mint)", "var(--tangerine)"];
+
+/** Pointing at (or tabbing to) a game tints the whole sky with its picture, like a console home screen. */
+export function ambientOnHover<T extends HTMLElement>(el: T, url: string): T {
+  if (!url) return el;
+  el.addEventListener("pointerenter", e => e.pointerType === "mouse" && setAmbient(url));
+  el.addEventListener("pointerleave", () => resetAmbient());
+  el.addEventListener("focusin", () => setAmbient(url));
+  el.addEventListener("focusout", () => resetAmbient());
+  return el;
+}
 
 export function sectionHead(title: string, extra?: Child, emoji?: string): HTMLElement {
   return h("div", { class: "section-head" }, h("h2", null, emoji && h("span", { class: "wiggle", "aria-hidden": "true" }, emoji), title), extra);
@@ -59,7 +70,7 @@ export function gameTile(game: Game, prefs: Prefs, i = 0): HTMLElement {
           h("span", { "aria-label": game.controls.map(c => CONTROL_LABELS[c].label).join(", ") }, game.controls.map(c => icon(CONTROL_LABELS[c].icon, 16)))))),
     playLink(game, prefs, { className: "btn btn-accent tile-play", label: "Play" }),
   );
-  return tilt(tile, 8);
+  return ambientOnHover(tilt(tile, 5), game.coverUrl);
 }
 
 export function soonTile(): HTMLElement {

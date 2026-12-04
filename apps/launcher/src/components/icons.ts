@@ -53,9 +53,9 @@ export function icon(name: keyof typeof PATHS | string, size = 20): DocumentFrag
   );
 }
 
-/** The Joanagame mark: a pixel J with a pink gem. */
+/** The Joana's Games mark: a pixel J with a little star, on the pink-to-blue gradient. */
 export function logoMark(size = 32): DocumentFragment {
   return trusted(
-    `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><rect width="10" height="10" rx="2.4" fill="#1e1b2e"/><path transform="translate(2 1.5)" fill="#fff" d="M2 0h4v4H6v2H5v1H1V6H0V4h2v2h2V1H2z"/><rect x="7" y="1" width="1" height="1" fill="#ff5c9a"/></svg>`,
+    `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 10 10" aria-hidden="true"><defs><linearGradient id="jg-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5fa2"/><stop offset=".55" stop-color="#b06bff"/><stop offset="1" stop-color="#4cc9f0"/></linearGradient></defs><rect width="10" height="10" rx="2.6" fill="url(#jg-logo)"/><path shape-rendering="crispEdges" transform="translate(2 1.5)" fill="#fff" d="M2 0h4v4H6v2H5v1H1V6H0V4h2v2h2V1H2z"/><path fill="#fff" d="M7.6 1l.35.75.75.35-.75.35-.35.75-.35-.75-.75-.35.75-.35z"/></svg>`,
   );
 }
