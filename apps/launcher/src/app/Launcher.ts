@@ -4,7 +4,7 @@ import { avatar } from "../components/avatar";
 import { h } from "../components/dom";
 import { reveal } from "../components/fx";
 import { icon, logoMark } from "../components/icons";
-import { setAmbientDefault, space } from "../components/space";
+import { space } from "../components/space";
 import { setSoundEnabled, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
 import { GameView } from "../views/game";
@@ -191,8 +191,6 @@ export class Launcher {
     document.title = PLATFORM.name;
     const ctx: ViewContext = { route, account: this.acct, prefs: this.prefs, setPrefs: this.setPrefs };
     const scroll = window.scrollY;
-    // Pages that show a game tint the sky with it (see setAmbientDefault in the views).
-    setAmbientDefault("");
     const page = viewFor(section)(ctx);
     // Arrive with motion on a new page; redraws of the same page (sign-in, settings) stay still.
     const animate = navigated || !this.drawn;

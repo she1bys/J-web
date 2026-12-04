@@ -7,8 +7,7 @@ import { h } from "../components/dom";
 import { celebrateLink, tilt } from "../components/fx";
 import { icon } from "../components/icons";
 import { phaseOf, planetStage } from "../components/planet";
-import { setAmbientDefault } from "../components/space";
-import { CANDY, ambientOnHover, bg, gameTile, greetingWord, sectionHead, shortTime, soonTile, type View, type ViewContext } from "./parts";
+import { CANDY, bg, gameTile, greetingWord, sectionHead, shortTime, soonTile, type View, type ViewContext } from "./parts";
 
 const PHASE_KICKER = {
   dawn: "The stars are fading out",
@@ -106,7 +105,7 @@ function continuePlaying(ctx: ViewContext): HTMLElement | null {
           h("small", null, a.detail),
           h("small", { class: "muted" }, `${game.title} · ${timeAgo(a.at)}`)));
       if (ctx.prefs.openIn === "new") card.target = "_blank";
-      return ambientOnHover(tilt(celebrateLink(card), 4), game.coverUrl);
+      return tilt(celebrateLink(card), 4);
     })),
   );
 }
@@ -126,9 +125,6 @@ function whatsNew(): HTMLElement | null {
 }
 
 export const HomeView: View = ctx => {
-  // The sky carries a hint of the game you'd play next.
-  const next = recentActivity().find(a => gameById(a.game));
-  setAmbientDefault((next ? gameById(next.game) : GAMES[0])?.coverUrl ?? "");
   return h("div", { class: "page home" },
     welcome(ctx),
     continuePlaying(ctx),

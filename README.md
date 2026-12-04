@@ -19,13 +19,12 @@ Everything (code, art, sounds, music) is original and made for this project.
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
 | **Settings** | Email, password, sign out, delete account, sounds on / off, open games in this tab or a new one, install as an app, clear history |
 
-The launcher is set in deep space: a black sky full of glowing, twinkling stars (with the odd
-shooting star) that drift with depth as you move the pointer and scroll. Pointing at a game tints
-the sky with its colours, like a console home screen. Buttons glow on a pink-to-blue gradient,
-panels are frosted glass, and everything moves with quick, soft easing. Little sounds play on every
-point and press, and Play throws stardust. The font is Comic Sans (with Comic Neue, an open
-look-alike, on phones that don't have it). Everything respects the system's *reduce motion*
-setting.
+The launcher is set against a fully black night sky with small stars that glow and twinkle, drift
+very slowly, and lean with depth as you move the pointer and scroll (now and then a faint shooting
+star crosses). Main buttons glow on a pink-to-blue gradient, panels are dark with fine edges, and
+everything moves with quick, soft easing. Little sounds play on every point and press, and Play
+throws stardust. The font is Comic Sans (with Comic Neue, an open look-alike, on phones that don't
+have it). Everything respects the system's *reduce motion* setting.
 
 Signing in is optional. Guests can play everything; their progress stays on their device and moves
 into their account the first time they sign in.
