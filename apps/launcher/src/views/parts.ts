@@ -3,7 +3,7 @@ import { CONTROL_LABELS, formatDate, playUrl, type Game } from "../catalog/catal
 import type { Prefs } from "../app/prefs";
 import { link, type Route } from "../app/router";
 import { h, type Child } from "../components/dom";
-import { celebrateLink, tilt } from "../components/fx";
+import { celebrateLink } from "../components/fx";
 import { icon } from "../components/icons";
 
 /** What every page gets to draw itself. */
@@ -18,11 +18,8 @@ export type View = (ctx: ViewContext) => HTMLElement;
 
 export const bg = (url: string): Record<string, string> => (url ? { backgroundImage: `url("${url}")` } : {});
 
-/** Accent colours, handed out in turn to decorate lists. */
-export const CANDY = ["var(--accent)", "var(--violet)", "var(--cyan)", "var(--gold)", "var(--mint)", "var(--tangerine)"];
-
-export function sectionHead(title: string, extra?: Child, emoji?: string): HTMLElement {
-  return h("div", { class: "section-head" }, h("h2", null, emoji && h("span", { class: "wiggle", "aria-hidden": "true" }, emoji), title), extra);
+export function sectionHead(title: string, extra?: Child): HTMLElement {
+  return h("div", { class: "section-head" }, h("h2", null, title), extra);
 }
 
 /** The Play button: a real link (so middle click works), which celebrates before going. */
@@ -44,12 +41,12 @@ export function isUpdated(game: Game, days = 14): boolean {
 }
 
 /** A big game tile: leans towards the pointer, the picture drifts, and Play pops up. */
-export function gameTile(game: Game, prefs: Prefs, i = 0): HTMLElement {
-  const tag = isNew(game) ? h("span", { class: "sticker" }, "New!") : isUpdated(game) ? h("span", { class: "sticker sticker-sun" }, "Updated") : null;
-  const tile = h("article", { class: "tile", style: { "--c": CANDY[i % CANDY.length] } },
+export function gameTile(game: Game, prefs: Prefs): HTMLElement {
+  const tag = isNew(game) ? h("span", { class: "sticker" }, "New") : isUpdated(game) ? h("span", { class: "sticker" }, "Updated") : null;
+  const tile = h("article", { class: "tile" },
     h("a", { class: "tile-link", href: link(`games/${game.id}`), "aria-label": `${game.title}: details`, "data-sfx": "nav" },
       h("div", { class: `tile-cover${game.coverUrl ? "" : " no-art"}` },
-        h("div", { class: "tile-img", style: bg(game.coverUrl) }), h("span", { class: "glare" }), tag),
+        h("div", { class: "tile-img", style: bg(game.coverUrl) }), tag),
       h("div", { class: "tile-body" },
         h("h3", null, game.title),
         h("p", null, game.tagline),
@@ -59,14 +56,13 @@ export function gameTile(game: Game, prefs: Prefs, i = 0): HTMLElement {
           h("span", { "aria-label": game.controls.map(c => CONTROL_LABELS[c].label).join(", ") }, game.controls.map(c => icon(CONTROL_LABELS[c].icon, 16)))))),
     playLink(game, prefs, { className: "btn btn-accent tile-play", label: "Play" }),
   );
-  return tilt(tile, 5);
+  return tile;
 }
 
 export function soonTile(): HTMLElement {
   return h("div", { class: "tile tile-soon" },
     h("div", { class: "soon-q", "aria-hidden": "true" }, "?"),
-    h("b", null, "More games are on the way"),
-    h("p", null, "They'll pop up right here, and your account works in all of them."));
+    h("b", null, "More games soon"));
 }
 
 /** A big banner for a game, with its cover behind it. */
@@ -75,8 +71,8 @@ export function hero(game: Game, prefs: Prefs, o: { kicker?: string; className?:
     h("div", { class: "hero-img", style: bg(game.coverUrl) }),
     h("div", { class: "hero-body" },
       h("div", { class: "chips" },
-        (o.kicker || isNew(game)) && h("span", { class: "sticker" }, o.kicker ?? "New!"),
-        game.genres.slice(0, 3).map(g => h("span", { class: "chip chip-glass" }, g))),
+        (o.kicker || isNew(game)) && h("span", { class: "sticker" }, o.kicker ?? "New"),
+        game.genres.slice(0, 3).map(g => h("span", { class: "chip chip-dark" }, g))),
       h("h1", null, game.title),
       h("p", null, game.tagline),
       h("div", { class: "hero-actions" }, playLink(game, prefs)),

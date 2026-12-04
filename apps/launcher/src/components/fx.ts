@@ -1,18 +1,17 @@
 import { sfx } from "./sound";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const COLORS = ["#ff8cc0", "#c49bff", "#7fdcff", "#ffffff", "#ffd166", "#ff5fa2"];
+const COLORS = ["#ffffff", "#ff5fa2"];
 
-/** A burst of glowing stardust from a point on the screen. */
+/** A small burst of paper bits from a point on the screen. */
 export function confetti(x: number, y: number, count = 28): void {
   if (reduced()) return;
   for (let i = 0; i < count; i++) {
     const s = document.createElement("span");
     s.className = "confetti";
-    s.style.background = s.style.color = COLORS[i % COLORS.length];
+    s.style.background = COLORS[i % COLORS.length];
     s.style.left = `${x}px`;
     s.style.top = `${y}px`;
-    if (i % 2 === 0) s.style.borderRadius = "50%";
     document.body.append(s);
     const angle = Math.random() * Math.PI * 2;
     const speed = 80 + Math.random() * 170;
@@ -25,27 +24,7 @@ export function confetti(x: number, y: number, count = 28): void {
   }
 }
 
-/** Cards that lean towards the pointer, with a soft shine following it. */
-export function tilt(el: HTMLElement, max = 7): HTMLElement {
-  el.classList.add("tilt");
-  if (reduced()) return el;
-  el.addEventListener("pointermove", e => {
-    if (e.pointerType !== "mouse") return;
-    const r = el.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-    el.style.setProperty("--rx", `${((0.5 - py) * max).toFixed(2)}deg`);
-    el.style.setProperty("--ry", `${((px - 0.5) * max).toFixed(2)}deg`);
-    el.style.setProperty("--gx", `${(px * 100).toFixed(1)}%`);
-    el.style.setProperty("--gy", `${(py * 100).toFixed(1)}%`);
-  });
-  el.addEventListener("pointerleave", () => {
-    el.style.removeProperty("--rx");
-    el.style.removeProperty("--ry");
-  });
-  return el;
-}
-
-/** Play links celebrate first (sound and confetti), then go. Ctrl/middle clicks behave normally. */
+/** Play links celebrate first (sound and a little confetti), then go. Ctrl/middle clicks behave normally. */
 export function celebrateLink(a: HTMLAnchorElement): HTMLAnchorElement {
   a.dataset.sfx = "";
   a.addEventListener("click", e => {
@@ -53,7 +32,7 @@ export function celebrateLink(a: HTMLAnchorElement): HTMLAnchorElement {
     e.preventDefault();
     sfx("play");
     const r = a.getBoundingClientRect();
-    confetti(r.left + r.width / 2, r.top + r.height / 2, 36);
+    confetti(r.left + r.width / 2, r.top + r.height / 2, 24);
     a.classList.add("launching");
     const go = () => (a.target === "_blank" ? window.open(a.href, "_blank", "noopener") : location.assign(a.href));
     setTimeout(() => {

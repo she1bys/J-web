@@ -34,9 +34,9 @@ function statsCard(load: Promise<Record<string, GameStats>>, title: string): HTM
   void load.then(s => {
     const all = Object.values(s);
     tiles.replaceChildren(
-      h("div", { class: "stat", style: { "--c": "var(--accent)" } }, h("b", null, shortTime(all.reduce((t, x) => t + x.play_seconds, 0))), h("span", null, "Play time")),
-      h("div", { class: "stat", style: { "--c": "var(--violet)" } }, h("b", null, String(all.reduce((t, x) => t + x.sessions, 0))), h("span", null, "Sessions")),
-      h("div", { class: "stat", style: { "--c": "var(--cyan)" } }, h("b", null, `${all.filter(x => gameById(x.game)).length}/${GAMES.length}`), h("span", null, "Games tried")));
+      h("div", { class: "stat" }, h("b", null, shortTime(all.reduce((t, x) => t + x.play_seconds, 0))), h("span", null, "Play time")),
+      h("div", { class: "stat" }, h("b", null, String(all.reduce((t, x) => t + x.sessions, 0))), h("span", null, "Sessions")),
+      h("div", { class: "stat" }, h("b", null, `${all.filter(x => gameById(x.game)).length}/${GAMES.length}`), h("span", null, "Games tried")));
     list.className = "";
     list.removeAttribute("style");
     list.replaceChildren(gameStatsList(s));
@@ -92,7 +92,7 @@ function lookEditor(start: CharacterLook, title: string, subtitle: HTMLElement):
       editor.replaceWith(lookEditor(look, title, subtitle));
       save();
     },
-  }, icon("spark", 18), "Surprise me");
+  }, icon("dice", 18), "Surprise me");
   const editor = h("section", { class: "card me-card" },
     h("div", { class: "me-stage" }, planetStage({ character: buddy.el, blocks: false })),
     h("div", { class: "me-side" },

@@ -39,6 +39,7 @@ const PATHS: Record<string, string> = {
   mail: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="m3 7 9 6 9-6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
   soundOn: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   soundOff: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9.5 5 5M22 9.5l-5 5"/>',
@@ -53,9 +54,9 @@ export function icon(name: keyof typeof PATHS | string, size = 20): DocumentFrag
   );
 }
 
-/** The Joana's Games mark: a pixel J with a little star, on the pink-to-blue gradient. */
+/** The Joana's Games mark: a white pixel J in an outlined square. */
 export function logoMark(size = 32): DocumentFragment {
   return trusted(
-    `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 10 10" aria-hidden="true"><defs><linearGradient id="jg-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5fa2"/><stop offset=".55" stop-color="#b06bff"/><stop offset="1" stop-color="#4cc9f0"/></linearGradient></defs><rect width="10" height="10" rx="2.6" fill="url(#jg-logo)"/><path shape-rendering="crispEdges" transform="translate(2 1.5)" fill="#fff" d="M2 0h4v4H6v2H5v1H1V6H0V4h2v2h2V1H2z"/><path fill="#fff" d="M7.6 1l.35.75.75.35-.75.35-.35.75-.35-.75-.75-.35.75-.35z"/></svg>`,
+    `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 12 12" aria-hidden="true"><rect x="0.6" y="0.6" width="10.8" height="10.8" rx="2.6" fill="#000" stroke="#fff" stroke-width="1.2"/><path shape-rendering="crispEdges" transform="translate(3 2.5)" fill="#fff" d="M2 0h4v4H6v2H5v1H1V6H0V4h2v2h2V1H2z"/></svg>`,
   );
 }

@@ -31,9 +31,9 @@ Plain TypeScript and CSS, no framework: pages are built with a tiny `h()` helper
 | --- | --- |
 | `src/app/` | `Launcher.ts` (top bar with page pills, phone tabs, router), `router.ts` (`#/games/gracia` style links, which work on any static host), preferences, install-as-app |
 | `src/views/` | One file per page: `home`, `games`, `game`, `profile`, `settings`, `notFound`; `parts.ts` has the shared pieces (game cards, banner, Play button) |
-| `src/components/` | Sign-in dialog, dialogs, screenshot viewer, toasts, avatar, icons; `buddy.ts` (the character that watches the pointer), `space.ts` (the black, starry sky behind every page), `planet.ts` (the planet your character stands on), `sound.ts` (UI sounds made with Web Audio, no files), `fx.ts` (tilt, confetti) |
+| `src/components/` | Sign-in dialog, dialogs, screenshot viewer, toasts, avatar, icons; `buddy.ts` (the character that watches the pointer), `space.ts` (the black, starry sky behind every page), `planet.ts` (the planet your character stands on), `sound.ts` (UI sounds made with Web Audio, no files), `fx.ts` (confetti, cards fading in) |
 | `src/catalog/catalog.ts` | Finds every game by its `games/*/store/manifest.json` at build time |
-| `src/styles/` | `tokens.css` (colours, sizes, motion), `layout.css`, `components.css`, `views.css`, `alive.css` (planet, character, spotlight cards, stardust, animations) |
+| `src/styles/` | `tokens.css` (colours, sizes, motion), `layout.css`, `components.css`, `views.css`, `alive.css` (planet, character, blocks, animations) |
 
 ## Games (`games/<id>`)
 

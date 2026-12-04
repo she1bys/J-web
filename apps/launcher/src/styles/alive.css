@@ -1,124 +1,99 @@
-/* Everything that moves: the planet, the character, cards that follow the pointer, confetti. */
+/* Everything that moves: the planet, the character, the blocks, confetti. Drawn flat, with outlines. */
 
 /* ---------- The planet stage ---------- */
-.stage { position: absolute; inset: 0; --planet: 230px; }
-.stage-inner { position: absolute; inset: 0; transform: translate(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -10px)); transition: transform 0.9s var(--ease); }
-.planet-wrap { position: absolute; left: 50%; bottom: 8px; width: var(--planet); height: var(--planet); transform: translateX(-50%); }
-.planet {
-  position: absolute; inset: 0; border-radius: 50%;
-  background:
-    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.55) 0%, transparent 18%),
-    radial-gradient(circle at 70% 75%, rgb(30 10 80 / 0.7) 0%, transparent 45%),
-    radial-gradient(circle at 40% 35%, #ff9cd0 0%, #c77dff 30%, #6b3fd6 58%, #261066 82%, #12083a 100%);
-  box-shadow: 0 0 40px 2px rgb(176 107 255 / 0.3), inset -26px -30px 60px rgb(10 4 40 / 0.7);
-  animation: planet-turn 40s linear infinite;
-  background-size: 100% 100%, 200% 200%, 100% 100%;
-}
-/* Little craters */
-.planet::before, .planet::after { content: ""; position: absolute; border-radius: 50%; background: rgb(40 16 110 / 0.35); box-shadow: inset 3px 3px 6px rgb(0 0 0 / 0.35); }
-.planet::before { width: 22%; height: 22%; left: 56%; top: 22%; }
-.planet::after { width: 13%; height: 13%; left: 24%; top: 58%; }
-.atmo { position: absolute; inset: -6px; border-radius: 50%; box-shadow: 0 0 24px 4px rgb(255 140 220 / 0.22) inset, 0 0 12px rgb(255 160 230 / 0.25); pointer-events: none; }
-/* A tilted ring: the back half behind the planet, the front half in front. */
-.ring { position: absolute; left: -38%; right: -38%; top: 38%; height: 26%; border-radius: 50%; border: 3px solid rgb(196 155 255 / 0.55); box-shadow: 0 0 18px rgb(196 155 255 / 0.4), inset 0 0 18px rgb(196 155 255 / 0.3); transform: rotate(-14deg); pointer-events: none; }
+.stage { position: absolute; inset: 0; --planet: 220px; }
+.stage-inner { position: absolute; inset: 0; transform: translate(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px)); transition: transform 0.9s var(--ease); }
+.stage-glow { display: none; }
+.planet-wrap { position: absolute; left: 50%; bottom: 10px; width: var(--planet); height: var(--planet); transform: translateX(-50%); }
+.planet { position: absolute; inset: 0; border-radius: 50%; background: #6d4ad6; border: 3px solid #fff; overflow: hidden; }
+/* A flat band and a few craters */
+.planet::before, .planet::after { content: ""; position: absolute; border-radius: 50%; background: #5636b8; border: 2px solid #fff; }
+.planet::before { width: 24%; height: 24%; left: 56%; top: 20%; }
+.planet::after { width: 14%; height: 14%; left: 22%; top: 56%; }
+.atmo { position: absolute; width: 9%; height: 9%; left: 62%; top: 62%; border-radius: 50%; background: #5636b8; border: 2px solid #fff; pointer-events: none; }
+/* The ring: the back half behind the planet, the front half in front. */
+.ring { position: absolute; left: -34%; right: -34%; top: 40%; height: 24%; border-radius: 50%; border: 3px solid #fff; transform: rotate(-12deg); pointer-events: none; }
 .ring-back { z-index: -1; clip-path: inset(0 0 50% 0); }
 .ring-front { z-index: 1; clip-path: inset(50% 0 0 0); }
-.stage .buddy { position: absolute; z-index: 2; left: 50%; bottom: calc(8px + var(--planet) - 16px); transform: translateX(-50%); }
-.stage-glow { display: none; }
-@media (max-width: 860px) { .stage { --planet: 180px; } }
+.stage .buddy { position: absolute; z-index: 2; left: 50%; bottom: calc(10px + var(--planet) - 14px); transform: translateX(-50%); }
+@media (max-width: 860px) { .stage { --planet: 170px; } }
 
 /* Floating blocks you can pop */
 .float-block {
-  --top: #6ee7a8; --side: #3aa877; --glow: rgb(110 231 168 / 0.55);
+  --top: #6ee7a8; --side: #2f9e6b;
   position: absolute; z-index: 3; width: calc(40px * var(--s, 1)); height: calc(40px * var(--s, 1)); padding: 0;
-  border: 0; border-radius: 9px;
+  border: var(--bw) solid #fff; border-radius: 8px;
   background: linear-gradient(180deg, var(--top) 0 34%, var(--side) 34%);
-  box-shadow: 0 0 14px 0 var(--glow), inset 0 0 0 1px rgb(255 255 255 / 0.35), inset 0 -6px 0 rgb(0 0 0 / 0.18);
   animation: hover-float 6s ease-in-out infinite;
-  transition: transform var(--mid) var(--spring), box-shadow var(--mid);
+  transition: transform var(--mid) var(--ease);
   cursor: pointer;
 }
-.float-block:hover { transform: scale(1.18) rotate(10deg); box-shadow: 0 0 34px 6px var(--glow), inset 0 0 0 1px rgb(255 255 255 / 0.5), inset 0 -6px 0 rgb(0 0 0 / 0.18); }
-.fb-gem { --top: #ffb3d6; --side: #ff5fa2; --glow: rgb(255 95 162 / 0.6); border-radius: 50% 50% 10px 10px; }
-.fb-sand { --top: #ffe39a; --side: #f0b54a; --glow: rgb(255 209 102 / 0.55); }
-.fb-ice { --top: #d9f6ff; --side: #6fcff2; --glow: rgb(76 201 240 / 0.6); }
-.float-block.popped { animation: block-pop 0.5s var(--ease) forwards; pointer-events: none; }
-.float-block.back { animation: hover-float 6s ease-in-out infinite, appear 0.6s var(--ease); }
+.float-block:hover { transform: scale(1.12) rotate(8deg); }
+.fb-gem { --top: #ff9ccb; --side: #ff5fa2; border-radius: 50% 50% 8px 8px; }
+.fb-sand { --top: #ffe08a; --side: #e8b04a; }
+.fb-ice { --top: #dff6ff; --side: #7fcff0; }
+.float-block.popped { animation: block-pop 0.4s var(--ease) forwards; pointer-events: none; }
+.float-block.back { animation: hover-float 6s ease-in-out infinite, appear 0.4s var(--ease); }
 @media (max-width: 860px) { .float-block:nth-of-type(n+4) { display: none; } }
 
 /* ---------- The character ---------- */
 .buddy { position: relative; display: inline-grid; place-items: end center; padding: 0; border: 0; background: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
-.buddy-art { display: block; filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.55)); }
+.buddy-art { display: block; }
 .buddy-svg { display: block; height: 100%; width: auto; overflow: visible; }
 .buddy-sm .buddy-art { height: 90px; }
 .buddy-md .buddy-art { height: 140px; }
 .buddy-lg .buddy-art { height: 190px; }
 .buddy-xl .buddy-art { height: 220px; }
-@media (max-width: 860px) { .buddy-xl .buddy-art, .buddy-lg .buddy-art { height: 170px; } }
+@media (max-width: 860px) { .buddy-xl .buddy-art, .buddy-lg .buddy-art { height: 165px; } }
 
 .buddy-svg g { transform-box: fill-box; }
 .b-all { animation: idle-bob 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
 .b-eyes { animation: blink 5s infinite; transform-origin: 50% 50%; }
 .b-arm-l { transform-origin: 50% 8%; animation: sway 3.2s ease-in-out infinite; }
 .b-arm-r { transform-origin: 50% 8%; animation: sway 3.2s ease-in-out infinite reverse; }
-.b-head { transform-origin: 50% 100%; transition: transform 0.5s var(--ease); }
+.b-head { transform-origin: 50% 100%; transition: transform 0.4s var(--ease); }
 .b-grin { display: none; }
-.b-shadow { transform-box: fill-box; opacity: 0.6; }
+.b-shadow { display: none; }
 .buddy:hover .b-head { transform: rotate(-4deg); }
-.buddy.jump .buddy-art { animation: jump 0.75s var(--ease); }
-.buddy.jump .b-shadow { animation: shadow-squash 0.75s var(--ease); transform-origin: 50% 50%; }
+.buddy.jump .buddy-art { animation: jump 0.7s var(--ease); }
 .buddy.wave .b-arm-r { animation: wave 1s ease-in-out; }
-.buddy.spin .buddy-art { animation: twirl 0.9s var(--ease); }
+.buddy.spin .buddy-art { animation: twirl 0.8s var(--ease); }
 .buddy.jump .b-grin, .buddy.wave .b-grin, .buddy.spin .b-grin { display: inline; }
 .buddy.jump .b-mouth, .buddy.wave .b-mouth, .buddy.spin .b-mouth { display: none; }
 
+/* Speech bubble: black, outlined, with a little tail. */
 .bubble {
-  position: absolute; z-index: 3; bottom: calc(100% + 4px); left: 50%;
-  width: max-content; max-width: 230px; padding: 10px 16px;
-  background: rgb(255 255 255 / 0.95); color: #17122f; font-weight: 700; font-size: 16px; line-height: 1.3; text-align: center;
-  border-radius: 18px; box-shadow: 0 14px 40px -10px rgb(0 0 0 / 0.8);
-  transform: translate(-50%, 6px) scale(0.9); transform-origin: 50% 100%; opacity: 0;
-  transition: transform 0.4s var(--ease), opacity 0.25s var(--ease); pointer-events: none;
+  position: absolute; z-index: 3; bottom: calc(100% + 6px); left: 50%;
+  width: max-content; max-width: 230px; padding: 9px 15px;
+  background: #000; color: #fff; font-weight: 700; font-size: 16px; line-height: 1.3; text-align: center;
+  border: var(--bw) solid #fff; border-radius: 16px;
+  transform: translate(-50%, 6px); opacity: 0;
+  transition: transform 0.3s var(--ease), opacity 0.2s var(--ease); pointer-events: none;
 }
-.bubble::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; background: inherit; border-radius: 3px; transform: translateX(-50%) rotate(45deg); }
-.bubble.show { transform: translate(-50%, 0) scale(1); opacity: 1; }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px; background: #000; border-right: var(--bw) solid #fff; border-bottom: var(--bw) solid #fff; transform: translateX(-50%) rotate(45deg); }
+.bubble.show { transform: translate(-50%, 0); opacity: 1; }
 .buddy-sm .bubble { font-size: 14px; }
 
-/* ---------- Cards that follow the pointer ---------- */
-.tilt { transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.6s var(--ease), box-shadow var(--mid) var(--ease); will-change: transform; }
-.tilt:hover { transform: perspective(1000px) translateY(-6px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
-/* A soft spotlight that follows the pointer across the card. */
-.glare { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.4s var(--ease); background: radial-gradient(380px circle at var(--gx, 50%) var(--gy, 0%), rgb(255 255 255 / 0.18), transparent 45%); mix-blend-mode: soft-light; }
-.tilt:hover .glare { opacity: 1; }
-
 /* Cards that rise into view as you scroll. */
-.reveal:not(.in) { opacity: 0; transform: translateY(18px); }
-.reveal.in { transition: opacity 0.7s var(--ease) var(--d, 0s), transform 0.7s var(--ease) var(--d, 0s); }
+.reveal:not(.in) { opacity: 0; transform: translateY(14px); }
+.reveal.in { transition: opacity 0.5s var(--ease) var(--d, 0s), transform 0.5s var(--ease) var(--d, 0s); }
 
-/* ---------- Confetti (stardust) ---------- */
-.confetti { position: fixed; z-index: 300; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; box-shadow: 0 0 10px currentColor; }
+/* ---------- Confetti ---------- */
+.confetti { position: fixed; z-index: 300; width: 8px; height: 8px; pointer-events: none; }
 
 /* ---------- Keyframes ---------- */
-@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes dialog-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
-@keyframes toast-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
-@keyframes float-in { from { opacity: 0; transform: translateY(10px) scale(0.9); } }
-@keyframes appear { from { opacity: 0; transform: scale(0.4); } }
-@keyframes float { 50% { transform: translateY(-8px); } }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes pulse { 50% { opacity: 0.45; } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes appear { from { opacity: 0; transform: scale(0.5); } }
 @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 @keyframes shimmer { to { background-position: -200% 0; } }
-@keyframes drift { to { transform: scale(1.05) translate(-1.5%, -1%); } }
-@keyframes grad-pan { to { background-position: 100% 0; } }
-@keyframes planet-turn { to { background-position: 0 0, 200% 0, 0 0; } }
-@keyframes hover-float { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -14px; rotate: 8deg; } }
-@keyframes block-pop { 30% { transform: scale(1.5) rotate(25deg); opacity: 1; filter: brightness(1.8); } 100% { transform: scale(0); opacity: 0; } }
+@keyframes hover-float { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -12px; rotate: 6deg; } }
+@keyframes block-pop { 30% { transform: scale(1.35) rotate(20deg); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
 @keyframes idle-bob { 50% { transform: translateY(-0.6px); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
 @keyframes sway { 50% { transform: rotate(3deg); } }
 @keyframes wave { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-160deg); } 40% { transform: rotate(-130deg); } 60% { transform: rotate(-165deg); } 80% { transform: rotate(-135deg); } }
-@keyframes jump { 0% { transform: scale(1.05, 0.94); } 35% { transform: translateY(-34%) scale(0.97, 1.04); } 70% { transform: translateY(0) scale(1.05, 0.95); } 100% { transform: none; } }
-@keyframes shadow-squash { 35% { transform: scale(0.5); opacity: 0.3; } }
-@keyframes twirl { 0% { transform: none; } 50% { transform: translateY(-14%) rotateY(180deg); } 100% { transform: rotateY(360deg); } }
+@keyframes jump { 0% { transform: scale(1.04, 0.95); } 35% { transform: translateY(-30%) scale(0.98, 1.03); } 70% { transform: translateY(0) scale(1.04, 0.96); } 100% { transform: none; } }
+@keyframes twirl { 0% { transform: none; } 50% { transform: translateY(-12%) rotateY(180deg); } 100% { transform: rotateY(360deg); } }

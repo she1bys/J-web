@@ -27,9 +27,9 @@ export const GamesView: View = ctx => {
       sort === "az" ? a.title.localeCompare(b.title) : sort === "released" ? b.released.localeCompare(a.released) : b.updated.localeCompare(a.updated));
     count.textContent = q || genre
       ? `${list.length} ${list.length === 1 ? "game" : "games"} found`
-      : `${GAMES.length} ${GAMES.length === 1 ? "game" : "games"}, all free, all in your browser`;
+      : `${GAMES.length} ${GAMES.length === 1 ? "game" : "games"}`;
     grid.replaceChildren(...(list.length
-      ? [...list.map((g, i) => gameTile(g, ctx.prefs, i)), ...(q || genre ? [] : [soonTile()])]
+      ? [...list.map(g => gameTile(g, ctx.prefs)), ...(q || genre ? [] : [soonTile()])]
       : [empty("search", "Nothing here... yet!", "Try another word or pick a different genre.",
         h("button", { class: "btn btn-sm", type: "button", onclick: () => { genre = ""; q = ""; input.value = ""; drawChips(); draw(); } }, "Show everything"))]));
   };

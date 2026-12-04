@@ -4,8 +4,8 @@ import { link } from "../app/router";
 import { append, h } from "../components/dom";
 import { icon } from "../components/icons";
 import { openLightbox } from "../components/lightbox";
-import { CANDY, empty, hero, playLink, sectionHead, type View, type ViewContext } from "./parts";
-import { celebrateLink, tilt } from "../components/fx";
+import { empty, hero, playLink, sectionHead, type View, type ViewContext } from "./parts";
+import { celebrateLink } from "../components/fx";
 import { NotFoundView } from "./notFound";
 
 /** Show key names like "WASD" or "Space" as keys; everything else as text. */
@@ -103,12 +103,12 @@ export const GameView: View = ctx => {
           sectionHead("Screenshots", h("span", { class: "count" }, String(game.shots.length))),
           game.shots.length
             ? h("div", { class: "gallery" }, game.shots.map((s, i) =>
-              tilt(h("button", { type: "button", class: "shot", "aria-label": `View screenshot: ${s.caption}`, "data-sfx": "open", onclick: () => openLightbox(game.shots, i) },
-                h("img", { src: s.url, alt: s.caption, loading: "lazy" }), h("span", null, s.caption)), 6)))
+              h("button", { type: "button", class: "shot", "aria-label": `View screenshot: ${s.caption}`, "data-sfx": "open", onclick: () => openLightbox(game.shots, i) },
+                h("img", { src: s.url, alt: s.caption, loading: "lazy" }), h("span", null, s.caption))))
             : empty("eye", "No screenshots yet", "Screenshots will appear here.")),
         h("section", { class: "section" }, sectionHead("Features"),
-          h("div", { class: "features" }, game.features.map((f, i) =>
-            h("div", { class: "feature", style: { "--c": CANDY[i % CANDY.length] } }, h("span", { class: "ic" }, icon(f.icon, 22)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
+          h("div", { class: "features" }, game.features.map(f =>
+            h("div", { class: "feature" }, h("span", { class: "ic" }, icon(f.icon, 22)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
         howToPlay(game),
         h("section", { class: "section" }, sectionHead("Updates"),
           h("div", { class: "card card-pad news" }, game.news.map(n =>

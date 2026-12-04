@@ -4,17 +4,10 @@ import { link } from "../app/router";
 import { openAuth } from "../components/authDialog";
 import { Buddy } from "../components/buddy";
 import { h } from "../components/dom";
-import { celebrateLink, tilt } from "../components/fx";
+import { celebrateLink } from "../components/fx";
 import { icon } from "../components/icons";
 import { phaseOf, planetStage } from "../components/planet";
-import { CANDY, bg, gameTile, greetingWord, sectionHead, shortTime, soonTile, type View, type ViewContext } from "./parts";
-
-const PHASE_KICKER = {
-  dawn: "The stars are fading out",
-  day: "The stars are out, just for you",
-  dusk: "The first stars are out",
-  night: "A clear night full of stars",
-};
+import { bg, gameTile, greetingWord, sectionHead, shortTime, soonTile, type View, type ViewContext } from "./parts";
 
 const PHASE_LINES = {
   dawn: "The sun's coming up. Early game?",
@@ -66,8 +59,8 @@ function welcome(ctx: ViewContext): HTMLElement {
     const secs = list.reduce((t, x) => t + x.play_seconds, 0);
     if (!secs && !list.length) return;
     stats.replaceChildren(
-      h("span", { class: "chip chip-glass" }, icon("clock", 16), `${shortTime(secs)} played`),
-      h("span", { class: "chip chip-glass" }, icon("history", 16), `${list.reduce((t, x) => t + x.sessions, 0)} sessions`));
+      h("span", { class: "chip" }, icon("clock", 16), `${shortTime(secs)} played`),
+      h("span", { class: "chip" }, icon("history", 16), `${list.reduce((t, x) => t + x.sessions, 0)} sessions`));
   });
 
   const second = signedIn
@@ -77,14 +70,13 @@ function welcome(ctx: ViewContext): HTMLElement {
       : h("a", { class: "btn btn-lg", href: link("profile"), "data-sfx": "nav" }, icon("palette", 20), "Dress me up");
 
   const title = name
-    ? h("h1", null, `${greetingWord()},`, h("br"), h("span", { class: "grad-text" }, `${name}!`))
-    : h("h1", null, "Welcome to", h("br"), h("span", { class: "grad-text" }, PLATFORM.name));
+    ? h("h1", null, `${greetingWord()},`, h("br"), `${name}!`)
+    : h("h1", null, "Welcome to", h("br"), PLATFORM.name);
 
   return h("section", { class: "welcome", "aria-label": "Welcome" },
     h("div", { class: "welcome-text" },
-      h("span", { class: "kicker" }, h("i"), name ? PHASE_KICKER[phaseOf()] : `${greetingWord()}! ${PHASE_KICKER[phaseOf()]}`),
       title,
-      h("p", null, name ? "Ready when you are. Pick up where you left off, or try something new." : `${PLATFORM.tagline}. Free, and nothing to download.`),
+      h("p", null, name ? "Ready when you are." : `${PLATFORM.tagline}.`),
       h("div", { class: "welcome-actions" }, play, second),
       stats),
     h("div", { class: "welcome-stage" }, stage),
@@ -95,17 +87,17 @@ function continuePlaying(ctx: ViewContext): HTMLElement | null {
   const items = recentActivity().filter(a => gameById(a.game)).slice(0, 6);
   if (!items.length) return null;
   return h("section", { class: "section" },
-    sectionHead("Jump back in", null, "↩"),
-    h("div", { class: "rail" }, items.map((a, i) => {
+    sectionHead("Jump back in"),
+    h("div", { class: "rail" }, items.map(a => {
       const game = gameById(a.game)!;
-      const card = h("a", { class: "resume", href: playUrl(game, a.resume ?? ""), style: { "--c": CANDY[(i + 1) % CANDY.length] } },
+      const card = h("a", { class: "resume", href: playUrl(game, a.resume ?? "") },
         h("span", { class: "resume-thumb", style: bg(game.coverUrl) }, h("span", { class: "resume-play" }, icon("play", 20))),
         h("span", { class: "resume-text" },
           h("b", null, a.title),
           h("small", null, a.detail),
           h("small", { class: "muted" }, `${game.title} · ${timeAgo(a.at)}`)));
       if (ctx.prefs.openIn === "new") card.target = "_blank";
-      return tilt(celebrateLink(card), 4);
+      return celebrateLink(card);
     })),
   );
 }
@@ -114,9 +106,9 @@ function whatsNew(): HTMLElement | null {
   const items = GAMES.flatMap(g => g.news.map(n => ({ ...n, game: g }))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   if (!items.length) return null;
   return h("section", { class: "section" },
-    sectionHead("What's new", null, "✦"),
-    h("div", { class: "news" }, items.map((n, i) =>
-      h("a", { class: "news-card", href: link(`games/${n.game.id}`), style: { "--c": CANDY[i % CANDY.length] }, "data-sfx": "nav" },
+    sectionHead("What's new"),
+    h("div", { class: "news" }, items.map(n =>
+      h("a", { class: "news-card", href: link(`games/${n.game.id}`), "data-sfx": "nav" },
         h("time", { datetime: n.date }, formatDate(n.date)),
         h("b", null, n.title),
         h("p", null, n.text),
@@ -129,8 +121,8 @@ export const HomeView: View = ctx => {
     welcome(ctx),
     continuePlaying(ctx),
     h("section", { class: "section" },
-      sectionHead("Games", h("a", { class: "more", href: link("games"), "data-sfx": "nav" }, "See all"), "★"),
-      h("div", { class: "tiles" }, GAMES.map((g, i) => gameTile(g, ctx.prefs, i)), soonTile())),
+      sectionHead("Games", h("a", { class: "more", href: link("games"), "data-sfx": "nav" }, "See all")),
+      h("div", { class: "tiles" }, GAMES.map(g => gameTile(g, ctx.prefs)), soonTile())),
     whatsNew(),
   );
 };

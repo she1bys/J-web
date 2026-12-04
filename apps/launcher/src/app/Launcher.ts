@@ -113,8 +113,7 @@ export class Launcher {
       this.main,
       h("footer", { class: "foot" },
         h("span", null, `${PLATFORM.name} ${PLATFORM.version}`),
-        this.statusEl,
-        h("span", null, "Every game, sound and pixel made right here")),
+        this.statusEl),
       tabbar,
     );
   }
