@@ -1,0 +1,55 @@
+{
+  "id": "pocket-stars",
+  "title": "Pocket Stars",
+  "tagline": "8-ball pool against the computer or a friend",
+  "description": [
+    "Pocket Stars is 8-ball pool on a table drawn under the night sky. Line up your shot with the aiming lines, pull the cue back as hard as you dare, and put spin on the cue ball to screw back, follow through or bend off a cushion.",
+    "Play the real rules: break, take the solids or the stripes, clear your group and call a pocket for the black. Fouls hand your opponent ball in hand.",
+    "Take on three computer players, from friendly Pip to sharp-shooting Orion, or pass the device back and forth with a friend. Pick your cloth and your cue, and come back to an unfinished game any time."
+  ],
+  "path": "games/pocket-stars/",
+  "devUrl": "http://localhost:5175/",
+  "version": "0.1.0",
+  "released": "2026-12-04",
+  "updated": "2026-12-04",
+  "developer": "Joana's Games",
+  "accent": "#2f6fe0",
+  "genres": ["Sports", "Pool", "Casual"],
+  "modes": ["Vs computer", "Two players"],
+  "players": { "min": 1, "max": 2, "label": "1 or 2 players on one device" },
+  "controls": ["touch", "keyboard"],
+  "offline": true,
+  "saves": "Unfinished games and your record, on this device",
+  "features": [
+    { "icon": "users", "title": "Computer or a friend", "text": "Three computer players from easy to hard, or pass and play on one device." },
+    { "icon": "trophy", "title": "Real 8-ball rules", "text": "Solids and stripes, fouls, ball in hand, and calling your pocket for the black." },
+    { "icon": "eye", "title": "Aiming lines", "text": "See where the object ball goes and where the cue ball heads off. Long or short." },
+    { "icon": "gamepad", "title": "Spin and power", "text": "Draw, follow and side spin, with real sliding and rolling physics." },
+    { "icon": "palette", "title": "Your table", "text": "Five cloth colours and four cues." },
+    { "icon": "offline", "title": "Play anywhere", "text": "Touch, mouse or keyboard, standing up or sideways. Works offline." }
+  ],
+  "screenshots": [
+    { "file": "shot-aim.jpg", "caption": "Lining up a cut into the corner" },
+    { "file": "shot-break.jpg", "caption": "The break, from behind the line" },
+    { "file": "shot-spin.jpg", "caption": "Pick where the cue hits the cue ball" },
+    { "file": "shot-black.jpg", "caption": "On the black: call your pocket" },
+    { "file": "shot-tables.jpg", "caption": "Two players on a plum cloth with the pink cue" }
+  ],
+  "cover": "cover.jpg",
+  "howToPlay": [
+    { "action": "Aim", "keyboard": "[←] [→], or drag on the table", "touch": "Drag on the table, or tap where to aim", "gamepad": "" },
+    { "action": "Fine aim", "keyboard": "[↑] [↓], or the mouse wheel", "touch": "Drag the ridged wheel", "gamepad": "" },
+    { "action": "Shoot", "keyboard": "Hold [Space], let go", "touch": "Pull the power bar down, let go", "gamepad": "" },
+    { "action": "Spin", "keyboard": "[S]", "touch": "Tap the white ball", "gamepad": "" },
+    { "action": "Ball in hand", "keyboard": "Drag the cue ball", "touch": "Drag the cue ball", "gamepad": "" },
+    { "action": "Call the pocket", "keyboard": "Click a pocket", "touch": "Tap a pocket", "gamepad": "" },
+    { "action": "Pause", "keyboard": "[Esc]", "touch": "Menu button", "gamepad": "" }
+  ],
+  "news": [
+    {
+      "date": "2026-12-04",
+      "title": "Pocket Stars is here",
+      "text": "8-ball pool with three computer players, pass and play, spin and five table colours."
+    }
+  ]
+}

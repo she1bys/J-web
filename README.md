@@ -5,7 +5,9 @@ make one free account, and play every game with it. Your name, your look, your s
 time follow you from game to game and from device to device.
 
 - Launcher: <https://she1bys.github.io/J-web/> (later at **joanagame.com**)
-- Games so far: **[Gracia](games/gracia/README.md)**, a pixel-art block world (survival, creative, online with friends)
+- Games so far:
+  - **[Gracia](games/gracia/README.md)**, a pixel-art block world (survival, creative, online with friends)
+  - **[Pocket Stars](games/pocket-stars/README.md)**, 8-ball pool against the computer or a friend
 
 Everything (code, art, sounds, music) is original and made for this project.
 
@@ -13,7 +15,7 @@ Everything (code, art, sounds, music) is original and made for this project.
 
 | Page | What's on it |
 | --- | --- |
-| **Home** | Your character on a little ringed planet (poke it), glowing blocks to pop, a big Play button, *Jump back in*, every game, what's new |
+| **Home** | Your character on a little ringed planet (poke it), blocks (and an 8-ball) to pop, a big Play button, *Jump back in*, a big card for the newest game, every game, what's new |
 | **Games** | The whole library: search (press `/`), genre filters, sorting |
 | **Game page** | Cover, Play, about, screenshots (click to enlarge), features, how to play for keyboard / touch / controller, updates, your progress, details |
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
@@ -35,8 +37,9 @@ into their account the first time they sign in.
 ├── apps/
 │   └── launcher/            The main menu of the platform (served at the site root)
 ├── games/
-│   └── gracia/              One folder per game (served at /games/<id>/)
-│       └── store/           The game's store page: manifest.json, cover, screenshots
+│   ├── gracia/              One folder per game (served at /games/<id>/)
+│   │   └── store/           The game's store page: manifest.json, cover, screenshots
+│   └── pocket-stars/        8-ball pool
 ├── packages/
 │   └── shared/              Code every app and game uses: accounts, cloud saves, play time, avatar, config
 ├── supabase/
@@ -56,12 +59,14 @@ You need [Node.js](https://nodejs.org) 20.19 or newer.
 npm install
 npm run dev            # the launcher at http://localhost:5173
 npm run dev:gracia     # Gracia at http://localhost:5174 (run both to go from one to the other)
+npm run dev:pool       # Pocket Stars at http://localhost:5175
 ```
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Launcher development server |
 | `npm run dev:gracia` | Gracia development server |
+| `npm run dev:pool` | Pocket Stars development server |
 | `npm run build` | Build the whole site into `dist/` (launcher at the root, games in `dist/games/`) |
 | `npm run preview` | Serve the built site at http://localhost:4173 |
 | `npm test` | Run every workspace's tests |
@@ -81,3 +86,4 @@ minutes: see **[docs/SUPABASE.md](docs/SUPABASE.md)**.
 - [docs/ADDING_A_GAME.md](docs/ADDING_A_GAME.md): put a new game on the platform
 - [docs/SUPABASE.md](docs/SUPABASE.md): turn on accounts and cloud saves
 - [games/gracia/README.md](games/gracia/README.md): everything about Gracia
+- [games/pocket-stars/README.md](games/pocket-stars/README.md): everything about Pocket Stars

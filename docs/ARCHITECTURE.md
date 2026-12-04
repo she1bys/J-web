@@ -3,6 +3,7 @@
 ```
  joanagame.com/                     ← apps/launcher       (the main menu)
  joanagame.com/games/gracia/        ← games/gracia        (a game)
+ joanagame.com/games/pocket-stars/  ← games/pocket-stars  (a game)
  joanagame.com/games/<next-game>/   ← games/<next-game>
                      │
                      └── all of them use packages/shared ──► Supabase (accounts, saves, stats)

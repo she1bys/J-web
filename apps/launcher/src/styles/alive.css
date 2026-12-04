@@ -32,6 +32,12 @@
 .fb-gem { --top: #ff9ccb; --side: #ff5fa2; border-radius: 50% 50% 8px 8px; }
 .fb-sand { --top: #ffe08a; --side: #e8b04a; }
 .fb-ice { --top: #dff6ff; --side: #7fcff0; }
+/* A pool ball among the blocks, for Pocket Stars. */
+.fb-ball { border-radius: 50%; background: #111; display: grid; place-items: center; }
+.fb-ball::after {
+  content: "8"; display: grid; place-items: center; width: 52%; height: 52%; border-radius: 50%;
+  background: #fff; color: #000; font: 700 calc(15px * var(--s, 1)) / 1 var(--font);
+}
 .float-block.popped { animation: block-pop 0.4s var(--ease) forwards; pointer-events: none; }
 .float-block.back { animation: hover-float 6s ease-in-out infinite, appear 0.4s var(--ease); }
 @media (max-width: 860px) { .float-block:nth-of-type(n+4) { display: none; } }

@@ -12,10 +12,10 @@ export function phaseOf(d = new Date()): Phase {
 /** Glowing blocks floating around the planet (phones show the first three). */
 const BLOCKS: { kind: string; x: number; y: number; s: number; d: number }[] = [
   { kind: "gem", x: 12, y: 18, s: 0.9, d: 0 },
-  { kind: "ice", x: 82, y: 10, s: 0.75, d: 2.1 },
+  { kind: "ball", x: 82, y: 10, s: 0.8, d: 2.1 },
   { kind: "grass", x: 86, y: 58, s: 1, d: 1.2 },
   { kind: "sand", x: 6, y: 62, s: 0.7, d: 3.4 },
-  { kind: "gem", x: 70, y: 36, s: 0.6, d: 4.2 },
+  { kind: "ice", x: 70, y: 36, s: 0.6, d: 4.2 },
 ];
 
 /**
@@ -26,7 +26,7 @@ export function planetStage(o: { character?: HTMLElement; blocks?: boolean; onPo
   let popped = 0;
   const blocks = (o.blocks ?? true) ? BLOCKS.map(b => {
     const el = h("button", {
-      type: "button", class: `float-block fb-${b.kind}`, "aria-label": "Pop the block", "data-sfx": "",
+      type: "button", class: `float-block fb-${b.kind}`, "aria-label": b.kind === "ball" ? "Pop the ball" : "Pop the block", "data-sfx": "",
       style: { left: `${b.x}%`, top: `${b.y}%`, "--s": String(b.s), animationDelay: `${-b.d}s` },
     });
     el.addEventListener("click", () => {

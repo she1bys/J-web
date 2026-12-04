@@ -1,0 +1,561 @@
+import type { Level, Plan } from "../core/ai";
+import { planShot } from "../core/ai";
+import { canPlace, clampPlacement, finishShot, type Match } from "../core/match";
+import { STEP, anyMoving, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
+import { groupOf, legalTargets, onBlack, type Outcome, type Seat } from "../core/rules";
+import { POCKETS, R, type Vec } from "../core/table";
+import { sfxClack, sfxCue, sfxCushion, sfxPocket, unlockAudio } from "../ui/audio";
+import { BallArt, drawCue, drawGuide, drawHandRing, drawKitchen, drawPocketCall, drawStars, drawTable, makeView, toScreen, toTable, useView, type Cloth, type CueLook, type View } from "./render";
+
+/**
+ * Runs a match on the canvas: aiming, the shot itself, the computer's turns.
+ * The HUD around it (players, power, spin) is plain HTML owned by the app; this class reports to
+ * it through the hooks below and takes the player's input from it.
+ */
+
+export interface Seats {
+  names: [string, string];
+  /** Which seats the computer plays, and how well. */
+  cpu: [Level | null, Level | null];
+}
+
+export interface GameHooks {
+  /** Something changed that the HUD shows (turn, groups, balls left, phase). */
+  update(): void;
+  /** A message for the players, e.g. "Scratch! Ball in hand for Nova". */
+  say(text: string): void;
+  /** A shot has been played and judged (the match is in its new state). */
+  shotDone(out: Outcome): void;
+}
+
+export type Phase = "idle" | "aim" | "shooting" | "cpu" | "over";
+
+const TAU = Math.PI * 2;
+const wrap = (a: number) => ((a % TAU) + TAU) % TAU;
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+const shortest = (from: number, to: number) => {
+  let d = wrap(to - from);
+  if (d > Math.PI) d -= TAU;
+  return d;
+};
+
+interface Drop { ball: Ball; pocket: Vec; t: number }
+
+export class Game {
+  readonly canvas = document.createElement("canvas");
+  private readonly ctx = this.canvas.getContext("2d")!;
+  private readonly back = document.createElement("canvas");
+  private view!: View;
+  private width = 0;
+  private height = 0;
+  private inset = { top: 70, right: 56, bottom: 12, left: 76 };
+
+  match!: Match;
+  seats: Seats = { names: ["Player 1", "Player 2"], cpu: [null, null] };
+  phase: Phase = "idle";
+  aim = 0;
+  /** 0–1 while the power control is held. */
+  power = 0;
+  spin = { x: 0, y: 0 };
+  /** The pocket called for the black. */
+  called: number | null = null;
+  private calledByHand = false;
+  guideLong = true;
+  /** Shows the cue and guide (off on the menu's demo table). */
+  interactive = false;
+
+  private cloth: Cloth = { cloth: "#0d7468", dark: "#095449" };
+  private cue: CueLook = { shaft: "#e9d3a8", butt: "#1b1b1b", band: "#fff" };
+  private arts = new Map<number, BallArt>();
+  private drops: Drop[] = [];
+  private before: Ball[] = [];
+  private events: SimEvent[] = [];
+  private seen = 0;
+  private acc = 0;
+  private last = performance.now();
+  private time = 0;
+  private placing: { ok: boolean; lastOk: Vec } | null = null;
+  private dragAim: { lastAngle: number; downX: number; downY: number; moved: boolean } | null = null;
+  private cpuAnim: { plan: Plan; t: number; fromAim: number; fromPlace: Vec | null } | null = null;
+  private cpuJob = 0;
+  private worker: Worker | null = null;
+  private charging = false;
+  private chargeT = 0;
+  private settleTimer = 0;
+
+  constructor(private readonly hooks: GameHooks) {
+    this.canvas.className = "table-canvas";
+    try {
+      this.worker = new Worker(new URL("../core/ai.worker.ts", import.meta.url), { type: "module" });
+      this.worker.onmessage = (e: MessageEvent<{ id: number; plan: Plan }>) => {
+        if (e.data.id === this.cpuJob) this.startCpuShot(e.data.plan);
+      };
+    } catch {
+      this.worker = null;
+    }
+    this.bindInput();
+    window.addEventListener("resize", () => this.resize());
+    requestAnimationFrame(t => this.frame(t));
+  }
+
+  // ————— Setup —————
+
+  setLook(cloth: Cloth, cue: CueLook): void {
+    this.cloth = cloth;
+    this.cue = cue;
+    this.redrawBack();
+  }
+
+  setInset(inset: { top: number; right: number; bottom: number; left: number }): void {
+    this.inset = inset;
+    this.resize();
+  }
+
+  /** Start playing a match (new, or a saved one). */
+  start(match: Match, seats: Seats, interactive = true): void {
+    this.match = match;
+    this.seats = seats;
+    this.interactive = interactive;
+    this.drops = [];
+    this.arts.clear();
+    for (const b of match.balls) this.arts.set(b.n, new BallArt(b.n));
+    this.spin = { x: 0, y: 0 };
+    this.power = 0;
+    this.called = null;
+    this.calledByHand = false;
+    this.cpuAnim = null;
+    this.cpuJob++;
+    clearTimeout(this.settleTimer);
+    this.pointAtRack();
+    this.resize();
+    if (!interactive) this.phase = "idle";
+    else this.nextTurn();
+  }
+
+  /** Stop everything (back to the menu). */
+  stop(): void {
+    this.cpuJob++;
+    this.cpuAnim = null;
+    this.interactive = false;
+    this.phase = "idle";
+    clearTimeout(this.settleTimer);
+  }
+
+  get turn(): Seat {
+    return this.match.rules.turn;
+  }
+
+  get humanTurn(): boolean {
+    return this.seats.cpu[this.turn] === null;
+  }
+
+  get cueBall(): Ball {
+    return this.match.balls[0];
+  }
+
+  /** Is the player to shoot on the black? */
+  get onBlack(): boolean {
+    return onBlack(this.match.rules, this.match.balls);
+  }
+
+  private pointAtRack(): void {
+    const head = this.match.balls.filter(b => b.n !== 0 && b.pocket === null).sort((a, b) => a.p.x - b.p.x)[0];
+    if (head) this.aim = Math.atan2(head.p.y - this.cueBall.p.y, head.p.x - this.cueBall.p.x);
+  }
+
+  private resize(): void {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    this.width = w;
+    this.height = h;
+    this.canvas.width = this.back.width = Math.round(w * dpr);
+    this.canvas.height = this.back.height = Math.round(h * dpr);
+    this.view = makeView(w, h, this.inset, dpr);
+    this.redrawBack();
+  }
+
+  private redrawBack(): void {
+    if (!this.view) return;
+    const g = this.back.getContext("2d")!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, this.back.width, this.back.height);
+    drawStars(g, this.width, this.height, this.view.dpr);
+    drawTable(g, this.view, this.cloth);
+  }
+
+  /** A point on the table in css pixels (also handy for automated tests). */
+  screenOf(p: Vec): Vec {
+    return toScreen(this.view, p);
+  }
+
+  /** Where the table sits on screen (css px), for laying out the HUD around it. */
+  tableBox(): { x: number; y: number; w: number; h: number; upright: boolean } {
+    const a = toScreen(this.view, { x: -11, y: -11 });
+    const b = toScreen(this.view, { x: 254 + 11, y: 127 + 11 });
+    return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y), upright: this.view.upright };
+  }
+
+  // ————— Turns —————
+
+  private nextTurn(): void {
+    if (this.match.rules.winner !== null) {
+      this.phase = "over";
+      this.hooks.update();
+      return;
+    }
+    this.power = 0;
+    this.spin = { x: 0, y: 0 };
+    this.called = null;
+    this.calledByHand = false;
+    if (this.humanTurn) {
+      this.phase = "aim";
+      this.autoCall();
+    } else this.cpuTurn();
+    this.hooks.update();
+  }
+
+  /** Take the shot the player has lined up. */
+  shoot(power: number): void {
+    if (this.phase !== "aim" && this.phase !== "cpu") return;
+    if (this.phase === "aim" && !this.humanTurn) return;
+    if (this.placing) return;
+    if (this.onBlack && this.called === null) this.autoCall();
+    unlockAudio();
+    sfxCue(power);
+    this.before = cloneBalls(this.match.balls);
+    this.events = [];
+    this.seen = 0;
+    this.acc = 0;
+    strike(this.cueBall, this.aim, power, this.spin.x, this.spin.y);
+    this.power = 0;
+    this.phase = "shooting";
+    this.hooks.update();
+  }
+
+  private settle(): void {
+    const out = finishShot(this.match, this.before, this.events, this.called, this.seats.names);
+    if (out.message) this.hooks.say(out.message);
+    this.hooks.shotDone(out);
+    this.nextTurn();
+  }
+
+  // ————— The computer —————
+
+  private cpuTurn(): void {
+    this.phase = "cpu";
+    const job = ++this.cpuJob;
+    const level = this.seats.cpu[this.turn]!;
+    const started = performance.now();
+    const go = (plan: Plan) => {
+      if (job !== this.cpuJob) return;
+      // Think for at least a moment, like a person would.
+      const wait = Math.max(0, 650 - (performance.now() - started));
+      window.setTimeout(() => job === this.cpuJob && this.startCpuShot(plan), wait);
+    };
+    if (this.worker) {
+      this.pendingGo = go;
+      this.worker.postMessage({ id: job, rules: this.match.rules, balls: cloneBalls(this.match.balls), level });
+    } else {
+      window.setTimeout(() => go(planShot(this.match.rules, this.match.balls, level)), 30);
+    }
+  }
+
+  private pendingGo: ((plan: Plan) => void) | null = null;
+
+  private startCpuShot(plan: Plan): void {
+    // From the worker: route through the minimum thinking time first.
+    if (this.pendingGo) {
+      const go = this.pendingGo;
+      this.pendingGo = null;
+      go(plan);
+      return;
+    }
+    if (this.phase !== "cpu") return;
+    this.cpuAnim = { plan, t: 0, fromAim: this.aim, fromPlace: plan.place ? { ...this.cueBall.p } : null };
+    this.called = plan.called;
+  }
+
+  /** The computer's cue: slide the ball into place, swing round to the line, draw back, strike. */
+  private animateCpu(dt: number): void {
+    const a = this.cpuAnim;
+    if (!a) return;
+    a.t += dt;
+    const place = a.fromPlace ? 0.45 : 0;
+    const turn = 0.75;
+    const draw = 0.55;
+    if (a.fromPlace && a.plan.place) {
+      const k = ease(Math.min(1, a.t / place));
+      this.cueBall.p = { x: a.fromPlace.x + (a.plan.place.x - a.fromPlace.x) * k, y: a.fromPlace.y + (a.plan.place.y - a.fromPlace.y) * k };
+    }
+    const tt = Math.max(0, a.t - place);
+    this.aim = a.fromAim + shortest(a.fromAim, a.plan.angle) * ease(Math.min(1, tt / turn));
+    this.spin = { x: a.plan.spinX, y: a.plan.spinY };
+    const pull = Math.max(0, tt - turn - 0.15);
+    this.power = a.plan.power * ease(Math.min(1, pull / draw));
+    if (pull >= draw + 0.12) {
+      this.aim = a.plan.angle;
+      if (a.plan.place) this.cueBall.p = { ...a.plan.place };
+      this.cpuAnim = null;
+      const power = a.plan.power;
+      this.match.rules = { ...this.match.rules, ballInHand: "none" };
+      this.shoot(power);
+    }
+  }
+
+  // ————— Aiming helpers —————
+
+  /** Pick a pocket for the black from where the guide says it'll go (until the player picks one). */
+  autoCall(): void {
+    if (!this.onBlack || this.calledByHand) return;
+    const black = this.match.balls.find(b => b.n === 8)!;
+    const t = traceShot(this.match.balls, this.cueBall.p, this.aim);
+    let dir = { x: Math.cos(this.aim), y: Math.sin(this.aim) };
+    if (t.hit?.n === 8) dir = { x: black.p.x - t.at.x, y: black.p.y - t.at.y };
+    let best = 0, bestDot = -Infinity;
+    for (const pk of POCKETS) {
+      const to = { x: pk.mouth.x - black.p.x, y: pk.mouth.y - black.p.y };
+      const dot = (to.x * dir.x + to.y * dir.y) / (Math.hypot(to.x, to.y) * Math.hypot(dir.x, dir.y) || 1);
+      if (dot > bestDot) { bestDot = dot; best = pk.id; }
+    }
+    this.called = best;
+  }
+
+  callPocket(id: number): void {
+    this.called = id;
+    this.calledByHand = true;
+  }
+
+  turnAim(delta: number): void {
+    if (this.phase !== "aim" || !this.humanTurn) return;
+    this.aim = wrap(this.aim + delta);
+    this.autoCall();
+  }
+
+  setSpin(x: number, y: number): void {
+    const l = Math.hypot(x, y);
+    const k = l > 1 ? 1 / l : 1;
+    this.spin = { x: x * k, y: y * k };
+  }
+
+  // ————— Input on the table —————
+
+  private bindInput(): void {
+    const c = this.canvas;
+    c.addEventListener("pointerdown", e => {
+      unlockAudio();
+      if (this.phase !== "aim" || !this.humanTurn || !this.interactive) return;
+      const p = toTable(this.view, e.offsetX, e.offsetY);
+      const cue = this.cueBall.p;
+      const touchSlop = e.pointerType === "touch" ? 3 : 1;
+      c.setPointerCapture(e.pointerId);
+      if (this.match.rules.ballInHand !== "none" && Math.hypot(p.x - cue.x, p.y - cue.y) < R * 2.4 + touchSlop) {
+        this.placing = { ok: true, lastOk: { ...cue } };
+        return;
+      }
+      if (this.onBlack) {
+        const pk = POCKETS.find(k => Math.hypot(p.x - k.x, p.y - k.y) < 11);
+        if (pk) {
+          this.callPocket(pk.id);
+          this.hooks.update();
+          return;
+        }
+      }
+      this.dragAim = { lastAngle: Math.atan2(p.y - cue.y, p.x - cue.x), downX: e.offsetX, downY: e.offsetY, moved: false };
+    });
+    c.addEventListener("pointermove", e => {
+      if (!this.placing && !this.dragAim) return;
+      const p = toTable(this.view, e.offsetX, e.offsetY);
+      if (this.placing) {
+        // Lift the ball a little above the finger so it can be seen.
+        const lift = e.pointerType === "touch" ? toTable(this.view, e.offsetX, e.offsetY - 28) : p;
+        const at = clampPlacement(this.match, lift);
+        this.cueBall.p = at;
+        this.placing.ok = canPlace(this.match, at);
+        if (this.placing.ok) this.placing.lastOk = { ...at };
+        return;
+      }
+      const d = this.dragAim!;
+      if (Math.hypot(e.offsetX - d.downX, e.offsetY - d.downY) > 6) d.moved = true;
+      if (!d.moved) return;
+      const cue = this.cueBall.p;
+      const angle = Math.atan2(p.y - cue.y, p.x - cue.x);
+      // Close to the cue ball the angle jumps about; turn more gently there.
+      const dist = Math.hypot(p.x - cue.x, p.y - cue.y);
+      const gain = Math.min(1, dist / 18);
+      this.turnAim(shortest(d.lastAngle, angle) * gain);
+      d.lastAngle = angle;
+    });
+    const up = (e: PointerEvent) => {
+      if (this.placing) {
+        if (!this.placing.ok) this.cueBall.p = { ...this.placing.lastOk };
+        this.placing = null;
+        this.autoCall();
+        this.hooks.update();
+      } else if (this.dragAim) {
+        if (!this.dragAim.moved) {
+          // A tap aims straight at the spot.
+          const p = toTable(this.view, e.offsetX, e.offsetY);
+          const cue = this.cueBall.p;
+          if (Math.hypot(p.x - cue.x, p.y - cue.y) > R) {
+            this.aim = Math.atan2(p.y - cue.y, p.x - cue.x);
+            this.autoCall();
+          }
+        }
+        this.dragAim = null;
+      }
+    };
+    c.addEventListener("pointerup", up);
+    c.addEventListener("pointercancel", up);
+    c.addEventListener("wheel", e => {
+      e.preventDefault();
+      this.turnAim(e.deltaY * (e.shiftKey ? 0.00015 : 0.0006));
+    }, { passive: false });
+  }
+
+  /** Keyboard: arrows to aim, hold Space to build power and let go to shoot. */
+  key(e: KeyboardEvent, down: boolean): boolean {
+    if (this.phase !== "aim" || !this.humanTurn || !this.interactive) return false;
+    const fine = e.shiftKey ? 0.2 : 1;
+    if (down && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      this.turnAim((e.key === "ArrowLeft" ? -1 : 1) * 0.012 * fine);
+      return true;
+    }
+    if (down && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      this.turnAim((e.key === "ArrowUp" ? -1 : 1) * 0.0015);
+      return true;
+    }
+    if (e.key === " " || e.key === "Enter") {
+      if (down && !this.charging && !e.repeat) {
+        this.charging = true;
+        this.chargeT = 0;
+      } else if (!down && this.charging) {
+        this.charging = false;
+        const p = this.power;
+        if (p > 0.02) this.shoot(p);
+        else this.power = 0;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** The power control: 0 while resting, rising as it's pulled. */
+  setPower(p: number): void {
+    if (this.phase !== "aim" || !this.humanTurn) return;
+    this.power = Math.max(0, Math.min(1, p));
+  }
+
+  // ————— Frame —————
+
+  private frame(now: number): void {
+    const dt = Math.min(0.05, (now - this.last) / 1000);
+    this.last = now;
+    this.time += dt;
+    if (this.match) {
+      if (this.charging) {
+        this.chargeT += dt;
+        // Up and back down, so you can wait for the power you want.
+        const cycle = (this.chargeT / 1.3) % 2;
+        this.power = cycle < 1 ? cycle : 2 - cycle;
+      }
+      if (this.phase === "cpu") this.animateCpu(dt);
+      if (this.phase === "shooting") this.simulate(dt);
+      for (const d of this.drops) d.t += dt;
+      this.drops = this.drops.filter(d => d.t < 0.35);
+      this.draw();
+    }
+    requestAnimationFrame(t => this.frame(t));
+  }
+
+  private simulate(dt: number): void {
+    this.acc += dt;
+    const balls = this.match.balls;
+    while (this.acc >= STEP) {
+      this.acc -= STEP;
+      step(balls, STEP, this.events);
+    }
+    for (const b of balls) if (b.pocket === null) this.arts.get(b.n)?.roll(b, dt);
+    for (; this.seen < this.events.length; this.seen++) {
+      const e = this.events[this.seen];
+      if (e.kind === "hit") sfxClack(e.speed);
+      else if (e.kind === "rail") sfxCushion(e.speed);
+      else {
+        sfxPocket(e.speed);
+        const pk = POCKETS[e.pocket];
+        const ball = balls.find(b => b.n === e.ball)!;
+        // Start the drop from where it went in.
+        this.drops.push({ ball: { ...ball, p: { ...ball.p } }, pocket: { x: pk.x, y: pk.y }, t: 0 });
+        this.hooks.update();
+      }
+    }
+    if (!anyMoving(balls) && this.phase === "shooting") {
+      this.phase = "idle";
+      this.settleTimer = window.setTimeout(() => this.settle(), 260);
+    }
+  }
+
+  private draw(): void {
+    const g = this.ctx;
+    const v = this.view;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(this.back, 0, 0);
+    const rules = this.match.rules;
+    const aiming = this.interactive && (this.phase === "aim" || this.phase === "cpu");
+    const human = this.humanTurn && this.phase === "aim";
+    if (aiming && human && rules.ballInHand === "kitchen") drawKitchen(g, v);
+    if (aiming && human && this.onBlack) drawPocketCall(g, v, this.called, this.time);
+    else if (aiming && !human && this.called !== null && this.onBlack) drawPocketCall(g, v, this.called, this.time);
+
+    // Guide
+    if (aiming && human && !this.placing) {
+      const t = traceShot(this.match.balls, this.cueBall.p, this.aim);
+      const legal = t.hit === null || legalTargets(rules, this.match.balls).includes(t.hit.n);
+      drawGuide(g, v, { from: this.cueBall.p, contact: t.at, target: t.hit, legal, angle: this.aim, long: this.guideLong });
+    }
+
+    // Balls (dropping ones shrink into their pocket)
+    useView(g, v);
+    for (const d of this.drops) {
+      const k = d.t / 0.35;
+      const x = d.ball.p.x + (d.pocket.x - d.ball.p.x) * ease(Math.min(1, k * 1.4));
+      const y = d.ball.p.y + (d.pocket.y - d.ball.p.y) * ease(Math.min(1, k * 1.4));
+      const r = R * (1 - k * 0.55);
+      const art = this.arts.get(d.ball.n);
+      if (!art) continue;
+      g.globalAlpha = 1 - k * 0.6;
+      g.drawImage(art.draw(v), x - r, y - r, r * 2, r * 2);
+    }
+    g.globalAlpha = 1;
+    for (const b of this.match.balls) {
+      if (b.pocket !== null) continue;
+      const art = this.arts.get(b.n);
+      if (!art) continue;
+      const img = art.draw(v);
+      useView(g, v);
+      g.drawImage(img, b.p.x - R, b.p.y - R, R * 2, R * 2);
+    }
+
+    if (aiming && rules.ballInHand !== "none" && (this.humanTurn || this.cpuAnim?.fromPlace)) {
+      drawHandRing(g, v, this.cueBall.p, this.placing ? this.placing.ok : true, this.time);
+    }
+    if (aiming && !this.placing && !(this.phase === "cpu" && !this.cpuAnim)) {
+      drawCue(g, v, this.cueBall.p, this.aim, 1 + this.power * 26, this.cue);
+    }
+  }
+
+  /** For the HUD: how many of each group are down, and what's live. */
+  groupBalls(seat: Seat): { n: number; down: boolean }[] {
+    const g = this.match.rules.groups[seat];
+    if (!g) return [];
+    const nums = g === "solids" ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15];
+    // Balls dropping right now still count as down.
+    return nums.map(n => ({ n, down: this.match.balls.find(b => b.n === n)!.pocket !== null }));
+  }
+
+  ballLeft(n: number): boolean {
+    const b = this.match.balls.find(x => x.n === n);
+    return !!b && b.pocket === null && groupOf(n) !== "cue";
+  }
+}

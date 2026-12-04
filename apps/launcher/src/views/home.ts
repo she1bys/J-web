@@ -7,7 +7,7 @@ import { h } from "../components/dom";
 import { celebrateLink } from "../components/fx";
 import { icon } from "../components/icons";
 import { phaseOf, planetStage } from "../components/planet";
-import { bg, gameTile, greetingWord, sectionHead, shortTime, soonTile, type View, type ViewContext } from "./parts";
+import { bg, gameTile, greetingWord, isNew, playLink, sectionHead, shortTime, soonTile, type View, type ViewContext } from "./parts";
 
 const PHASE_LINES = {
   dawn: "The sun's coming up. Early game?",
@@ -31,6 +31,7 @@ function welcome(ctx: ViewContext): HTMLElement {
       "Boop!",
       "Hehe, that tickles!",
       "Let's build something!",
+      "Fancy a game of pool?",
       "Pick a game, any game!",
       PHASE_LINES[phaseOf()],
       ...(signedIn ? ["Looking good today!"] : ["Psst... you can change my colours on the Me page."]),
@@ -102,6 +103,26 @@ function continuePlaying(ctx: ViewContext): HTMLElement | null {
   );
 }
 
+/** The newest game gets a big card of its own for its first few weeks. */
+function spotlight(ctx: ViewContext): HTMLElement | null {
+  const game = [...GAMES].sort((a, b) => b.released.localeCompare(a.released))[0];
+  if (!game || !isNew(game) || GAMES.length < 2) return null;
+  const details = link(`games/${game.id}`);
+  return h("section", { class: "section" },
+    sectionHead("New game"),
+    h("article", { class: "spot" },
+      h("a", { class: "spot-cover", href: details, "aria-label": `${game.title}: details`, "data-sfx": "nav" },
+        h("span", { class: "spot-img", style: bg(game.coverUrl) })),
+      h("div", { class: "spot-body" },
+        h("div", { class: "chips" }, h("span", { class: "sticker" }, "New"), game.genres.slice(0, 2).map(g => h("span", { class: "chip" }, g))),
+        h("h3", null, game.title),
+        h("p", null, game.tagline),
+        h("ul", { class: "spot-features" }, game.features.slice(0, 3).map(f => h("li", null, icon(f.icon, 18), f.title))),
+        h("div", { class: "spot-actions" },
+          playLink(game, ctx.prefs, { label: `Play ${game.title}` }),
+          h("a", { class: "btn btn-lg", href: details, "data-sfx": "nav" }, "Details")))));
+}
+
 function whatsNew(): HTMLElement | null {
   const items = GAMES.flatMap(g => g.news.map(n => ({ ...n, game: g }))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   if (!items.length) return null;
@@ -120,6 +141,7 @@ export const HomeView: View = ctx => {
   return h("div", { class: "page home" },
     welcome(ctx),
     continuePlaying(ctx),
+    spotlight(ctx),
     h("section", { class: "section" },
       sectionHead("Games", h("a", { class: "more", href: link("games"), "data-sfx": "nav" }, "See all")),
       h("div", { class: "tiles" }, GAMES.map(g => gameTile(g, ctx.prefs)), soonTile())),

@@ -1,0 +1,65 @@
+import { rack, type Ball, type SimEvent } from "./physics";
+import { judge, newRules, summarize, type Outcome, type RulesState, type Seat } from "./rules";
+import { FOOT, HEAD_X, H, R, W, onCloth, type Vec } from "./table";
+
+/** One rack of 8-ball: the balls and the rules state, with the bookkeeping between shots. */
+export interface Match {
+  balls: Ball[];
+  rules: RulesState;
+  shots: number;
+}
+
+export function newMatch(first: Seat = 0, random: () => number = Math.random): Match {
+  return { balls: rack(random), rules: newRules(first), shots: 0 };
+}
+
+/** Is there room for a ball centre here? */
+export function isFree(balls: Ball[], p: Vec, ignore = -1): boolean {
+  return balls.every(b => b.n === ignore || b.pocket !== null || Math.hypot(b.p.x - p.x, b.p.y - p.y) >= 2 * R + 0.05);
+}
+
+/** May the cue ball be put down here? */
+export function canPlace(m: Match, p: Vec): boolean {
+  if (!onCloth(p)) return false;
+  if (m.rules.ballInHand === "kitchen" && p.x > HEAD_X) return false;
+  return isFree(m.balls, p, 0);
+}
+
+/** The nearest free place for a ball along a line from `from` (used to put balls back on the table). */
+export function freeSpot(balls: Ball[], from: Vec, ignore: number, dir: Vec = { x: 1, y: 0 }): Vec {
+  for (let d = 0; d < W; d += 0.5) {
+    for (const sign of [1, -1]) {
+      const p = { x: from.x + dir.x * d * sign, y: from.y + dir.y * d * sign };
+      if (onCloth(p) && isFree(balls, p, ignore)) return p;
+    }
+  }
+  return { ...from };
+}
+
+/** Clamp a wished-for cue ball spot into the allowed area. */
+export function clampPlacement(m: Match, p: Vec): Vec {
+  const maxX = m.rules.ballInHand === "kitchen" ? HEAD_X : W - R;
+  return { x: Math.min(maxX, Math.max(R, p.x)), y: Math.min(H - R, Math.max(R, p.y)) };
+}
+
+/**
+ * Score a finished shot and get the table ready for the next one.
+ * @param before the balls as they were when the shot was struck
+ */
+export function finishShot(m: Match, before: Ball[], events: SimEvent[], called: number | null, names: [string, string]): Outcome {
+  const out = judge(m.rules, before, summarize(events), called, names);
+  m.rules = out.state;
+  m.shots++;
+  if (out.respotBlack) {
+    const black = m.balls.find(b => b.n === 8)!;
+    black.pocket = null;
+    black.v = { x: 0, y: 0 }; black.s = { x: 0, y: 0 }; black.e = 0;
+    black.p = freeSpot(m.balls, FOOT, 8);
+  }
+  const cue = m.balls.find(b => b.n === 0)!;
+  if (cue.pocket !== null) {
+    cue.pocket = null;
+    cue.p = freeSpot(m.balls, { x: HEAD_X, y: H / 2 }, 0, { x: 0, y: 1 });
+  }
+  return out;
+}

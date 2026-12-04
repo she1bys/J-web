@@ -47,6 +47,31 @@
 .tile-soon b { color: var(--ink-2); font-size: 20px; }
 .soon-q { display: grid; place-items: center; width: 72px; height: 72px; font-size: 36px; font-weight: 700; color: var(--ink-2); border: var(--bw) dashed var(--line-soft); border-radius: 50%; }
 
+/* ---------- New game spotlight ---------- */
+.spot {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); overflow: hidden;
+  border: var(--border); border-radius: var(--radius-lg); background: var(--fill);
+  transition: border-color var(--fast);
+}
+.spot:hover, .spot:focus-within { border-color: var(--accent); }
+.spot-cover { position: relative; display: block; min-height: 280px; overflow: hidden; border-right: var(--border); background: #111; }
+.spot:hover .spot-cover, .spot:focus-within .spot-cover { border-right-color: var(--accent); }
+.spot-img { position: absolute; inset: 0; background: center / cover; transition: transform 0.8s var(--ease); }
+.spot:hover .spot-img { transform: scale(1.03); }
+.spot-body { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 30px 32px; }
+.spot-body h3 { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.05; }
+.spot-body > p { color: var(--ink-2); font-size: 17px; }
+.spot-features { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 8px; color: var(--ink-2); }
+.spot-features li { display: flex; align-items: center; gap: 10px; }
+.spot-features .icon { flex: none; color: var(--ink); }
+.spot-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+@media (max-width: 860px) {
+  .spot { grid-template-columns: 1fr; }
+  .spot-cover { min-height: 0; aspect-ratio: 16 / 10; border-right: 0; border-bottom: var(--border); }
+  .spot:hover .spot-cover, .spot:focus-within .spot-cover { border-bottom-color: var(--accent); }
+  .spot-body { padding: 22px; }
+}
+
 /* ---------- Jump back in ---------- */
 .rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(270px, 340px); gap: 16px; overflow-x: auto; padding: 4px 4px 14px; margin: -4px; scroll-snap-type: x mandatory; }
 .resume {

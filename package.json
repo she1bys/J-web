@@ -12,7 +12,8 @@
   "scripts": {
     "dev": "npm run dev -w apps/launcher",
     "dev:gracia": "npm run dev -w games/gracia",
-    "build": "npm run build -w apps/launcher && npm run build -w games/gracia",
+    "dev:pool": "npm run dev -w games/pocket-stars",
+    "build": "npm run build -w apps/launcher && npm run build -w games/gracia && npm run build -w games/pocket-stars",
     "preview": "vite preview --outDir dist --port 4173",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",

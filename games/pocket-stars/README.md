@@ -1,0 +1,54 @@
+# Pocket Stars
+
+8-ball pool in the browser, on a table under the night sky. Play one of three computer players or
+pass the device to a friend. It runs inside Joana's Games at `/games/pocket-stars/`.
+
+Everything here (the physics, the table, the balls, the sounds) is original and drawn or made in code.
+
+## Playing
+
+| | Mouse / keyboard | Touch |
+| --- | --- | --- |
+| Aim | Drag on the table, tap a spot, `←` `→` (hold `Shift` for small steps) | Drag on the table, or tap where to aim |
+| Fine aim | `↑` `↓`, the mouse wheel, or the ridged wheel | The ridged wheel on the right |
+| Shoot | Pull the power bar down and let go, or hold `Space` and let go | Pull the power bar down and let go |
+| Spin | `S`, or the white ball at the top right | Tap the white ball |
+| Ball in hand | Drag the cue ball | Drag the cue ball |
+| Call the pocket (on the black) | Click a pocket | Tap a pocket |
+| Pause | `Esc` | The menu button |
+
+**Rules** (8-ball): break from behind the line. After the break, the first ball potted decides the
+groups: solids (1–7) or stripes (9–15). Pot all of yours, then call a pocket and sink the black.
+Fouls give your opponent ball in hand anywhere: scratching, missing everything, hitting the other
+group (or the black) first, or no ball reaching a cushion. Potting the black early, on a foul, or in
+the wrong pocket loses. A break must pot a ball or send four to a cushion; the black potted on the
+break comes back to the foot spot.
+
+**Computer players**: Pip (easy), Nova (normal) and Orion (hard). They look at every legal ball and
+pocket, keep the shots with a clear path and a sensible cut, try the best ones on a copy of the
+table, and play the one that pots a ball and leaves a good next shot. Easier levels look at fewer
+options and aim less precisely. They think in a Web Worker, so the table keeps moving.
+
+Unfinished games are kept on the device ("Continue" on the menu, or "Jump back in" in the
+launcher), along with your record against each computer player.
+
+## Code
+
+| Folder | What's in it |
+| --- | --- |
+| `src/core/` | No DOM, fully tested. `table.ts` (sizes, cushions with angled jaws, pockets), `physics.ts` (sliding and rolling balls with top, back and side spin; collisions; the rack), `rules.ts` (8-ball rules: fouls, groups, the black), `match.ts` (one rack, re-spotting, ball in hand), `ai.ts` (the computer players), `ai.worker.ts` |
+| `src/game/` | `render.ts` (the table, rolling balls drawn pixel by pixel, the cue, the aiming lines; the table stands up on tall screens), `Game.ts` (a match on the canvas: input, the shot, the computer's turn) |
+| `src/app/` | `App.ts` (menu, HUD, power bar, spin, pause, game over), `store.ts` (settings, saved match, record), `platform.ts` (launcher link, play time) |
+| `src/ui/` | Sounds made with WebAudio, avatars, a small DOM helper |
+| `store/` | The launcher's store page: manifest, cover and screenshots |
+
+**Physics in short**: each ball has a velocity `v`, a "roll" `s` (the speed its bottom would need
+to roll without slipping) and side spin `e`. While `v` and `s` differ the ball skids and cloth
+friction pulls them together; then it rolls and slows gently. Ball-to-ball hits swap the speed
+along the line of centres and leave spin alone, which is what makes follow and draw work. Side spin
+pushes the ball sideways off a cushion. The simulation runs in 1 ms steps.
+
+```bash
+npm run dev:pool                         # from the repository root: http://localhost:5175
+npm test -w games/pocket-stars           # physics, rules, the computer, whole games
+```

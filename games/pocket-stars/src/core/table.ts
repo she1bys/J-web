@@ -1,0 +1,85 @@
+/**
+ * The table, top down, in centimetres. x runs along the long side to the right, y runs down.
+ * (0, 0) is the top-left corner of the cloth inside the cushions. Sizes are close to a 9-foot table,
+ * with pockets a little more generous than a real one so shots feel fair on a small screen.
+ */
+
+export interface Vec { x: number; y: number }
+
+export const W = 254;
+export const H = 127;
+/** Ball radius. */
+export const R = 2.86;
+
+/** The cue ball starts here, and must be placed behind the head string (x < HEAD_X) for the break. */
+export const HEAD_X = W / 4;
+/** Where the front ball of the rack sits. */
+export const FOOT: Vec = { x: (W * 3) / 4, y: H / 2 };
+
+/** A straight piece of cushion; balls bounce off its line and round off its ends. */
+export interface Segment { a: Vec; b: Vec; /** unit normal pointing into the table */ n: Vec }
+
+export interface Pocket { id: number; x: number; y: number; /** a ball whose centre gets this close drops */ r: number; /** where the mouth opens, for aiming */ mouth: Vec; corner: boolean }
+
+/** How far the cushions stop short of a corner, along each rail. */
+const CORNER_GAP = 9.6;
+/** Half the width of a side pocket's opening. */
+const SIDE_GAP = 6.9;
+
+function seg(ax: number, ay: number, bx: number, by: number, inside: Vec): Segment {
+  const dx = bx - ax, dy = by - ay;
+  const len = Math.hypot(dx, dy);
+  let n = { x: -dy / len, y: dx / len };
+  // Point the normal towards the given inside point.
+  const mx = (ax + bx) / 2, my = (ay + by) / 2;
+  if ((inside.x - mx) * n.x + (inside.y - my) * n.y < 0) n = { x: -n.x, y: -n.y };
+  return { a: { x: ax, y: ay }, b: { x: bx, y: by }, n };
+}
+
+function buildCushions(): Segment[] {
+  const c = CORNER_GAP, s = SIDE_GAP;
+  const mid = { x: W / 2, y: H / 2 };
+  const out: Segment[] = [];
+  // Long rails, split by the side pockets, with jaws angled into each pocket.
+  for (const y of [0, H]) {
+    const o = y === 0 ? -1 : 1; // outward
+    out.push(seg(c, y, W / 2 - s, y, mid), seg(W / 2 + s, y, W - c, y, mid));
+    // Corner jaws
+    out.push(seg(c, y, c - 4.6, y + o * 4.2, mid), seg(W - c, y, W - c + 4.6, y + o * 4.2, mid));
+    // Side jaws: they turn in a little, then run straight back.
+    out.push(seg(W / 2 - s, y, W / 2 - s + 1.4, y + o * 5, mid), seg(W / 2 + s, y, W / 2 + s - 1.4, y + o * 5, mid));
+  }
+  for (const x of [0, W]) {
+    const o = x === 0 ? -1 : 1;
+    out.push(seg(x, c, x, H - c, mid));
+    out.push(seg(x, c, x + o * 4.2, c - 4.6, mid), seg(x, H - c, x + o * 4.2, H - c + 4.6, mid));
+  }
+  return out;
+}
+
+export const CUSHIONS: Segment[] = buildCushions();
+
+export const POCKETS: Pocket[] = [
+  { id: 0, x: -2.4, y: -2.4, r: 5.9, mouth: { x: 2.2, y: 2.2 }, corner: true },
+  { id: 1, x: W / 2, y: -3.8, r: 5.2, mouth: { x: W / 2, y: 1.2 }, corner: false },
+  { id: 2, x: W + 2.4, y: -2.4, r: 5.9, mouth: { x: W - 2.2, y: 2.2 }, corner: true },
+  { id: 3, x: W + 2.4, y: H + 2.4, r: 5.9, mouth: { x: W - 2.2, y: H - 2.2 }, corner: true },
+  { id: 4, x: W / 2, y: H + 3.8, r: 5.2, mouth: { x: W / 2, y: H - 1.2 }, corner: false },
+  { id: 5, x: -2.4, y: H + 2.4, r: 5.9, mouth: { x: 2.2, y: H - 2.2 }, corner: true },
+];
+
+/** The diamonds on the rails, as fractions along each side (for drawing). */
+export const DIAMONDS = [1 / 8, 2 / 8, 3 / 8, 5 / 8, 6 / 8, 7 / 8];
+
+/** The point on a segment closest to p. */
+export function closestOnSegment(p: Vec, s: Segment): Vec {
+  const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - s.a.x) * dx + (p.y - s.a.y) * dy) / (dx * dx + dy * dy)));
+  return { x: s.a.x + dx * t, y: s.a.y + dy * t };
+}
+
+/** Is a ball centre here fully on the cloth, clear of every cushion? */
+export function onCloth(p: Vec, margin = 0): boolean {
+  const m = R + margin;
+  return p.x >= m && p.x <= W - m && p.y >= m && p.y <= H - m;
+}
