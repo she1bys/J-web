@@ -4,7 +4,8 @@ import { link } from "../app/router";
 import { append, h } from "../components/dom";
 import { icon } from "../components/icons";
 import { openLightbox } from "../components/lightbox";
-import { empty, hero, playLink, sectionHead, type View, type ViewContext } from "./parts";
+import { CANDY, empty, hero, playLink, sectionHead, type View, type ViewContext } from "./parts";
+import { celebrateLink, tilt } from "../components/fx";
 import { NotFoundView } from "./notFound";
 
 /** Show key names like "WASD" or "Space" as keys; everything else as text. */
@@ -23,7 +24,7 @@ function howToPlay(game: Game): HTMLElement {
       h("tbody", null, game.howToPlay.filter(r => r[c]).map(r => h("tr", null, h("th", { scope: "row" }, r.action), h("td", null, keys(r[c])))))));
   };
   for (const c of controls) {
-    tabs.append(h("button", { type: "button", role: "tab", class: "tab", dataset: { c }, onclick: () => show(c) },
+    tabs.append(h("button", { type: "button", role: "tab", class: "tab", dataset: { c, sfx: "pick" }, onclick: () => show(c) },
       icon(CONTROL_LABELS[c].icon, 18), CONTROL_LABELS[c].label));
   }
   // Start on the tab that fits this device.
@@ -48,8 +49,8 @@ function progressCard(game: Game, ctx: ViewContext): HTMLElement {
       recent.length > 0 && h("div", { style: { marginTop: "14px", display: "grid", gap: "8px" } },
         h("b", { style: { fontSize: "13px", color: "var(--muted)" } }, "Jump back in"),
         recent.map(a => {
-          const el = h("a", { class: "btn btn-sm", href: playUrl(game, a.resume ?? ""), style: { justifyContent: "flex-start" } },
-            icon("play", 14), h("span", { style: { overflow: "hidden", textOverflow: "ellipsis" } }, a.title));
+          const el = celebrateLink(h("a", { class: "btn btn-sm", href: playUrl(game, a.resume ?? ""), style: { justifyContent: "flex-start" } },
+            icon("play", 14), h("span", { style: { overflow: "hidden", textOverflow: "ellipsis" } }, a.title)));
           if (ctx.prefs.openIn === "new") el.target = "_blank";
           return el;
         })),
@@ -93,7 +94,7 @@ export const GameView: View = ctx => {
     h("div", { class: "sub" }, h("span", null, icon("check", 14), " Free"), h("span", null, "·"), h("span", null, icon("offline", 14), game.offline ? " Works offline" : " Online")));
 
   return h("div", { class: "page" },
-    h("a", { class: "back", href: link("games") }, icon("chevronLeft", 18), "All games"),
+    h("a", { class: "back", href: link("games"), "data-sfx": "nav" }, icon("chevronLeft", 18), "All games"),
     hero(game, ctx.prefs, { className: "game-hero" }),
     h("div", { class: "game-layout" },
       h("div", null,
@@ -102,12 +103,12 @@ export const GameView: View = ctx => {
           sectionHead("Screenshots", h("span", { class: "count" }, String(game.shots.length))),
           game.shots.length
             ? h("div", { class: "gallery" }, game.shots.map((s, i) =>
-              h("button", { type: "button", class: "shot", "aria-label": `View screenshot: ${s.caption}`, onclick: () => openLightbox(game.shots, i) },
-                h("img", { src: s.url, alt: s.caption, loading: "lazy" }), h("span", null, s.caption))))
+              tilt(h("button", { type: "button", class: "shot", "aria-label": `View screenshot: ${s.caption}`, "data-sfx": "open", onclick: () => openLightbox(game.shots, i) },
+                h("img", { src: s.url, alt: s.caption, loading: "lazy" }), h("span", null, s.caption)), 6)))
             : empty("eye", "No screenshots yet", "Screenshots will appear here.")),
         h("section", { class: "section" }, sectionHead("Features"),
-          h("div", { class: "features" }, game.features.map(f =>
-            h("div", { class: "feature" }, h("span", { class: "ic" }, icon(f.icon, 20)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
+          h("div", { class: "features" }, game.features.map((f, i) =>
+            h("div", { class: "feature", style: { "--c": CANDY[i % CANDY.length] } }, h("span", { class: "ic" }, icon(f.icon, 22)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
         howToPlay(game),
         h("section", { class: "section" }, sectionHead("Updates"),
           h("div", { class: "card card-pad news" }, game.news.map(n =>

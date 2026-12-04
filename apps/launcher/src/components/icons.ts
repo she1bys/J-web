@@ -40,18 +40,22 @@ const PATHS: Record<string, string> = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  soundOn: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+  soundOff: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9.5 5 5M22 9.5l-5 5"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-.8 1.3-1.8-.4-1.2.3-2.2 1.6-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/>',
 };
 
 export function icon(name: keyof typeof PATHS | string, size = 20): DocumentFragment {
   const body = PATHS[name] ?? PATHS.info;
   return trusted(
-    `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`,
+    `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`,
   );
 }
 
 /** The Joanagame mark: a pixel J with a pink gem. */
 export function logoMark(size = 32): DocumentFragment {
   return trusted(
-    `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><rect width="10" height="10" rx="2" fill="#111"/><path transform="translate(2 1.5)" fill="#fff" d="M2 0h4v4H6v2H5v1H1V6H0V4h2v2h2V1H2z"/><rect x="7" y="1" width="1" height="1" fill="#ff5c9a"/></svg>`,
+    `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><rect width="10" height="10" rx="2.4" fill="#1e1b2e"/><path transform="translate(2 1.5)" fill="#fff" d="M2 0h4v4H6v2H5v1H1V6H0V4h2v2h2V1H2z"/><rect x="7" y="1" width="1" height="1" fill="#ff5c9a"/></svg>`,
   );
 }

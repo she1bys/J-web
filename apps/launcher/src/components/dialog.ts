@@ -1,5 +1,6 @@
 import { h, type Child } from "./dom";
 import { icon } from "./icons";
+import { sfx } from "./sound";
 
 /** A modal window. Closes with Esc, the close button, or a click outside. */
 export class Dialog {
@@ -12,13 +13,14 @@ export class Dialog {
     this.el = h(
       "dialog",
       { class: `dialog ${className}`, "aria-label": label },
-      h("button", { class: "icon-btn dialog-close", type: "button", "aria-label": "Close", onclick: () => this.close() }, icon("x")),
+      h("button", { class: "icon-btn dialog-close", type: "button", "aria-label": "Close", "data-sfx": "", onclick: () => this.close() }, icon("x")),
       this.body,
     );
     this.el.addEventListener("click", e => {
       if (e.target === this.el) this.close();
     });
     this.el.addEventListener("close", () => {
+      sfx("close");
       this.el.remove();
       this.onClose?.();
     });
@@ -33,6 +35,7 @@ export class Dialog {
   open(onClose?: () => void): this {
     this.onClose = onClose ?? null;
     this.el.showModal();
+    sfx("open");
     return this;
   }
 

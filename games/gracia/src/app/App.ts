@@ -23,7 +23,7 @@ import {
 import type { Game } from "../game/Game";
 import type { BuiltWorld } from "../game/world/generate";
 import { NetSession } from "../net/NetSession";
-import { PLATFORM, account, accountsEnabled, recordActivity, type AccountState } from "@joanagame/shared";
+import { PLATFORM, account, accountsEnabled, myLook, recordActivity, saveMyLook, type AccountState } from "@joanagame/shared";
 import { CloudSync, GAME_ID, isInCloud } from "./cloud";
 import { PlayClock, launcherUrl } from "./platform";
 import { MAX_NAME, cleanName, isRoomCode, randomRoomCode, type NetCell, type NetWorld } from "../net/protocol";
@@ -174,6 +174,13 @@ export class App {
         this.settings.playerName = p.display_name || p.username;
         this.settings.appearance = { ...p.avatar };
         saveSettings(this.settings);
+      } else if (s.status === "guest" || s.status === "disabled") {
+        // Guests share the look they picked in the launcher ("Dress me up").
+        const look = myLook();
+        if (look && JSON.stringify(look) !== JSON.stringify(this.settings.appearance)) {
+          this.settings.appearance = { ...this.settings.appearance, ...look };
+          saveSettings(this.settings);
+        }
       }
       this.cloud.setUser(s.status === "signed-in" ? s.userId : s.status === "loading" ? this.acctUserBefore(before) : null);
       this.refreshMenu();
@@ -593,14 +600,15 @@ export class App {
           const shift = (d: number) => {
             a[key] = (((a[key] + d) % n) + n) % n;
             this.saveSettings();
-            this.pushProfile({ avatar: { ...a } });
+            if (this.signedIn) this.pushProfile({ avatar: { ...a } });
+            else void saveMyLook({ ...a }).catch(() => {});
           };
           return button(`${label}: ${list[((a[key] % n) + n) % n].name}`, () => shift(1), { onAdjust: shift });
         };
         return [
           title("Character"),
           text(lookPreviewSvg(a)),
-          ...(this.signedIn ? [text(`<small>Your look on ${PLATFORM.name}: the same in every game</small>`)] : []),
+          text(`<small>Your look on ${PLATFORM.name}: the same in every game</small>`),
           part("Skin", "skin", SKIN),
           part("Hair", "hair", HAIR),
           part("Outfit", "outfit", OUTFIT),

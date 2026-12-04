@@ -29,11 +29,11 @@ Plain TypeScript and CSS, no framework: pages are built with a tiny `h()` helper
 
 | Folder | What's there |
 | --- | --- |
-| `src/app/` | `Launcher.ts` (top bar, side menu, phone tabs, router), `router.ts` (`#/games/gracia` style links, which work on any static host), preferences, install-as-app |
+| `src/app/` | `Launcher.ts` (top bar with page pills, phone tabs, router), `router.ts` (`#/games/gracia` style links, which work on any static host), preferences, install-as-app |
 | `src/views/` | One file per page: `home`, `games`, `game`, `profile`, `settings`, `notFound`; `parts.ts` has the shared pieces (game cards, banner, Play button) |
-| `src/components/` | Sign-in dialog, dialogs, screenshot viewer, toasts, avatar, icons |
+| `src/components/` | Sign-in dialog, dialogs, screenshot viewer, toasts, avatar, icons; `buddy.ts` (the character that watches the pointer), `sky.ts` (the home sky), `sound.ts` (UI sounds made with Web Audio, no files), `fx.ts` (tilt, confetti) |
 | `src/catalog/catalog.ts` | Finds every game by its `games/*/store/manifest.json` at build time |
-| `src/styles/` | `tokens.css` (colours, sizes, light and dark), `layout.css`, `components.css`, `views.css` |
+| `src/styles/` | `tokens.css` (colours, sizes, light and dark), `layout.css`, `components.css`, `views.css`, `alive.css` (sky, character, tilt, confetti, animations) |
 
 ## Games (`games/<id>`)
 

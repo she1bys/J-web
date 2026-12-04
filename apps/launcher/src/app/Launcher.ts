@@ -1,9 +1,9 @@
 import { PLATFORM, account, accountsEnabled, linkError, type AccountState } from "@joanagame/shared";
-import { GAMES } from "../catalog/catalog";
 import { openAuth } from "../components/authDialog";
 import { avatar } from "../components/avatar";
 import { h } from "../components/dom";
 import { icon, logoMark } from "../components/icons";
+import { setSoundEnabled, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
 import { GameView } from "../views/game";
 import { GamesView } from "../views/games";
@@ -18,7 +18,7 @@ import { currentRoute, link, navigate } from "./router";
 const NAV = [
   { path: "", label: "Home", icon: "home" },
   { path: "games", label: "Games", icon: "grid" },
-  { path: "profile", label: "Profile", icon: "user" },
+  { path: "profile", label: "Me", icon: "user" },
   { path: "settings", label: "Settings", icon: "gear" },
 ] as const;
 
@@ -35,11 +35,12 @@ function viewFor(section: string): View {
 /** The launcher: the frame around every page, and the router that swaps pages in it. */
 export class Launcher {
   private main = h("main", { class: "main", id: "main", tabindex: "-1" });
+  private pills = h("nav", { class: "pills", "aria-label": "Main" });
+  private pillMark = h("span", { class: "pill-mark", "aria-hidden": "true" });
   private navLinks: HTMLAnchorElement[] = [];
-  private chipSlot = h("div", { class: "top-actions" });
-  private statusEl = h("div", { class: "status" }, h("i"), h("span"));
-  private searchInput = h("input", { type: "search", placeholder: "Search games", "aria-label": "Search games", autocomplete: "off", enterkeyhint: "search" });
-  private searchFns: ((q: string) => void)[] = [];
+  private chipSlot = h("div", { class: "chip-slot" });
+  private soundBtn = h("button", { type: "button", class: "icon-btn sound-btn", "data-sfx": "" });
+  private statusEl = h("span", { class: "status" }, h("i"), h("span"));
   private prefs: Prefs = loadPrefs();
   private acct: AccountState = account.state;
   private lastKey = "";
@@ -47,17 +48,22 @@ export class Launcher {
 
   constructor(root: HTMLElement) {
     applyTheme(this.prefs.theme);
+    setSoundEnabled(this.prefs.sound);
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(this.prefs.theme));
     root.replaceChildren(this.frame());
+    wireSounds(document.body);
+    this.drawSound();
 
     window.addEventListener("hashchange", () => this.render(true));
+    window.addEventListener("resize", () => this.movePill());
     window.addEventListener("online", () => this.drawStatus());
     window.addEventListener("offline", () => this.drawStatus());
     document.addEventListener("keydown", e => {
       const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
       if (e.key === "/" && !typing && !document.querySelector("dialog[open]")) {
         e.preventDefault();
-        this.searchInput.focus();
+        if (currentRoute().parts[0] !== "games" || currentRoute().parts[1]) navigate("games");
+        requestAnimationFrame(() => document.getElementById("game-search")?.focus());
       }
     });
 
@@ -70,7 +76,8 @@ export class Launcher {
         openAuth("recover");
       }
       // Redraw the page only when something it shows has changed.
-      const key = `${s.status}|${s.userId}|${s.profile?.display_name}|${JSON.stringify(s.profile?.avatar ?? null)}`;
+      // (Not the avatar: the Me page changes it live, and the top bar redraws on its own.)
+      const key = `${s.status}|${s.userId}|${s.profile?.display_name}`;
       if (key !== this.lastKey) {
         this.lastKey = key;
         this.render(false);
@@ -82,100 +89,100 @@ export class Launcher {
   }
 
   private frame(): HTMLElement {
-    const search = h("form", { class: "search", role: "search" }, icon("search", 18), this.searchInput, h("span", { class: "kbd", "aria-hidden": "true" }, "/"));
-    search.addEventListener("submit", e => {
-      e.preventDefault();
-      this.searchInput.blur();
-    });
-    this.searchInput.addEventListener("input", () => {
-      const q = this.searchInput.value.trim();
-      const route = currentRoute();
-      if (route.parts[0] !== "games" || route.parts[1]) navigate("games");
-      else for (const fn of this.searchFns) fn(q);
-    });
-
-    const sidenav = h("nav", { class: "sidenav", "aria-label": "Main" },
-      NAV.map(n => this.navLink(n.path, n.label, n.icon, "nav-link")),
-      GAMES.length > 0 && h("p", { class: "nav-label" }, "Your games"),
-      GAMES.map(g => h("a", { class: "nav-link nav-game", href: link(`games/${g.id}`), dataset: { path: `games/${g.id}` } },
-        h("i", { class: "dot", style: { background: g.accent } }), h("span", null, g.title))),
-      h("div", { class: "nav-foot" }, this.statusEl, h("span", null, `${PLATFORM.name} ${PLATFORM.version}`)),
-    );
+    this.pills.append(this.pillMark, ...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")));
     const tabbar = h("nav", { class: "tabbar", "aria-label": "Main" }, NAV.map(n => this.navLink(n.path, n.label, n.icon, "tab-link")));
+    this.soundBtn.addEventListener("click", () => {
+      this.setPrefs({ sound: !this.prefs.sound });
+      if (this.prefs.sound) sfx("on");
+    });
 
     return h("div", { class: "shell" },
       h("a", { class: "skip-link", href: "#main", onclick: (e: Event) => { e.preventDefault(); this.main.focus(); } }, "Skip to content"),
       h("header", { class: "topbar" },
-        h("a", { class: "brand", href: link(""), "aria-label": `${PLATFORM.name} home` }, logoMark(34),
+        h("a", { class: "brand", href: link(""), "aria-label": `${PLATFORM.name} home`, "data-sfx": "nav" }, logoMark(40),
           h("span", { class: "brand-name" }, "Joana", h("b", null, "game"))),
-        search,
-        this.chipSlot),
-      sidenav,
+        this.pills,
+        h("div", { class: "top-right" }, this.soundBtn, this.chipSlot)),
       this.main,
+      h("footer", { class: "foot" },
+        h("span", null, `${PLATFORM.name} ${PLATFORM.version}`),
+        this.statusEl,
+        h("span", null, "Every game, sound and pixel made right here")),
       tabbar,
     );
   }
 
   private navLink(path: string, label: string, ic: string, cls: string): HTMLAnchorElement {
-    const a = h("a", { class: cls, href: link(path), dataset: { path } }, icon(ic, 22), h("span", null, label));
+    const a = h("a", { class: cls, href: link(path), dataset: { path, sfx: "nav" } }, icon(ic, 22), h("span", null, label));
     this.navLinks.push(a);
     return a;
+  }
+
+  /** Slide the highlight under the current page's pill. */
+  private movePill(): void {
+    const on = this.pills.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!on) {
+      this.pillMark.style.opacity = "0";
+      return;
+    }
+    this.pillMark.style.opacity = "1";
+    this.pillMark.style.width = `${on.offsetWidth}px`;
+    this.pillMark.style.transform = `translateX(${on.offsetLeft}px)`;
+  }
+
+  private drawSound(): void {
+    this.soundBtn.replaceChildren(icon(this.prefs.sound ? "soundOn" : "soundOff", 22));
+    this.soundBtn.setAttribute("aria-label", this.prefs.sound ? "Sounds on: click to mute" : "Sounds off: click to turn on");
+    this.soundBtn.setAttribute("aria-pressed", String(this.prefs.sound));
+    this.soundBtn.title = this.prefs.sound ? "Sounds on" : "Sounds off";
   }
 
   private drawChip(): void {
     const s = this.acct;
     if (s.status === "signed-in" || (s.status === "loading" && s.profile)) {
-      this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Your profile" },
+      this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Your profile", "data-sfx": "nav" },
         avatar(s.profile?.avatar, "sm"),
-        h("span", { class: "who" }, h("b", null, account.displayName), h("small", null, s.profile ? `@${s.profile.username}` : "Signed in"))));
+        h("span", { class: "who hide-phone" }, account.displayName)));
     } else if (s.status === "loading") {
-      this.chipSlot.replaceChildren(h("span", { class: "skeleton", style: { width: "120px", height: "40px" } }));
+      this.chipSlot.replaceChildren(h("span", { class: "skeleton", style: { width: "110px", height: "44px" } }));
     } else if (accountsEnabled()) {
       this.chipSlot.replaceChildren(
-        h("button", { class: "btn btn-ghost btn-sm hide-phone", type: "button", onclick: () => openAuth("signin") }, "Sign in"),
-        h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: () => openAuth("signup") }, h("span", { class: "hide-phone" }, "Create account"), h("span", { class: "show-phone" }, "Join")));
+        h("button", { class: "btn btn-sm btn-ghost hide-phone", type: "button", onclick: () => openAuth("signin") }, "Sign in"),
+        h("button", { class: "btn btn-sm btn-accent", type: "button", onclick: () => openAuth("signup") }, "Join"));
     } else {
-      this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Playing as a guest" },
-        avatar(null, "sm"), h("span", { class: "who" }, h("b", null, "Guest"), h("small", null, "Saved on this device"))));
+      this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Playing as a guest", "data-sfx": "nav" },
+        avatar(null, "sm"), h("span", { class: "who hide-phone" }, "Guest")));
     }
   }
 
   private drawStatus(): void {
     const online = navigator.onLine;
     this.statusEl.dataset.state = online ? "online" : "offline";
-    this.statusEl.lastElementChild!.textContent = !online
-      ? "Offline: games still work"
-      : this.acct.status === "disabled" ? "Online · guest mode" : "Online";
+    this.statusEl.lastElementChild!.textContent = !online ? "Offline: games still work" : this.acct.status === "disabled" ? "Online · guest mode" : "Online";
   }
 
   private setPrefs = (patch: Partial<Prefs>): void => {
     this.prefs = { ...this.prefs, ...patch };
     savePrefs(this.prefs);
     if (patch.theme) applyTheme(this.prefs.theme);
-    if (patch.openIn) this.render(false);
+    if (patch.sound !== undefined) {
+      setSoundEnabled(this.prefs.sound);
+      this.drawSound();
+    }
+    if (patch.openIn || patch.sound !== undefined) this.render(false);
   };
 
   private render(navigated: boolean): void {
     const route = currentRoute();
     const section = route.parts[0] ?? "";
-    const path = route.parts.join("/");
-    for (const a of this.navLinks.concat([...document.querySelectorAll<HTMLAnchorElement>(".nav-game")])) {
+    for (const a of this.navLinks) {
       const p = a.dataset.path ?? "";
-      const on = p === "" ? path === "" : p.includes("/") ? path === p : section === p && !(p === "games" && route.parts[1]);
-      if (on) a.setAttribute("aria-current", "page");
+      if (p === section) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    if (section !== "games" || route.parts[1]) this.searchInput.value = "";
+    this.movePill();
     document.title = PLATFORM.name;
-    this.searchFns = [];
-    const ctx: ViewContext = {
-      route,
-      account: this.acct,
-      prefs: this.prefs,
-      setPrefs: this.setPrefs,
-      onSearch: fn => this.searchFns.push(fn),
-      search: this.searchInput.value.trim(),
-    };
+    const ctx: ViewContext = { route, account: this.acct, prefs: this.prefs, setPrefs: this.setPrefs };
     const scroll = window.scrollY;
     this.main.replaceChildren(viewFor(section)(ctx));
     if (navigated) {

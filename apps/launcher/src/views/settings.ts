@@ -6,6 +6,7 @@ import { Dialog } from "../components/dialog";
 import { h, type Child } from "../components/dom";
 import { icon } from "../components/icons";
 import { toast } from "../components/toast";
+import { sfx } from "../components/sound";
 import type { View, ViewContext } from "./parts";
 import { GAMES } from "../catalog/catalog";
 
@@ -16,7 +17,7 @@ function setting(title: string, text: Child, control: Child): HTMLElement {
 function segmented<T extends string>(label: string, value: T, options: [T, string][], onPick: (v: T) => void): HTMLElement {
   const box = h("div", { class: "segmented", role: "group", "aria-label": label });
   const draw = (cur: T) => box.replaceChildren(...options.map(([v, text]) =>
-    h("button", { type: "button", "aria-pressed": String(v === cur), onclick: () => { draw(v); onPick(v); } }, text)));
+    h("button", { type: "button", "aria-pressed": String(v === cur), "data-sfx": "pick", onclick: () => { draw(v); onPick(v); } }, text)));
   draw(value);
   return box;
 }
@@ -41,7 +42,7 @@ function changePassword(): void {
       submit.disabled = false;
     }
   });
-  d.set(h("div", { class: "auth-head" }, icon("lock", 32), h("h2", { class: "pixel" }, "Change password")), form);
+  d.set(h("div", { class: "auth-head" }, icon("lock", 32), h("h2", null, "Change password")), form);
   d.open();
   setTimeout(() => input.focus(), 50);
 }
@@ -67,7 +68,7 @@ function deleteAccount(username: string): void {
       submit.disabled = false;
     }
   });
-  d.set(h("div", { class: "auth-head" }, icon("trash", 32), h("h2", { class: "pixel" }, "Delete account")), form);
+  d.set(h("div", { class: "auth-head" }, icon("trash", 32), h("h2", null, "Delete account")), form);
   d.open();
 }
 
@@ -113,9 +114,14 @@ export const SettingsView: View = ctx => {
     h("div", { class: "settings" },
       accountCard(ctx),
       h("section", { class: "card card-pad" },
-        h("h2", { class: "card-title" }, icon("sun", 18), "Appearance"),
+        h("h2", { class: "card-title" }, icon("sun", 18), "Look and sound"),
         setting("Theme", "Light, dark, or match your device.",
-          segmented<Theme>("Theme", ctx.prefs.theme, [["system", "Auto"], ["light", "Light"], ["dark", "Dark"]], theme => ctx.setPrefs({ theme })))),
+          segmented<Theme>("Theme", ctx.prefs.theme, [["system", "Auto"], ["light", "Light"], ["dark", "Dark"]], theme => ctx.setPrefs({ theme }))),
+        setting("Sounds", "Little pops and dings when you point at and press things.",
+          segmented<"on" | "off">("Sounds", ctx.prefs.sound ? "on" : "off", [["on", "On"], ["off", "Off"]], v => {
+            ctx.setPrefs({ sound: v === "on" });
+            if (v === "on") sfx("on");
+          }))),
       h("section", { class: "card card-pad" },
         h("h2", { class: "card-title" }, icon("play", 18), "Playing"),
         setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",

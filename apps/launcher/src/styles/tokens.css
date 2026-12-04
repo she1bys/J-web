@@ -1,57 +1,78 @@
-/* Design tokens for the launcher: black and white with pixel edges, one pink accent. */
+/*
+ * Design tokens: a bright "sticker" look. Chunky ink outlines, soft rounded corners, candy colours,
+ * Comic Sans everywhere (Comic Neue, an open look-alike, on devices without it).
+ */
 :root {
-  --paper: #ffffff;
-  --surface: #f5f5f3;
-  --surface-2: #ececea;
-  --ink: #111111;
-  --ink-2: #3a3a3a;
-  --muted: #6b6b6b;
-  --line: #111111;
-  --hairline: #e2e2df;
-  --accent: #ff5c9a;
-  --accent-soft: #ffe3ee;
-  --good: #168a4e;
-  --bad: #c62a2a;
-  --shadow: 4px 4px 0 var(--ink);
-  --shadow-sm: 3px 3px 0 var(--ink);
-  --radius: 4px;
-  --pixel: "Silkscreen", ui-monospace, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --nav-w: 232px;
-  --top-h: 64px;
-  --tabs-h: 64px;
-  --max: 1280px;
+  --paper: #fff8ec;
+  --paper-2: #fff1d9;
+  --surface: #ffffff;
+  --surface-2: #f6efe3;
+  --ink: #1e1b2e;
+  --ink-2: #4a4560;
+  --muted: #7d7790;
+  --line: #1e1b2e;
+  --hairline: #eadfcd;
+
+  --accent: #ff5c9a;      /* pink: the main colour */
+  --accent-soft: #ffe0ec;
+  --sun: #ffd23f;
+  --mint: #3ddc97;
+  --sky: #4cc9f0;
+  --grape: #9b5de5;
+  --tangerine: #ff8c42;
+  --good: #14935a;
+  --bad: #e0344b;
+
+  --shadow: 0 5px 0 var(--ink);
+  --shadow-sm: 0 3px 0 var(--ink);
+  --shadow-lg: 0 8px 0 var(--ink);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --border: 3px solid var(--line);
+
+  --font: "Comic Sans MS", "Comic Sans", "Comic Neue", "Chalkboard SE", "Comic Relief", cursive;
+  --top-h: 76px;
+  --tabs-h: 70px;
+  --max: 1200px;
+  --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Dark theme: follows the system unless chosen in Settings. */
 :root[data-theme="dark"] {
-  --paper: #0e0e0f;
-  --surface: #18181a;
-  --surface-2: #232326;
-  --ink: #f4f4f2;
-  --ink-2: #cfcfcc;
-  --muted: #9a9a96;
-  --line: #f4f4f2;
-  --hairline: #2c2c30;
-  --accent-soft: #3a1626;
-  --good: #3ccf86;
-  --bad: #ff6b6b;
+  --paper: #17142a;
+  --paper-2: #1f1b36;
+  --surface: #252041;
+  --surface-2: #2e2850;
+  --ink: #fff8ec;
+  --ink-2: #d9d2ea;
+  --muted: #a49cc0;
+  --line: #0b0916;
+  --hairline: #352f58;
+  --accent-soft: #4a2140;
+  --good: #3ddc97;
+  --bad: #ff6b81;
+  --shadow: 0 5px 0 #0b0916;
+  --shadow-sm: 0 3px 0 #0b0916;
+  --shadow-lg: 0 8px 0 #0b0916;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #0e0e0f;
-    --surface: #18181a;
-    --surface-2: #232326;
-    --ink: #f4f4f2;
-    --ink-2: #cfcfcc;
-    --muted: #9a9a96;
-    --line: #f4f4f2;
-    --hairline: #2c2c30;
-    --accent-soft: #3a1626;
-    --good: #3ccf86;
-    --bad: #ff6b6b;
+    --paper: #17142a;
+    --paper-2: #1f1b36;
+    --surface: #252041;
+    --surface-2: #2e2850;
+    --ink: #fff8ec;
+    --ink-2: #d9d2ea;
+    --muted: #a49cc0;
+    --line: #0b0916;
+    --hairline: #352f58;
+    --accent-soft: #4a2140;
+    --good: #3ddc97;
+    --bad: #ff6b81;
+    --shadow: 0 5px 0 #0b0916;
+    --shadow-sm: 0 3px 0 #0b0916;
+    --shadow-lg: 0 8px 0 #0b0916;
     color-scheme: dark;
   }
 }

@@ -13,11 +13,16 @@ Everything (code, art, sounds, music) is original and made for this project.
 
 | Page | What's on it |
 | --- | --- |
-| **Home** | A greeting, the featured game, *Continue playing* (jump straight back into a world), every game, what's new, your account and stats |
+| **Home** | A sky that follows the clock (sunrise, day, sunset, night) with floating blocks to pop, your character to poke, a big Play button, *Jump back in*, every game, what's new |
 | **Games** | The whole library: search (press `/`), genre filters, sorting |
 | **Game page** | Cover, Play, about, screenshots (click to enlarge), features, how to play for keyboard / touch / controller, updates, your progress, details |
-| **Profile** | Your avatar (the same character in every game), display name, join date and play time per game |
-| **Settings** | Email, password, sign out, delete account, light / dark theme, open games in this tab or a new one, install as an app, clear history |
+| **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
+| **Settings** | Email, password, sign out, delete account, light / dark theme, sounds on / off, open games in this tab or a new one, install as an app, clear history |
+
+The launcher is made to feel alive: little sounds on every point and press, bouncy buttons,
+cards that tilt toward the pointer, and confetti when you press Play. The font is Comic Sans
+(with Comic Neue, an open look-alike, on phones that don't have it). Everything respects the
+system's *reduce motion* setting.
 
 Signing in is optional. Guests can play everything; their progress stays on their device and moves
 into their account the first time they sign in.

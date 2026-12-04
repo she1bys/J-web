@@ -1,9 +1,12 @@
-import "@fontsource/silkscreen/400.css";
+// Comic Sans where the device has it; Comic Neue (an open look-alike) everywhere else.
+import "@fontsource/comic-neue/400.css";
+import "@fontsource/comic-neue/700.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/layout.css";
 import "./styles/components.css";
 import "./styles/views.css";
+import "./styles/alive.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
 

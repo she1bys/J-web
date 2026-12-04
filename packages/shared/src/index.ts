@@ -6,5 +6,6 @@ export {
   type Activity, type GameStats,
 } from "./activity";
 export * from "./avatar";
+export { myLook, saveMyLook } from "./look";
 export * from "./validation";
 export { readJSON, writeJSON, removeKey } from "./storage";
