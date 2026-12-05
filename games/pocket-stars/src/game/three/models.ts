@@ -261,7 +261,7 @@ export function feltTexture(): THREE.CanvasTexture {
     let hh = Math.imul((i >> 2) ^ 0x9e3779b9, 0x85ebca6b);
     hh = Math.imul(hh ^ (hh >>> 13), 0xc2b2ae35);
     const v = ((hh ^ (hh >>> 16)) >>> 0) / 4294967296;
-    const k = 236 + (v - 0.5) * 30;
+    const k = 232 + (v - 0.5) * 44;
     img.data[i] = img.data[i + 1] = img.data[i + 2] = k;
     img.data[i + 3] = 255;
   }

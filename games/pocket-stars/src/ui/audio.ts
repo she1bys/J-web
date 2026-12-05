@@ -1,6 +1,7 @@
 /**
- * Sounds, made on the spot with WebAudio: no recordings. Ball clicks are short bright noise
- * bursts, cushions a soft thud, pockets a low drop and a rattle.
+ * Sounds, made on the spot with WebAudio: no recordings. Ball clicks are a bright snap with the
+ * balls' own short high ring, cushions a rubbery thump, pockets a hollow drop that rolls away,
+ * and potted balls roll down the return rail and knock into the line.
  */
 
 let ctx: AudioContext | null = null;
@@ -69,45 +70,125 @@ function tone(c: AudioContext, at: number, length: number, from: number, to: num
 
 const level = (speed: number, full: number) => Math.min(1, Math.max(0.04, speed / full));
 
-/** Two balls meeting. */
-export function sfxClack(speed: number): void {
-  const c = ready("clack", 0.012);
-  if (!c) return;
-  const v = level(speed, 500) ** 0.8;
-  const t = c.currentTime;
-  burst(c, t, 0.035, 3600 + Math.random() * 900, 2.2, 0.9 * v);
-  tone(c, t, 0.05, 2300 + Math.random() * 300, 1700, 0.25 * v, "triangle");
+/** A damped ring at one pitch: the body of a hard ball or the wood of a rail. */
+function ring(c: AudioContext, at: number, freq: number, decay: number, vol: number, pan = 0): void {
+  const o = c.createOscillator();
+  o.type = "sine";
+  o.frequency.setValueAtTime(freq, at);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(vol, at + 0.0015);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+  const p = c.createStereoPanner ? c.createStereoPanner() : null;
+  if (p) p.pan.value = pan;
+  o.connect(g);
+  (p ? g.connect(p) : g).connect(master!);
+  o.start(at);
+  o.stop(at + decay + 0.02);
 }
 
-/** A ball off a cushion. */
+/**
+ * Two balls meeting: the crisp click of hard resin. A very short bright snap, then two or three
+ * high, quickly-dying tones from the balls themselves, a little different each time.
+ */
+export function sfxClack(speed: number): void {
+  const c = ready("clack", 0.01);
+  if (!c) return;
+  const v = level(speed, 520) ** 0.75;
+  const t = c.currentTime;
+  const pan = (Math.random() - 0.5) * 0.5;
+  const pitch = 0.94 + Math.random() * 0.12 + v * 0.06; // harder hits ring a touch higher
+  burst(c, t, 0.012, 6500, 0.9, 1.1 * v, "highpass");
+  burst(c, t, 0.02, 3400 * pitch, 3, 0.7 * v);
+  ring(c, t, 2850 * pitch, 0.045 + v * 0.03, 0.32 * v, pan);
+  ring(c, t, 4120 * pitch, 0.03 + v * 0.02, 0.2 * v, pan);
+  ring(c, t, 6900 * pitch, 0.018, 0.12 * v, pan);
+}
+
+/** A ball off a cushion: a rubbery thump with a little knock from the wood behind it. */
 export function sfxCushion(speed: number): void {
-  const c = ready("cushion", 0.03);
+  const c = ready("cushion", 0.025);
   if (!c) return;
   const v = level(speed, 450);
   const t = c.currentTime;
-  burst(c, t, 0.09, 380, 0.9, 0.7 * v, "lowpass");
-  tone(c, t, 0.1, 150, 80, 0.45 * v);
+  burst(c, t, 0.06, 520, 0.8, 0.75 * v, "lowpass");
+  tone(c, t, 0.12, 125, 72, 0.5 * v);
+  ring(c, t + 0.004, 640 + Math.random() * 60, 0.05, 0.12 * v);
 }
 
-/** A ball dropping into a pocket. */
+/**
+ * A ball dropping into a pocket: the knock on the pocket's lip, a hollow thud as it falls, and
+ * the rumble of it rolling away under the table.
+ */
 export function sfxPocket(speed: number): void {
   const c = ready("pocket", 0.05);
   if (!c) return;
-  const v = 0.45 + 0.55 * level(speed, 300);
+  const v = 0.5 + 0.5 * level(speed, 300);
   const t = c.currentTime;
-  tone(c, t, 0.22, 210, 70, 0.6 * v);
-  burst(c, t, 0.12, 260, 0.8, 0.5 * v, "lowpass");
-  for (let i = 0; i < 3; i++) burst(c, t + 0.07 + i * 0.05 + Math.random() * 0.02, 0.03, 1100 - i * 150, 3, 0.25 * v * (1 - i * 0.25));
+  ring(c, t, 1900 + Math.random() * 200, 0.03, 0.18 * v);
+  burst(c, t + 0.05, 0.09, 420, 2.2, 0.75 * v);
+  tone(c, t + 0.05, 0.2, 140, 62, 0.7 * v);
+  // rolling off down the ball run
+  const src = c.createBufferSource();
+  src.buffer = noise;
+  src.loop = true;
+  const f = c.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.value = 340;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t + 0.12);
+  g.gain.linearRampToValueAtTime(0.22 * v, t + 0.2);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+  src.connect(f).connect(g).connect(master!);
+  src.start(t + 0.12);
+  src.stop(t + 0.6);
 }
 
-/** The cue tip striking the cue ball. */
+/**
+ * A potted ball coming out into the return rail: it rolls for `roll` seconds, getting louder as
+ * it speeds up, then knocks into the line (or the end stop, for the first one).
+ */
+export function sfxTray(roll: number, first: boolean): void {
+  const c = ready("tray", 0.04);
+  if (!c) return;
+  const t = c.currentTime;
+  const src = c.createBufferSource();
+  src.buffer = noise;
+  src.loop = true;
+  const f = c.createBiquadFilter();
+  f.type = "bandpass";
+  f.frequency.setValueAtTime(700, t);
+  f.frequency.linearRampToValueAtTime(1300, t + roll);
+  f.Q.value = 0.8;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.09, t + roll * 0.95);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + roll + 0.03);
+  src.connect(f).connect(g).connect(master!);
+  src.start(t);
+  src.stop(t + roll + 0.05);
+  const at = t + roll;
+  if (first) {
+    // the metal stop at the end
+    ring(c, at, 1250, 0.18, 0.16);
+    ring(c, at, 3170, 0.09, 0.08);
+  } else {
+    burst(c, at, 0.012, 5200, 0.9, 0.5, "highpass");
+    ring(c, at, 2600, 0.05, 0.22);
+    ring(c, at, 3900, 0.03, 0.12);
+  }
+}
+
+/** The cue's leather tip striking the cue ball: a soft, woody tock that brightens with power. */
 export function sfxCue(power: number): void {
   const c = ready("cue", 0.05);
   if (!c) return;
-  const v = 0.25 + 0.75 * power;
+  const v = 0.3 + 0.7 * power;
   const t = c.currentTime;
-  burst(c, t, 0.03, 2600, 1.6, 0.8 * v);
-  tone(c, t, 0.06, 520, 240, 0.3 * v, "triangle");
+  burst(c, t, 0.018, 1500 + power * 1600, 1.4, 0.9 * v);
+  ring(c, t, 820 + power * 260, 0.05, 0.3 * v);
+  tone(c, t, 0.06, 300, 160, 0.25 * v);
+  ring(c, t + 0.002, 2700, 0.025, 0.14 * v);
 }
 
 /** A button. */

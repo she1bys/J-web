@@ -69,6 +69,16 @@ export const shotSpeed = (power: number): number => Math.max(0.015, Math.min(1, 
 export const powerFor = (speed: number): number => Math.min(1, Math.max(0, speed / MAX_SPEED) ** (1 / 1.3));
 
 /**
+ * How long the cue takes to come forward from `pull` cm back. A cue tip leaves the ball going
+ * about 1.6 times as fast as the tip was moving (the cue is about three times heavier), and the
+ * stroke speeds up all the way, so the tip's top speed is twice its average.
+ */
+export function strokeTime(power: number, pull: number): number {
+  const tip = shotSpeed(power) / 1.6;
+  return Math.max(0.045, Math.min(0.32, (2 * pull) / Math.max(1, tip)));
+}
+
+/**
  * Strike the cue ball.
  * @param angle direction of the shot (radians, screen coordinates)
  * @param power 0–1

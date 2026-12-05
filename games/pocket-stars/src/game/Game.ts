@@ -1,12 +1,12 @@
 import type { Level, Plan } from "../core/ai";
 import { planShot } from "../core/ai";
 import { canPlace, clampPlacement, finishShot, type Match } from "../core/match";
-import { STEP, anyMoving, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
+import { STEP, anyMoving, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
 import { groupOf, legalTargets, onBlack, type Outcome, type Seat } from "../core/rules";
 import { POCKETS, R, type Vec } from "../core/table";
-import { sfxClack, sfxCue, sfxCushion, sfxPocket, unlockAudio } from "../ui/audio";
+import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTray, unlockAudio } from "../ui/audio";
 import { BallArt, makeView, toScreen, toTable, type Cloth, type CueLook, type Guide, type View } from "./render";
-import { DROP_TIME, Table3D } from "./three/table3d";
+import { DROP_TIME, TRAY_ARRIVE, Table3D } from "./three/table3d";
 
 /**
  * Runs a match on the table (drawn in 3D by three/table3d.ts): aiming, the shot itself, the computer's turns.
@@ -29,7 +29,9 @@ export interface GameHooks {
   shotDone(out: Outcome): void;
 }
 
-export type Phase = "idle" | "aim" | "shooting" | "cpu" | "over";
+/** How far back the cue is drawn at full power (cm). */
+const PULL_CM = 26;
+export type Phase = "idle" | "aim" | "stroke" | "shooting" | "cpu" | "over";
 
 const TAU = Math.PI * 2;
 const wrap = (a: number) => ((a % TAU) + TAU) % TAU;
@@ -64,6 +66,10 @@ export class Game {
 
   private arts = new Map<number, BallArt>();
   private drops: Drop[] = [];
+  /** The cue on its way forward to the ball: how far back it started (cm) and the shot's power. */
+  private stroke: { t: number; dur: number; from: number; power: number } | null = null;
+  /** Potted balls on their way down the return rail and lined up in it, in the order they went in. */
+  private tray: { n: number; t: number }[] = [];
   private before: Ball[] = [];
   private events: SimEvent[] = [];
   private seen = 0;
@@ -112,6 +118,9 @@ export class Game {
     this.seats = seats;
     this.interactive = interactive;
     this.drops = [];
+    this.stroke = null;
+    // a saved match comes back with its potted balls already in the rail
+    this.tray = match.balls.filter(b => b.pocket !== null && b.n !== 0).map(b => ({ n: b.n, t: 99 }));
     this.arts.clear();
     for (const b of match.balls) this.arts.set(b.n, new BallArt(b.n));
     this.table3d.setBalls(match.balls);
@@ -198,13 +207,25 @@ export class Game {
     this.hooks.update();
   }
 
-  /** Take the shot the player has lined up. */
+  /**
+   * Take the shot the player has lined up: the cue drives forward from where it was pulled back
+   * to, faster the harder the shot, and the ball goes when the tip meets it.
+   */
   shoot(power: number): void {
     if (this.phase !== "aim" && this.phase !== "cpu") return;
     if (this.phase === "aim" && !this.humanTurn) return;
     if (this.placing) return;
     if (this.onBlack && this.called === null) this.autoCall();
     unlockAudio();
+    const from = Math.max(1.5, this.power * PULL_CM);
+    this.stroke = { t: 0, dur: strokeTime(power, from), from, power };
+    this.phase = "stroke";
+    this.hooks.update();
+  }
+
+  /** The tip meets the cue ball. */
+  private hit(power: number): void {
+    this.stroke = null;
     sfxCue(power);
     this.before = cloneBalls(this.match.balls);
     this.events = [];
@@ -443,9 +464,19 @@ export class Game {
         this.power = cycle < 1 ? cycle : 2 - cycle;
       }
       if (this.phase === "cpu") this.animateCpu(dt);
+      if (this.phase === "stroke" && this.stroke) {
+        this.stroke.t += dt;
+        if (this.stroke.t >= this.stroke.dur) this.hit(this.stroke.power);
+      }
       if (this.phase === "shooting") this.simulate(dt);
       for (const d of this.drops) d.t += dt;
       this.drops = this.drops.filter(d => d.t < DROP_TIME);
+      for (const b of this.tray) {
+        const before = b.t;
+        b.t += dt;
+        // out from under the table: it rolls down the rail and knocks into the line
+        if (before < DROP_TIME && b.t >= DROP_TIME) sfxTray(TRAY_ARRIVE - DROP_TIME, this.tray.indexOf(b) === 0);
+      }
       this.draw();
     }
     requestAnimationFrame(t => this.frame(t));
@@ -469,6 +500,7 @@ export class Game {
         const ball = balls.find(b => b.n === e.ball)!;
         // Start the drop from where it went in.
         this.drops.push({ ball: { ...ball, p: { ...ball.p } }, pocket: { x: pk.x, y: pk.y }, t: 0 });
+        if (ball.n !== 0 && !this.tray.some(x => x.n === ball.n)) this.tray.push({ n: ball.n, t: 0 });
         this.hooks.update();
       }
     }
@@ -480,7 +512,8 @@ export class Game {
 
   private draw(): void {
     const rules = this.match.rules;
-    const aiming = this.interactive && (this.phase === "aim" || this.phase === "cpu");
+    const stroking = this.phase === "stroke" && this.stroke !== null;
+    const aiming = this.interactive && (this.phase === "aim" || this.phase === "cpu" || stroking);
     const human = this.humanTurn && this.phase === "aim";
     let guide: Guide | null = null;
     if (aiming && human && !this.placing) {
@@ -495,13 +528,24 @@ export class Game {
       balls: this.match.balls,
       arts: this.arts,
       drops: this.drops,
-      cue: showCue ? { at: this.cueBall.p, angle: this.aim, pull: this.power * 26, spin: this.spin } : null,
+      // (a ball put back on the table, like the cue ball, leaves the rail)
+      tray: this.tray.filter(x => this.match.balls.find(b => b.n === x.n)?.pocket !== null),
+      cue: showCue ? { at: this.cueBall.p, angle: this.aim, pull: this.cuePull(), spin: this.spin } : null,
       guide,
       kitchen: aiming && human && rules.ballInHand === "kitchen",
       pocketCall: showCall ? { called: this.called } : null,
       hand: showHand ? { at: this.cueBall.p, ok: this.placing ? this.placing.ok : true } : null,
       time: this.time,
     });
+  }
+
+  /** How far the cue is drawn back from the ball (cm): as pulled, or closing in during the stroke. */
+  private cuePull(): number {
+    const st = this.stroke;
+    if (!st) return this.power * PULL_CM;
+    // speeding up all the way, like an arm pushing through, to just touching the ball
+    const k = Math.min(1, st.t / st.dur);
+    return st.from * (1 - k * k);
   }
 
   /** For the HUD: how many of each group are down, and what's live. */

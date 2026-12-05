@@ -11,6 +11,8 @@ import { H, R, W, type Vec } from "../core/table";
 /** Wood around the cushions, and the cushion rubber, in cm. */
 export const RAIL = 11;
 export const CUSH = 2.6;
+/** Room beside the foot rail for the ball-return rail, where potted balls line up (cm). */
+export const TRAY = 13;
 
 export interface View {
   /** css pixels per cm, on the plane through the balls' centres */
@@ -25,13 +27,15 @@ export interface View {
 export function makeView(width: number, height: number, inset: { top: number; right: number; bottom: number; left: number }, dpr: number): View {
   const availW = Math.max(50, width - inset.left - inset.right);
   const availH = Math.max(50, height - inset.top - inset.bottom);
-  // a little room beyond the rails, for the frame's sides seen in perspective
-  const outerW = W + RAIL * 2 + 6, outerH = H + RAIL * 2 + 6;
+  // a little room beyond the rails, for the frame's sides seen in perspective, and the return
+  // rail beside the foot end
+  const outerW = W + RAIL * 2 + 6 + TRAY, outerH = H + RAIL * 2 + 6;
   const upright = availH > availW * 1.15;
   const [tw, th] = upright ? [outerH, outerW] : [outerW, outerH];
   const k = Math.min(availW / tw, availH / th);
   const ox = inset.left + (availW - tw * k) / 2 + (RAIL + 3) * k;
-  const oy = inset.top + (availH - th * k) / 2 + (RAIL + 3) * k;
+  // standing up, the foot end (and the return rail past it) is at the top
+  const oy = inset.top + (availH - th * k) / 2 + (RAIL + 3 + (upright ? TRAY : 0)) * k;
   return { k, ox, oy, upright, dpr };
 }
 

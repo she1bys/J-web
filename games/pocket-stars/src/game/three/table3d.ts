@@ -21,6 +21,8 @@ export interface Scene3DState {
   balls: Ball[];
   arts: Map<number, BallArt>;
   drops: { ball: Ball; pocket: Vec; t: number }[];
+  /** Potted balls in the return rail, oldest first; t is the time since each went in (s). */
+  tray: { n: number; t: number }[];
   cue: { at: Vec; angle: number; pull: number; spin: { x: number; y: number } } | null;
   guide: Guide | null;
   kitchen: boolean;
@@ -32,6 +34,8 @@ export interface Scene3DState {
 
 /** How long a ball takes to drop out of sight in a pocket (s). */
 export const DROP_TIME = 0.5;
+/** When a potted ball reaches its place in the return rail (s after it went in). */
+export const TRAY_ARRIVE = 1.45;
 
 const RAIL_TOP = 4.6; // the wood's top, above the cloth
 const CUSHION_TOP = 3.7;
@@ -46,6 +50,42 @@ const pocketCircles = POCKETS.map(pk => ({
 }));
 
 const TAU = Math.PI * 2;
+
+// The return rail beside the foot end: a chrome channel running the table's width, potted balls
+// rolling down it and lining up from the far end.
+const TRAY_X = W + RAIL + 2.2 + R; // its centre line
+const TRAY_Y = RAIL_TOP - 3.2; // ball centres in it, below the rail top
+const TRAY_TOP = -RAIL + 4;
+const TRAY_END = H + RAIL - 4;
+const traySlot = (i: number): number => TRAY_END - R - 0.3 - i * (R * 2 + 0.08);
+
+/**
+ * The lamp over the table, painted into the cloth: brightest in the middle, falling away to the
+ * cushions, so the cloth glows like a lit table in a dark room. (Added after cutPockets, whose
+ * vPlan it reads.)
+ */
+function lampPool(mat: THREE.Material, edge: number): void {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, r) => {
+    before.call(mat, shader, r);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `#include <map_fragment>
+      {
+        vec2 q = (vPlan - vec2(${(W / 2).toFixed(2)}, ${(H / 2).toFixed(2)})) / vec2(${(W * 0.66).toFixed(2)}, ${(H * 0.82).toFixed(2)});
+        float d = length(q);
+        diffuseColor.rgb *= mix(1.32, ${edge.toFixed(2)}, smoothstep(0.05, 1.05, d));
+      }`,
+    );
+  };
+  const key = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => key() + "lamp" + edge;
+}
+
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+// a ball's number faces three's +X when it is not turned (hud3d.ts); a quarter turn brings it up
+const NUMBER_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+const trayTurn = new THREE.Quaternion();
 
 export class Table3D {
   readonly renderer: THREE.WebGLRenderer;
@@ -179,9 +219,10 @@ export class Table3D {
     // The bed: the cloth under the balls, with holes where the pockets are.
     const felt = feltTexture().clone();
     felt.needsUpdate = true;
-    felt.repeat.set(9, 4.5);
+    felt.repeat.set(14, 7);
     const bedMat = new THREE.MeshStandardMaterial({ color: "#0d7468", map: felt, roughness: 0.92 });
     cutPockets(bedMat, pocketCircles);
+    lampPool(bedMat, 0.42);
     this.clothMats.push(bedMat);
     const bedGeo = new THREE.PlaneGeometry(W + CUSH * 2 + 1, H + CUSH * 2 + 1);
     bedGeo.rotateX(-Math.PI / 2);
@@ -206,6 +247,7 @@ export class Table3D {
     // Cushions: each long one runs between its pocket jaws, rounded on top, covered in cloth.
     const cushionMat = new THREE.MeshStandardMaterial({ color: "#095449", map: felt, roughness: 0.9 });
     cutPockets(cushionMat, pocketCircles);
+    lampPool(cushionMat, 0.5);
     this.cushionMats.push(cushionMat);
     const bevel = 0.55;
     const mains = CUSHIONS.filter(s => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) > 20);
@@ -259,7 +301,8 @@ export class Table3D {
     const wood = woodGrain().clone();
     wood.needsUpdate = true;
     wood.repeat.set(1 / 110, 1 / 40);
-    const frameMat = new THREE.MeshPhysicalMaterial({ color: "#6e3d20", map: wood, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35, envMapIntensity: 0.5 });
+    // walnut under a deep lacquer: the lamp and the room shine off it
+    const frameMat = new THREE.MeshPhysicalMaterial({ color: "#5a2a14", map: wood, roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.2, envMapIntensity: 0.22 });
     cutPockets(frameMat, pocketCircles);
     const frame = new THREE.Mesh(frameGeo, frameMat);
     frame.castShadow = true;
@@ -281,6 +324,59 @@ export class Table3D {
       rim.castShadow = true;
       table.add(cup, floor, rim);
     }
+
+    // Brushed-steel caps round each pocket, over the wood: the outside half of a ring, wider at
+    // the corners.
+    const steel = new THREE.MeshPhysicalMaterial({ color: "#3f444d", metalness: 0.85, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.15, envMapIntensity: 0.55 });
+    POCKETS.forEach((pk, i) => {
+      const c = pocketCircles[i];
+      // outward from the cloth, in table coordinates
+      const ox = pk.corner ? Math.sign(pk.x - W / 2) : 0, oy = pk.corner ? Math.sign(pk.y - H / 2) : Math.sign(pk.y - H / 2) || 1;
+      const ol = Math.hypot(ox, oy);
+      // the ring is built flat in x,y and laid down: its y becomes −z (table y), so angles flip
+      const mid = Math.atan2(-oy / ol, ox / ol);
+      const half = pk.corner ? Math.PI * 0.72 : Math.PI * 0.5;
+      const inner = c.r + 0.9, outer = c.r + (pk.corner ? 3.4 : 2.6);
+      const shape = new THREE.Shape();
+      shape.absarc(0, 0, outer, mid - half, mid + half, false);
+      shape.absarc(0, 0, inner, mid + half, mid - half, true);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.35, bevelEnabled: true, bevelSize: 0.35, bevelThickness: 0.3, bevelSegments: 3, curveSegments: 40 });
+      geo.rotateX(-Math.PI / 2);
+      const cap = new THREE.Mesh(geo, steel);
+      cap.position.set(c.x, RAIL_TOP + 0.05, c.y);
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      table.add(cap);
+    });
+
+    // The return rail: a dark channel with two chrome runners and a rounded stop at the far end.
+    const chrome = new THREE.MeshPhysicalMaterial({ color: "#dfe4ec", metalness: 1, roughness: 0.14, envMapIntensity: 1.3 });
+    const runner = R * 0.32;
+    const len = TRAY_END - TRAY_TOP;
+    for (const side of [-1, 1]) {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(runner, runner, len, 16), chrome);
+      tube.rotation.x = Math.PI / 2;
+      tube.position.set(TRAY_X + side * (R + runner * 0.6), TRAY_Y + R * 0.15, (TRAY_TOP + TRAY_END) / 2);
+      tube.castShadow = true;
+      table.add(tube);
+    }
+    const stop = new THREE.Mesh(new THREE.TorusGeometry(R + runner * 0.6, runner, 12, 32, Math.PI), chrome);
+    stop.rotation.set(-Math.PI / 2, 0, Math.PI);
+    stop.position.set(TRAY_X, TRAY_Y + R * 0.15, TRAY_END);
+    table.add(stop);
+    // where balls come out from under the table, at the top end
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(R + runner * 0.6, runner, 12, 32, Math.PI), chrome);
+    mouth.rotation.set(-Math.PI / 2, 0, 0);
+    mouth.position.set(TRAY_X, TRAY_Y + R * 0.15, TRAY_TOP);
+    table.add(mouth);
+    const channel = new THREE.Mesh(new THREE.BoxGeometry(R * 2 + runner * 2, 1, len), new THREE.MeshStandardMaterial({ color: "#121318", roughness: 0.7 }));
+    channel.position.set(TRAY_X, TRAY_Y - R - 0.5, (TRAY_TOP + TRAY_END) / 2);
+    channel.receiveShadow = true;
+    table.add(channel);
+    // the bracket holding it to the frame
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(TRAY_X - (W + RAIL) + 1, 1.2, len * 0.9), new THREE.MeshStandardMaterial({ color: "#26272d", roughness: 0.5, metalness: 0.6 }));
+    bracket.position.set((W + RAIL + TRAY_X) / 2 - 0.5, TRAY_Y - R - 0.4, (TRAY_TOP + TRAY_END) / 2);
+    table.add(bracket);
 
     // Mother-of-pearl diamonds set into the rails.
     const pearl = new THREE.MeshPhysicalMaterial({ color: "#f4ecdc", roughness: 0.25, iridescence: 0.7, iridescenceIOR: 1.4, clearcoat: 1 });
@@ -390,6 +486,20 @@ export class Table3D {
       m.position.set(d.ball.p.x + (d.pocket.x - d.ball.p.x) * e, R - fall * fall * 13, d.ball.p.y + (d.pocket.y - d.ball.p.y) * e);
       shown.add(d.ball.n);
     }
+    // Balls in the return rail: out from under the table at the top end, rolling down, faster as
+    // they go, to their place in the line (numbers up once they stop).
+    s.tray.forEach((b, i) => {
+      if (b.t < DROP_TIME) return;
+      const m = this.ballMeshes.get(b.n);
+      if (!m || shown.has(b.n)) return;
+      const slot = traySlot(i);
+      const u = Math.min(1, (b.t - DROP_TIME) / (TRAY_ARRIVE - DROP_TIME));
+      const z = TRAY_TOP + (slot - TRAY_TOP) * u * u;
+      m.position.set(TRAY_X, TRAY_Y, z);
+      trayTurn.setFromAxisAngle(X_AXIS, (slot - z) / R);
+      m.quaternion.copy(trayTurn).multiply(NUMBER_UP);
+      shown.add(b.n);
+    });
     for (const [n, m] of this.ballMeshes) m.visible = shown.has(n);
 
     // The cue: tip just behind the cue ball, pointing along the aim, butt raised.

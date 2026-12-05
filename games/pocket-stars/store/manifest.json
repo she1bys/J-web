@@ -9,7 +9,7 @@
   ],
   "path": "games/pocket-stars/",
   "devUrl": "http://localhost:5175/",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "released": "2026-12-04",
   "updated": "2026-12-05",
   "developer": "Joana's Games",
@@ -46,6 +46,11 @@
     { "action": "Pause", "keyboard": "[Esc]", "touch": "Menu button", "gamepad": "" }
   ],
   "news": [
+    {
+      "date": "2026-12-05",
+      "title": "A lit table, a real stroke and a ball return",
+      "text": "The cloth glows under the lamp and darkens towards the cushions, the rails are lacquered walnut with steel pocket caps, and potted balls roll down a chrome rail beside the table and line up. The cue now drives through to the ball, quicker the harder you pull, and every sound is new: sharper clicks, rubbery cushions and pockets you can hear the ball roll away from."
+    },
     {
       "date": "2026-12-05",
       "title": "Everything in 3D",
