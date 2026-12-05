@@ -7,6 +7,7 @@ import "./styles/layout.css";
 import "./styles/components.css";
 import "./styles/views.css";
 import "./styles/alive.css";
+import "./styles/console.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
 

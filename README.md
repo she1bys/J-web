@@ -16,7 +16,7 @@ Everything (code, art, sounds, music) is original and made for this project.
 
 | Page | What's on it |
 | --- | --- |
-| **Home** | Your character on a little ringed planet (poke it), blocks (and an 8-ball) to pop, a big Play button, *Jump back in*, a big card for the newest game, every game, what's new |
+| **Home** | Laid out like a games console: a row of game cards; the one you point at, tap or move to lifts up, and everything about it shows above (time played, last played, year, players, controls, features) over a dimmed picture of it. Press it to play. Then *Jump back in* and what's new |
 | **Games** | The whole library: search (press `/`), genre filters, sorting |
 | **Game page** | Cover, Play, about, screenshots (click to enlarge), features, how to play for keyboard / touch / controller, updates, your progress, details |
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
@@ -28,6 +28,11 @@ for each game (on its tiles, its page and the Featured carousel). Your character
 and pop the blocks floating around it. Little sounds play on every point and press. The font is
 Comic Sans (with Comic Neue, an open look-alike, on phones that don't have it). Everything
 respects the system's *reduce motion* setting.
+
+**Controllers**: the whole launcher works with a DualSense, DualShock, Xbox or any standard
+controller. The d-pad or left stick moves, A / Cross presses, B / Circle goes back, LB RB / L1 R1
+switch pages, Y / Triangle opens a game's details, Start / Options opens Settings. The button hints
+on the home screen show the symbols of the controller in use (or the keys, without one).
 
 Signing in is optional. Guests can play everything; their progress stays on their device and moves
 into their account the first time they sign in.

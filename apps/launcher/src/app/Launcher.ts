@@ -1,6 +1,7 @@
 import { PLATFORM, account, accountsEnabled, linkError, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { avatar } from "../components/avatar";
+import { startGamepad } from "../components/gamepad";
 import { h } from "../components/dom";
 import { reveal } from "../components/fx";
 import { icon, logoMark } from "../components/icons";
@@ -49,14 +50,36 @@ export class Launcher {
   private lastKey = "";
   private askedRecovery = false;
   private drawn = false;
+  private visited: string[] = [location.hash];
 
   constructor(root: HTMLElement) {
     setSoundEnabled(this.prefs.sound);
     root.replaceChildren(space(), this.frame());
     wireSounds(document.body);
     this.drawSound();
+    startGamepad({
+      page: step => {
+        const section = currentRoute().parts[0] ?? "";
+        const i = Math.max(0, NAV.findIndex(n => n.path === section));
+        sfx("nav");
+        navigate(NAV[(i + step + NAV.length) % NAV.length].path);
+      },
+      settings: () => { sfx("nav"); navigate("settings"); },
+      back: () => {
+        // Back to the page you came from in the launcher; from the first page, back to Home.
+        if (this.visited.length > 1) history.back();
+        else if ((currentRoute().parts[0] ?? "") !== "") navigate("");
+        else return;
+        sfx("nav");
+      },
+    });
 
-    window.addEventListener("hashchange", () => this.render(true));
+    window.addEventListener("hashchange", () => {
+      // Remember the way here, so a controller's B button can go back along it.
+      if (this.visited.at(-2) === location.hash) this.visited.pop();
+      else this.visited.push(location.hash);
+      this.render(true);
+    });
     window.addEventListener("resize", () => this.movePill());
     // The top bar turns to frosted glass once the page scrolls under it.
     const onScroll = () => this.topbar.classList.toggle("scrolled", window.scrollY > 8);
