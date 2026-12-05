@@ -1,9 +1,10 @@
+import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import { PLATFORM, account, forgetActivity, myLook, recordActivity } from "@joanagame/shared";
 import type { Level } from "../core/ai";
 import { newMatch, type Match } from "../core/match";
 import { other, type Outcome, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
-import { ballImage, clothSwatch, cueImage, cueSwatch, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
+import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { setSound, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
 import { h, icon, svg } from "../ui/dom";
@@ -16,6 +17,22 @@ import {
 const GAME_ID = "pocket-stars";
 const LEVELS: Level[] = ["easy", "normal", "hard"];
 const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
+const LEVEL_TEXT: Record<Level, string> = {
+  easy: "Pip is learning: plenty of misses, and the odd lucky pot.",
+  normal: "Nova pots the easy ones and plays safe when it can't.",
+  hard: "Orion sees every angle and rarely leaves you a shot.",
+};
+const TITLE = "Pocket Stars";
+const HELP: [string, string][] = [
+  ["Aim", "Drag on the table to turn the cue, or tap where you want it to point. Arrow keys and the mouse wheel work too."],
+  ["Fine aim", "Drag the ridged wheel on the right for tiny turns."],
+  ["Shoot", "Pull the power bar down and let go. Or hold Space and let go."],
+  ["Spin", "Tap the white ball at the right (or press S) and pick where the cue hits it: low to screw back, high to follow, left or right to bend off cushions."],
+  ["Ball in hand", "After a foul, drag the cue ball anywhere. For the break it goes behind the line."],
+  ["Groups", "Pot a ball after the break to take that group: solids (1–7) or stripes (9–15)."],
+  ["The black", "Clear your group, then call a pocket and sink the black. The black early, or in the wrong pocket, loses."],
+  ["Fouls", "Scratching, missing everything, or hitting the other group first gives your opponent ball in hand."],
+];
 
 /** The whole game screen: the table canvas, the HUD around it, and the menus over it. */
 export class App {
@@ -29,12 +46,14 @@ export class App {
   private readonly hud = h("div", { class: "hud", hidden: true });
   private readonly cards: [HTMLElement, HTMLElement] = [h("div", { class: "player" }), h("div", { class: "player right" })];
   private readonly status = h("div", { class: "status", "aria-live": "polite" });
-  private readonly cameraBtn = h("button", { class: "icon-btn", type: "button" });
+  private readonly cameraBtn = h("button", { class: "ui-square", type: "button" });
   /** The balls the shot in play has potted, popping in as they drop. */
   private readonly potBox = h("div", { class: "pot-box", hidden: true, "aria-label": "Potted this shot" });
   private potShown: number[] = [];
   private readonly toast = h("div", { class: "toast", role: "status" });
-  private readonly overlay = h("div", { class: "overlay", hidden: true });
+  private readonly menu = new Menu({ move: () => sfxTap(), select: () => sfxTap(), back: () => sfxTap() });
+  /** The spin picker sits here, over the table. */
+  private readonly sheet = h("div", { class: "sheet-layer", hidden: true });
   private readonly power = h("div", { class: "power", "aria-label": "Power: pull down and let go to shoot" });
   /** The cue in the power bar: a picture of the 3D cue that slides down as you pull. */
   private readonly powerCue = h("img", { class: "power-cue", alt: "", draggable: "false" });
@@ -55,7 +74,7 @@ export class App {
     this.game.cameraMode = this.settings.camera;
     this.applyLook();
     this.buildHud();
-    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.overlay));
+    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.sheet, this.menu.el));
     this.layout();
     window.addEventListener("resize", () => this.layout());
     // The power bar follows the computer's cue and the Space key too.
@@ -128,7 +147,7 @@ export class App {
   // ————— HUD —————
 
   private buildHud(): void {
-    const pause = h("button", { class: "icon-btn pause-btn", type: "button", "aria-label": "Pause", onclick: () => this.showPause() }, icon("menu"));
+    const pause = h("button", { class: "ui-square pause-btn", type: "button", "aria-label": "Pause", title: "Pause (Esc)", onclick: () => this.showPause() }, icon("menu"));
     this.cameraBtn.addEventListener("click", () => this.toggleCamera());
     this.paintCameraBtn();
     const top = h("div", { class: "hud-top" }, h("div", { class: "hud-btns" }, pause, this.cameraBtn), this.cards[0], h("div", { class: "centre" }, this.potBox, this.status), this.cards[1]);
@@ -296,8 +315,8 @@ export class App {
     this.mode = mode;
     this.names = names;
     const m = match ?? newMatch(this.firstBreak);
-    this.overlay.hidden = true;
-    this.overlay.replaceChildren();
+    this.menu.hide();
+    this.closeSheet();
     this.hud.hidden = false;
     this.game.start(m, this.seats());
     this.updateHud();
@@ -349,176 +368,164 @@ export class App {
     window.setTimeout(() => this.showOver(out), 900);
   }
 
-  // ————— Overlays —————
+  // ————— Menus —————
 
-  private open(cls: string, ...children: (Node | string)[]): void {
-    this.overlay.className = `overlay ${cls}`;
-    this.overlay.replaceChildren(...children);
-    this.overlay.hidden = false;
+  private soundRow(): MenuItem {
+    return {
+      kind: "option", label: "Sound", value: this.settings.sound ? "on" : "off",
+      options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }],
+      desc: "The click of the balls, the cushions and the pockets.",
+      change: v => this.save({ sound: v === "on" }),
+    };
   }
 
-  private btn(label: string, onclick: () => void, cls = "btn"): HTMLButtonElement {
-    return h("button", { class: cls, type: "button", onclick: () => { sfxTap(); onclick(); } }, label);
-  }
-
-  /** A row of choices where one is picked. */
-  private segmented<T extends string>(label: string, options: { value: T; label: string }[], value: T, onPick: (v: T) => void): HTMLElement {
-    const group = h("div", { class: "seg", role: "radiogroup", "aria-label": label });
-    const paint = (v: T) => group.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.v === v)));
-    for (const o of options) {
-      const b = h("button", { type: "button", role: "radio", "data-v": o.value, onclick: () => { sfxTap(); paint(o.value); onPick(o.value); } }, o.label);
-      group.append(b);
-    }
-    paint(value);
-    return group;
-  }
-
-  private swatches(label: string, items: readonly { id: string; name: string; pic: string }[], value: string, onPick: (id: string) => void): HTMLElement {
-    const row = h("div", { class: "swatches", role: "radiogroup", "aria-label": label });
-    const paint = (v: string) => row.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.v === v)));
-    for (const it of items) {
-      row.append(h("button", { type: "button", role: "radio", class: "swatch", "data-v": it.id, title: it.name, "aria-label": it.name, style: `background-image:url(${it.pic})`, onclick: () => { sfxTap(); paint(it.id); onPick(it.id); } }));
-    }
-    paint(value);
-    return row;
+  /** The table model's licence (CC BY 4.0) asks for this credit wherever it is shown. */
+  private credit(): Node {
+    const f = document.createDocumentFragment();
+    f.append("Table: ", h("a", { href: "https://sketchfab.com/3d-models/pool-table-traditional-e0b938c0c2e74eb794a49ebde2543977", target: "_blank", rel: "noopener" }, "\u201cPool Table Traditional\u201d"),
+      " by fizyman, ", h("a", { href: "https://creativecommons.org/licenses/by/4.0/", target: "_blank", rel: "noopener" }, "CC BY 4.0"), ", modified.");
+    return f;
   }
 
   showMenu(): void {
     this.hud.hidden = true;
+    this.closeSheet();
     this.clock.stop();
     if (this.game.interactive) {
       this.game.stop();
       this.game.start(newMatch(0), { names: ["", ""], cpu: [null, null] }, false);
     }
     const saved = loadMatch();
+    const items: MenuItem[] = [];
+    if (saved) {
+      const who = saved.mode.kind === "cpu" ? `vs ${saved.names[1]}` : `${saved.names[0]} vs ${saved.names[1]}`;
+      items.push({ label: "Continue", tag: `${who} · ${saved.shots} shots in`, desc: "Pick up your unfinished game where you left it.", run: () => { unlockAudio(); this.resume(saved); } });
+    }
+    items.push(
+      { label: "Play the computer", desc: "Three opponents, from friendly Pip to sharp-shooting Orion.", run: () => this.showCpu() },
+      { label: "Two players", desc: "Take turns on this device.", run: () => this.showLocal() },
+      { label: "Table and cue", desc: "Pick a cloth colour and a cue.", run: () => this.showLook() },
+      { label: "How to play", desc: "Aiming, power, spin and the rules of 8-ball.", run: () => this.showHelp(() => this.showMenu()) },
+      this.soundRow(),
+      { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
+    );
+    this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "8-ball pool", head: "Main menu", items, foot: this.credit() });
+  }
+
+  private showCpu(): void {
     const stats = loadStats();
-    let tab: "cpu" | "local" = this.mode.kind;
     let level: Level = this.settings.level;
-
-    const cpuPanel = h("div", { class: "panel" },
-      h("div", { class: "field-label" }, "Opponent"),
-      this.segmented("Opponent", LEVELS.map(l => ({ value: l, label: `${CPU_NAMES[l]} · ${LEVEL_NAMES[l]}` })), level, v => {
-        level = v;
-        this.save({ level: v });
-        record.textContent = recordText();
-      }),
-    );
-    const recordText = () => {
-      const r = stats[level];
-      return r.played ? `You've won ${r.won} of ${r.played} against ${CPU_NAMES[level]}` : `${CPU_NAMES[level]} hasn't played you yet`;
+    const record = (l: Level) => {
+      const r = stats[l];
+      return r.played ? ` You've won ${r.won} of ${r.played}.` : "";
     };
-    const record = h("p", { class: "muted small" }, recordText());
-    cpuPanel.append(record);
-
-    const p1 = h("input", { class: "input", maxlength: 16, value: this.myName() === "You" ? "Player 1" : this.myName(), "aria-label": "Player 1 name" });
-    const p2 = h("input", { class: "input", maxlength: 16, value: "Player 2", "aria-label": "Player 2 name" });
-    const localPanel = h("div", { class: "panel", hidden: true },
-      h("div", { class: "field-label" }, "Names"),
-      h("div", { class: "names" }, p1, p2),
-      h("p", { class: "muted small" }, "Take turns on this device."),
-    );
-
-    const showTab = (t: "cpu" | "local") => {
-      tab = t;
-      cpuPanel.hidden = t !== "cpu";
-      localPanel.hidden = t !== "local";
-    };
-    const tabs = this.segmented("Mode", [{ value: "cpu", label: "Computer" }, { value: "local", label: "Two players" }], tab, showTab);
-    showTab(tab);
-
-    const play = this.btn("Play", () => {
-      unlockAudio();
-      if (saved) clearMatch();
-      if (tab === "cpu") this.play({ kind: "cpu", level }, [this.myName(), CPU_NAMES[level]]);
-      else {
-        const clean = (s: string, d: string) => s.trim().slice(0, 16) || d;
-        this.play({ kind: "local" }, [clean(p1.value, "Player 1"), clean(p2.value, "Player 2")]);
-      }
-    }, "btn btn-accent btn-big");
-
-    const cont = saved
-      ? h("div", { class: "continue" },
-        h("div", {},
-          h("div", { class: "continue-title" }, "Unfinished game"),
-          h("div", { class: "muted small" }, saved.mode.kind === "cpu" ? `vs ${saved.names[1]} · ${saved.shots} shots in` : `${saved.names[0]} vs ${saved.names[1]} · ${saved.shots} shots in`)),
-        this.btn("Continue", () => { unlockAudio(); this.resume(saved); }, "btn"))
-      : null;
-
-    const look = h("div", { class: "look" },
-      h("div", { class: "look-row" }, h("span", { class: "field-label" }, "Cloth"),
-        this.swatches("Cloth", CLOTHS.map(c => ({ id: c.id, name: c.name, pic: clothSwatch(c.cloth) })), this.settings.cloth, id => this.save({ cloth: id }))),
-      h("div", { class: "look-row" }, h("span", { class: "field-label" }, "Cue"),
-        this.swatches("Cue", CUES.map(c => ({ id: c.id, name: c.name, pic: cueSwatch(c) })), this.settings.cue, id => this.save({ cue: id }))),
-    );
-
-    const soundBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Sound", "aria-pressed": String(this.settings.sound) }, icon(this.settings.sound ? "soundOn" : "soundOff"));
-    soundBtn.addEventListener("click", () => {
-      this.save({ sound: !this.settings.sound });
-      soundBtn.setAttribute("aria-pressed", String(this.settings.sound));
-      soundBtn.replaceChildren(icon(this.settings.sound ? "soundOn" : "soundOff"));
-      sfxTap();
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "8-ball pool", head: "Play the computer",
+      back: () => this.showMenu(),
+      items: [
+        {
+          kind: "option", label: "Opponent", value: level,
+          options: LEVELS.map(l => ({ value: l, label: `${CPU_NAMES[l]} · ${LEVEL_NAMES[l]}` })),
+          desc: v => LEVEL_TEXT[v as Level] + record(v as Level),
+          change: v => { level = v as Level; this.save({ level }); },
+        },
+        {
+          label: "Start game", desc: "Good luck!",
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "cpu", level }, [this.myName(), CPU_NAMES[level]]); },
+        },
+      ],
+      selected: 1,
     });
-    const helpBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "How to play", onclick: () => this.showHelp() }, icon("help"));
+  }
 
-    this.open("menu",
-      h("div", { class: "menu-top" },
-        h("a", { class: "back-link", href: launcherUrl() }, icon("back", 18), PLATFORM.name),
-        h("div", { class: "menu-tools" }, helpBtn, soundBtn)),
-      h("div", { class: "menu-card" },
-        h("h1", { class: "title" }, "Pocket Stars"),
-        h("p", { class: "subtitle" }, "8-ball pool"),
-        cont ?? "",
-        tabs, cpuPanel, localPanel, play, look),
-      // the table model's licence (CC BY 4.0) asks for this credit wherever it is shown
-      h("p", { class: "credit" },
-        "Table: ", h("a", { href: "https://sketchfab.com/3d-models/pool-table-traditional-e0b938c0c2e74eb794a49ebde2543977", target: "_blank", rel: "noopener" }, "\u201cPool Table Traditional\u201d"),
-        " by fizyman, ", h("a", { href: "https://creativecommons.org/licenses/by/4.0/", target: "_blank", rel: "noopener" }, "CC BY 4.0"), ", modified."),
-    );
+  private showLocal(): void {
+    const names: [string, string] = [this.myName() === "You" ? "Player 1" : this.myName(), "Player 2"];
+    const clean = (s: string, d: string) => s.trim().slice(0, 16) || d;
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "8-ball pool", head: "Two players",
+      back: () => this.showMenu(),
+      items: [
+        { kind: "input", label: "Player 1", value: names[0], desc: "Breaks first.", change: v => { names[0] = v; } },
+        { kind: "input", label: "Player 2", value: names[1], change: v => { names[1] = v; } },
+        {
+          label: "Start game", desc: "Take turns on this device.",
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local" }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
+        },
+      ],
+      selected: 2,
+    });
+  }
+
+  /** Cloth and cue: the table behind the menu changes as you flick through them. */
+  private showLook(): void {
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "8-ball pool", head: "Table and cue",
+      back: () => this.showMenu(),
+      items: [
+        {
+          kind: "option", label: "Cloth", value: this.settings.cloth,
+          options: CLOTHS.map(c => ({ value: c.id, label: c.name })),
+          desc: "The colour of the table's cloth.",
+          change: v => this.save({ cloth: v }),
+        },
+        {
+          kind: "option", label: "Cue", value: this.settings.cue,
+          options: CUES.map(c => ({ value: c.id, label: c.name })),
+          desc: "Your cue, for every game.",
+          change: v => this.save({ cue: v }),
+        },
+        { label: "Done", run: () => this.showMenu() },
+      ],
+    });
   }
 
   private showPause(): void {
-    if (this.game.phase === "over") return;
+    if (this.game.phase === "over" || this.hud.hidden) return;
     sfxTap();
-    const resume = () => { this.overlay.hidden = true; this.overlay.replaceChildren(); };
-    this.open("dim",
-      h("div", { class: "sheet" },
-        h("h2", {}, "Paused"),
-        this.btn("Resume", resume, "btn btn-accent btn-big"),
-        h("div", { class: "opt" }, h("span", {}, "Sound"),
-          this.segmented("Sound", [{ value: "on", label: "On" }, { value: "off", label: "Off" }], this.settings.sound ? "on" : "off", v => this.save({ sound: v === "on" }))),
-        h("div", { class: "opt" }, h("span", {}, "Camera"),
-          this.segmented("Camera", [{ value: "top", label: "From above" }, { value: "player", label: "Player" }], this.settings.camera, v => this.save({ camera: v }))),
-        h("div", { class: "opt" }, h("span", {}, "Aiming lines"),
-          this.segmented("Aiming lines", [{ value: "long", label: "Long" }, { value: "short", label: "Short" }], this.settings.guide, v => this.save({ guide: v }))),
-        h("div", { class: "row" },
-          this.btn("How to play", () => this.showHelp(() => this.showPause())),
-          this.btn("New rack", () => { clearMatch(); this.play(this.mode, this.names); })),
-        this.btn("Quit to menu", () => this.showMenu(), "btn btn-ghost"),
-      ));
+    this.closeSheet();
+    const resume = () => this.menu.hide();
+    this.menu.show({
+      kicker: TITLE, title: "Paused", head: "Pause menu", dim: true, back: resume,
+      items: [
+        { label: "Resume", run: resume },
+        this.soundRow(),
+        {
+          kind: "option", label: "Camera", value: this.settings.camera,
+          options: [{ value: "top", label: "From above" }, { value: "player", label: "Player" }],
+          desc: "Look down on the whole table, or along the cue. C switches during play.",
+          change: v => this.save({ camera: v as Settings["camera"] }),
+        },
+        {
+          kind: "option", label: "Aiming lines", value: this.settings.guide,
+          options: [{ value: "long", label: "Long" }, { value: "short", label: "Short" }],
+          desc: "How far the lines show where the balls will go.",
+          change: v => this.save({ guide: v as Settings["guide"] }),
+        },
+        { label: "How to play", run: () => this.showHelp(() => this.showPause()) },
+        { label: "New rack", desc: "Start this game again from the break.", run: () => { clearMatch(); this.play(this.mode, this.names); } },
+        { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => this.showMenu() },
+      ],
+    });
   }
 
-  private showHelp(back?: () => void): void {
-    const close = back ?? (() => this.showMenu());
-    const rows: [string, string][] = [
-      ["Aim", "Drag on the table to turn the cue, or tap where you want it to point. Arrow keys and the mouse wheel work too."],
-      ["Fine aim", "Drag the ridged wheel on the right for tiny turns."],
-      ["Shoot", "Pull the power bar down and let go. Or hold Space and let go."],
-      ["Spin", "Tap the white ball at the top right and pick where the cue hits it: low to screw back, high to follow, left or right to bend off cushions."],
-      ["Ball in hand", "After a foul, drag the cue ball anywhere. For the break it goes behind the line."],
-      ["The rules", "Pot one ball after the break to take that group: solids (1–7) or stripes (9–15). Clear yours, then call a pocket and sink the black. Scratching, missing, or hitting the other group first gives your opponent ball in hand. The black early, or in the wrong pocket, loses."],
-    ];
-    this.open(this.hud.hidden ? "menu" : "dim",
-      h("div", { class: "sheet help" },
-        h("h2", {}, "How to play"),
-        h("dl", {}, ...rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
-        this.btn("Got it", close, "btn btn-accent btn-big")));
+  private showHelp(back: () => void): void {
+    this.menu.show({
+      kicker: TITLE, title: "How to play", head: "Rules and controls", dim: !this.hud.hidden,
+      back,
+      items: [...HELP.map(([label, desc]) => ({ label, desc, run: () => undefined })), { label: "Done", run: back }],
+    });
   }
 
+  private closeSheet(): void {
+    this.sheet.hidden = true;
+    this.sheet.replaceChildren();
+  }
+
+  /** The spin picker: a big cue ball to touch where the cue should strike it. */
   private showSpin(): void {
-    if (this.game.phase !== "aim" || !this.game.humanTurn) return;
+    if (this.game.phase !== "aim" || !this.game.humanTurn || this.menu.open) return;
     sfxTap();
     const size = 220;
-    // the cue ball in 3D, big, with the red dot where the cue will hit it
     const k = Math.min(2, window.devicePixelRatio || 1);
     const ball = h("canvas", { class: "spin-ball", width: Math.round(size * k), height: Math.round(size * k), style: `width:${size}px;height:${size}px` });
     const paint = () => {
@@ -538,42 +545,47 @@ export class App {
     ball.addEventListener("pointermove", e => on && setFrom(e));
     ball.addEventListener("pointerup", () => (on = false));
     paint();
-    const close = () => { this.overlay.hidden = true; this.overlay.replaceChildren(); };
-    this.open("dim",
-      h("div", { class: "sheet spin-sheet" },
-        h("h2", {}, "Spin"),
-        h("p", { class: "muted small" }, "Where the cue hits the cue ball"),
-        ball,
-        h("div", { class: "row" },
-          this.btn("Centre", () => { this.game.setSpin(0, 0); paint(); }),
-          this.btn("Done", close, "btn btn-primary"))));
-    this.overlay.addEventListener("pointerdown", e => { if (e.target === this.overlay) close(); }, { once: true });
+    const close = () => { sfxTap(); this.closeSheet(); };
+    const btn = (label: string, run: () => void, cls = "ui-btn") => h("button", { class: cls, type: "button", onclick: run }, label);
+    this.sheet.replaceChildren(
+      h("div", { class: "spin-sheet" },
+        h("div", { class: "ui-head" }, h("span", {}, "Spin")),
+        h("div", { class: "spin-body" },
+          h("p", {}, "Touch where the cue hits the cue ball: low to screw back, high to follow, left or right for side."),
+          ball,
+          h("div", { class: "spin-btns" },
+            btn("Centre", () => { sfxTap(); this.game.setSpin(0, 0); paint(); }),
+            btn("Done", close, "ui-btn ui-primary")))));
+    this.sheet.hidden = false;
+    this.sheet.onpointerdown = e => { if (e.target === this.sheet) close(); };
   }
 
   private showOver(out: Outcome): void {
     const winner = out.state.winner!;
     const cpu = this.mode.kind === "cpu";
-    const title = cpu ? (winner === 0 ? "You win!" : `${this.names[1]} wins`) : `${this.names[winner]} wins!`;
+    const title = cpu ? (winner === 0 ? "You win" : `${this.names[1]} wins`) : `${this.names[winner]} wins`;
     const reason = out.message.replace(/\s*\S+ wins?!?$/, "").replace(/\.$/, "");
     const stats = cpu ? loadStats()[(this.mode as { level: Level }).level] : null;
-    this.open("dim",
-      h("div", { class: "sheet over" },
-        h("div", { class: "over-avatar" }, this.avatarFor(winner)),
-        h("h2", {}, title),
-        reason ? h("p", { class: "muted" }, reason) : "",
-        stats ? h("p", { class: "muted small" }, `You've won ${stats.won} of ${stats.played} against ${this.names[1]}`) : "",
-        this.btn("Play again", () => this.play(this.mode, this.names), "btn btn-accent btn-big"),
-        this.btn("Menu", () => this.showMenu(), "btn")));
+    this.menu.show({
+      kicker: reason || "Game over", title,
+      subtitle: stats ? `You've won ${stats.won} of ${stats.played} against ${this.names[1]}` : undefined,
+      head: "Game over", dim: true,
+      items: [
+        { label: "Play again", desc: "A new rack. The other player breaks.", run: () => this.play(this.mode, this.names) },
+        { label: "Main menu", run: () => this.showMenu() },
+      ],
+    });
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {
     if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+    if (this.menu.open) return; // the menu handles its own keys
     if (down && e.key === "Escape") {
-      if (!this.overlay.hidden && !this.hud.hidden && this.game.phase !== "over") { this.overlay.hidden = true; return; }
+      if (!this.sheet.hidden) { this.closeSheet(); return; }
       if (!this.hud.hidden) this.showPause();
       return;
     }
-    if (!this.overlay.hidden) return;
+    if (!this.sheet.hidden) return;
     if (down && (e.key === "s" || e.key === "S")) { this.showSpin(); return; }
     if (down && (e.key === "c" || e.key === "C") && !this.hud.hidden) { this.toggleCamera(); return; }
     if (this.game.key(e, down)) {
