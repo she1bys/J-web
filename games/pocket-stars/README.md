@@ -85,9 +85,10 @@ pockets on the model's holes (about 10.5 cm across).
   below the cloth, and falls about as fast as a dropped ball would).
 - **Light and balls.** A warm yellow lamp over the table, the room dark around it (a vignette over
   the picture, `.vignette` in `styles.css`). The balls are shaded like the balls in a top-down pool
-  game (`ballMaterial` in `three/models.ts`): true colours, lit from the top left and darkening to
-  the bottom right edge so they look round, one small sharp highlight, no reflections and no
-  glare, and a soft dark shadow on the cloth under each one. Their pictures are 2048 × 1024 with
+  game (`ballMaterial` in `three/models.ts`): true colours, lit from the top left and darkening
+  gently to the bottom right edge so they look round, with a satin finish that doesn't shine (only
+  a faint, soft hint of the lamp, no bright spot, no reflections, no glare, and white parts never
+  brighter than the ball's own colour), and a soft dark shadow on the cloth under each one. Their pictures are 2048 × 1024 with
   the numbers sampled smoothly (`ballTexture`), so they stay sharp.
 - **Potted balls at the top.** Each player's balls sit in a dark tray of sockets beside their name;
   a potted ball leaves its socket empty. The box in the middle shows the balls the shot has potted

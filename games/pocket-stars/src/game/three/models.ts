@@ -150,9 +150,10 @@ const BALL_LIGHT = new THREE.Vector3(-0.5, 0.45, 1).normalize();
 
 /**
  * A phenolic ball, shaded like a ball in a top-down pool game: true colours, lit from the top left
- * and falling off to a dark edge at the bottom right, so it looks round, with one small, sharp
- * highlight. The scene's lights only give its diffuse colour: no reflections of the room, no
- * specular glare (which from several lights read as a glow), and the highlight is drawn here.
+ * and falling off gently to a darker edge at the bottom right, so it looks round, with a satin
+ * finish that doesn't shine: only a faint, soft hint of the lamp, no bright spot. The scene's
+ * lights only give its diffuse colour: no reflections of the room, no specular glare (which from
+ * several lights read as a glow); the shading and that hint are drawn here.
  */
 export function ballMaterial(n: number, face?: Face): THREE.MeshPhysicalMaterial {
   const mat = new THREE.MeshPhysicalMaterial({
@@ -169,18 +170,21 @@ export function ballMaterial(n: number, face?: Face): THREE.MeshPhysicalMaterial
       .replace(
         "#include <opaque_fragment>",
         `{
+          // how dark the far side gets, how bright the near side (1: the ball's own colour, so
+          // white parts are never blown out), the darker rim, and the faint, soft hint of the lamp
+          const float DARK = 0.38, BRIGHT = 0.98, EDGE = 0.72, SHARP = 140.0, SHINE = 0.16;
           vec3 L = uBallLight;
           vec3 V = normalize(vViewPosition);
           vec3 N = normalize(normal);
-          // round: full light facing the lamp, down to a quarter at the far edge
+          // round: full light facing the lamp, down to DARK at the far edge
           float lit = smoothstep(-0.35, 0.9, dot(N, L));
-          outgoingLight *= mix(0.24, 1.08, lit);
+          outgoingLight *= mix(DARK, BRIGHT, lit);
           // the edge all round a touch darker still, so the ball sits on the cloth
-          outgoingLight *= mix(0.62, 1.0, smoothstep(0.0, 0.55, dot(N, V)));
-          // one small, sharp highlight
-          float sp = pow(max(dot(N, normalize(L + V)), 0.0), 260.0);
+          outgoingLight *= mix(EDGE, 1.0, smoothstep(0.0, 0.55, dot(N, V)));
+          // the lamp's hint
+          float sp = pow(max(dot(N, normalize(L + V)), 0.0), SHARP);
           // (the material's colour is turned down as a ball sinks into a pocket: the highlight goes too)
-          outgoingLight += vec3(1.0, 0.97, 0.9) * sp * 0.85 * diffuse.g;
+          outgoingLight += vec3(1.0, 0.97, 0.9) * sp * SHINE * diffuse.g;
         }
         #include <opaque_fragment>`,
       );
