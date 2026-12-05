@@ -302,27 +302,102 @@ export function paintCue(cue: THREE.Group, look: CueLook): void {
 
 // ————— Surfaces —————
 
-let feltTex: THREE.CanvasTexture | null = null;
-/** Felt: a fine grey speckle, tinted by the cloth's colour. */
-export function feltTexture(): THREE.CanvasTexture {
-  if (feltTex) return feltTex;
-  const size = 256;
+let weaveCanvas: HTMLCanvasElement | null = null;
+/**
+ * Billiard cloth, close up (512 px, tiles seamlessly; grey, 128 is "as is"): a fine 2/2 twill
+ * weave of 3-px threads, each thread rounded across, fibre grain over it, a soft fuzz, and loose
+ * fibres lying every way. No large blotches: the cloth reads even, like a new table's.
+ */
+function weaveImage(): HTMLCanvasElement {
+  if (weaveCanvas) return weaveCanvas;
+  const N = 512, T = 3;
+  const hash = (i: number, seed: number): number => {
+    let h = Math.imul(i ^ seed, 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const v = new Float32Array(N * N);
+  // fuzz: noise blurred over a few pixels (wrapping round the edges)
+  const raw = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) raw[i] = hash(i, 0x1234567) - 0.5;
+  const fuzz = new Float32Array(N * N);
+  const B = 2;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let sum = 0;
+    for (let dy = -B; dy <= B; dy++) for (let dx = -B; dx <= B; dx++) sum += raw[((y + dy + N) % N) * N + ((x + dx + N) % N)];
+    fuzz[y * N + x] = sum / ((2 * B + 1) * (2 * B + 1));
+  }
+  const profile = [0.9, 1, 0.9];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const cx = Math.floor(x / T), cy = Math.floor(y / T);
+    // 2/2 twill: the warp is on top for two cells, then the weft, stepping one cell per row
+    const warpUp = (cx + cy) % 4 < 2;
+    const across = warpUp ? x % T : y % T;
+    const thread = (warpUp ? 1 : 0.94) * profile[across];
+    const i = y * N + x;
+    v[i] = 0.5 * thread + (hash(i, 0x7f4a7c15) - 0.5) * 0.11 + fuzz[i] * 0.55;
+  }
+  let mean = 0;
+  for (let i = 0; i < N * N; i++) mean += v[i];
+  mean /= N * N;
   const c = document.createElement("canvas");
-  c.width = c.height = size;
+  c.width = c.height = N;
   const g = c.getContext("2d")!;
-  const img = g.createImageData(size, size);
-  for (let i = 0; i < img.data.length; i += 4) {
-    let hh = Math.imul((i >> 2) ^ 0x9e3779b9, 0x85ebca6b);
-    hh = Math.imul(hh ^ (hh >>> 13), 0xc2b2ae35);
-    const v = ((hh ^ (hh >>> 16)) >>> 0) / 4294967296;
-    const k = 232 + (v - 0.5) * 44;
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = k;
-    img.data[i + 3] = 255;
+  const img = g.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) {
+    const k = Math.max(0, Math.min(255, 128 + (v[i] - mean) * 255));
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = k;
+    img.data[i * 4 + 3] = 255;
   }
   g.putImageData(img, 0, 0);
+  // loose fibres, light and dark, drawn again across the edges so the tile stays seamless
+  g.lineWidth = 1;
+  g.lineCap = "round";
+  for (let f = 0; f < 2600; f++) {
+    const x = hash(f, 11) * N, y = hash(f, 12) * N, a = hash(f, 13) * Math.PI, l = 3 + hash(f, 14) * 11;
+    const bend = (hash(f, 15) - 0.5) * 6;
+    g.strokeStyle = hash(f, 16) < 0.5 ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.07)";
+    for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) {
+      const x0 = x + ox, y0 = y + oy;
+      if (x0 < -20 || x0 > N + 20 || y0 < -20 || y0 > N + 20) continue;
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(x0 + Math.cos(a) * l * 0.5 - Math.sin(a) * bend, y0 + Math.sin(a) * l * 0.5 + Math.cos(a) * bend, x0 + Math.cos(a) * l, y0 + Math.sin(a) * l);
+      g.stroke();
+    }
+  }
+  weaveCanvas = c;
+  return c;
+}
+
+let weaveTex: THREE.CanvasTexture | null = null;
+/** The cloth's weave as a multiplier (0.5 is "as is"), for the model table's shader. */
+export function clothWeave(): THREE.CanvasTexture {
+  if (weaveTex) return weaveTex;
+  weaveTex = new THREE.CanvasTexture(weaveImage());
+  weaveTex.colorSpace = THREE.NoColorSpace;
+  weaveTex.wrapS = weaveTex.wrapT = THREE.RepeatWrapping;
+  weaveTex.anisotropy = 4;
+  return weaveTex;
+}
+
+let feltTex: THREE.CanvasTexture | null = null;
+/** The weave, light, for multiplying into a cloth colour (the drawn table, the menu's swatches). */
+export function feltTexture(): THREE.CanvasTexture {
+  if (feltTex) return feltTex;
+  const N = 512;
+  const c = document.createElement("canvas");
+  c.width = c.height = N;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#e6e6e6";
+  g.fillRect(0, 0, N, N);
+  g.globalCompositeOperation = "overlay";
+  g.globalAlpha = 0.55;
+  g.drawImage(weaveImage(), 0, 0);
   feltTex = new THREE.CanvasTexture(c);
   feltTex.wrapS = feltTex.wrapT = THREE.RepeatWrapping;
   feltTex.colorSpace = THREE.SRGBColorSpace;
+  feltTex.anisotropy = 4;
   return feltTex;
 }
 

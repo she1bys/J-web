@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cloneBalls, newBall, powerFor, rack, shotSpeed, simulate, step, strike, type Ball, type SimEvent } from "../src/core/physics";
+import { cloneBalls, newBall, powerFor, predictShot, rack, shotSpeed, simulate, step, strike, type Ball, type SimEvent } from "../src/core/physics";
 import { H, POCKETS, R, W, onCloth } from "../src/core/table";
 
 const cueAndOne = (cx: number, ox: number, y = H / 2): Ball[] => [newBall(0, cx, y), newBall(1, ox, y)];
@@ -18,11 +18,11 @@ describe("physics", () => {
 
   it("a stun shot stops the cue ball dead and sends the object ball on", () => {
     const balls = cueAndOne(60, 75);
-    strike(balls[0], 0, 0.5);
+    strike(balls[0], 0, 0.7); // a firm 4 m/s
     // A quarter of a second later the object ball is well on its way and the cue ball has hardly moved.
     for (let i = 0; i < 250; i++) step(balls);
     expect(Math.abs(balls[0].p.x - (75 - 2 * R))).toBeLessThan(6);
-    expect(balls[1].p.x).toBeGreaterThan(150);
+    expect(balls[1].p.x).toBeGreaterThan(140);
   });
 
   it("back spin draws the cue ball back, top spin follows through", () => {
@@ -98,10 +98,15 @@ describe("real-world speeds", () => {
     expect(b[0].p.x).toBeGreaterThan(5);
   });
 
-  it("half power is a medium shot of around 4 m/s, full power a hard break", () => {
-    expect(shotSpeed(0.5)).toBeGreaterThan(350);
-    expect(shotSpeed(0.5)).toBeLessThan(450);
-    expect(shotSpeed(1)).toBeGreaterThan(1000);
+  it("shots at real speeds: a quarter pull soft, half medium (about 2 m/s), full a break", () => {
+    // measured shot speeds: soft 0.5–1 m/s, medium 1.5–3, firm 3–5, a break 7–11
+    expect(shotSpeed(0.25)).toBeGreaterThan(50);
+    expect(shotSpeed(0.25)).toBeLessThan(100);
+    expect(shotSpeed(0.5)).toBeGreaterThan(180);
+    expect(shotSpeed(0.5)).toBeLessThan(270);
+    expect(shotSpeed(0.75)).toBeGreaterThan(350);
+    expect(shotSpeed(0.75)).toBeLessThan(500);
+    expect(shotSpeed(1)).toBeGreaterThanOrEqual(700);
     expect(powerFor(shotSpeed(0.37))).toBeCloseTo(0.37, 5);
   });
 
@@ -115,5 +120,27 @@ describe("real-world speeds", () => {
     const ang = Math.atan2(balls[1].v.y, balls[1].v.x) * 180 / Math.PI;
     expect(ang).toBeGreaterThan(26);
     expect(ang).toBeLessThan(29.5);
+  });
+});
+
+describe("the shot guide's prediction", () => {
+  it("shows the cue ball rolling on after a half-ball hit with follow, and the object ball's line", () => {
+    const balls = [newBall(0, 60, 56), newBall(5, 100, 56 + R)];
+    const angle = 0;
+    const p = predictShot(balls, angle, 0.5, 0, 0.8, 60, 60);
+    expect(p.reached).toBe(true);
+    expect(p.cue.length).toBeGreaterThan(3);
+    expect(p.obj.length).toBeGreaterThan(3);
+    // the object ball goes off below the line of the shot (it was hit on its upper half), the cue ball above
+    expect(p.obj[p.obj.length - 1].y).toBeGreaterThan(56 + R);
+    expect(p.cue[p.cue.length - 1].y).toBeLessThan(56);
+    // with follow it bends forward: it ends further along the shot than the pure tangent line would take it
+    const stun = predictShot(balls, angle, 0.5, 0, -0.2, 60, 60);
+    expect(p.cue[p.cue.length - 1].x).toBeGreaterThan(stun.cue[stun.cue.length - 1].x);
+  });
+
+  it("knows when the shot is too soft to reach", () => {
+    const balls = [newBall(0, 20, 56), newBall(5, 200, 56)];
+    expect(predictShot(balls, 0, 0.05, 0, 0, 60, 60).reached).toBe(false);
   });
 });

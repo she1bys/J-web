@@ -1,7 +1,7 @@
 import type { Level, Plan } from "../core/ai";
 import { planShot } from "../core/ai";
 import { canPlace, clampPlacement, finishShot, type Match } from "../core/match";
-import { STEP, anyMoving, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
+import { STEP, anyMoving, predictShot, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type Prediction, type SimEvent } from "../core/physics";
 import { groupOf, legalTargets, onBlack, type Outcome, type Seat } from "../core/rules";
 import { H, POCKETS, R, W, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTray, unlockAudio } from "../ui/audio";
@@ -61,6 +61,8 @@ export class Game {
   called: number | null = null;
   private calledByHand = false;
   guideLong = true;
+  /** The last shot prediction for the guide, and what it was worked out for. */
+  private predicted: { key: string; p: Prediction } | null = null;
   /** Shows the cue and guide (off on the menu's demo table). */
   interactive = false;
 
@@ -515,6 +517,26 @@ export class Game {
     }
   }
 
+  /**
+   * Where the shot will take the cue ball and the ball it hits, with the real physics, at the power
+   * being pulled (or, before the pull, a medium shot, or a firm one if that wouldn't get there).
+   */
+  private predict(hit: Ball | null): Prediction {
+    const cue = this.cueBall.p;
+    const key = [this.aim, this.power, this.spin.x, this.spin.y, cue.x, cue.y, hit?.n ?? -1, hit?.p.x ?? 0, hit?.p.y ?? 0, this.guideLong].join();
+    if (this.predicted?.key === key) return this.predicted.p;
+    const cueLen = this.guideLong ? 60 : 24, objLen = this.guideLong ? 70 : 26;
+    const run = (power: number) => predictShot(this.match.balls, this.aim, power, this.spin.x, this.spin.y, cueLen, objLen);
+    let p: Prediction;
+    if (this.power > 0.02) p = run(this.power);
+    else {
+      p = run(0.45);
+      if (!p.reached) p = run(0.8);
+    }
+    this.predicted = { key, p };
+    return p;
+  }
+
   private draw(): void {
     const rules = this.match.rules;
     const stroking = this.phase === "stroke" && this.stroke !== null;
@@ -524,7 +546,8 @@ export class Game {
     if (aiming && human && !this.placing) {
       const t = traceShot(this.match.balls, this.cueBall.p, this.aim);
       const legal = t.hit === null || legalTargets(rules, this.match.balls).includes(t.hit.n);
-      guide = { from: this.cueBall.p, contact: t.at, target: t.hit, legal, angle: this.aim, long: this.guideLong };
+      const p = this.predict(t.hit);
+      guide = { from: this.cueBall.p, contact: t.at, target: t.hit, legal, angle: this.aim, long: this.guideLong, cuePath: p.cue, objPath: p.obj };
     }
     const showCall = aiming && this.onBlack && (human || this.called !== null);
     const showHand = aiming && rules.ballInHand !== "none" && (this.humanTurn || !!this.cpuAnim?.fromPlace);

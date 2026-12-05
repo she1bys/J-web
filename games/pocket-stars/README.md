@@ -59,12 +59,20 @@ pockets on the model's holes (about 10.5 cm across).
 
 ### Feel
 
-- **Power and speed.** The pull sets the cue ball's speed (`shotSpeed` in `src/core/physics.ts`:
-  power to the 1.3, up to 10.5 m/s, a hard break), and the cue drives forward from where it was
-  pulled to the ball before it goes, quicker the harder the shot (`strokeTime`: the tip moves at
-  about 1/1.6 of the ball's speed, speeding up all the way). The physics uses measured cloth,
-  ball and cushion values; `tests/stroke.test.ts` checks that more pull always means a faster,
-  longer shot.
+- **Power and speed.** The pull sets the cue ball's speed at real shot speeds (`shotSpeed` in
+  `src/core/physics.ts`, measured ranges in brackets): a quarter pull is a soft 0.65 m/s (0.5–1),
+  half a medium 2.2 m/s (1.5–3), three quarters a firm 4.5 m/s (3–5), and a full pull a 7.5 m/s
+  break (7–11). The cue drives forward from where it was pulled to the ball before it goes,
+  quicker the harder the shot (`strokeTime`: the tip moves at about 1/1.6 of the ball's speed,
+  speeding up all the way). Cloth, ball and cushion values are measured ones (rolling resistance
+  0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the
+  speeds and that more pull always means a faster, longer shot.
+- **Aiming lines.** Thick white lines with a black outline (`three/ribbon.ts`, sized in screen
+  pixels): from the cue ball to a ring where it will touch, then where the object ball goes and
+  where the cue ball goes. The paths are the shot itself, played ahead with the real physics for
+  those two balls (`predictShot`): follow bends the cue ball forward, draw pulls it back, and a
+  cushion turns it. Before the pull it shows a medium shot (or a firm one, if a medium one would
+  not get there); while you pull it shows the power you have.
 - **Gravity.** Standard gravity, 9.80665 m/s² (`G` in `src/core/physics.ts`), for the cloth's
   friction and for balls falling into pockets.
 - **Pockets.** A potted ball isn't animated along a fixed path: `three/pocketDrop.ts` carries on
@@ -82,6 +90,10 @@ pockets on the model's holes (about 10.5 cm across).
 - **Potted balls at the top.** Each player's balls sit in a dark tray of sockets beside their name;
   a potted ball leaves its socket empty. The box in the middle shows the balls the shot has potted
   as they drop, until the next shot.
+- **Cloth.** A woven billiard cloth made in code (`weaveImage` in `three/models.ts`): a fine 2/2
+  twill of 3-px threads, fibre grain, soft fuzz and loose fibres, tiling seamlessly. On the model
+  table it is laid over an even dye of the chosen colour, sampled twice at different sizes and
+  angles so it never visibly repeats; none of the model's own low-resolution felt is kept.
 - **The table.** The lamp is painted into the cloth (`lampPool` in `three/table3d.ts`): bright in
   the middle, darker towards the cushions. Lacquered walnut rails, gunmetal caps round the
   pockets, and a chrome return rail beside the foot end where potted balls roll down and line

@@ -106,4 +106,7 @@ export interface Guide {
   legal: boolean;
   angle: number;
   long: boolean;
+  /** Where the shot sends the cue ball after its first contact, and the ball it hits (predictShot). */
+  cuePath: Vec[];
+  objPath: Vec[];
 }

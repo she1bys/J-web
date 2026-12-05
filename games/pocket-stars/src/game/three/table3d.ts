@@ -4,9 +4,10 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Ball } from "../../core/physics";
 import { CUP_DEPTH, dropStep, startDrop, type Fall } from "./pocketDrop";
+import { Ribbon, circle, trimPath } from "./ribbon";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
 import { CUSH, RAIL, toTable, type BallArt, type Guide, type View } from "../render";
-import { buildCue, ballGeometry, ballMaterial, carpetTexture, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
+import { buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
 
 /**
  * The table in 3D, seen from straight above like a phone pool game: a wooden frame with real
@@ -172,17 +173,15 @@ export class Table3D {
   private readonly ballShadows = new Map<number, THREE.Mesh>();
   private readonly cue: THREE.Group;
   private readonly aids = new THREE.Group();
-  private readonly aimLine: THREE.Mesh;
-  private readonly objLine: THREE.Mesh;
-  private readonly cueLine: THREE.Mesh;
-  private readonly ghost: THREE.Mesh;
+  /** The aiming aids: thick white lines with a black outline (ribbon.ts). */
+  private readonly aimLine = new Ribbon();
+  private readonly objLine = new Ribbon();
+  private readonly cueLine = new Ribbon();
+  private readonly ghostRing = new Ribbon(0.16);
   private readonly ghostX: THREE.Group;
   private readonly kitchen: THREE.Mesh;
   private readonly rings: THREE.Mesh[] = [];
   private readonly hand: THREE.Group;
-  private readonly lineMat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.92, depthWrite: false });
-  private readonly faintMat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, depthWrite: false });
-  private readonly ghostMat: THREE.ShaderMaterial;
   private readonly handMat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
   private view: View | null = null;
   /** The drawn table until the model arrives (and if it can't load). */
@@ -212,38 +211,20 @@ export class Table3D {
     this.scene.add(this.cue);
 
     // ————— Aiming aids, as objects on the cloth —————
-    const strip = (mat: THREE.Material) => {
-      const g = new THREE.PlaneGeometry(1, 1);
-      g.rotateX(-Math.PI / 2);
-      const m = new THREE.Mesh(g, mat);
-      m.renderOrder = 2;
-      this.aids.add(m);
-      return m;
-    };
-    this.aimLine = strip(this.lineMat);
-    this.objLine = strip(this.lineMat);
-    this.cueLine = strip(this.faintMat);
-    // The ghost ball: a see-through sphere whose rim glows, where the cue ball will touch.
-    this.ghostMat = new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: new THREE.Color("#ffffff") } },
-      vertexShader: `varying vec3 vN; varying vec3 vV;
-        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform vec3 uColor; varying vec3 vN; varying vec3 vV;
-        void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float a = smoothstep(0.35, 0.95, f) * 0.95 + 0.08; gl_FragColor = vec4(uColor, a); }`,
-      transparent: true,
-      depthWrite: false,
-    });
-    this.ghost = new THREE.Mesh(new THREE.SphereGeometry(R, 40, 24), this.ghostMat);
-    this.ghost.renderOrder = 3;
-    this.aids.add(this.ghost);
+    this.aids.add(this.aimLine.group, this.objLine.group, this.cueLine.group, this.ghostRing.group);
+    // A red cross in the ghost ball when the shot would hit the wrong ball first.
     this.ghostX = new THREE.Group();
-    const barMat = new THREE.MeshBasicMaterial({ color: "#ff6b81" });
+    const barMat = new THREE.MeshBasicMaterial({ color: "#ff4d63", toneMapped: false });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: "#000000" });
     for (const a of [Math.PI / 4, -Math.PI / 4]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(R * 1.6, 0.45, 0.45), barMat);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(R * 1.5 + 0.5, 0.2, 1.15), edgeMat);
+      edge.rotation.y = a;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(R * 1.5, 0.2, 0.65), barMat);
       bar.rotation.y = a;
-      this.ghostX.add(bar);
+      bar.position.y = 0.05;
+      this.ghostX.add(edge, bar);
     }
-    this.ghost.add(this.ghostX);
+    this.aids.add(this.ghostX);
     // The kitchen, lit faintly while the cue ball must go behind the line.
     const kg = new THREE.PlaneGeometry(HEAD_X, H);
     kg.rotateX(-Math.PI / 2);
@@ -303,7 +284,7 @@ export class Table3D {
     // The bed: the cloth under the balls, with holes where the pockets are.
     const felt = feltTexture().clone();
     felt.needsUpdate = true;
-    felt.repeat.set(14, 7);
+    felt.repeat.set(8, 4);
     const bedMat = new THREE.MeshStandardMaterial({ color: "#0d7468", map: felt, roughness: 0.92 });
     cutPockets(bedMat, pocketCircles);
     lampPool(bedMat, 0.42);
@@ -549,6 +530,7 @@ export class Table3D {
     const cloth = this.modelCloth;
     mat.onBeforeCompile = shader => {
       shader.uniforms.uCloth = cloth;
+      shader.uniforms.uWeave = { value: clothWeave() };
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vWorld;")
         .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;");
@@ -558,6 +540,7 @@ export class Table3D {
           varying vec3 vWorld;
           #define vPlan vWorld.xz
           uniform vec3 uCloth;
+          uniform sampler2D uWeave;
           uniform vec2 uHoles[6];
           float gFelt = 0.0;
           float gHole = 0.0;`)
@@ -566,11 +549,18 @@ export class Table3D {
           `#include <map_fragment>
           {
             vec3 c = diffuseColor.rgb;
-            // the felt is the green in the texture: wood and leather are not
-            float felt = smoothstep(0.012, 0.05, c.g - max(c.r, c.b));
+            // the felt is the green in the texture (wood and leather are not), decided firmly so
+            // the texture's compression blocks don't show; the bed inside the cushions is all cloth
+            float felt = smoothstep(0.006, 0.022, c.g - max(c.r, c.b));
+            if (abs(vWorld.y) < 0.4 && vPlan.x > -0.5 && vPlan.x < ${(W + 0.5).toFixed(2)} && vPlan.y > -0.5 && vPlan.y < ${(H + 0.5).toFixed(2)}) felt = 1.0;
             gFelt = felt;
-            float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-            vec3 dyed = uCloth * clamp(lum / 0.16, 0.0, 1.6);
+            // the cloth: an even dye with the woven texture over it (the model's own felt is low
+            // resolution and blotchy, so none of it is kept), sampled twice at different sizes and
+            // angles so it never repeats
+            float w1 = texture2D(uWeave, vPlan / 22.0).r;
+            float w2 = texture2D(uWeave, mat2(0.8, -0.6, 0.6, 0.8) * vPlan / 31.0 + 0.37).r;
+            float weave = 1.0 + (w1 + w2 - 1.0) * 1.6;
+            vec3 dyed = uCloth * 0.52 * weave;
             // the wood reads grey from straight above under the lamp: warm it towards walnut
             vec3 warm = c * vec3(0.92, 0.74, 0.58);
             diffuseColor.rgb = mix(warm, dyed, felt);
@@ -592,9 +582,9 @@ export class Table3D {
           }`,
         )
         // satin wood rather than a mirror: from straight above the lamp's glare washed it out
-        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(max(roughnessFactor, 0.62), roughnessFactor, gFelt), 1.0, gHole);");
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(max(roughnessFactor, 0.62), 0.94, gFelt), 1.0, gHole);");
     };
-    mat.customProgramCacheKey = () => "poolTableModelHoles";
+    mat.customProgramCacheKey = () => "poolTableModelCloth";
     mat.needsUpdate = true;
   }
 
@@ -728,37 +718,27 @@ export class Table3D {
       this.cue.visible = true;
     } else this.cue.visible = false;
 
-    // Aiming aids
+    // Aiming aids: the line to the ghost ball, its ring, and from there where the object ball and
+    // the cue ball go (the shot's real paths, from predictShot)
     const g = s.guide;
-    this.aimLine.visible = this.objLine.visible = this.cueLine.visible = this.ghost.visible = false;
+    this.aimLine.visible = this.objLine.visible = this.cueLine.visible = this.ghostRing.visible = this.ghostX.visible = false;
     if (g) {
+      const px = this.view ? 1 / this.view.k : 0.25; // cm per screen pixel
       const dx = Math.cos(g.angle), dy = Math.sin(g.angle);
-      this.place(this.aimLine, { x: g.from.x + dx * R, y: g.from.y + dy * R }, { x: g.contact.x - dx * R, y: g.contact.y - dy * R }, 0.38);
-      this.ghost.visible = true;
-      this.ghost.position.set(g.contact.x, R, g.contact.y);
-      this.ghostMat.uniforms.uColor.value.set(g.legal ? "#ffffff" : "#ff6b81");
+      this.aimLine.draw([{ x: g.from.x + dx * R, y: g.from.y + dy * R }, { x: g.contact.x - dx * R, y: g.contact.y - dy * R }], px);
+      this.ghostRing.setColor(g.legal ? "#ffffff" : "#ff4d63");
+      this.ghostRing.draw(circle(g.contact, R - 1.8 * px, 48), px, 2.6, 1.4);
       this.ghostX.visible = !g.legal;
-      if (g.legal && g.target) {
+      this.ghostX.position.set(g.contact.x, 0.3, g.contact.y);
+      if (g.legal && g.target && g.objPath.length > 1) {
+        // the object ball: from its edge, longer the fuller the hit
         const nx = g.target.p.x - g.contact.x, ny = g.target.p.y - g.contact.y;
         const nl = Math.hypot(nx, ny) || 1;
-        const ux = nx / nl, uy = ny / nl;
-        const cut = Math.max(0, dx * ux + dy * uy);
-        const objLen = (g.long ? 44 : 16) * (0.35 + 0.65 * cut);
-        this.place(this.objLine, { x: g.target.p.x + ux * R, y: g.target.p.y + uy * R }, { x: g.target.p.x + ux * (R + objLen), y: g.target.p.y + uy * (R + objLen) }, 0.38);
-        let tx = dx - ux * cut, ty = dy - uy * cut;
-        const tl = Math.hypot(tx, ty);
-        if (tl > 0.05) {
-          tx /= tl; ty /= tl;
-          const len = (g.long ? 26 : 10) * Math.min(1, tl * 1.3);
-          this.place(this.cueLine, { x: g.contact.x + tx * R, y: g.contact.y + ty * R }, { x: g.contact.x + tx * (R + len), y: g.contact.y + ty * (R + len) }, 0.38);
-        }
-      } else if (g.legal && g.long) {
-        // off the cushion: the first bounce
-        let rx = dx, ry = dy;
-        if (g.contact.x <= R + 0.01 || g.contact.x >= W - R - 0.01) rx = -rx;
-        if (g.contact.y <= R + 0.01 || g.contact.y >= H - R - 0.01) ry = -ry;
-        this.place(this.cueLine, { x: g.contact.x + rx * R, y: g.contact.y + ry * R }, { x: g.contact.x + rx * 30, y: g.contact.y + ry * 30 }, 0.38);
+        const cut = Math.max(0, (dx * nx + dy * ny) / nl);
+        this.objLine.draw(trimPath(g.objPath, R, (g.long ? 60 : 22) * (0.35 + 0.65 * cut)), px);
       }
+      // the cue ball, from the ghost ball's edge: off the ball or the cushion, bending with spin
+      if (g.legal && g.cuePath.length > 1) this.cueLine.draw(trimPath(g.cuePath, R, g.long ? 60 : 24), px);
     }
     this.kitchen.visible = s.kitchen;
     for (let i = 0; i < this.rings.length; i++) {
@@ -787,16 +767,5 @@ export class Table3D {
       if (d < bd) { bd = d; best = i; }
     });
     return HOLES[best];
-  }
-
-  /** Lay a strip flat on the cloth from a to b. */
-  private place(m: THREE.Mesh, a: Vec, b: Vec, width: number): void {
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const len = Math.hypot(dx, dy);
-    if (len < 0.05) return;
-    m.visible = true;
-    m.position.set((a.x + b.x) / 2, 0.09, (a.y + b.y) / 2);
-    m.rotation.set(0, -Math.atan2(dy, dx), 0);
-    m.scale.set(len, 1, width);
   }
 }

@@ -1,4 +1,4 @@
-import { cloneBalls, powerFor, simulate, strike, traceShot, type Ball } from "./physics";
+import { G, MU_ROLL, cloneBalls, powerFor, simulate, strike, traceShot, type Ball } from "./physics";
 import { judge, legalTargets, onBlack, summarize, type RulesState } from "./rules";
 import { HEAD_X, H, POCKETS, R, W, onCloth, type Vec } from "./table";
 
@@ -86,7 +86,7 @@ export function candidates(state: RulesState, balls: Ball[], cueAt: Vec): Candid
       if (first.hit?.n !== n) continue;
       // Enough pace for the object ball to reach the pocket with some to spare (it skids first and
       // keeps 5/7 of its speed once rolling), and for the cue ball to get there.
-      const roll = 0.012 * 981;
+      const roll = MU_ROLL * G;
       const objSpeed = (Math.sqrt(40 * 40 + 2 * roll * (d2 + 20)) * 7) / 5;
       const atContact = objSpeed / (0.975 * Math.max(0.35, cut));
       const cueSpeed = Math.sqrt(atContact * atContact + 2 * roll * d1) * 1.08;

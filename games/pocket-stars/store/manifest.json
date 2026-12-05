@@ -9,7 +9,7 @@
   ],
   "path": "games/pocket-stars/",
   "devUrl": "http://localhost:5175/",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "released": "2026-12-04",
   "updated": "2026-12-05",
   "developer": "Joana's Games",
@@ -46,6 +46,11 @@
     { "action": "Pause", "keyboard": "[Esc]", "touch": "Menu button", "gamepad": "" }
   ],
   "news": [
+    {
+      "date": "2026-12-05",
+      "title": "See where the cue ball goes",
+      "text": "Bold aiming lines with a dark outline show where the object ball goes and where the cue ball goes after it, worked out with the real physics: follow, draw and cushions all bend the line, and it changes as you pull. Shots now leave at real speeds, from a soft roll to a firm break, and the table has a fine woven cloth."
+    },
     {
       "date": "2026-12-05",
       "title": "A real wooden table under a warm lamp",

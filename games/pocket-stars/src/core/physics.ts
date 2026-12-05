@@ -30,15 +30,15 @@ export type SimEvent =
 /*
  * Values measured on real tables and balls (standard cloth, phenolic balls; see Dr. Dave
  * Alciatore's pool physics notes): a ball skids with friction 0.2, rolls with resistance about
- * 0.012, balls bounce off each other at 0.95 and rub with friction 0.06 (which "throws" a cut ball
+ * 0.015, balls bounce off each other at 0.95 and rub with friction 0.06 (which "throws" a cut ball
  * a degree or two), and cushions give back 70–90% of the speed (less for faster balls).
  */
 /** Standard gravity, 9.80665 m/s², in cm/s². */
 export const G = 980.665;
 /** Cloth friction while a ball skids. */
 const MU_SLIDE = 0.2;
-/** Rolling resistance, as a share of g. */
-const MU_ROLL = 0.012;
+/** Rolling resistance, as a share of g (measured cloths run 0.005–0.016; this is a medium-slow cloth). */
+export const MU_ROLL = 0.015;
 /** How quickly side spin wears off against the cloth (as surface speed, cm/s²). */
 const SPIN_DECAY = 32;
 const BALL_BOUNCE = 0.95;
@@ -52,8 +52,13 @@ const REST = 0.5;
 export const railBounce = (speed: number): number => Math.max(0.68, Math.min(0.9, 0.9 - speed * 0.00004));
 
 export const STEP = 1 / 1000;
-/** The hardest shot, in cm/s: a firm amateur break is 8–9 m/s, a pro's 11 or more. */
-export const MAX_SPEED = 1050;
+/**
+ * The hardest shot, in cm/s: 7.5 m/s, a firm break. Real shots: soft 0.5–1 m/s, medium 1.5–3,
+ * firm 3–5, a break 7–11 (Dr. Dave Alciatore's measurements).
+ */
+export const MAX_SPEED = 750;
+/** How the pull maps to speed: a curve, so most of the bar is the everyday shots. */
+const SPEED_CURVE = 1.75;
 
 export const newBall = (n: number, x: number, y: number): Ball => ({ n, p: { x, y }, v: { x: 0, y: 0 }, s: { x: 0, y: 0 }, e: 0, pocket: null });
 
@@ -64,11 +69,14 @@ export const moving = (b: Ball): boolean => b.pocket === null && (b.v.x !== 0 ||
 
 export const anyMoving = (balls: Ball[]): boolean => balls.some(moving);
 
-/** How fast the cue ball leaves the tip for a power from 0 to 1 (cm/s). */
-export const shotSpeed = (power: number): number => Math.max(0.015, Math.min(1, power)) ** 1.3 * MAX_SPEED;
+/**
+ * How fast the cue ball leaves the tip for a power from 0 to 1 (cm/s): a quarter pull is a soft
+ * 0.65 m/s, half a medium 2.2 m/s, three quarters a firm 4.5 m/s, a full pull the break.
+ */
+export const shotSpeed = (power: number): number => Math.max(0.015, Math.min(1, power)) ** SPEED_CURVE * MAX_SPEED;
 
 /** The power that sends the cue ball off at `speed` cm/s. */
-export const powerFor = (speed: number): number => Math.min(1, Math.max(0, speed / MAX_SPEED) ** (1 / 1.3));
+export const powerFor = (speed: number): number => Math.min(1, Math.max(0, speed / MAX_SPEED) ** (1 / SPEED_CURVE));
 
 /**
  * How long the cue takes to come forward from `pull` cm back. A cue tip leaves the ball going
@@ -88,7 +96,7 @@ export function strokeTime(power: number, pull: number): number {
  * @param spinY -1 (draw, low) to 1 (follow, high)
  */
 export function strike(cue: Ball, angle: number, power: number, spinX = 0, spinY = 0): void {
-  // A gentle curve gives finer control over soft shots; 50% power is about 4.2 m/s.
+  // A curve gives finer control over soft shots; 50% power is about 2.2 m/s.
   const speed = shotSpeed(power);
   const dx = Math.cos(angle), dy = Math.sin(angle);
   cue.v = { x: dx * speed, y: dy * speed };
@@ -259,6 +267,62 @@ export function traceShot(balls: Ball[], from: Vec, angle: number): { hit: Ball 
   const wall = Math.min(lim(from.x, dx, R, W - R), lim(from.y, dy, R, H - R));
   if (wall < best) { best = Math.max(0, wall); hit = null; }
   return { hit, at: { x: from.x + dx * best, y: from.y + dy * best }, dist: best };
+}
+
+export interface Prediction {
+  /** Whether the cue ball gets as far as its first contact at this power. */
+  reached: boolean;
+  /** The cue ball centre's path from its first contact (a ball or a cushion) on. */
+  cue: Vec[];
+  /** The path of the ball it hits, from where it stands. */
+  obj: Vec[];
+}
+
+/**
+ * Where the shot will send the cue ball, and the first ball it hits: the shot played with the real
+ * physics, those two balls alone, so follow and draw bend the cue ball's path and cushions turn
+ * it, as they will. Paths stop after `cueLen` and `objLen` cm, or where a ball stops or drops.
+ */
+export function predictShot(balls: Ball[], angle: number, power: number, spinX: number, spinY: number, cueLen: number, objLen: number): Prediction {
+  const cue0 = balls.find(b => b.n === 0 && b.pocket === null);
+  if (!cue0) return { reached: false, cue: [], obj: [] };
+  const first = traceShot(balls, cue0.p, angle);
+  const [cue] = cloneBalls([cue0]);
+  const set = [cue];
+  const obj = first.hit ? cloneBalls([first.hit])[0] : null;
+  if (obj) set.push(obj);
+  strike(cue, angle, power, spinX, spinY);
+  const events: SimEvent[] = [];
+  const cuePath: Vec[] = [], objPath: Vec[] = [];
+  let contact = false, cueDone = false, objDone = !obj;
+  let cueRun = 0, objRun = 0;
+  const add = (path: Vec[], b: Ball, run: number): number => {
+    const last = path[path.length - 1];
+    const d = Math.hypot(b.p.x - last.x, b.p.y - last.y);
+    if (d >= 0.8) { path.push({ ...b.p }); return run + d; }
+    return run;
+  };
+  for (let i = 0; i < 6 / STEP && !(cueDone && objDone); i++) {
+    step(set, STEP, events);
+    if (!contact) {
+      contact = events.some(e => (e.kind === "hit" && (e.a === 0 || e.b === 0)) || (e.kind !== "hit" && e.ball === 0));
+      if (contact) {
+        cuePath.push({ ...cue.p });
+        if (obj) objPath.push({ x: first.hit!.p.x, y: first.hit!.p.y }, { ...obj.p });
+        if (cue.pocket !== null) cueDone = true;
+      } else if (!moving(cue)) return { reached: false, cue: [], obj: [] };
+      continue;
+    }
+    if (!cueDone) {
+      cueRun = add(cuePath, cue, cueRun);
+      if (cue.pocket !== null || !moving(cue) || cueRun >= cueLen) cueDone = true;
+    }
+    if (!objDone && obj) {
+      objRun = add(objPath, obj, objRun);
+      if (obj.pocket !== null || !moving(obj) || objRun >= objLen) objDone = true;
+    }
+  }
+  return { reached: contact, cue: cuePath, obj: objPath };
 }
 
 /** The rack: front ball on the foot spot, the black in the middle, a solid and a stripe in the back corners. */
