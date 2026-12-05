@@ -525,7 +525,7 @@ export class App {
           this.play(mode, names);
         }, "btn btn-accent btn-big"),
         h("div", { class: "row" },
-          this.btn("Look at the board", () => this.close()),
+          this.btn("See board", () => this.close()),
           this.btn("Menu", () => this.showMenu())),
       ));
   }

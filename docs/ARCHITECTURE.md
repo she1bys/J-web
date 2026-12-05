@@ -17,9 +17,9 @@ Every app is built separately with Vite and placed in one `dist/` folder:
 1. `apps/launcher` builds into `dist/` (it clears the folder first).
 2. Each game builds into `dist/games/<id>/`.
 
-`npm run build` does both, in that order. GitHub Actions runs it on every push to `main` and
-publishes `dist/` to GitHub Pages. All paths are relative (`base: "./"`), so the site works both in
-a sub-folder (`/J-web/`) and at the root of a domain.
+`npm run build` does both, in that order. Vercel runs it on every push to `main` and serves
+`dist/` (see `vercel.json`); GitHub Actions runs the same checks and build on every push. All paths
+are relative (`base: "./"`), so the site works both in a sub-folder and at the root of a domain.
 
 Because everything is on one origin (same domain), the games and the launcher share the browser's
 storage: one sign-in covers them all, and the launcher can show what you last played in each game.

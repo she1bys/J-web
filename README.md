@@ -4,11 +4,12 @@
 make one free account, and play every game with it. Your name, your look, your saves and your play
 time follow you from game to game and from device to device.
 
-- Launcher: <https://she1bys.github.io/J-web/> (later at **joanagame.com**)
+- Hosted on [Vercel](vercel.json), which builds `main` on every push (later at **joanagame.com**)
 - Games so far:
   - **[Gracia](games/gracia/README.md)**, a pixel-art block world (survival, creative, online with friends)
   - **[Pocket Stars](games/pocket-stars/README.md)**, 8-ball pool against the computer or a friend
   - **[KICKOFF](games/kickoff/README.md)**, rocket-car football, made by [Patch](https://patch.gg/games/blendi/kickoff) and shared under the MIT licence
+  - **[Midnight Chess](games/chess/README.md)**, chess on a carved 3D wooden set, against the computer or a friend
 
 Everything (code, art, sounds, music) is original and made for this project.
 
@@ -47,13 +48,15 @@ into their account the first time they sign in.
 │   ├── gracia/              One folder per game (served at /games/<id>/)
 │   │   └── store/           The game's store page: manifest.json, cover, screenshots
 │   ├── pocket-stars/        8-ball pool
-│   └── kickoff/             Rocket-car football (Patch's, MIT: see its README)
+│   ├── kickoff/             Rocket-car football (Patch's, MIT: see its README)
+│   └── chess/               Midnight Chess
 ├── packages/
 │   └── shared/              Code every app and game uses: accounts, cloud saves, play time, avatar, config
 ├── supabase/
 │   └── migrations/          The database: profiles, saves and stats, with row-level security
 ├── docs/                    How the platform works, setting up accounts, adding a game
-└── .github/workflows/       CI: type-check, test, build everything, deploy to GitHub Pages
+├── vercel.json              How Vercel builds the site
+└── .github/workflows/       CI: type-check, test and build everything
 ```
 
 It's an [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces) monorepo: one

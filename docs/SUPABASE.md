@@ -35,8 +35,8 @@ In **Authentication**:
 1. **Sign In / Providers → Email**: make sure Email is enabled. Leave **Confirm email** on: new
    players get an email with a link before they can sign in.
 2. **URL Configuration**:
-   - **Site URL**: `https://she1bys.github.io/J-web/` (change it to `https://joanagame.com/` once the domain is set up)
-   - **Redirect URLs**: add `https://she1bys.github.io/J-web/**` and, for development, `http://localhost:5173/**`
+   - **Site URL**: the site's Vercel address, like `https://your-project.vercel.app/` (change it to `https://joanagame.com/` once the domain is set up)
+   - **Redirect URLs**: add that address followed by `**` and, for development, `http://localhost:5173/**`
      (and `https://joanagame.com/**` later).
 3. Supabase's built-in email sender only sends a few emails an hour, which is fine for trying
    things out. Before inviting lots of players, add your own email provider under
@@ -52,7 +52,10 @@ In **Project Settings → API** (or **Data API** / **API Keys**), copy:
 Both are meant to be public: they end up in the website's code either way. **Never** use the
 `service_role` / secret key in the site.
 
-**For the live site** (GitHub Pages): in the GitHub repository, open **Settings → Secrets and
+**For the live site** (Vercel): in the Vercel project, open **Settings → Environment Variables**
+and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` with the values below, then redeploy.
+
+**For the checks on GitHub**: in the GitHub repository, open **Settings → Secrets and
 variables → Actions → Variables** and add two repository variables:
 
 | Name | Value |
@@ -60,7 +63,7 @@ variables → Actions → Variables** and add two repository variables:
 | `SUPABASE_URL` | the Project URL |
 | `SUPABASE_ANON_KEY` | the anon / publishable key |
 
-Then re-run the **Check and deploy** workflow (Actions tab), or push any change. The build bakes them in.
+The build bakes them in.
 
 **While developing**: copy `.env.example` to `.env.local` at the repository root and fill it in.
 `.env.local` is ignored by git.

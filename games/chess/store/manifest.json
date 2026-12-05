@@ -1,0 +1,52 @@
+{
+  "id": "chess",
+  "title": "Midnight Chess",
+  "tagline": "Chess on a carved 3D wooden set, against the computer or a friend",
+  "description": [
+    "Midnight Chess sets a carved wooden chess set out on a table under a warm lamp. Sit in your chair and look down across the board: tap a piece to see where it can go, then tap a square or drag the piece there.",
+    "Every rule of real chess is here: castling, en passant, promotion, check and checkmate, and every kind of draw, from stalemate to threefold repetition.",
+    "Play three computer players, from friendly Pip to deep-thinking Orion, as white or black, or pass the device back and forth with a friend while the board turns to face whoever is to move. Take back a move when you slip, and come back to an unfinished game any time."
+  ],
+  "path": "games/chess/",
+  "devUrl": "http://localhost:5176/",
+  "version": "0.1.0",
+  "released": "2026-12-05",
+  "updated": "2026-12-05",
+  "developer": "Joana's Games",
+  "accent": "#ffd24a",
+  "genres": ["Board", "Strategy", "Classic"],
+  "modes": ["Vs computer", "Two players"],
+  "players": { "min": 1, "max": 2, "label": "1 or 2 players on one device" },
+  "controls": ["touch", "keyboard"],
+  "offline": true,
+  "saves": "Unfinished games and your record, on this device",
+  "features": [
+    { "icon": "users", "title": "Computer or a friend", "text": "Three computer players from easy to hard, or pass and play on one device." },
+    { "icon": "trophy", "title": "Every rule", "text": "Castling, en passant, promotion, checkmate and all the draws." },
+    { "icon": "eye", "title": "See your moves", "text": "Pick up a piece and its moves light up, with rings round the pieces you can take." },
+    { "icon": "history", "title": "Take backs", "text": "Slipped? Take your move back and try again." },
+    { "icon": "palette", "title": "A real wooden set", "text": "A detailed carved set on a lamp-lit table, with a camera that looks down from your chair." },
+    { "icon": "offline", "title": "Play anywhere", "text": "Touch, mouse or keyboard, on a phone or a computer. Works offline." }
+  ],
+  "screenshots": [
+    { "file": "shot-play.jpg", "caption": "Against Orion: the knight picked up, its moves showing" },
+    { "file": "shot-check.jpg", "caption": "Check! Seen from black's chair" },
+    { "file": "shot-promote.jpg", "caption": "A pawn reaches the far end: pick its new piece" },
+    { "file": "shot-menu.jpg", "caption": "Pick your opponent and your colour" }
+  ],
+  "cover": "cover.jpg",
+  "howToPlay": [
+    { "action": "Move a piece", "keyboard": "Click a piece, then a square, or drag it", "touch": "Tap a piece, then a square, or drag it", "gamepad": "" },
+    { "action": "Put a piece back down", "keyboard": "Click it again, or [Esc]", "touch": "Tap it again", "gamepad": "" },
+    { "action": "Take back", "keyboard": "[Z]", "touch": "The curled arrow", "gamepad": "" },
+    { "action": "Turn the board", "keyboard": "[F]", "touch": "The circling arrows", "gamepad": "" },
+    { "action": "Pause", "keyboard": "[Esc]", "touch": "Menu button", "gamepad": "" }
+  ],
+  "news": [
+    {
+      "date": "2026-12-05",
+      "title": "Midnight Chess is here",
+      "text": "Chess on a carved 3D wooden set, with a tilted camera from your chair, three computer players, pass and play, take-backs and every rule of the game."
+    }
+  ]
+}

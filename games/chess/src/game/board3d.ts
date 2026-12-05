@@ -66,8 +66,11 @@ const BOARD_HALF = 5.2; // the board's edge, borders included
 const TAKEN_X = 6.05;
 const TAKEN_SCALE = 0.62;
 const TAKEN_STEP = 0.78;
-const TILT = (54 * Math.PI) / 180; // how far above the board the camera looks down from
+// how steeply the camera looks down at the board: steeper on a tall screen, which has the room
+const TILT_WIDE = (42 * Math.PI) / 180;
+const TILT_TALL = (50 * Math.PI) / 180;
 const FOV = 34;
+const KNIGHT_TURN = (62 * Math.PI) / 180;
 
 function canvasTexture(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void): THREE.CanvasTexture {
   const c = document.createElement("canvas");
@@ -102,6 +105,9 @@ export class Board3D {
   private dist = 18;
   private offsetY = 0;
   private dragged: { piece: Piece; at: THREE.Vector3 } | null = null;
+  /** A tall (portrait) screen: taken pieces line up behind each player instead of beside the board. */
+  private tall = false;
+  private tilt = TILT_WIDE;
 
   // the square highlights
   private readonly markGroup = new THREE.Group();
@@ -120,7 +126,7 @@ export class Board3D {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
     this.renderer = r;
     this.canvas = r.domElement;
     this.canvas.className = "board-canvas";
@@ -297,9 +303,17 @@ export class Board3D {
     this.camera.updateProjectionMatrix();
     const ax = Math.max(0.2, (w - 2 * Math.max(left, right)) / w);
     const ay = Math.max(0.2, (h - top - bottom) / h);
+    const tall = w / h < 0.9;
+    if (tall !== this.tall) {
+      this.tall = tall;
+      this.lineUpTaken();
+    }
+    this.tilt = tall ? TILT_TALL : TILT_WIDE;
     const pts: THREE.Vector3[] = [];
-    const reach = TAKEN_X + 0.6;
-    for (const x of [-reach, reach]) for (const z of [-BOARD_HALF, BOARD_HALF]) for (const y of [0, 1.4]) pts.push(new THREE.Vector3(x, y, z));
+    // on a tall screen the squares matter more than the wooden border, which may run off the sides
+    const reachX = tall ? 4.55 : TAKEN_X + 0.6;
+    const reachZ = tall ? BOARD_HALF + 1.1 : BOARD_HALF;
+    for (const x of [-reachX, reachX]) for (const z of [-reachZ, reachZ]) for (const y of [0, 1.4]) pts.push(new THREE.Vector3(x, y, z));
     const v = new THREE.Vector3();
     const measure = (d: number) => {
       this.place(d, 0);
@@ -318,6 +332,10 @@ export class Board3D {
       if ((m.x1 - m.x0) / 2 <= ax && (m.y1 - m.y0) / 2 <= ay) hi = mid; else lo = mid;
     }
     this.dist = hi;
+    // the room fades into the dark a little way beyond the board, however far back the camera is
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = hi * 1.15;
+    fog.far = hi * 2.8;
     const m = measure(hi);
     const yc = (m.y0 + m.y1) / 2;
     this.offsetY = -(yc * h / 2 + (top - bottom) / 2);
@@ -326,8 +344,8 @@ export class Board3D {
   /** The camera at a distance, turned by the yaw on top of `extra`. */
   private place(d: number, extra: number): void {
     const yaw = this.yaw + extra;
-    const flatD = Math.cos(TILT) * d;
-    this.camera.position.set(Math.sin(yaw) * flatD, Math.sin(TILT) * d, Math.cos(yaw) * flatD);
+    const flatD = Math.cos(this.tilt) * d;
+    this.camera.position.set(Math.sin(yaw) * flatD, Math.sin(this.tilt) * d, Math.cos(yaw) * flatD);
     this.camera.lookAt(0, 0, 0);
   }
 
@@ -336,8 +354,9 @@ export class Board3D {
   private make(p: number): THREE.Object3D {
     const t = this.templates.get(p);
     const obj = t ? t.clone() : new THREE.Object3D();
-    // black's pieces face white
-    if (p < 0) obj.rotation.y = Math.PI;
+    // black's pieces face white; knights turn their heads aside a little, so from a player's
+    // chair you see the horse's face three-quarters on rather than a thin sliver
+    obj.rotation.y = (p < 0 ? Math.PI : 0) + (Math.abs(p) === KNIGHT ? KNIGHT_TURN : 0);
     return obj;
   }
 
@@ -359,12 +378,28 @@ export class Board3D {
     for (const p of takenByBlack) this.addTaken(p, true);
   }
 
-  /** Where the next piece taken from a side stands, beside the board. */
+  /** Where the i-th piece taken from a side stands, beside the board (behind its taker on a tall screen). */
   private takenSpot(p: number, i: number): THREE.Vector3 {
-    // white's prizes (black pieces) stand on white's right, starting nearest white; black's on the other side
-    const col = Math.floor(i / 9), row = i % 9;
+    // white's prizes (black pieces) stand on white's side; black's on the other
     const dir = p < 0 ? 1 : -1;
+    if (this.tall) {
+      const row = Math.floor(i / 10), col = i % 10;
+      return new THREE.Vector3(dir * (-4.05 + col * 0.9), 0, dir * (BOARD_HALF + 0.55 + row * 0.7));
+    }
+    // on white's right, starting nearest white
+    const col = Math.floor(i / 9), row = i % 9;
     return new THREE.Vector3(dir * (TAKEN_X + col * 0.7), 0, dir * (4.2 - row * TAKEN_STEP * 1.2));
+  }
+
+  /** Put the taken pieces back in their lines (after the screen changes shape). */
+  private lineUpTaken(): void {
+    const count = { w: 0, b: 0 };
+    for (const t of this.taken) {
+      const i = t.p > 0 ? count.w++ : count.b++;
+      const spot = this.takenSpot(t.p, i);
+      if (t.slide) t.slide.to.copy(spot);
+      else t.obj.position.copy(spot);
+    }
   }
 
   private addTaken(p: number, instant: boolean, from?: THREE.Object3D): void {
@@ -462,6 +497,13 @@ export class Board3D {
     if (!p) return -1;
     const f = Math.floor(p.x + 4), r = Math.floor(4 - p.z);
     return f >= 0 && f < 8 && r >= 0 && r < 8 ? r * 8 + f : -1;
+  }
+
+  /** Where a square's middle is on the screen (client pixels), for tests. */
+  screenOf(sq: number, y = 0): { x: number; y: number } {
+    const v = new THREE.Vector3(sqX(sq), y, sqZ(sq)).project(this.camera);
+    const r = this.canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
   /** Where a point on the screen meets the board's surface. */
