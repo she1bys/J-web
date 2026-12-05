@@ -2,9 +2,12 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import type { Ball } from "../../core/physics";
 import { CUP_DEPTH, dropStep, startDrop, type Fall } from "./pocketDrop";
-import { Ribbon, circle, trimPath } from "./ribbon";
+import { Ribbon, circle } from "./ribbon";
+import { TRAY_Y, buildReturnRail, railAt, rolled, slotAt } from "./returnRail";
+import { PlayerCamera, playerFov, type CameraMode, type CameraShot } from "./camera";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
 import { CUSH, RAIL, toTable, type BallArt, type Guide, type View } from "../render";
 import { buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
@@ -34,12 +37,12 @@ export interface Scene3DState {
   pocketCall: { called: number | null } | null;
   hand: { at: Vec; ok: boolean } | null;
   time: number;
+  /** For the player's-eye camera: what it should be doing (null: the view from above). */
+  shot: CameraShot | null;
 }
 
 /** How long a ball takes to drop out of sight in a pocket (s). */
 export const DROP_TIME = 0.6;
-/** When a potted ball reaches its place in the return rail (s after it went in). */
-export const TRAY_ARRIVE = 1.45;
 
 const RAIL_TOP = 4.6; // the wood's top, above the cloth
 const CUSHION_TOP = 3.7;
@@ -124,14 +127,6 @@ function pocketCups(): THREE.Group {
   return g;
 }
 
-// The return rail beside the foot end: a chrome channel running the table's width, potted balls
-// rolling down it and lining up from the far end.
-const TRAY_X = W + RAIL + 2.2 + R; // its centre line
-const TRAY_Y = RAIL_TOP - 3.2; // ball centres in it, below the rail top
-const TRAY_TOP = -RAIL + 4;
-const TRAY_END = H + RAIL - 4;
-const traySlot = (i: number): number => TRAY_END - R - 0.3 - i * (R * 2 + 0.08);
-
 /**
  * The lamp over the table, painted into the cloth: brightest in the middle, falling away to the
  * cushions, so the cloth glows like a lit table in a dark room. (Added after cutPockets, whose
@@ -155,7 +150,7 @@ function lampPool(mat: THREE.Material, edge: number): void {
   mat.customProgramCacheKey = () => key() + "lamp" + edge;
 }
 
-const X_AXIS = new THREE.Vector3(1, 0, 0);
+const rollAxis = new THREE.Vector3();
 // a ball's number faces three's +X when it is not turned (hud3d.ts); a quarter turn brings it up
 const NUMBER_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 const trayTurn = new THREE.Quaternion();
@@ -184,6 +179,23 @@ export class Table3D {
   private readonly hand: THREE.Group;
   private readonly handMat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
   private view: View | null = null;
+  private size = { w: 1, h: 1 };
+  /** Which camera: straight down over the table, or a player's eye behind the cue ball. */
+  cameraMode: CameraMode = "top";
+  private readonly playerCam = new PlayerCamera();
+  /** Whether the camera is the view from above right now (it is whenever there's no shot to follow). */
+  private onTop = true;
+  private lastFrame = 0;
+  private readonly raycaster = new THREE.Raycaster();
+  /**
+   * SMAA antialiasing over the finished picture: the scene is drawn as before (tone mapped, in
+   * sRGB, with the browser's own multisampling), copied into a texture, and SMAA smooths what
+   * jagged edges are left (ball outlines, the aiming lines, highlights) back onto the screen. It
+   * works on the picture as you see it, where its edge detection is meant to run, so dark edges
+   * like the black ball on the cloth are caught too.
+   */
+  private readonly smaa = new SMAAPass();
+  private frameTex: THREE.FramebufferTexture | null = null;
   /** The drawn table until the model arrives (and if it can't load). */
   private readonly builtTable = new THREE.Group();
   private model: THREE.Object3D | null = null;
@@ -414,38 +426,8 @@ export class Table3D {
       table.add(cap);
     });
 
-    // The return rail: a dark channel with two chrome runners and a rounded stop at the far end.
-    // (Its own group: it stays when the model table replaces the drawn one.)
-    const rail = new THREE.Group();
-    rail.name = "returnRail";
-    this.scene.add(rail);
-    const chrome = new THREE.MeshPhysicalMaterial({ color: "#dfe4ec", metalness: 1, roughness: 0.14, envMapIntensity: 1.3 });
-    const runner = R * 0.32;
-    const len = TRAY_END - TRAY_TOP;
-    for (const side of [-1, 1]) {
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(runner, runner, len, 16), chrome);
-      tube.rotation.x = Math.PI / 2;
-      tube.position.set(TRAY_X + side * (R + runner * 0.6), TRAY_Y + R * 0.15, (TRAY_TOP + TRAY_END) / 2);
-      tube.castShadow = true;
-      rail.add(tube);
-    }
-    const stop = new THREE.Mesh(new THREE.TorusGeometry(R + runner * 0.6, runner, 12, 32, Math.PI), chrome);
-    stop.rotation.set(-Math.PI / 2, 0, Math.PI);
-    stop.position.set(TRAY_X, TRAY_Y + R * 0.15, TRAY_END);
-    rail.add(stop);
-    // where balls come out from under the table, at the top end
-    const mouth = new THREE.Mesh(new THREE.TorusGeometry(R + runner * 0.6, runner, 12, 32, Math.PI), chrome);
-    mouth.rotation.set(-Math.PI / 2, 0, 0);
-    mouth.position.set(TRAY_X, TRAY_Y + R * 0.15, TRAY_TOP);
-    rail.add(mouth);
-    const channel = new THREE.Mesh(new THREE.BoxGeometry(R * 2 + runner * 2, 1, len), new THREE.MeshStandardMaterial({ color: "#121318", roughness: 0.7 }));
-    channel.position.set(TRAY_X, TRAY_Y - R - 0.5, (TRAY_TOP + TRAY_END) / 2);
-    channel.receiveShadow = true;
-    rail.add(channel);
-    // the bracket holding it to the frame
-    const bracket = new THREE.Mesh(new THREE.BoxGeometry(TRAY_X - (W + RAIL) + 1, 1.2, len * 0.9), new THREE.MeshStandardMaterial({ color: "#26272d", roughness: 0.5, metalness: 0.6 }));
-    bracket.position.set((W + RAIL + TRAY_X) / 2 - 0.5, TRAY_Y - R - 0.4, (TRAY_TOP + TRAY_END) / 2);
-    rail.add(bracket);
+    // The return rail (three/returnRail.ts), on its own so it stays when the model table loads.
+    this.scene.add(buildReturnRail());
 
     // Mother-of-pearl diamonds set into the rails.
     const pearl = new THREE.MeshPhysicalMaterial({ color: "#f4ecdc", roughness: 0.25, iridescence: 0.7, iridescenceIOR: 1.4, clearcoat: 1 });
@@ -623,8 +605,27 @@ export class Table3D {
   /** Size the picture and put the camera where the 2D view puts the table. */
   setView(v: View, width: number, height: number): void {
     this.view = v;
+    this.size = { w: width, h: height };
     this.renderer.setPixelRatio(v.dpr);
     this.renderer.setSize(width, height, false);
+    // the frame SMAA reads, at the drawing buffer's size
+    const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    if (!this.frameTex || this.frameTex.image.width !== px.x || this.frameTex.image.height !== px.y) {
+      this.frameTex?.dispose();
+      this.frameTex = new THREE.FramebufferTexture(px.x, px.y);
+      // SMAA blends neighbouring pixels with bilinear reads
+      this.frameTex.minFilter = this.frameTex.magFilter = THREE.LinearFilter;
+      this.smaa.setSize(px.x, px.y);
+    }
+    if (this.onTop) this.topCamera();
+    else this.playerLens();
+  }
+
+  /** Straight down over the table, lined up exactly with the 2D view's screen mapping. */
+  private topCamera(): void {
+    const v = this.view;
+    if (!v) return;
+    const { w: width, h: height } = this.size;
     const cmHigh = height / v.k; // the screen's height, in cm on the balls' plane
     const fov = 30;
     const dist = cmHigh / 2 / Math.tan((fov * Math.PI) / 360);
@@ -638,12 +639,68 @@ export class Table3D {
     this.camera.up.set(v.upright ? 1 : 0, 0, v.upright ? 0 : -1);
     this.camera.lookAt(c.x, R, c.y);
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+  }
+
+  /** The player's-eye lens: wide enough to see across the table on any screen. */
+  private playerLens(): void {
+    const aspect = this.size.w / this.size.h;
+    this.camera.fov = playerFov(aspect);
+    this.camera.aspect = aspect;
+    this.camera.near = 2;
+    this.camera.far = 3000;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /**
+   * The point on the table (in the plane through the balls' centres) under a screen point (css
+   * px), for whichever camera is showing; null if it's above the horizon.
+   */
+  pick(x: number, y: number): Vec | null {
+    if (this.onTop && this.view) return toTable(this.view, x, y);
+    const ndc = new THREE.Vector2((x / this.size.w) * 2 - 1, 1 - (y / this.size.h) * 2);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = new THREE.Vector3();
+    if (!this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -R), hit)) return null;
+    return { x: hit.x, y: hit.z };
+  }
+
+  /**
+   * The room for the camera showing. From a player's eye the room fades into darkness beyond the
+   * table, and the return rail (whose balls the HUD shows anyway) is put away, as it would stand
+   * between the player and the table at the foot end.
+   */
+  private dressRoom(): void {
+    const top = this.onTop;
+    this.scene.background = new THREE.Color(top ? "#0b1233" : "#050609");
+    this.scene.fog = top ? null : new THREE.Fog("#050609", 380, 1000);
+    const rail = this.scene.getObjectByName("returnRail");
+    if (rail) rail.visible = top;
+  }
+
+  /** Whether the player's-eye camera is the one showing. */
+  get playerView(): boolean {
+    return !this.onTop;
   }
 
   // ————— Each frame —————
 
   render(s: Scene3DState): void {
     if (!this.view) return;
+    const now = performance.now();
+    const dt = this.lastFrame ? Math.min(0.1, (now - this.lastFrame) / 1000) : 0;
+    this.lastFrame = now;
+    // the camera
+    const player = this.cameraMode === "player" && s.shot !== null;
+    if (player) {
+      if (this.onTop) { this.onTop = false; this.playerLens(); this.dressRoom(); }
+      this.playerCam.update(this.camera, s.shot!, dt);
+    } else if (!this.onTop) {
+      this.onTop = true;
+      this.playerCam.reset();
+      this.topCamera();
+      this.dressRoom();
+    }
     // Balls on the table
     const shown = new Set<number>();
     for (const b of s.balls) {
@@ -680,17 +737,18 @@ export class Table3D {
       const m = this.ballMeshes.get(n);
       if (m) (m.material as THREE.MeshStandardMaterial).color.setScalar(1);
     }
-    // Balls in the return rail: out from under the table at the top end, rolling down, faster as
-    // they go, to their place in the line (numbers up once they stop).
+    // Balls in the return rail: out from under the table's side, rolling gently along it to
+    // their place in the line (numbers up once they stop).
     s.tray.forEach((b, i) => {
-      if (b.t < DROP_TIME) return;
+      if (b.t < DROP_TIME || !this.onTop) return;
       const m = this.ballMeshes.get(b.n);
       if (!m || shown.has(b.n)) return;
-      const slot = traySlot(i);
-      const u = Math.min(1, (b.t - DROP_TIME) / (TRAY_ARRIVE - DROP_TIME));
-      const z = TRAY_TOP + (slot - TRAY_TOP) * u * u;
-      m.position.set(TRAY_X, TRAY_Y, z);
-      trayTurn.setFromAxisAngle(X_AXIS, (slot - z) / R);
+      const along = rolled(i, b.t - DROP_TIME);
+      const p = railAt(along);
+      m.position.set(p.x, TRAY_Y, p.z);
+      // rolling: turned about the level axis across the way it goes
+      rollAxis.set(p.dz, 0, -p.dx);
+      trayTurn.setFromAxisAngle(rollAxis, (along - slotAt(i)) / R);
       m.quaternion.copy(trayTurn).multiply(NUMBER_UP);
       shown.add(b.n);
     });
@@ -719,26 +777,25 @@ export class Table3D {
     } else this.cue.visible = false;
 
     // Aiming aids: the line to the ghost ball, its ring, and from there where the object ball and
-    // the cue ball go (the shot's real paths, from predictShot)
+    // the cue ball go (straight lines, from shotGuide)
     const g = s.guide;
     this.aimLine.visible = this.objLine.visible = this.cueLine.visible = this.ghostRing.visible = this.ghostX.visible = false;
     if (g) {
-      const px = this.view ? 1 / this.view.k : 0.25; // cm per screen pixel
+      // cm per screen pixel: fixed from above; in the player's view, as seen at the cue ball
+      let px = this.view ? 1 / this.view.k : 0.25;
+      if (!this.onTop) {
+        const d = this.camera.position.distanceTo(new THREE.Vector3(g.from.x, R, g.from.y));
+        px = (1.4 * 2 * d * Math.tan((this.camera.fov * Math.PI) / 360)) / this.size.h; // a little bolder: they lie at a slant
+      }
       const dx = Math.cos(g.angle), dy = Math.sin(g.angle);
       this.aimLine.draw([{ x: g.from.x + dx * R, y: g.from.y + dy * R }, { x: g.contact.x - dx * R, y: g.contact.y - dy * R }], px);
       this.ghostRing.setColor(g.legal ? "#ffffff" : "#ff4d63");
       this.ghostRing.draw(circle(g.contact, R - 1.8 * px, 48), px, 2.6, 1.4);
       this.ghostX.visible = !g.legal;
       this.ghostX.position.set(g.contact.x, 0.3, g.contact.y);
-      if (g.legal && g.target && g.objPath.length > 1) {
-        // the object ball: from its edge, longer the fuller the hit
-        const nx = g.target.p.x - g.contact.x, ny = g.target.p.y - g.contact.y;
-        const nl = Math.hypot(nx, ny) || 1;
-        const cut = Math.max(0, (dx * nx + dy * ny) / nl);
-        this.objLine.draw(trimPath(g.objPath, R, (g.long ? 60 : 22) * (0.35 + 0.65 * cut)), px);
-      }
-      // the cue ball, from the ghost ball's edge: off the ball or the cushion, bending with spin
-      if (g.legal && g.cuePath.length > 1) this.cueLine.draw(trimPath(g.cuePath, R, g.long ? 60 : 24), px);
+      // then short straight lines: where the object ball goes, and where the cue ball glances off
+      if (g.legal && g.objLine) this.objLine.draw(g.objLine, px);
+      if (g.legal && g.cueLine) this.cueLine.draw(g.cueLine, px);
     }
     this.kitchen.visible = s.kitchen;
     for (let i = 0; i < this.rings.length; i++) {
@@ -757,6 +814,12 @@ export class Table3D {
       this.handMat.color.set(s.hand.ok ? "#ffffff" : "#ff6b81");
     }
     this.renderer.render(this.scene, this.camera);
+    if (this.frameTex) {
+      this.renderer.copyFramebufferToTexture(this.frameTex);
+      this.smaa.renderToScreen = true;
+      const frame = { texture: this.frameTex } as unknown as THREE.WebGLRenderTarget;
+      this.smaa.render(this.renderer, null as unknown as THREE.WebGLRenderTarget, frame, 0, false);
+    }
   }
 
   /** The hole nearest a pocket's centre. */

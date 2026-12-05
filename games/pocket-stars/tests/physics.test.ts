@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cloneBalls, newBall, powerFor, predictShot, rack, shotSpeed, simulate, step, strike, type Ball, type SimEvent } from "../src/core/physics";
+import { cloneBalls, newBall, powerFor, rack, shotGuide, shotSpeed, simulate, step, strike, type Ball, type SimEvent } from "../src/core/physics";
 import { H, POCKETS, R, W, onCloth } from "../src/core/table";
 
 const cueAndOne = (cx: number, ox: number, y = H / 2): Ball[] => [newBall(0, cx, y), newBall(1, ox, y)];
@@ -123,24 +123,59 @@ describe("real-world speeds", () => {
   });
 });
 
-describe("the shot guide's prediction", () => {
-  it("shows the cue ball rolling on after a half-ball hit with follow, and the object ball's line", () => {
-    const balls = [newBall(0, 60, 56), newBall(5, 100, 56 + R)];
-    const angle = 0;
-    const p = predictShot(balls, angle, 0.5, 0, 0.8, 60, 60);
-    expect(p.reached).toBe(true);
-    expect(p.cue.length).toBeGreaterThan(3);
-    expect(p.obj.length).toBeGreaterThan(3);
-    // the object ball goes off below the line of the shot (it was hit on its upper half), the cue ball above
-    expect(p.obj[p.obj.length - 1].y).toBeGreaterThan(56 + R);
-    expect(p.cue[p.cue.length - 1].y).toBeLessThan(56);
-    // with follow it bends forward: it ends further along the shot than the pure tangent line would take it
-    const stun = predictShot(balls, angle, 0.5, 0, -0.2, 60, 60);
-    expect(p.cue[p.cue.length - 1].x).toBeGreaterThan(stun.cue[stun.cue.length - 1].x);
+describe("the shot guide", () => {
+  const straight = (seg: [{ x: number; y: number }, { x: number; y: number }], dir: { x: number; y: number }) => {
+    const dx = seg[1].x - seg[0].x, dy = seg[1].y - seg[0].y;
+    const l = Math.hypot(dx, dy);
+    return Math.abs((dx / l) * dir.y - (dy / l) * dir.x);
+  };
+
+  it("draws the object ball's line along the line of centres and the cue ball's along the tangent", () => {
+    const balls = [newBall(0, 60, 56), newBall(5, 100, 56 + R)]; // a half-ball hit
+    const g = shotGuide(balls, balls[0].p, 0, 40, 30);
+    expect(g.hit?.n).toBe(5);
+    const u = { x: balls[1].p.x - g.contact.x, y: balls[1].p.y - g.contact.y };
+    const ul = Math.hypot(u.x, u.y);
+    expect(g.obj).not.toBeNull();
+    expect(g.cue).not.toBeNull();
+    expect(straight(g.obj!, { x: u.x / ul, y: u.y / ul })).toBeLessThan(1e-9);
+    expect(straight(g.cue!, { x: -u.y / ul, y: u.x / ul })).toBeLessThan(1e-9);
+    // they start at the balls' edges and go opposite ways from the line of the shot
+    expect(Math.hypot(g.obj![0].x - balls[1].p.x, g.obj![0].y - balls[1].p.y)).toBeCloseTo(R, 6);
+    expect(g.obj![1].y).toBeGreaterThan(g.obj![0].y);
+    expect(g.cue![1].y).toBeLessThan(g.cue![0].y);
   });
 
-  it("knows when the shot is too soft to reach", () => {
-    const balls = [newBall(0, 20, 56), newBall(5, 200, 56)];
-    expect(predictShot(balls, 0, 0.05, 0, 0, 60, 60).reached).toBe(false);
+  it("has no cue ball line on a full hit, and the longest object ball line", () => {
+    const balls = [newBall(0, 60, 56), newBall(5, 100, 56)];
+    const g = shotGuide(balls, balls[0].p, 0, 40, 30);
+    expect(g.cue).toBeNull();
+    expect(g.obj![1].x - g.obj![0].x).toBeCloseTo(40, 6);
+  });
+
+  it("stops a line at the ball in its way instead of going through it", () => {
+    const balls = [newBall(0, 60, 56), newBall(5, 100, 56), newBall(9, 125, 56)];
+    const g = shotGuide(balls, balls[0].p, 0, 40, 30);
+    // from the 5's edge to the 9's edge
+    expect(g.obj![0].x).toBeCloseTo(100 + R, 6);
+    expect(g.obj![1].x).toBeCloseTo(125 - R, 6);
+  });
+
+  it("shows the bounce when aimed at a cushion first", () => {
+    const balls = [newBall(0, 40, 56)];
+    const g = shotGuide(balls, balls[0].p, -Math.PI / 4, 40, 30);
+    expect(g.hit).toBeNull();
+    expect(g.contact.y).toBeCloseTo(R, 6);
+    expect(g.cue![1].y).toBeGreaterThan(g.cue![0].y); // coming back off the top cushion
+    expect(g.cue![1].x).toBeGreaterThan(g.cue![0].x);
+  });
+
+  it("shows no bounce when aimed into a pocket", () => {
+    const balls = [newBall(0, 60, 56)];
+    const side = shotGuide(balls, balls[0].p, Math.atan2(R - 56, W / 2 - 60), 40, 30);
+    expect(side.hit).toBeNull();
+    expect(side.cue).toBeNull();
+    const corner = shotGuide(balls, balls[0].p, Math.atan2(R - 56, R - 60), 40, 30);
+    expect(corner.cue).toBeNull();
   });
 });

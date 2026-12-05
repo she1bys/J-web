@@ -27,6 +27,9 @@ const PATHS: Record<string, string> = {
   soundOn: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   soundOff: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9.5 5 5M22 9.5l-5 5"/>',
   restart: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/>',
+  // the camera: the table from above, and from a player's eye (the far end narrower)
+  camTop: '<rect x="3.5" y="6.5" width="17" height="11" rx="2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="10.5" r="1.2"/>',
+  camPlayer: '<path d="M7.5 7.5h9l4 10h-17z"/><circle cx="12" cy="14" r="1.3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
 

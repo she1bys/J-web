@@ -91,27 +91,6 @@ export class Ribbon {
   }
 }
 
-/** Trim a path so it starts `from` cm along it and is at most `len` cm long. */
-export function trimPath(path: Vec[], from: number, len: number): Vec[] {
-  const out: Vec[] = [];
-  let run = 0;
-  for (let i = 0; i + 1 < path.length; i++) {
-    const a = path[i], b = path[i + 1];
-    const l = Math.hypot(b.x - a.x, b.y - a.y);
-    const s0 = run, s1 = run + l;
-    run = s1;
-    if (s1 <= from || l < 1e-9) continue;
-    const at = (s: number): Vec => {
-      const t = (s - s0) / l;
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-    };
-    if (out.length === 0) out.push(at(Math.max(from, s0)));
-    if (s1 >= from + len) { out.push(at(from + len)); return out; }
-    out.push({ ...b });
-  }
-  return out;
-}
-
 /** A circle of points, closed (for the ghost ball's ring). */
 export function circle(c: Vec, r: number, n = 40): Vec[] {
   const out: Vec[] = [];

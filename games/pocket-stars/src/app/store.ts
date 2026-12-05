@@ -23,6 +23,8 @@ export const CUES = [
 ] as const;
 
 export type Guide = "long" | "short";
+/** The camera: straight down over the table, or a player's eye behind the cue ball. */
+export type Camera = "top" | "player";
 
 export interface Settings {
   cloth: string;
@@ -30,9 +32,10 @@ export interface Settings {
   sound: boolean;
   guide: Guide;
   level: Level;
+  camera: Camera;
 }
 
-const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal" };
+const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top" };
 
 export function loadSettings(): Settings {
   const s = readJSON<Partial<Settings>>(key("settings"), {});

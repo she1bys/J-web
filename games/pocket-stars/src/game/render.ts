@@ -1,4 +1,4 @@
-import type { Ball } from "../core/physics";
+import type { Ball, Segment } from "../core/physics";
 import { H, R, W, type Vec } from "../core/table";
 
 /**
@@ -105,8 +105,7 @@ export interface Guide {
   target: Ball | null;
   legal: boolean;
   angle: number;
-  long: boolean;
-  /** Where the shot sends the cue ball after its first contact, and the ball it hits (predictShot). */
-  cuePath: Vec[];
-  objPath: Vec[];
+  /** Short straight lines: where the object ball goes, and where the cue ball goes off it (shotGuide). */
+  objLine: Segment | null;
+  cueLine: Segment | null;
 }

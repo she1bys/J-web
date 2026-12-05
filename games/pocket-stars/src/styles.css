@@ -83,6 +83,7 @@ button, input { font: inherit; color: inherit; }
   display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: center; gap: 10px; pointer-events: none;
 }
 .hud-top > * { pointer-events: auto; }
+.hud-btns { display: flex; gap: 8px; }
 .player {
   display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 14px 5px 5px; border-radius: 999px;
   border: var(--bw) solid var(--line-soft); background: var(--panel); justify-self: start; max-width: 100%;

@@ -1,12 +1,14 @@
 import type { Level, Plan } from "../core/ai";
 import { planShot } from "../core/ai";
 import { canPlace, clampPlacement, finishShot, type Match } from "../core/match";
-import { STEP, anyMoving, predictShot, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type Prediction, type SimEvent } from "../core/physics";
+import { STEP, anyMoving, shotGuide, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
 import { groupOf, legalTargets, onBlack, type Outcome, type Seat } from "../core/rules";
 import { H, POCKETS, R, W, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTray, unlockAudio } from "../ui/audio";
-import { BallArt, RAIL, makeView, toScreen, toTable, type Cloth, type CueLook, type Guide, type View } from "./render";
-import { DROP_TIME, TRAY_ARRIVE, Table3D } from "./three/table3d";
+import { BallArt, RAIL, makeView, toScreen, type Cloth, type CueLook, type Guide, type View } from "./render";
+import type { CameraMode, CameraShot } from "./three/camera";
+import { DROP_TIME, Table3D } from "./three/table3d";
+import { TRAY_GAP, rollTime } from "./three/returnRail";
 
 /**
  * Runs a match on the table (drawn in 3D by three/table3d.ts): aiming, the shot itself, the computer's turns.
@@ -61,8 +63,10 @@ export class Game {
   called: number | null = null;
   private calledByHand = false;
   guideLong = true;
-  /** The last shot prediction for the guide, and what it was worked out for. */
-  private predicted: { key: string; p: Prediction } | null = null;
+  /** The camera: straight down over the table, or a player's eye behind the cue ball. */
+  get cameraMode(): CameraMode { return this.table3d.cameraMode; }
+  set cameraMode(m: CameraMode) { this.table3d.cameraMode = m; }
+
   /** Shows the cue and guide (off on the menu's demo table). */
   interactive = false;
 
@@ -81,7 +85,9 @@ export class Game {
   private last = performance.now();
   private time = 0;
   private placing: { ok: boolean; lastOk: Vec } | null = null;
-  private dragAim: { lastAngle: number; downX: number; downY: number; moved: boolean } | null = null;
+  private dragAim: { lastAngle: number; downX: number; downY: number; lastX: number; moved: boolean } | null = null;
+  /** Where and which way the last shot was played, for the player's camera to watch it from. */
+  private shotFrom: { at: Vec; angle: number } | null = null;
   private cpuAnim: { plan: Plan; t: number; fromAim: number; fromPlace: Vec | null } | null = null;
   private cpuJob = 0;
   private worker: Worker | null = null;
@@ -123,6 +129,7 @@ export class Game {
     this.interactive = interactive;
     this.drops = [];
     this.potted = [];
+    this.shotFrom = null;
     this.stroke = null;
     // a saved match comes back with its potted balls already in the rail
     this.tray = match.balls.filter(b => b.pocket !== null && b.n !== 0).map(b => ({ n: b.n, t: 99 }));
@@ -237,6 +244,7 @@ export class Game {
     this.events = [];
     this.seen = 0;
     this.acc = 0;
+    this.shotFrom = { at: { ...this.cueBall.p }, angle: this.aim };
     strike(this.cueBall, this.aim, power, this.spin.x, this.spin.y);
     this.power = 0;
     this.phase = "shooting";
@@ -350,12 +358,18 @@ export class Game {
 
   // ————— Input on the table —————
 
+  /** The table point under a screen point, for whichever camera is showing. */
+  private pick(x: number, y: number): Vec | null {
+    return this.table3d.pick(x, y);
+  }
+
   private bindInput(): void {
     const c = this.canvas;
     c.addEventListener("pointerdown", e => {
       unlockAudio();
       if (this.phase !== "aim" || !this.humanTurn || !this.interactive) return;
-      const p = toTable(this.view, e.offsetX, e.offsetY);
+      const p = this.pick(e.offsetX, e.offsetY);
+      if (!p) return;
       const cue = this.cueBall.p;
       const touchSlop = e.pointerType === "touch" ? 3 : 1;
       c.setPointerCapture(e.pointerId);
@@ -371,14 +385,14 @@ export class Game {
           return;
         }
       }
-      this.dragAim = { lastAngle: Math.atan2(p.y - cue.y, p.x - cue.x), downX: e.offsetX, downY: e.offsetY, moved: false };
+      this.dragAim = { lastAngle: Math.atan2(p.y - cue.y, p.x - cue.x), downX: e.offsetX, downY: e.offsetY, lastX: e.offsetX, moved: false };
     });
     c.addEventListener("pointermove", e => {
       if (!this.placing && !this.dragAim) return;
-      const p = toTable(this.view, e.offsetX, e.offsetY);
       if (this.placing) {
         // Lift the ball a little above the finger so it can be seen.
-        const lift = e.pointerType === "touch" ? toTable(this.view, e.offsetX, e.offsetY - 28) : p;
+        const lift = this.pick(e.offsetX, e.offsetY - (e.pointerType === "touch" ? 28 : 0));
+        if (!lift) return;
         const at = clampPlacement(this.match, lift);
         this.cueBall.p = at;
         this.placing.ok = canPlace(this.match, at);
@@ -387,7 +401,15 @@ export class Game {
       }
       const d = this.dragAim!;
       if (Math.hypot(e.offsetX - d.downX, e.offsetY - d.downY) > 6) d.moved = true;
-      if (!d.moved) return;
+      if (!d.moved) { d.lastX = e.offsetX; return; }
+      if (this.table3d.playerView) {
+        // standing behind the ball: dragging sideways turns the shot (and the view with it)
+        this.turnAim((e.offsetX - d.lastX) * (e.shiftKey ? 0.0008 : 0.0035));
+        d.lastX = e.offsetX;
+        return;
+      }
+      const p = this.pick(e.offsetX, e.offsetY);
+      if (!p) return;
       const cue = this.cueBall.p;
       const angle = Math.atan2(p.y - cue.y, p.x - cue.x);
       // Close to the cue ball the angle jumps about; turn more gently there.
@@ -405,9 +427,9 @@ export class Game {
       } else if (this.dragAim) {
         if (!this.dragAim.moved) {
           // A tap aims straight at the spot.
-          const p = toTable(this.view, e.offsetX, e.offsetY);
+          const p = this.pick(e.offsetX, e.offsetY);
           const cue = this.cueBall.p;
-          if (Math.hypot(p.x - cue.x, p.y - cue.y) > R) {
+          if (p && Math.hypot(p.x - cue.x, p.y - cue.y) > R) {
             this.aim = Math.atan2(p.y - cue.y, p.x - cue.x);
             this.autoCall();
           }
@@ -481,7 +503,10 @@ export class Game {
         const before = b.t;
         b.t += dt;
         // out from under the table: it rolls down the rail and knocks into the line
-        if (before < DROP_TIME && b.t >= DROP_TIME) sfxTray(TRAY_ARRIVE - DROP_TIME, this.tray.indexOf(b) === 0);
+        if (before < DROP_TIME && b.t >= DROP_TIME) {
+          const i = this.tray.indexOf(b);
+          sfxTray(rollTime(i), i === 0);
+        }
       }
       this.draw();
     }
@@ -506,7 +531,11 @@ export class Game {
         const ball = balls.find(b => b.n === e.ball)!;
         // Start the drop from where it went in, moving as it was.
         this.drops.push({ ball: { ...ball, p: { ...e.at }, v: { ...e.v } }, pocket: { x: pk.x, y: pk.y }, t: 0 });
-        if (ball.n !== 0 && !this.tray.some(x => x.n === ball.n)) this.tray.push({ n: ball.n, t: 0 });
+        if (ball.n !== 0 && !this.tray.some(x => x.n === ball.n)) {
+          // one at a time out from under the table, a moment apart
+          const last = this.tray[this.tray.length - 1];
+          this.tray.push({ n: ball.n, t: last && last.t < TRAY_GAP ? last.t - TRAY_GAP : 0 });
+        }
         this.potted.push(ball.n);
         this.hooks.update();
       }
@@ -517,26 +546,6 @@ export class Game {
     }
   }
 
-  /**
-   * Where the shot will take the cue ball and the ball it hits, with the real physics, at the power
-   * being pulled (or, before the pull, a medium shot, or a firm one if that wouldn't get there).
-   */
-  private predict(hit: Ball | null): Prediction {
-    const cue = this.cueBall.p;
-    const key = [this.aim, this.power, this.spin.x, this.spin.y, cue.x, cue.y, hit?.n ?? -1, hit?.p.x ?? 0, hit?.p.y ?? 0, this.guideLong].join();
-    if (this.predicted?.key === key) return this.predicted.p;
-    const cueLen = this.guideLong ? 60 : 24, objLen = this.guideLong ? 70 : 26;
-    const run = (power: number) => predictShot(this.match.balls, this.aim, power, this.spin.x, this.spin.y, cueLen, objLen);
-    let p: Prediction;
-    if (this.power > 0.02) p = run(this.power);
-    else {
-      p = run(0.45);
-      if (!p.reached) p = run(0.8);
-    }
-    this.predicted = { key, p };
-    return p;
-  }
-
   private draw(): void {
     const rules = this.match.rules;
     const stroking = this.phase === "stroke" && this.stroke !== null;
@@ -544,10 +553,9 @@ export class Game {
     const human = this.humanTurn && this.phase === "aim";
     let guide: Guide | null = null;
     if (aiming && human && !this.placing) {
-      const t = traceShot(this.match.balls, this.cueBall.p, this.aim);
-      const legal = t.hit === null || legalTargets(rules, this.match.balls).includes(t.hit.n);
-      const p = this.predict(t.hit);
-      guide = { from: this.cueBall.p, contact: t.at, target: t.hit, legal, angle: this.aim, long: this.guideLong, cuePath: p.cue, objPath: p.obj };
+      const g = shotGuide(this.match.balls, this.cueBall.p, this.aim, this.guideLong ? 40 : 18, this.guideLong ? 30 : 13);
+      const legal = g.hit === null || legalTargets(rules, this.match.balls).includes(g.hit.n);
+      guide = { from: this.cueBall.p, contact: g.contact, target: g.hit, legal, angle: this.aim, objLine: g.obj, cueLine: g.cue };
     }
     const showCall = aiming && this.onBlack && (human || this.called !== null);
     const showHand = aiming && rules.ballInHand !== "none" && (this.humanTurn || !!this.cpuAnim?.fromPlace);
@@ -564,7 +572,17 @@ export class Game {
       pocketCall: showCall ? { called: this.called } : null,
       hand: showHand ? { at: this.cueBall.p, ok: this.placing ? this.placing.ok : true } : null,
       time: this.time,
+      shot: this.cameraShot(),
     });
+  }
+
+  /** What the player's camera follows: the shot being lined up, the one being played, or nothing (the menu's demo). */
+  private cameraShot(): CameraShot | null {
+    if (!this.interactive || !this.match) return null;
+    if (this.placing) return { stage: "hold" };
+    if (this.phase === "aim" || this.phase === "cpu" || this.phase === "stroke") return { stage: "aim", at: this.cueBall.p, angle: this.aim };
+    if (this.shotFrom) return { stage: "watch", at: this.shotFrom.at, angle: this.shotFrom.angle };
+    return { stage: "aim", at: this.cueBall.p, angle: this.aim };
   }
 
   /** How far the cue is drawn back from the ball (cm): as pulled, or closing in during the stroke. */

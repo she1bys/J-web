@@ -157,12 +157,14 @@ export function sfxTray(roll: number, first: boolean): void {
   src.loop = true;
   const f = c.createBiquadFilter();
   f.type = "bandpass";
-  f.frequency.setValueAtTime(700, t);
-  f.frequency.linearRampToValueAtTime(1300, t + roll);
+  // a soft rattle along the wires, a little brighter and louder as it gathers speed
+  f.frequency.setValueAtTime(560, t);
+  f.frequency.linearRampToValueAtTime(1050, t + roll);
   f.Q.value = 0.8;
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.09, t + roll * 0.95);
+  g.gain.exponentialRampToValueAtTime(0.03, t + Math.min(0.2, roll * 0.3));
+  g.gain.linearRampToValueAtTime(0.06, t + roll * 0.97);
   g.gain.exponentialRampToValueAtTime(0.0001, t + roll + 0.03);
   src.connect(f).connect(g).connect(master!);
   src.start(t);

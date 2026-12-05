@@ -108,7 +108,7 @@ function leaveScore(state: RulesState, balls: Ball[]): number {
 
 interface Tried { plan: Plan; value: number }
 
-function tryShot(state: RulesState, balls: Ball[], plan: Plan, position: boolean): Tried {
+function tryShot(state: RulesState, balls: Ball[], plan: Plan, position: boolean, random: () => number): Tried {
   const sim = cloneBalls(balls);
   const cue = sim.find(b => b.n === 0)!;
   if (plan.place) cue.p = { ...plan.place };
@@ -119,7 +119,7 @@ function tryShot(state: RulesState, balls: Ball[], plan: Plan, position: boolean
   let value: number;
   if (out.state.winner !== null) value = out.state.winner === state.turn ? 100 : -100;
   else if (out.foul) value = -10;
-  else if (out.again) value = 5 + (position ? leaveScore(out.state, sim) * 4 : 0) + Math.random() * 0.05;
+  else if (out.again) value = 5 + (position ? leaveScore(out.state, sim) * 4 : 0) + random() * 0.05;
   else value = 0;
   return { plan, value };
 }
@@ -177,7 +177,7 @@ export function planShot(state: RulesState, balls: Ball[], level: Level, random:
     const spins: [number, number][] = cfg.position ? [[0, 0], [0, 0.6], [0, -0.6]] : [[0, 0]];
     const powers = cfg.position ? [c.power, Math.min(1, c.power * 1.35)] : [c.power];
     for (const [sx, sy] of spins) {
-      for (const power of powers) tried.push(tryShot(state, balls, { angle: c.angle, power, spinX: sx, spinY: sy, called, place }, cfg.position));
+      for (const power of powers) tried.push(tryShot(state, balls, { angle: c.angle, power, spinX: sx, spinY: sy, called, place }, cfg.position, random));
     }
   }
 
@@ -187,7 +187,7 @@ export function planShot(state: RulesState, balls: Ball[], level: Level, random:
     for (const t of targets) {
       const base = Math.atan2(t.p.y - cueAt.y, t.p.x - cueAt.x);
       for (const off of [0, -0.04, 0.04, -0.09, 0.09]) {
-        for (const power of [0.3, 0.5]) tried.push(tryShot(state, balls, { angle: base + off, power, spinX: 0, spinY: 0, called: blackShot ? 0 : null, place }, false));
+        for (const power of [0.3, 0.5]) tried.push(tryShot(state, balls, { angle: base + off, power, spinX: 0, spinY: 0, called: blackShot ? 0 : null, place }, false, random));
       }
     }
   }

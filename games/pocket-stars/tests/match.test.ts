@@ -31,11 +31,12 @@ describe("a whole game", () => {
   }, 60_000);
 
   it("the hard computer wins most games against the easy one", () => {
+    // twenty games (every one seeded, so the result is the same each run), each starting in turn
     let hard = 0;
-    for (let seed = 10; seed < 16; seed++) {
+    for (let seed = 10; seed < 30; seed++) {
       const { m } = playOut(seed % 2 ? ["hard", "easy"] : ["easy", "hard"], seed);
       if (m.rules.winner === (seed % 2 ? 0 : 1)) hard++;
     }
-    expect(hard).toBeGreaterThanOrEqual(4);
-  }, 90_000);
+    expect(hard).toBeGreaterThanOrEqual(12);
+  }, 300_000);
 });

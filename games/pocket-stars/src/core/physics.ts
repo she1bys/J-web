@@ -269,60 +269,71 @@ export function traceShot(balls: Ball[], from: Vec, angle: number): { hit: Ball 
   return { hit, at: { x: from.x + dx * best, y: from.y + dy * best }, dist: best };
 }
 
-export interface Prediction {
-  /** Whether the cue ball gets as far as its first contact at this power. */
-  reached: boolean;
-  /** The cue ball centre's path from its first contact (a ball or a cushion) on. */
-  cue: Vec[];
-  /** The path of the ball it hits, from where it stands. */
-  obj: Vec[];
+/** A straight line on the cloth, from `a` to `b`. */
+export type Segment = [Vec, Vec];
+
+export interface ShotGuide {
+  /** What the cue ball touches first (null: a cushion), and where its centre is then. */
+  hit: Ball | null;
+  contact: Vec;
+  /** Where the object ball goes: straight along the line of centres, from its edge. */
+  obj: Segment | null;
+  /** Where the cue ball goes: straight along the tangent off the ball, or off the cushion. */
+  cue: Segment | null;
+}
+
+/** How far a ball centre at `from` can move along the unit `d` before it meets a ball or a cushion. */
+function clearRun(balls: Ball[], from: Vec, d: Vec, skip: Ball[]): number {
+  let best = Infinity;
+  for (const b of balls) {
+    if (b.n === 0 || b.pocket !== null || skip.includes(b)) continue;
+    const ox = from.x - b.p.x, oy = from.y - b.p.y;
+    const bq = ox * d.x + oy * d.y;
+    const cq = ox * ox + oy * oy - 4 * R * R;
+    const disc = bq * bq - cq;
+    if (disc < 0 || bq > 0) continue;
+    best = Math.min(best, Math.max(0, -bq - Math.sqrt(disc)));
+  }
+  const lim = (p: number, v: number, lo: number, hi: number) => (v > 1e-9 ? (hi - p) / v : v < -1e-9 ? (lo - p) / v : Infinity);
+  return Math.max(0, Math.min(best, lim(from.x, d.x, R, W - R), lim(from.y, d.y, R, H - R)));
 }
 
 /**
- * Where the shot will send the cue ball, and the first ball it hits: the shot played with the real
- * physics, those two balls alone, so follow and draw bend the cue ball's path and cushions turn
- * it, as they will. Paths stop after `cueLen` and `objLen` cm, or where a ball stops or drops.
+ * The aiming guide, as in a top-down pool game: short straight lines, nothing bent. The object
+ * ball's line runs along the line of centres, longer the fuller the hit; the cue ball's line runs
+ * along the tangent, longer the thinner the hit (none on a full hit). Aimed at a cushion first, a
+ * short line shows the bounce. Each stops at the first ball or cushion in its way.
+ * `objLen`, `cueLen`: the longest lines, in cm.
  */
-export function predictShot(balls: Ball[], angle: number, power: number, spinX: number, spinY: number, cueLen: number, objLen: number): Prediction {
-  const cue0 = balls.find(b => b.n === 0 && b.pocket === null);
-  if (!cue0) return { reached: false, cue: [], obj: [] };
-  const first = traceShot(balls, cue0.p, angle);
-  const [cue] = cloneBalls([cue0]);
-  const set = [cue];
-  const obj = first.hit ? cloneBalls([first.hit])[0] : null;
-  if (obj) set.push(obj);
-  strike(cue, angle, power, spinX, spinY);
-  const events: SimEvent[] = [];
-  const cuePath: Vec[] = [], objPath: Vec[] = [];
-  let contact = false, cueDone = false, objDone = !obj;
-  let cueRun = 0, objRun = 0;
-  const add = (path: Vec[], b: Ball, run: number): number => {
-    const last = path[path.length - 1];
-    const d = Math.hypot(b.p.x - last.x, b.p.y - last.y);
-    if (d >= 0.8) { path.push({ ...b.p }); return run + d; }
-    return run;
+export function shotGuide(balls: Ball[], from: Vec, angle: number, objLen: number, cueLen: number): ShotGuide {
+  const t = traceShot(balls, from, angle);
+  const d = { x: Math.cos(angle), y: Math.sin(angle) };
+  const line = (start: Vec, dir: Vec, len: number, skip: Ball[]): Segment | null => {
+    const a = { x: start.x + dir.x * R, y: start.y + dir.y * R };
+    // from the ball's edge, as far as its front edge can go: up to the ball or cushion in the way
+    const run = Math.min(len, clearRun(balls, start, dir, skip));
+    return run > 1 ? [a, { x: a.x + dir.x * run, y: a.y + dir.y * run }] : null;
   };
-  for (let i = 0; i < 6 / STEP && !(cueDone && objDone); i++) {
-    step(set, STEP, events);
-    if (!contact) {
-      contact = events.some(e => (e.kind === "hit" && (e.a === 0 || e.b === 0)) || (e.kind !== "hit" && e.ball === 0));
-      if (contact) {
-        cuePath.push({ ...cue.p });
-        if (obj) objPath.push({ x: first.hit!.p.x, y: first.hit!.p.y }, { ...obj.p });
-        if (cue.pocket !== null) cueDone = true;
-      } else if (!moving(cue)) return { reached: false, cue: [], obj: [] };
-      continue;
+  if (!t.hit) {
+    // into a pocket's mouth: it drops, no bounce to show
+    if (POCKETS.some(pk => Math.hypot(t.at.x - pk.mouth.x, t.at.y - pk.mouth.y) < (pk.corner ? 9.6 : 6.9))) {
+      return { hit: null, contact: t.at, obj: null, cue: null };
     }
-    if (!cueDone) {
-      cueRun = add(cuePath, cue, cueRun);
-      if (cue.pocket !== null || !moving(cue) || cueRun >= cueLen) cueDone = true;
-    }
-    if (!objDone && obj) {
-      objRun = add(objPath, obj, objRun);
-      if (obj.pocket !== null || !moving(obj) || objRun >= objLen) objDone = true;
-    }
+    // off the cushion: the angle it went in at, mirrored
+    const r = { ...d };
+    if (t.at.x <= R + 1e-6 || t.at.x >= W - R - 1e-6) r.x = -r.x;
+    if (t.at.y <= R + 1e-6 || t.at.y >= H - R - 1e-6) r.y = -r.y;
+    return { hit: null, contact: t.at, obj: null, cue: line(t.at, r, cueLen, []) };
   }
-  return { reached: contact, cue: cuePath, obj: objPath };
+  const nx = t.hit.p.x - t.at.x, ny = t.hit.p.y - t.at.y;
+  const nl = Math.hypot(nx, ny) || 1;
+  const u = { x: nx / nl, y: ny / nl };
+  const full = Math.max(0, d.x * u.x + d.y * u.y); // 1 straight on, 0 a bare touch
+  const tx = d.x - u.x * full, ty = d.y - u.y * full;
+  const tl = Math.hypot(tx, ty);
+  const obj = line(t.hit.p, u, objLen * (0.3 + 0.7 * full), [t.hit]);
+  const cue = tl > 1e-6 ? line(t.at, { x: tx / tl, y: ty / tl }, cueLen * tl, [t.hit]) : null;
+  return { hit: t.hit, contact: t.at, obj, cue };
 }
 
 /** The rack: front ball on the foot spot, the black in the middle, a solid and a stripe in the back corners. */

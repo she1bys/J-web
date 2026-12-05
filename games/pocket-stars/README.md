@@ -13,12 +13,13 @@ and cue swatches). The only flat things left are the menu's text, buttons and ic
 
 | | Mouse / keyboard | Touch |
 | --- | --- | --- |
-| Aim | Drag on the table, tap a spot, `←` `→` (hold `Shift` for small steps) | Drag on the table, or tap where to aim |
+| Aim | Drag on the table, tap a spot, `←` `→` (hold `Shift` for small steps); in the player's view, drag sideways | Drag on the table, or tap where to aim; in the player's view, drag sideways |
 | Fine aim | `↑` `↓`, the mouse wheel, or the ridged roller | The ridged roller on the right |
 | Shoot | Pull the power bar down and let go, or hold `Space` and let go | Pull the power bar down and let go |
 | Spin | `S`, or the white ball at the top right | Tap the white ball |
 | Ball in hand | Drag the cue ball | Drag the cue ball |
 | Call the pocket (on the black) | Click a pocket | Tap a pocket |
+| Camera: from above, or the player's view | `C`, or the camera button by the menu button | The camera button |
 | Pause | `Esc` | The menu button |
 
 **Rules** (8-ball): break from behind the line. After the break, the first ball potted decides the
@@ -68,11 +69,12 @@ pockets on the model's holes (about 10.5 cm across).
   0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the
   speeds and that more pull always means a faster, longer shot.
 - **Aiming lines.** Thick white lines with a black outline (`three/ribbon.ts`, sized in screen
-  pixels): from the cue ball to a ring where it will touch, then where the object ball goes and
-  where the cue ball goes. The paths are the shot itself, played ahead with the real physics for
-  those two balls (`predictShot`): follow bends the cue ball forward, draw pulls it back, and a
-  cushion turns it. Before the pull it shows a medium shot (or a firm one, if a medium one would
-  not get there); while you pull it shows the power you have.
+  pixels), as in a top-down pool game: from the cue ball to a ring where it will touch, then two
+  short straight lines (`shotGuide` in `src/core/physics.ts`). The object ball's runs along the
+  line of centres, longer the fuller the hit; the cue ball's runs along the tangent, longer the
+  thinner the hit, and there is none on a full hit. Aimed at a cushion first, a short line shows
+  the bounce (none into a pocket's mouth). Each stops at the first ball or cushion in its way;
+  nothing bends.
 - **Gravity.** Standard gravity, 9.80665 m/s² (`G` in `src/core/physics.ts`), for the cloth's
   friction and for balls falling into pockets.
 - **Pockets.** A potted ball isn't animated along a fixed path: `three/pocketDrop.ts` carries on
@@ -90,26 +92,46 @@ pockets on the model's holes (about 10.5 cm across).
 - **Potted balls at the top.** Each player's balls sit in a dark tray of sockets beside their name;
   a potted ball leaves its socket empty. The box in the middle shows the balls the shot has potted
   as they drop, until the next shot.
+- **Two cameras** (the camera button, `C`, or Camera in the pause menu; remembered). *From
+  above*: straight down, the plane through the balls lined up exactly with the 2D screen mapping.
+  *Player*: someone standing at the table (`three/camera.ts`): behind the cue ball, eyes 40 cm
+  above the cloth, looking down the shot and turning with the aim; when the ball is struck it
+  steps back and up to watch, then walks round to the cue ball for the next shot, every move
+  eased. Taps and drags hit the table through the 3D camera either way (`Table3D.pick`), so
+  aiming at a ball, placing the cue ball and calling a pocket work the same; in the player's view
+  a sideways drag turns the shot. The room fades into darkness, and the return rail is put away
+  (the top bar shows the potted balls).
 - **Cloth.** A woven billiard cloth made in code (`weaveImage` in `three/models.ts`): a fine 2/2
   twill of 3-px threads, fibre grain, soft fuzz and loose fibres, tiling seamlessly. On the model
   table it is laid over an even dye of the chosen colour, sampled twice at different sizes and
   angles so it never visibly repeats; none of the model's own low-resolution felt is kept.
 - **The table.** The lamp is painted into the cloth (`lampPool` in `three/table3d.ts`): bright in
-  the middle, darker towards the cushions. Lacquered walnut rails, gunmetal caps round the
-  pockets, and a chrome return rail beside the foot end where potted balls roll down and line
-  up, numbers up (beside the table on wide screens, above it on tall ones).
+  the middle, darker towards the cushions. Lacquered walnut rails and gunmetal caps round the
+  pockets.
+- **Ball return** (`three/returnRail.ts`). An open wire rail comes out of the side of the table at
+  the foot end, turns down round a rounded elbow and runs beside the frame to a closed end: four
+  chrome wires (two at the balls' sides, two under them) tied by hoops. Potted balls come out
+  from under the wood one at a time and roll down it gently, picking up a little speed on its
+  slope: about 0.2 m/s at first and 0.6 m/s by the end of an empty rail, some three seconds,
+  then they line up, numbers up (`tests/returnRail.test.ts`). It is beside the table on wide
+  screens and above it on tall ones.
+- **Smooth edges.** SMAA antialiasing over the finished picture: the scene is drawn as before
+  (tone mapped, in sRGB, with the browser's multisampling), copied into a texture, and SMAA
+  smooths what jagged edges are left (ball outlines, the aiming lines, highlights). It runs on
+  the picture as you see it, where its edge detection works best, so dark edges like the black
+  ball on the cloth are caught too.
 - **Sound** (`src/ui/audio.ts`, all made live with WebAudio): ball clicks are a bright snap plus
   the balls' own short ring, a little different each time and higher when hit harder; cushions a
-  rubbery thump; pockets a knock, a hollow drop and the ball rolling away; the return rail a
-  roll that speeds up and a knock into the line; the cue a leather tock that brightens with
-  power.
+  rubbery thump; pockets a knock, a hollow drop and the ball rolling away; the ball return a
+  soft rattle along the wires that gathers speed and a knock into the line; the cue a leather
+  tock that brightens with power.
 
 ## Code
 
 | Folder | What's in it |
 | --- | --- |
 | `src/core/` | No DOM, fully tested. `table.ts` (sizes, cushions with angled jaws, pockets), `physics.ts` (sliding and rolling balls with top, back and side spin; collisions; the rack), `rules.ts` (8-ball rules: fouls, groups, the black), `match.ts` (one rack, re-spotting, ball in hand), `ai.ts` (the computer players), `ai.worker.ts` |
-| `src/game/` | `three/table3d.ts` (the 3D scene: wooden frame with a deep apron and legs, raised cushions, pocket cups with leather rims, pearl diamonds, the carpet, the lamp and its shadows; glossy balls that roll and drop into the pockets; the cue lifted over the rail; the aiming line, ghost ball, pocket rings and ball-in-hand ring as objects on the cloth. The camera looks straight down, so the plane through the balls lines up exactly with `render.ts`'s screen mapping, and the table stands up on tall screens), `three/models.ts` (balls, cue, wood, felt, carpet), `three/hud3d.ts` (the HUD's pictures, rendered from the same models), `render.ts` (screen mapping, ball colours, each ball's turn as it rolls), `Game.ts` (a match on the table: input, the shot and the cue's stroke, the computer's turn, the balls in the return rail) |
+| `src/game/` | `three/table3d.ts` (the 3D scene: wooden frame with a deep apron and legs, raised cushions, pocket cups with leather rims, pearl diamonds, the carpet, the lamp and its shadows; glossy balls that roll and drop into the pockets; the cue lifted over the rail; the aiming line, ghost ball, pocket rings and ball-in-hand ring as objects on the cloth. The camera looks straight down, so the plane through the balls lines up exactly with `render.ts`'s screen mapping, and the table stands up on tall screens), `three/returnRail.ts` (the wire ball return and how balls roll down it), `three/camera.ts` (the player's-eye camera), `three/pocketDrop.ts` (balls falling into the pockets), `three/models.ts` (balls, cue, wood, felt, carpet), `three/hud3d.ts` (the HUD's pictures, rendered from the same models), `render.ts` (screen mapping, ball colours, each ball's turn as it rolls), `Game.ts` (a match on the table: input, the shot and the cue's stroke, the computer's turn, the balls in the return rail) |
 | `src/app/` | `App.ts` (menu, HUD, power bar, spin, pause, game over), `store.ts` (settings, saved match, record), `platform.ts` (launcher link, play time) |
 | `src/ui/` | Sounds made with WebAudio, avatars, a small DOM helper |
 | `store/` | The launcher's store page: manifest, cover and screenshots |

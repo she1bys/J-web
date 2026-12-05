@@ -29,6 +29,7 @@ export class App {
   private readonly hud = h("div", { class: "hud", hidden: true });
   private readonly cards: [HTMLElement, HTMLElement] = [h("div", { class: "player" }), h("div", { class: "player right" })];
   private readonly status = h("div", { class: "status", "aria-live": "polite" });
+  private readonly cameraBtn = h("button", { class: "icon-btn", type: "button" });
   /** The balls the shot in play has potted, popping in as they drop. */
   private readonly potBox = h("div", { class: "pot-box", hidden: true, "aria-label": "Potted this shot" });
   private potShown: number[] = [];
@@ -51,6 +52,7 @@ export class App {
       shotDone: out => this.shotDone(out),
     });
     this.game.guideLong = this.settings.guide === "long";
+    this.game.cameraMode = this.settings.camera;
     this.applyLook();
     this.buildHud();
     root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.overlay));
@@ -93,7 +95,24 @@ export class App {
     saveSettings(this.settings);
     setSound(this.settings.sound);
     this.game.guideLong = this.settings.guide === "long";
+    this.game.cameraMode = this.settings.camera;
+    this.paintCameraBtn();
     this.applyLook();
+  }
+
+  /** Switch between the view from above and the player's eye. */
+  private toggleCamera(): void {
+    const camera = this.settings.camera === "top" ? "player" : "top";
+    this.save({ camera });
+    this.say(camera === "top" ? "View from above" : "Player's view");
+  }
+
+  private paintCameraBtn(): void {
+    const top = this.settings.camera === "top";
+    const label = `Camera: ${top ? "view from above" : "player's view"}. Switch (C)`;
+    this.cameraBtn.setAttribute("aria-label", label);
+    this.cameraBtn.title = label;
+    this.cameraBtn.replaceChildren(icon(top ? "camTop" : "camPlayer"));
   }
 
   /** Room for the HUD: the table fits in what's left. */
@@ -110,7 +129,9 @@ export class App {
 
   private buildHud(): void {
     const pause = h("button", { class: "icon-btn pause-btn", type: "button", "aria-label": "Pause", onclick: () => this.showPause() }, icon("menu"));
-    const top = h("div", { class: "hud-top" }, pause, this.cards[0], h("div", { class: "centre" }, this.potBox, this.status), this.cards[1]);
+    this.cameraBtn.addEventListener("click", () => this.toggleCamera());
+    this.paintCameraBtn();
+    const top = h("div", { class: "hud-top" }, h("div", { class: "hud-btns" }, pause, this.cameraBtn), this.cards[0], h("div", { class: "centre" }, this.potBox, this.status), this.cards[1]);
 
     // Power: pull the handle down, let go to shoot.
     const track = h("div", { class: "power-track" }, this.powerCue);
@@ -465,6 +486,8 @@ export class App {
         this.btn("Resume", resume, "btn btn-accent btn-big"),
         h("div", { class: "opt" }, h("span", {}, "Sound"),
           this.segmented("Sound", [{ value: "on", label: "On" }, { value: "off", label: "Off" }], this.settings.sound ? "on" : "off", v => this.save({ sound: v === "on" }))),
+        h("div", { class: "opt" }, h("span", {}, "Camera"),
+          this.segmented("Camera", [{ value: "top", label: "From above" }, { value: "player", label: "Player" }], this.settings.camera, v => this.save({ camera: v }))),
         h("div", { class: "opt" }, h("span", {}, "Aiming lines"),
           this.segmented("Aiming lines", [{ value: "long", label: "Long" }, { value: "short", label: "Short" }], this.settings.guide, v => this.save({ guide: v }))),
         h("div", { class: "row" },
@@ -552,6 +575,7 @@ export class App {
     }
     if (!this.overlay.hidden) return;
     if (down && (e.key === "s" || e.key === "S")) { this.showSpin(); return; }
+    if (down && (e.key === "c" || e.key === "C") && !this.hud.hidden) { this.toggleCamera(); return; }
     if (this.game.key(e, down)) {
       e.preventDefault();
       this.paintPower();
