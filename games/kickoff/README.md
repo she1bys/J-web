@@ -27,13 +27,25 @@ Their original README is kept as [UPSTREAM-README.md](UPSTREAM-README.md).
   music, ball sounds, post and horn.
 - Online play needs Patch's rooms, which only exist when the game runs on patch.gg, so here the
   Online item doesn't appear.
+- **Driver assists** (`src/game/assist.ts`), each one switchable under Settings, Controls. They only
+  adjust what the player asks of their own car, as a hand on the pad would, so the simulation, the
+  bots, replays and online play are untouched:
+  - *Landing help*: falling towards the floor tilted, with no air input, the car levels itself and
+    lands on its wheels (in `tests/assist.test.ts` it touches down level in 8 of 8 tilted drops
+    against 0 of 8 without it, and settles in 0.02 s instead of about 0.5 s).
+  - *Smooth key steering*: a steering key turns the wheels over about a seventh of a second instead
+    of all at once, so small corrections at speed don't throw the car. A stick is left as it is.
+  - *Get back up by itself*: left on its roof or side, the car presses jump for you after about
+    half a second, which rolls it back onto its wheels.
+- **Tyre marks** (`src/render/fx/skids.ts`): sliding wheels leave soft dark stripes on the turf
+  that fade over about nine seconds.
 
 ## Run it
 
 ```bash
 npm run dev:kickoff                # from the repository root: http://127.0.0.1:5580
 npm run build -w games/kickoff     # into dist/games/kickoff/
-npm test -w games/kickoff          # the quick checks: handling, graphics tiers, net wire format
+npm test -w games/kickoff          # the quick checks: handling, assists, graphics tiers, net wire format
 npm run test:full -w games/kickoff # adds the slow ones: match stats, online play, the bots (about 7 minutes;
                                    # the stats check plays random bot matches and now and then misses)
 ```

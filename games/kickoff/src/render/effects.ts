@@ -27,6 +27,7 @@ import { BallMarker } from './fx/marker.ts';
 import { PadVisuals } from './fx/pads.ts';
 import { GAIN, HIT, MODE, Particles } from './fx/particles.ts';
 import { Glows, Ribbons } from './fx/sprites.ts';
+import { Skids } from './fx/skids.ts';
 import { SPR, makeAtlas, makeNoiseTexture, prepareAtlas, rng } from './fx/textures.ts';
 import { prepareBoostAtlas } from './fx/boostatlas.ts';
 import { breathe } from './warm.ts';
@@ -76,6 +77,7 @@ export class Effects implements Subsystem {
   private marker!: BallMarker;
   private pads!: PadVisuals;
   private shocks!: Shocks;
+  private skids!: Skids; // tyre marks on the turf
   // the far ball's white outline (our earlier game): a white shell seen from inside, just bigger than the
   // ball, so only a rim shows round it; about 1.7 px thick at 1080p, fading in from 16 m to 34 m away
   private outline!: THREE.Mesh;
@@ -118,6 +120,7 @@ export class Effects implements Subsystem {
     this.marker = new BallMarker();
     this.pads = new PadVisuals(noise, game.world.pads, B);
     this.shocks = new Shocks();
+    this.skids = new Skids(MAX_CARS * 4);
     this.goal = new GoalBlast(this.parts, this.shocks, this.rnd, B.sunMask?.uniforms);
     for (let i = 0; i < MAX_CARS * 2; i++) this.seed[i] = this.rnd() * 10;
     const rb = this.ribbons;
@@ -150,7 +153,7 @@ export class Effects implements Subsystem {
     this.root.add(this.outline);
     this.root.name = 'effects';
     this.root.add(
-      this.pads.group, this.pools.mesh, this.marker.mesh, this.marker.line, this.shocks.rings, this.ribbons.mesh,
+      this.skids.mesh, this.pads.group, this.pools.mesh, this.marker.mesh, this.marker.line, this.shocks.rings, this.ribbons.mesh,
       this.goal.chunks.mesh, this.goal.balls.mesh, this.goal.trails.mesh, ...this.boost.objects, this.parts.mesh, this.glows.mesh, this.goal.light,
     );
     B.scene.add(this.root);
@@ -167,6 +170,7 @@ export class Effects implements Subsystem {
     this.acc.fill(0);
     this.lastImpact.fill(-10);
     this.pads.reset();
+    this.skids.clear();
     const bp = game.world.ball.pos;
     this.lastBall[0] = bp.x * S; this.lastBall[1] = bp.z * S; this.lastBall[2] = bp.y * S;
   }
@@ -178,6 +182,7 @@ export class Effects implements Subsystem {
     this.clearLive();
     this.boost.reset();
     this.surge.fill(0);
+    this.skids.lift();
     const bp = game.world.ball.pos;
     this.lastBall[0] = bp.x * S; this.lastBall[1] = bp.z * S; this.lastBall[2] = bp.y * S;
   }
@@ -618,6 +623,17 @@ export class Effects implements Subsystem {
         }
       }
 
+      // tyre marks where the wheels slide on the floor (not while a replay plays back what is already marked)
+      for (let w = 0; w < 4; w++) {
+        const wh = car.wheels[w];
+        let k = 0;
+        if (alive && !onFoot && !game.replaying && wh.inContact && wh.contactNormal.z > 0.95) {
+          this.local(wh.connection.x * S, wh.connection.y * S, (wh.connection.z - wh.suspensionLength - wh.radius) * S);
+          if (this.oy < 0.35) k = clamp01(slide * 1.4 - 0.08);
+        }
+        this.skids.feed(i * 4 + w, this.ox, 0, this.oz, this.rx, this.rz, 0.2, k, time);
+      }
+
       // the body dragged along a surface: sparks off walls and roof, dust and turf (and a few sparks) off the grass
       if (alive && car.worldContact.hasContact && speed > 4) {
         const n = car.worldContact.normal;
@@ -745,6 +761,7 @@ export class Effects implements Subsystem {
       }
     }
     this.shocks.update(time, GAIN);
+    this.skids.update(time);
 
     P.reset();
     P.flush(GAIN, pxAngle);

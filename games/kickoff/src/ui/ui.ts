@@ -487,6 +487,9 @@ export class Ui implements Subsystem {
         slider('controls', 'deadzone', 'Controller deadzone', 0, 0.75, 0.01, dec(2)),
         slider('controls', 'dodgeDeadzone', 'Dodge deadzone', 0.1, 1, 0.01, dec(2)),
         onOff('controls', 'vibration', 'Vibration'),
+        onOff('controls', 'landingAssist', 'Landing help'),
+        onOff('controls', 'smoothSteer', 'Smooth key steering'),
+        onOff('controls', 'autoRecover', 'Get back up by itself'),
       ];
     } else if (this.tab === 2) {
       items = [

@@ -12,6 +12,7 @@ import { type M3, type Quat, type V3, add, len, m3Col, norm, quatToM3, scale, v3
 import { ChaseCamera, type View } from './camera.ts';
 import { Pacer } from './pacer.ts';
 import { Input, type PlayerInput } from './input.ts';
+import { Assist } from './assist.ts';
 import { Match, type MatchEvent, type MatchMode } from './match.ts';
 import { type Settings, loadSettings } from './settings.ts';
 import type { Subsystem } from './systems.ts';
@@ -468,6 +469,17 @@ export class Game {
     }
   }
 
+  // The driver assists (assist.ts): only while the player is driving, never in a menu, a replay or a test script.
+  private assist = new Assist();
+  private assistInput(inp: PlayerInput, c: Controls): void {
+    if (this.menuOpen || this.input.script || this.player.fighter) {
+      this.assist.reset();
+      return;
+    }
+    const s = this.settings.controls;
+    this.assist.apply(this.player, c, { landing: s.landingAssist, smoothSteer: s.smoothSteer, autoRecover: s.autoRecover }, inp.usingPad);
+  }
+
   // one fixed simulation step, reading input
   tick(): void {
     const inAir = !this.player.isOnGround;
@@ -476,6 +488,7 @@ export class Game {
     this.noteInput(inp);
     const c = this.player.controls;
     this.takeInput(inp, c);
+    this.assistInput(inp, c);
     // online, when this page is the room's host: its session takes everyone's inputs, drives the computer players and runs the match
     const host = this.net !== null && this.net.active ? this.net.host : null;
     if (host) {
@@ -550,6 +563,7 @@ export class Game {
     const inp = this.input.read(this.settings, !this.player.isOnGround, tick);
     this.noteInput(inp);
     this.takeInput(inp, c);
+    this.assistInput(inp, c);
   };
   private netStepped = (): void => {
     if (this.match.phase === 'playing' || this.match.phase === 'goal') this.recorder.capture(this.world);
