@@ -1,0 +1,160 @@
+/*
+ * Joana's Games menus: minimal, square and bold. Dark see-through panels over the game, big
+ * condensed capitals, a coloured header bar, and one bright white bar for whatever is selected.
+ * Every app imports this file and sets --ui-accent to its own colour.
+ */
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow/700.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource/barlow-condensed/800.css";
+
+:root {
+  --ui-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ui-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --ui-accent: #ff2f7d;
+  --ui-on-accent: #0a0a0c;
+  --ui-ink: #ffffff;
+  --ui-ink-2: rgba(255, 255, 255, 0.78);
+  --ui-muted: rgba(255, 255, 255, 0.55);
+  --ui-panel: rgba(8, 9, 12, 0.78);
+  --ui-row: rgba(0, 0, 0, 0.58);
+  --ui-row-line: rgba(255, 255, 255, 0.07);
+  --ui-select: #ffffff;
+  --ui-on-select: #0a0a0c;
+  --ui-scrim: rgba(4, 5, 8, 0.55);
+  --ui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ————— the menu screen ————— */
+.ui-screen {
+  position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) max(6vw, 20px) max(24px, env(safe-area-inset-bottom));
+  overflow-y: auto; font-family: var(--ui-font); color: var(--ui-ink);
+  background: linear-gradient(90deg, rgba(3, 4, 7, 0.86) 0%, rgba(3, 4, 7, 0.55) 46%, rgba(3, 4, 7, 0.08) 100%);
+  animation: ui-in 0.22s var(--ui-ease);
+  -webkit-user-select: none; user-select: none;
+}
+.ui-screen.ui-dim { background: var(--ui-scrim); align-items: center; }
+.ui-screen.ui-dim .ui-panel { margin: 0 auto; }
+@keyframes ui-in { from { opacity: 0; } }
+
+.ui-panel { width: min(460px, 100%); display: flex; flex-direction: column; animation: ui-slide 0.28s var(--ui-ease); }
+@keyframes ui-slide { from { opacity: 0; transform: translateX(-14px); } }
+
+.ui-kicker {
+  margin: 0 0 6px; font: 700 13px/1 var(--ui-display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--ui-ink-2);
+}
+.ui-kicker a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.ui-kicker a:hover, .ui-kicker a:focus-visible { color: #fff; }
+.ui-title {
+  margin: 0 0 18px; font: 800 clamp(46px, 8.5vw, 84px)/0.86 var(--ui-display); text-transform: uppercase; letter-spacing: 0.005em;
+  color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.45);
+}
+.ui-title small { display: block; margin-top: 8px; font: 600 15px/1.2 var(--ui-font); letter-spacing: 0.02em; text-transform: none; color: var(--ui-ink-2); text-shadow: none; }
+
+/* the header bar over the list */
+.ui-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 16px;
+  background: var(--ui-accent); color: var(--ui-on-accent);
+  font: 800 20px/1 var(--ui-display); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.ui-count { font: 700 15px/1 var(--ui-display); letter-spacing: 0.04em; opacity: 0.75; }
+
+.ui-list { display: flex; flex-direction: column; background: var(--ui-row); }
+.ui-row {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  min-height: 50px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--ui-row-line); border-radius: 0;
+  background: transparent; color: var(--ui-ink); cursor: pointer; text-align: left;
+  font: 700 19px/1.1 var(--ui-display); letter-spacing: 0.05em; text-transform: uppercase;
+  transition: background 0.08s linear, color 0.08s linear;
+}
+.ui-row:last-child { border-bottom: 0; }
+.ui-row:focus { outline: none; }
+.ui-row[aria-selected="true"] { background: var(--ui-select); color: var(--ui-on-select); }
+.ui-row[aria-disabled="true"] { color: var(--ui-muted); cursor: default; }
+.ui-row[aria-disabled="true"][aria-selected="true"] { background: rgba(255, 255, 255, 0.22); color: rgba(255, 255, 255, 0.7); }
+.ui-row .ui-tag { font: 600 14px/1 var(--ui-font); letter-spacing: 0.01em; text-transform: none; opacity: 0.7; white-space: nowrap; }
+.ui-row-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ui-row-main img { width: 30px; height: 30px; object-fit: contain; flex: none; }
+.ui-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a row with a value to flick through: ‹ Normal › */
+.ui-value { display: flex; align-items: center; gap: 4px; font: 700 17px/1 var(--ui-display); letter-spacing: 0.05em; white-space: nowrap; }
+.ui-arrow {
+  display: grid; place-items: center; width: 30px; height: 34px; border: 0; padding: 0; background: transparent; color: inherit;
+  cursor: pointer; opacity: 0.35;
+}
+.ui-row[aria-selected="true"] .ui-arrow { opacity: 1; }
+.ui-arrow svg { width: 16px; height: 16px; }
+
+/* a text field row (a player's name) */
+.ui-input {
+  width: 52%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 0;
+  background: rgba(255, 255, 255, 0.06); color: inherit; font: 600 16px/1 var(--ui-font); text-align: right;
+  -webkit-user-select: text; user-select: text;
+}
+.ui-row[aria-selected="true"] .ui-input { border-color: rgba(0, 0, 0, 0.35); background: rgba(0, 0, 0, 0.06); }
+.ui-input:focus { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+
+/* what the selected row does */
+.ui-desc {
+  min-height: 48px; padding: 12px 16px; margin-top: 4px; background: var(--ui-row); border-top: 3px solid var(--ui-accent);
+  font: 500 15px/1.4 var(--ui-font); color: var(--ui-ink-2);
+}
+.ui-desc:empty { display: none; }
+.ui-desc strong { color: #fff; font-weight: 700; }
+
+.ui-foot { margin-top: 14px; font: 500 12px/1.45 var(--ui-font); color: var(--ui-muted); max-width: 460px; }
+.ui-foot a { color: inherit; }
+
+/* the keys, bottom right */
+.ui-hints {
+  position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex; gap: 18px; font: 700 13px/1 var(--ui-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ui-ink-2);
+  pointer-events: none;
+}
+.ui-hint { display: flex; align-items: center; gap: 7px; }
+.ui-key {
+  display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; background: #fff; color: #0a0a0c;
+  font: 700 12px/1 var(--ui-display); letter-spacing: 0.04em;
+}
+@media (hover: none) and (pointer: coarse) { .ui-hints { display: none; } }
+
+/* ————— buttons and bits for the rest of each app ————— */
+.ui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px;
+  border: 2px solid #fff; border-radius: 0; background: transparent; color: #fff; cursor: pointer;
+  font: 700 17px/1 var(--ui-display); letter-spacing: 0.08em; text-transform: uppercase;
+  transition: background 0.1s linear, color 0.1s linear, border-color 0.1s linear;
+}
+.ui-btn:hover, .ui-btn:focus-visible { background: #fff; color: #0a0a0c; outline: none; }
+.ui-btn.ui-primary { background: #fff; color: #0a0a0c; }
+.ui-btn.ui-primary:hover, .ui-btn.ui-primary:focus-visible { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-on-accent); }
+.ui-btn.ui-accent { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-on-accent); }
+.ui-btn.ui-accent:hover, .ui-btn.ui-accent:focus-visible { background: #fff; border-color: #fff; color: #0a0a0c; }
+
+.ui-square {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0;
+  background: var(--ui-panel); color: #fff; cursor: pointer; transition: background 0.1s linear, color 0.1s linear;
+}
+.ui-square:hover, .ui-square:focus-visible { background: #fff; color: #0a0a0c; outline: none; }
+.ui-square:disabled { opacity: 0.35; cursor: default; background: var(--ui-panel); color: #fff; }
+
+@media (max-width: 560px) {
+  .ui-screen { justify-content: flex-end; padding-left: 14px; padding-right: 14px; background: linear-gradient(0deg, rgba(3, 4, 7, 0.9) 0%, rgba(3, 4, 7, 0.6) 55%, rgba(3, 4, 7, 0.15) 100%); }
+  .ui-screen.ui-dim { justify-content: center; }
+  .ui-title { margin-bottom: 14px; }
+  .ui-row { min-height: 48px; font-size: 18px; }
+  .ui-hints { display: none; }
+}
+@media (max-height: 520px) {
+  .ui-screen { justify-content: flex-start; }
+  .ui-title { font-size: 44px; margin-bottom: 10px; }
+  .ui-row { min-height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-screen, .ui-panel { animation: none; }
+}

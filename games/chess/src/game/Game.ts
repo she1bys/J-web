@@ -97,6 +97,7 @@ export class Game {
     this.startFen = fen;
     this.replay(moves);
     this.selected = -1;
+    this.board3d.lift(-1);
     this.targets = [];
     this.press = null;
     this.board3d.setSide(this.viewSide(), true);
@@ -112,6 +113,7 @@ export class Game {
     this.job++;
     this.phase = "idle";
     this.selected = -1;
+    this.board3d.lift(-1);
     this.targets = [];
     this.paintMarks();
   }
@@ -226,6 +228,7 @@ export class Game {
     const taken = flags & EN_PASSANT ? to - 8 * c.turn : c.board[to] ? to : -1;
     const promo = promoOf(m);
     this.selected = -1;
+    this.board3d.lift(-1);
     this.targets = [];
     this.hover = -1;
     this.phase = "moving";
@@ -262,6 +265,7 @@ export class Game {
     this.replay(keep);
     this.board3d.setPieces(this.chess.board, this.takenBy.white, this.takenBy.black);
     this.selected = -1;
+    this.board3d.lift(-1);
     this.targets = [];
     this.next(false);
     return true;
@@ -276,6 +280,7 @@ export class Game {
 
   private select(sq: number): void {
     this.selected = sq;
+    this.board3d.lift(sq);
     this.targets = sq >= 0 ? [...new Set(this.chess.legalMoves().filter(m => fromSq(m) === sq).map(toSq))] : [];
     this.paintMarks();
   }
@@ -329,10 +334,10 @@ export class Game {
     }
     if (!p.dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) p.dragging = true;
     if (!p.dragging) return;
-    const at = this.board3d.boardPoint(e.clientX, e.clientY);
+    const at = this.board3d.dragPoint(e.clientX, e.clientY);
     if (!at) return;
     this.board3d.drag(p.sq, at);
-    const sq = this.board3d.squareAt(e.clientX, e.clientY, false);
+    const sq = this.squareUnder(at);
     const hover = this.targets.includes(sq) ? sq : -1;
     if (hover !== this.hover) { this.hover = hover; this.paintMarks(); }
   }
@@ -347,7 +352,8 @@ export class Game {
       if (p.wasSelected) this.select(-1);
       return;
     }
-    const sq = ok ? this.board3d.squareAt(e.clientX, e.clientY, false) : -1;
+    const at = ok ? this.board3d.dragPoint(e.clientX, e.clientY) : null;
+    const sq = at ? this.squareUnder(at) : -1;
     if (sq >= 0 && this.targets.includes(sq)) {
       void this.tryMove(sq).then(moved => { if (!moved) this.board3d.drag(p.sq, null); });
     } else {
@@ -355,6 +361,12 @@ export class Game {
       this.board3d.drag(p.sq, null);
       this.paintMarks();
     }
+  }
+
+  /** The square below a point on the board. */
+  private squareUnder(at: { x: number; z: number }): number {
+    const f = Math.floor(at.x + 4), r = Math.floor(4 - at.z);
+    return f >= 0 && f < 8 && r >= 0 && r < 8 ? r * 8 + f : -1;
   }
 
   /** Keyboard: Escape lets go of a picked piece. */

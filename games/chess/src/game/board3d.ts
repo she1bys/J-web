@@ -57,19 +57,28 @@ interface Piece {
   obj: THREE.Object3D;
   p: number;
   sq: number;
-  slide: { from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; hop: number } | null;
+  /** A glide from one place to another: the height eases from where it was down to the board, plus `hop` at the middle. */
+  slide: { from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; hop: number; soft?: boolean } | null;
   then: (() => void) | null;
 }
 
 const ease = (t: number) => (t >= 1 ? 1 : t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+/** Quick to start, slow to land: for setting a held piece down. */
+const easeOut = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(1 - t, 3));
+/** How high a dragged piece floats, and a picked-up one rises. */
+const DRAG_LIFT = 0.42;
+const PICK_LIFT = 0.16;
 const BOARD_HALF = 5.2; // the board's edge, borders included
 const TAKEN_X = 6.05;
 const TAKEN_SCALE = 0.62;
 const TAKEN_STEP = 0.78;
 // how steeply the camera looks down at the board: steeper on a tall screen, which has the room
-const TILT_WIDE = (42 * Math.PI) / 180;
-const TILT_TALL = (50 * Math.PI) / 180;
-const FOV = 34;
+const TILT_WIDE = (47 * Math.PI) / 180;
+const TILT_TALL = (53 * Math.PI) / 180;
+const FOV = 28;
+/** How much of the free space the board may fill: the rest is a margin around it (a phone has none to spare). */
+const ROOM_WIDE = 0.86;
+const ROOM_TALL = 0.95;
 const KNIGHT_TURN = (62 * Math.PI) / 180;
 
 function canvasTexture(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void): THREE.CanvasTexture {
@@ -105,6 +114,9 @@ export class Board3D {
   private dist = 18;
   private offsetY = 0;
   private dragged: { piece: Piece; at: THREE.Vector3 } | null = null;
+  /** The square of the picked-up piece, which rises a little (−1: none). */
+  private lifted = -1;
+  private readonly liftPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -DRAG_LIFT);
   /** A tall (portrait) screen: taken pieces line up behind each player instead of beside the board. */
   private tall = false;
   private tilt = TILT_WIDE;
@@ -242,12 +254,19 @@ export class Board3D {
         this.templates.set(t * sign, node);
       }
     }
-    // the finish: a soft satin on the pieces, the board's lacquer kept
+    // the finish: both sides a soft matte, like turned wood; the dark pieces would otherwise shine
+    // like glass, as every highlight shows on black
     root.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const mat = mesh.material as THREE.MeshStandardMaterial;
-      if (mat.name === "white" || mat.name === "black") mat.envMapIntensity = 1.1;
+      if (mat.name === "white") mat.envMapIntensity = 1.1;
+      if (mat.name === "black") {
+        mat.roughnessMap = null;
+        mat.roughness = 0.82;
+        mat.envMapIntensity = 0.75;
+        mat.needsUpdate = true;
+      }
     });
     const board = root.getObjectByName("board");
     if (!board) throw new Error("The chess set is missing its board");
@@ -302,9 +321,10 @@ export class Board3D {
     this.camera.aspect = w / h;
     this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
-    const ax = Math.max(0.2, (w - 2 * Math.max(left, right)) / w);
-    const ay = Math.max(0.2, (h - top - bottom) / h);
     const tall = w / h < 0.9;
+    const room = tall ? ROOM_TALL : ROOM_WIDE;
+    const ax = Math.max(0.2, (w - 2 * Math.max(left, right)) / w) * room;
+    const ay = Math.max(0.2, (h - top - bottom) / h) * room;
     if (tall !== this.tall) {
       this.tall = tall;
       this.lineUpTaken();
@@ -435,9 +455,11 @@ export class Board3D {
       const victim = a.taken >= 0 ? this.at(a.taken) : undefined;
       const to = new THREE.Vector3(sqX(a.to), 0, sqZ(a.to));
       const knight = Math.abs(pc.p) === KNIGHT;
-      const dist = pc.obj.position.distanceTo(to);
-      const dur = Math.min(0.5, 0.16 + dist * 0.055);
-      pc.slide = { from: pc.obj.position.clone(), to, t: 0, dur, hop: knight ? 0.9 : dist > 0.3 ? 0.12 : 0 };
+      const flat = Math.hypot(pc.obj.position.x - to.x, pc.obj.position.z - to.z);
+      const held = pc.obj.position.y > 0.05; // dropped from a drag, or lifted when picked
+      const dur = held && flat < 0.6 ? 0.2 : Math.min(0.5, 0.18 + flat * 0.05);
+      pc.slide = { from: pc.obj.position.clone(), to, t: 0, dur, hop: held ? 0 : knight ? 0.9 : flat > 0.3 ? 0.12 : 0, soft: held };
+      if (this.lifted === a.from) this.lifted = -1;
       pc.sq = a.to;
       if (victim) {
         // the taken piece steps off just as the mover arrives
@@ -477,7 +499,7 @@ export class Board3D {
     if (point === null) {
       if (this.dragged) {
         const d = this.dragged.piece;
-        if (d.sq >= 0) d.slide = { from: d.obj.position.clone(), to: new THREE.Vector3(sqX(d.sq), 0, sqZ(d.sq)), t: 0, dur: 0.16, hop: 0 };
+        if (d.sq >= 0) d.slide = { from: d.obj.position.clone(), to: new THREE.Vector3(sqX(d.sq), 0, sqZ(d.sq)), t: 0, dur: 0.24, hop: 0, soft: true };
       }
       this.dragged = null;
       return;
@@ -486,6 +508,20 @@ export class Board3D {
     if (!pc) return;
     pc.slide = null;
     this.dragged = { piece: pc, at: point.clone() };
+  }
+
+  /** Raise the piece on a square a little (it's been picked up), or none (−1). */
+  lift(sq: number): void {
+    this.lifted = sq;
+  }
+
+  /** Where a point on the screen meets the height a dragged piece floats at, so it stays under the finger. */
+  dragPoint(clientX: number, clientY: number): THREE.Vector3 | null {
+    this.aim(clientX, clientY);
+    const out = new THREE.Vector3();
+    const p = this.ray.ray.intersectPlane(this.liftPlane, out);
+    if (p) p.y = 0;
+    return p;
   }
 
   /** The square under a point on the screen: the piece hit first (its body may stand over the square behind), or the board. */
@@ -561,9 +597,11 @@ export class Board3D {
       const s = pc.slide;
       if (!s) continue;
       s.t += dt / s.dur;
-      const k = ease(Math.max(0, Math.min(1, s.t)));
+      const t = Math.max(0, Math.min(1, s.t));
+      const k = s.soft ? easeOut(t) : ease(t);
       pc.obj.position.lerpVectors(s.from, s.to, k);
-      pc.obj.position.y = Math.sin(Math.PI * k) * s.hop;
+      // from its height (a held piece starts in the air) down to the board, with the hop on top
+      pc.obj.position.y = s.from.y * (1 - k) + s.to.y * k + Math.sin(Math.PI * k) * s.hop;
       if (s.t >= 1) {
         pc.slide = null;
         pc.obj.position.copy(s.to);
@@ -572,12 +610,23 @@ export class Board3D {
         then?.();
       }
     }
+    // resting pieces: the picked-up one rises a little, the rest settle (smoothly, whatever the frame rate)
+    const settle = 1 - Math.exp(-dt * 16);
+    for (const pc of this.pieces) {
+      if (pc.slide || pc === this.dragged?.piece) continue;
+      const y = pc.sq === this.lifted ? PICK_LIFT : 0;
+      const o = pc.obj.position;
+      if (Math.abs(o.y - y) > 1e-4) o.y += (y - o.y) * settle;
+      else o.y = y;
+    }
     if (this.dragged) {
-      const o = this.dragged.piece.obj;
+      // follow the finger closely but without jitter: a short exponential glide each frame
+      const o = this.dragged.piece.obj.position;
       const target = this.dragged.at;
-      o.position.x += (target.x - o.position.x) * Math.min(1, dt * 24);
-      o.position.z += (target.z - o.position.z) * Math.min(1, dt * 24);
-      o.position.y += (0.45 - o.position.y) * Math.min(1, dt * 16);
+      const follow = 1 - Math.exp(-dt * 30);
+      o.x += (target.x - o.x) * follow;
+      o.z += (target.z - o.z) * follow;
+      o.y += (DRAG_LIFT - o.y) * (1 - Math.exp(-dt * 18));
     }
 
     const { w, h } = this.size;

@@ -1,0 +1,281 @@
+/**
+ * The Joana's Games menu: a big title, a coloured header bar and a list of rows, one of them
+ * selected (white). Up and down (or the mouse) pick a row, Enter or a tap runs it, left and right
+ * flick through a row's values, and Esc goes back. Below the list, a line about the selected row.
+ * Styles: ui/ui.css.
+ */
+
+export type MenuItem =
+  | {
+    kind?: "action";
+    label: string;
+    /** Shown below the list while this row is selected. */
+    desc?: string;
+    /** Small text at the right of the row ("2 days ago", "New"). */
+    tag?: string;
+    /** A small picture before the label. */
+    image?: string;
+    disabled?: boolean;
+    run: () => void;
+  }
+  | {
+    kind: "option";
+    label: string;
+    desc?: string | ((value: string) => string);
+    options: { value: string; label: string }[];
+    value: string;
+    change: (value: string) => void;
+  }
+  | {
+    kind: "input";
+    label: string;
+    desc?: string;
+    value: string;
+    maxLength?: number;
+    change: (value: string) => void;
+  };
+
+export interface MenuPage {
+  /** The words in the header bar. */
+  head: string;
+  items: MenuItem[];
+  /** Big title above the list (the game's name, or "You win!"). */
+  title?: string;
+  /** A smaller line under the title. */
+  subtitle?: string;
+  /** Small capitals over the title; a link if `kickerHref` is given (back to the launcher). */
+  kicker?: string;
+  kickerHref?: string;
+  /** Esc / Backspace (none: Esc does nothing). */
+  back?: () => void;
+  /** Small print under the list (credits). */
+  foot?: Node | string;
+  /** Centred over a dimmed game, rather than at the left over the scene. */
+  dim?: boolean;
+  /** The row selected at first. */
+  selected?: number;
+}
+
+export interface MenuSounds {
+  move?: () => void;
+  select?: () => void;
+  back?: () => void;
+}
+
+const SVG = (d: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true"><path d="${d}"/></svg>`;
+const LEFT = SVG("M15 5l-7 7 7 7"), RIGHT = SVG("M9 5l7 7-7 7");
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+export class Menu {
+  /** The screen: put it in the app's root once; show() fills it, hide() empties it. */
+  readonly el = el("div", "ui-screen");
+  private page: MenuPage | null = null;
+  private rows: HTMLElement[] = [];
+  private at = 0;
+  private desc = el("div", "ui-desc");
+  private readonly onKey = (e: KeyboardEvent) => this.key(e);
+
+  constructor(private readonly sounds: MenuSounds = {}) {
+    this.el.hidden = true;
+    this.el.setAttribute("role", "dialog");
+    window.addEventListener("keydown", this.onKey, { capture: true });
+  }
+
+  get open(): boolean {
+    return !this.el.hidden;
+  }
+
+  show(page: MenuPage): void {
+    this.page = page;
+    this.el.className = `ui-screen${page.dim ? " ui-dim" : ""}`;
+    this.el.setAttribute("aria-label", page.head);
+    const panel = el("div", "ui-panel");
+    if (page.kicker) {
+      const k = el("p", "ui-kicker");
+      if (page.kickerHref) {
+        const a = el("a");
+        a.href = page.kickerHref;
+        a.innerHTML = SVG("M15 5l-7 7 7 7").replace("<svg", '<svg width="12" height="12"');
+        a.append(page.kicker);
+        k.append(a);
+      } else k.textContent = page.kicker;
+      panel.append(k);
+    }
+    if (page.title) {
+      const t = el("h1", "ui-title", page.title);
+      if (page.subtitle) t.append(el("small", undefined, page.subtitle));
+      panel.append(t);
+    }
+    const head = el("div", "ui-head");
+    const count = el("span", "ui-count");
+    head.append(el("span", undefined, page.head), count);
+    const list = el("div", "ui-list");
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", page.head);
+    this.rows = page.items.map((item, i) => this.row(item, i));
+    list.append(...this.rows);
+    this.desc = el("div", "ui-desc");
+    this.desc.setAttribute("aria-live", "polite");
+    panel.append(head, list, this.desc);
+    if (page.foot) {
+      const f = el("div", "ui-foot");
+      f.append(page.foot);
+      panel.append(f);
+    }
+    const hints = el("div", "ui-hints");
+    const hint = (key: string, text: string) => {
+      const h = el("span", "ui-hint");
+      h.append(el("span", "ui-key", key), text);
+      return h;
+    };
+    hints.append(hint("Enter", "Select"));
+    if (page.back) hints.append(hint("Esc", "Back"));
+    this.el.replaceChildren(panel, hints);
+    this.el.hidden = false;
+    const first = page.selected ?? 0;
+    this.at = -1;
+    this.select(this.usable(first) ? first : this.next(first, 1), false);
+    this.updateCount = () => { count.textContent = this.rows.length > 1 ? `${this.at + 1}/${this.rows.length}` : ""; };
+    this.updateCount();
+  }
+
+  hide(): void {
+    this.el.hidden = true;
+    this.el.replaceChildren();
+    this.page = null;
+  }
+
+  private updateCount = () => {};
+
+  private usable(i: number): boolean {
+    const it = this.page?.items[i];
+    return !!it && !(it.kind === undefined || it.kind === "action" ? it.disabled : false);
+  }
+
+  private next(from: number, dir: 1 | -1): number {
+    const n = this.rows.length;
+    for (let k = 1; k <= n; k++) {
+      const i = (((from + dir * k) % n) + n) % n;
+      if (this.usable(i)) return i;
+    }
+    return from;
+  }
+
+  private select(i: number, sound = true): void {
+    if (i === this.at || i < 0 || i >= this.rows.length) return;
+    this.rows[this.at]?.setAttribute("aria-selected", "false");
+    this.at = i;
+    const row = this.rows[i];
+    row.setAttribute("aria-selected", "true");
+    row.scrollIntoView?.({ block: "nearest" });
+    if (sound) this.sounds.move?.();
+    this.describe();
+    this.updateCount();
+  }
+
+  private describe(): void {
+    const it = this.page?.items[this.at];
+    if (!it) return;
+    const d = it.kind === "option" ? (typeof it.desc === "function" ? it.desc(it.value) : it.desc) : it.desc;
+    this.desc.textContent = d ?? "";
+  }
+
+  private row(item: MenuItem, i: number): HTMLElement {
+    const r = el("div", "ui-row");
+    r.setAttribute("role", "option");
+    r.setAttribute("aria-selected", "false");
+    r.tabIndex = -1;
+    r.addEventListener("pointermove", e => { if (e.pointerType === "mouse" && this.usable(i)) this.select(i, false); });
+    const main = el("span", "ui-row-main");
+    if ((item.kind === undefined || item.kind === "action") && item.image) {
+      const img = el("img");
+      img.src = item.image;
+      img.alt = "";
+      main.append(img);
+    }
+    main.append(el("span", "ui-label", item.label));
+    r.append(main);
+    if (item.kind === "option") {
+      const value = el("span", "ui-value");
+      const left = el("button", "ui-arrow");
+      left.type = "button";
+      left.innerHTML = LEFT;
+      left.setAttribute("aria-label", `Previous ${item.label}`);
+      const right = el("button", "ui-arrow");
+      right.type = "button";
+      right.innerHTML = RIGHT;
+      right.setAttribute("aria-label", `Next ${item.label}`);
+      const text = el("span");
+      const paint = () => { text.textContent = item.options.find(o => o.value === item.value)?.label ?? item.value; };
+      paint();
+      left.addEventListener("click", e => { e.stopPropagation(); this.select(i, false); this.flick(item, -1, paint); });
+      right.addEventListener("click", e => { e.stopPropagation(); this.select(i, false); this.flick(item, 1, paint); });
+      value.append(left, text, right);
+      r.append(value);
+      r.addEventListener("click", () => { this.select(i, false); this.flick(item, 1, paint); });
+      (r as HTMLElement & { flick?: (d: 1 | -1) => void }).flick = d => this.flick(item, d, paint);
+    } else if (item.kind === "input") {
+      const input = el("input", "ui-input");
+      input.value = item.value;
+      input.maxLength = item.maxLength ?? 16;
+      input.setAttribute("aria-label", item.label);
+      input.addEventListener("input", () => { item.value = input.value; item.change(input.value); });
+      input.addEventListener("focus", () => this.select(i, false));
+      input.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === "Escape" || e.key === "ArrowUp" || e.key === "ArrowDown") input.blur();
+      });
+      r.append(input);
+      r.addEventListener("click", () => { this.select(i, false); input.focus(); });
+    } else {
+      if (item.tag) r.append(el("span", "ui-tag", item.tag));
+      if (item.disabled) r.setAttribute("aria-disabled", "true");
+      r.addEventListener("click", () => {
+        if (item.disabled) return;
+        this.select(i, false);
+        this.sounds.select?.();
+        item.run();
+      });
+    }
+    return r;
+  }
+
+  private flick(item: Extract<MenuItem, { kind: "option" }>, dir: 1 | -1, paint: () => void): void {
+    const n = item.options.length;
+    const k = item.options.findIndex(o => o.value === item.value);
+    item.value = item.options[(((k + dir) % n) + n) % n].value;
+    paint();
+    this.sounds.move?.();
+    item.change(item.value);
+    this.describe();
+  }
+
+  private key(e: KeyboardEvent): void {
+    if (this.el.hidden || !this.page) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.tagName === "INPUT" && e.key !== "Tab") return;
+    const page = this.page;
+    let handled = true;
+    switch (e.key) {
+      case "ArrowDown": case "s": case "S": this.select(this.next(this.at, 1)); break;
+      case "ArrowUp": case "w": case "W": this.select(this.next(this.at, -1)); break;
+      case "ArrowLeft": case "a": case "A": (this.rows[this.at] as HTMLElement & { flick?: (d: 1 | -1) => void })?.flick?.(-1); break;
+      case "ArrowRight": case "d": case "D": (this.rows[this.at] as HTMLElement & { flick?: (d: 1 | -1) => void })?.flick?.(1); break;
+      case "Enter": case " ": this.rows[this.at]?.click(); break;
+      case "Escape": case "Backspace":
+        if (page.back) { this.sounds.back?.(); page.back(); }
+        break;
+      default: handled = false;
+    }
+    if (handled) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { PLATFORM, account, forgetActivity, myLook, recordActivity } from "@joanagame/shared";
+import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import type { Level } from "../core/ai";
 import { BISHOP, KNIGHT, QUEEN, ROOK, START_FEN, type Color, type Status } from "../core/chess";
 import { Game, type Mode } from "../game/Game";
@@ -15,9 +16,24 @@ const GAME_ID = "chess";
 const TITLE = "Midnight Chess";
 const LEVELS: Level[] = ["easy", "normal", "hard"];
 const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
+const LEVEL_TEXT: Record<Level, string> = {
+  easy: "Pip looks one move ahead and often misses things. A friendly first opponent.",
+  normal: "Nova looks a few moves ahead and punishes pieces left hanging.",
+  hard: "Orion thinks deep and rarely forgives a mistake.",
+};
 const VALUES = [0, 1, 3, 3, 5, 9, 0];
 
 const MODEL_PAGE = "https://sketchfab.com/3d-models/chess-set-15daf94ae5c74e1282c0a97ac9dd0f29";
+
+const HELP: [string, string][] = [
+  ["Moving", "Tap one of your pieces to see where it can go: dots for empty squares, rings round pieces you can take. Then tap a square, or drag the piece there."],
+  ["Take back", "The curled arrow (or Z) takes back your last move. Against the computer its reply goes too."],
+  ["Turn the board", "The circling arrows (or F) turn the board round, to look from the other side."],
+  ["Castling", "Move your king two squares towards a rook; the rook jumps over. Neither may have moved, and the king can't castle out of, through or into check."],
+  ["Promotion", "A pawn that reaches the far end becomes a queen, rook, bishop or knight: you choose."],
+  ["Winning", "Checkmate: the king is in check and has no way out."],
+  ["Draws", "Stalemate (no legal move but not in check), the same position three times, fifty moves each without a capture or pawn move, or too few pieces left to mate."],
+];
 
 /** The whole game screen: the 3D board, the HUD around it, and the menus over it. */
 export class App {
@@ -25,18 +41,24 @@ export class App {
   private settings: Settings = loadSettings();
   private names: [string, string] = ["White", "Black"];
   private readonly clock = new PlayClock(GAME_ID);
+  private readonly menu = new Menu({ move: () => sfxTap(), select: () => sfxTap(), back: () => sfxTap() });
 
   private readonly hud = h("div", { class: "hud", hidden: true });
   /** The player cards: [white, black]. */
   private readonly cards: [HTMLElement, HTMLElement] = [h("div", { class: "player" }), h("div", { class: "player" })];
   private readonly status = h("div", { class: "status", "aria-live": "polite" });
-  private readonly undoBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Take back a move", title: "Take back (Z)" }, icon("undo"));
-  private readonly flipBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Turn the board round", title: "Turn the board round (F)" }, icon("flip"));
+  private readonly undoBtn = h("button", { class: "ui-square", type: "button", "aria-label": "Take back a move", title: "Take back (Z)" }, icon("undo"));
+  private readonly flipBtn = h("button", { class: "ui-square", type: "button", "aria-label": "Turn the board round", title: "Turn the board round (F)" }, icon("flip"));
+  private readonly farSeat = h("div", { class: "seat seat-far" });
+  private readonly nearSeat = h("div", { class: "seat seat-near" });
   private readonly toast = h("div", { class: "toast", role: "status" });
-  private readonly overlay = h("div", { class: "overlay", hidden: true });
-  private readonly loading = h("div", { class: "loading" }, h("div", { class: "spinner", "aria-hidden": "true" }), "Setting up the board…");
+  private readonly loading = h("div", { class: "loading" }, h("div", { class: "spinner", "aria-hidden": "true" }), "Setting up the board");
   private toastTimer = 0;
-  private promoting: ((type: number) => void) | null = null;
+  private viewFlipped = false;
+  private promoting = false;
+  private resigned: Color | 0 = 0;
+  /** Names typed for two-player games. */
+  private localNames: [string, string] = ["Player 1", "Player 2"];
 
   constructor(private readonly root: HTMLElement) {
     setSound(this.settings.sound);
@@ -50,13 +72,10 @@ export class App {
     });
     this.game.turnBoard = this.settings.turnBoard;
     this.buildHud();
-    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.loading, this.overlay));
+    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.loading, this.menu.el));
     void this.game.board3d.ready.then(() => {
       this.loading.remove();
       this.updateHud();
-      if (!this.hud.hidden) return;
-      // the menu's pictures of the computer players need the model
-      if (!this.overlay.hidden && this.overlay.classList.contains("menu")) this.showMenu();
     }, () => undefined);
     this.layout();
     window.addEventListener("resize", () => this.layout());
@@ -64,10 +83,10 @@ export class App {
     window.addEventListener("pointerdown", () => unlockAudio(), { capture: true });
     account.subscribe(() => {
       if (this.game.mode.kind === "cpu" && !this.hud.hidden) {
-        const you = this.game.mode.you > 0 ? 0 : 1;
-        this.names[you] = this.myName();
+        this.names[this.game.mode.you > 0 ? 0 : 1] = this.myName();
         this.updateHud();
       }
+      if (this.localNames[0] === "Player 1" && this.myName() !== "You") this.localNames[0] = this.myName();
     });
 
     // The pieces stand ready behind the menu.
@@ -105,16 +124,12 @@ export class App {
   // ————— HUD —————
 
   private buildHud(): void {
-    const pause = h("button", { class: "icon-btn", type: "button", "aria-label": "Pause", title: "Pause (Esc)", onclick: () => this.showPause() }, icon("menu"));
+    const pause = h("button", { class: "ui-square", type: "button", "aria-label": "Pause", title: "Pause (Esc)", onclick: () => this.showPause() }, icon("menu"));
     this.undoBtn.addEventListener("click", () => this.takeBack());
     this.flipBtn.addEventListener("click", () => this.flip());
     const top = h("div", { class: "hud-top" }, h("div", { class: "hud-btns" }, pause, this.undoBtn, this.flipBtn), this.status);
     this.hud.append(top, this.farSeat, this.nearSeat);
   }
-
-  private viewFlipped = false;
-  private readonly farSeat = h("div", { class: "seat seat-far" });
-  private readonly nearSeat = h("div", { class: "seat seat-near" });
 
   /** Turn the board round by hand. */
   private flip(): void {
@@ -142,21 +157,22 @@ export class App {
     }
   }
 
+  private pieceImg(p: number, size = 96): Node {
+    const src = this.game.board3d.pieceImage(p, size);
+    return src ? h("img", { src, alt: "", draggable: "false" }) : h("span");
+  }
+
   /** A player's picture: your own character, a piece for the computer and for people without one. */
   private avatarFor(color: Color): Node {
     const g = this.game;
-    const img = (p: number) => {
-      const src = g.board3d.pieceImage(p, 96);
-      return src ? h("img", { src, alt: "", draggable: "false" }) : h("span");
-    };
     if (g.mode.kind === "cpu") {
       if (color === g.mode.you) {
         const look = myLook();
-        return look ? svg(playerAvatar(look)) : img(6 * color);
+        return look ? svg(playerAvatar(look)) : this.pieceImg(6 * color);
       }
-      return img(CPU_PIECE[g.mode.level] * color);
+      return this.pieceImg(CPU_PIECE[g.mode.level] * color);
     }
-    return img(6 * color);
+    return this.pieceImg(6 * color);
   }
 
   private updateHud(): void {
@@ -170,7 +186,6 @@ export class App {
       const card = this.cards[i];
       const taken = color > 0 ? g.takenBy.white : g.takenBy.black;
       const row = h("div", { class: "taken" });
-      // grouped by piece, smallest first
       for (const p of [...taken].sort((a, b) => Math.abs(a) - Math.abs(b))) {
         const src = g.board3d.pieceImage(p, 48);
         if (src) row.append(h("img", { class: "taken-piece", src, alt: "", draggable: "false" }));
@@ -188,20 +203,18 @@ export class App {
     const cpu = g.mode.kind === "cpu";
     const yours = cpu && c.turn === (g.mode as { you: Color }).you;
     let text = "";
-    if (g.phase === "cpu") text = `${turnName} is thinking…`;
+    if (g.phase === "cpu") text = `${turnName} is thinking`;
     else if (g.phase === "you" || g.phase === "moving") {
-      const who = cpu ? (yours ? "Your move" : `${turnName} to move`) : `${turnName} to move`;
-      text = g.check ? `Check! ${who}` : who;
+      const who = cpu && yours ? "Your move" : `${turnName} to move`;
+      text = g.check ? `Check · ${who}` : who;
     }
-    if (g.phase === "over") text = "";
     const lastSan = g.sans[g.sans.length - 1];
     this.status.replaceChildren(
       h("span", { class: "status-main" }, text),
       lastSan && g.phase !== "idle" ? h("span", { class: "status-last" }, `${Math.ceil(g.sans.length / 2)}.${g.sans.length % 2 ? "" : ".."} ${lastSan}`) : "",
     );
     this.status.classList.toggle("check", g.check && g.phase !== "over");
-    const movesMade = g.chess.plies > 0;
-    this.undoBtn.disabled = !movesMade || g.phase === "moving" || g.phase === "over";
+    this.undoBtn.disabled = g.chess.plies === 0 || g.phase === "moving" || g.phase === "over";
     this.applySide();
   }
 
@@ -217,18 +230,25 @@ export class App {
   private play(mode: Mode, names: [string, string], moves: string[] = [], fen = START_FEN): void {
     this.names = names;
     this.viewFlipped = false;
-    this.overlay.hidden = true;
-    this.overlay.replaceChildren();
+    this.menu.hide();
     this.hud.hidden = false;
     this.game.start(mode, moves, fen);
     this.updateHud();
     this.clock.start(moves.length === 0);
     this.note("Playing");
     if (!moves.length) {
-      if (mode.kind === "cpu") this.say(mode.you > 0 ? "You play white: your move" : `You play black: ${names[0]} moves first`);
+      if (mode.kind === "cpu") this.say(mode.you > 0 ? "You play white. Your move" : `You play black. ${names[0]} moves first`);
       else this.say(`${names[0]} plays white and moves first`);
     }
     this.store();
+  }
+
+  private startCpu(level: Level, color: ColorChoice): void {
+    unlockAudio();
+    clearGame();
+    const you: Color = color === "white" ? 1 : color === "black" ? -1 : Math.random() < 0.5 ? 1 : -1;
+    const names: [string, string] = you > 0 ? [this.myName(), CPU_NAMES[level]] : [CPU_NAMES[level], this.myName()];
+    this.play({ kind: "cpu", level, you }, names);
   }
 
   private resume(saved: SavedGame): void {
@@ -269,51 +289,41 @@ export class App {
   /** Ask which piece a pawn on the last rank becomes. */
   private askPromotion(color: Color): Promise<number> {
     return new Promise(resolve => {
-      this.promoting = resolve;
+      this.promoting = true;
       const pick = (type: number) => {
-        this.promoting = null;
-        this.overlay.hidden = true;
-        this.overlay.replaceChildren();
+        this.promoting = false;
+        this.menu.hide();
         resolve(type);
       };
-      const choices = [[QUEEN, "Queen"], [ROOK, "Rook"], [BISHOP, "Bishop"], [KNIGHT, "Knight"]] as const;
-      this.open("dim",
-        h("div", { class: "sheet promo" },
-          h("h2", {}, "Your pawn becomes…"),
-          h("div", { class: "promo-row" }, ...choices.map(([t, name]) =>
-            h("button", { class: "promo-btn", type: "button", "aria-label": name, onclick: () => { sfxTap(); pick(t); } },
-              h("img", { src: this.game.board3d.pieceImage(t * color, 128), alt: "", draggable: "false" }),
-              h("span", {}, name)))),
-          this.btn("Cancel", () => pick(0), "btn btn-ghost")));
+      const choices = [[QUEEN, "Queen", "The strongest piece. Almost always the right choice."], [ROOK, "Rook", "Straight lines, as far as it likes."], [BISHOP, "Bishop", "Diagonals, as far as it likes."], [KNIGHT, "Knight", "Jumps in an L, over anything. Sometimes it gives a surprise check."]] as const;
+      this.menu.show({
+        head: "Promotion",
+        title: "Your pawn becomes",
+        dim: true,
+        items: choices.map(([t, label, desc]) => ({ label, desc, image: this.game.board3d.pieceImage(t * color, 96), run: () => pick(t) })),
+        back: () => pick(0),
+      });
     });
   }
 
-  // ————— overlays —————
+  // ————— menus —————
 
-  private open(cls: string, ...children: (Node | string)[]): void {
-    this.overlay.className = `overlay ${cls}`;
-    this.overlay.replaceChildren(...children);
-    this.overlay.hidden = false;
+  /** Credit for the chess set, and the terms its licence asks us to post. */
+  private credit(): Node {
+    const f = document.createDocumentFragment();
+    f.append("Chess set: ", h("a", { href: MODEL_PAGE, target: "_blank", rel: "noopener" }, "“Chess Set”"),
+      " by Maxime Gerardin, used under the Sketchfab Free Standard licence, modified. ",
+      "The 3D model is part of this game only: it may not be extracted, downloaded or reused on its own.");
+    return f;
   }
 
-  private close(): void {
-    this.overlay.hidden = true;
-    this.overlay.replaceChildren();
-  }
-
-  private btn(label: string, onclick: () => void, cls = "btn"): HTMLButtonElement {
-    return h("button", { class: cls, type: "button", onclick: () => { sfxTap(); onclick(); } }, label);
-  }
-
-  /** A row of choices where one is picked. */
-  private segmented<T extends string>(label: string, options: { value: T; label: string }[], value: T, onPick: (v: T) => void): HTMLElement {
-    const group = h("div", { class: "seg", role: "radiogroup", "aria-label": label });
-    const paint = (v: T) => group.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.v === v)));
-    for (const o of options) {
-      group.append(h("button", { type: "button", role: "radio", "data-v": o.value, onclick: () => { sfxTap(); paint(o.value); onPick(o.value); } }, o.label));
-    }
-    paint(value);
-    return group;
+  private soundRow(): MenuItem {
+    return {
+      kind: "option", label: "Sound", value: this.settings.sound ? "on" : "off",
+      options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }],
+      desc: "Wooden knocks when pieces land, and a bell for check.",
+      change: v => this.save({ sound: v === "on" }),
+    };
   }
 
   showMenu(): void {
@@ -322,171 +332,134 @@ export class App {
     if (this.game.phase !== "idle") this.game.start({ kind: "local" }, [], START_FEN, false);
     this.game.board3d.setSide(1);
     const saved = loadGame();
-    const stats = loadStats();
-    let tab: "cpu" | "local" = this.game.mode.kind === "local" && this.names[0] !== "White" ? "local" : "cpu";
-    let level: Level = this.settings.level;
-    let color: ColorChoice = this.settings.color;
-
-    const recordText = () => {
-      const r = stats[level];
-      if (!r.played) return `${CPU_NAMES[level]} hasn't played you yet`;
-      return `You've won ${r.won} of ${r.played} against ${CPU_NAMES[level]}${r.drawn ? ` (${r.drawn} drawn)` : ""}`;
-    };
-    const record = h("p", { class: "muted small" }, recordText());
-    const faces = h("div", { class: "foes" }, ...LEVELS.map(l => {
-      const src = this.game.board3d.pieceImage(-CPU_PIECE[l], 96);
-      const b = h("button", { type: "button", class: "foe", role: "radio", "data-v": l, "aria-label": `${CPU_NAMES[l]}, ${LEVEL_NAMES[l]}` },
-        src ? h("img", { src, alt: "", draggable: "false" }) : h("span", { class: "foe-blank" }),
-        h("span", { class: "foe-name" }, CPU_NAMES[l]),
-        h("span", { class: "foe-level" }, LEVEL_NAMES[l]));
-      b.addEventListener("click", () => {
-        sfxTap();
-        level = l;
-        this.save({ level: l });
-        paintFoes();
-        record.textContent = recordText();
-      });
-      return b;
-    }));
-    const paintFoes = () => faces.querySelectorAll<HTMLElement>(".foe").forEach(b => b.setAttribute("aria-checked", String(b.dataset.v === level)));
-    paintFoes();
-    const cpuPanel = h("div", { class: "panel" },
-      h("div", { class: "field-label" }, "Opponent"),
-      faces,
-      record,
-      h("div", { class: "opt" }, h("span", { class: "field-label" }, "You play"),
-        this.segmented("Your colour", [{ value: "white", label: "White" }, { value: "black", label: "Black" }, { value: "random", label: "Either" }], color, v => {
-          color = v;
-          this.save({ color: v });
-        })),
+    const items: MenuItem[] = [];
+    if (saved) {
+      const who = saved.mode.kind === "cpu" ? `vs ${CPU_NAMES[saved.mode.level]}` : `${saved.names[0]} vs ${saved.names[1]}`;
+      items.push({ label: "Continue", tag: `${who} · move ${Math.floor(saved.moves.length / 2) + 1}`, desc: "Pick up your unfinished game where you left it.", run: () => { unlockAudio(); this.resume(saved); } });
+    }
+    items.push(
+      { label: "Play the computer", desc: "Pick an opponent from easy to hard, and your colour.", run: () => this.showCpu() },
+      { label: "Two players", desc: "Take turns on this device. The board turns to face whoever is to move.", run: () => this.showLocal() },
+      { label: "How to play", desc: "Moving, castling, promotion, and how games are won and drawn.", run: () => this.showHelp(() => this.showMenu()) },
+      this.soundRow(),
+      { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
     );
-
-    const p1 = h("input", { class: "input", maxlength: 16, value: this.myName() === "You" ? "Player 1" : this.myName(), "aria-label": "White's name" });
-    const p2 = h("input", { class: "input", maxlength: 16, value: "Player 2", "aria-label": "Black's name" });
-    const localPanel = h("div", { class: "panel", hidden: true },
-      h("div", { class: "names" }, h("label", { class: "field-label" }, "White", p1), h("label", { class: "field-label" }, "Black", p2)),
-      h("div", { class: "opt" }, h("span", { class: "field-label" }, "Turn the board each move"),
-        this.segmented("Turn the board", [{ value: "on", label: "On" }, { value: "off", label: "Off" }], this.settings.turnBoard ? "on" : "off", v => this.save({ turnBoard: v === "on" }))),
-      h("p", { class: "muted small" }, "Take turns on this device."),
-    );
-
-    const showTab = (t: "cpu" | "local") => {
-      tab = t;
-      cpuPanel.hidden = t !== "cpu";
-      localPanel.hidden = t !== "local";
-    };
-    const tabs = this.segmented("Mode", [{ value: "cpu", label: "Computer" }, { value: "local", label: "Two players" }], tab, showTab);
-    showTab(tab);
-
-    const play = this.btn("Play", () => {
-      unlockAudio();
-      if (saved) clearGame();
-      if (tab === "cpu") {
-        const you: Color = color === "white" ? 1 : color === "black" ? -1 : Math.random() < 0.5 ? 1 : -1;
-        const names: [string, string] = you > 0 ? [this.myName(), CPU_NAMES[level]] : [CPU_NAMES[level], this.myName()];
-        this.play({ kind: "cpu", level, you }, names);
-      } else {
-        const clean = (s: string, d: string) => s.trim().slice(0, 16) || d;
-        this.play({ kind: "local" }, [clean(p1.value, "Player 1"), clean(p2.value, "Player 2")]);
-      }
-    }, "btn btn-accent btn-big");
-
-    const cont = saved
-      ? h("div", { class: "continue" },
-        h("div", {},
-          h("div", { class: "continue-title" }, "Unfinished game"),
-          h("div", { class: "muted small" }, `${saved.mode.kind === "cpu" ? `vs ${CPU_NAMES[saved.mode.level]}` : `${saved.names[0]} vs ${saved.names[1]}`} · move ${Math.floor(saved.moves.length / 2) + 1}`)),
-        this.btn("Continue", () => { unlockAudio(); this.resume(saved); }, "btn"))
-      : null;
-
-    const soundBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Sound", "aria-pressed": String(this.settings.sound) }, icon(this.settings.sound ? "soundOn" : "soundOff"));
-    soundBtn.addEventListener("click", () => {
-      this.save({ sound: !this.settings.sound });
-      soundBtn.setAttribute("aria-pressed", String(this.settings.sound));
-      soundBtn.replaceChildren(icon(this.settings.sound ? "soundOn" : "soundOff"));
-      sfxTap();
-    });
-    const helpBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "How to play", onclick: () => this.showHelp() }, icon("help"));
-
-    this.open("menu",
-      h("div", { class: "menu-top" },
-        h("a", { class: "back-link", href: launcherUrl() }, icon("back", 18), PLATFORM.name),
-        h("div", { class: "menu-tools" }, helpBtn, soundBtn)),
-      h("div", { class: "menu-card" },
-        h("h1", { class: "title" }, TITLE),
-        h("p", { class: "subtitle" }, "Chess on a carved wooden set"),
-        cont ?? "",
-        tabs, cpuPanel, localPanel, play),
-      this.credit(),
-    );
+    this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, head: "Main menu", items, foot: this.credit() });
   }
 
-  /** Credit for the chess set, and the terms its licence asks us to post. */
-  private credit(): HTMLElement {
-    return h("p", { class: "credit" },
-      "Chess set: ", h("a", { href: MODEL_PAGE, target: "_blank", rel: "noopener" }, "“Chess Set”"),
-      " by Maxime Gerardin, used under the Sketchfab Free Standard licence, modified. ",
-      "The 3D model is part of this game only: it may not be extracted, downloaded or reused on its own.");
+  private showCpu(): void {
+    const stats = loadStats();
+    let level: Level = this.settings.level;
+    let color: ColorChoice = this.settings.color;
+    const record = (l: Level) => {
+      const r = stats[l];
+      return r.played ? ` You've won ${r.won} of ${r.played}${r.drawn ? `, drawn ${r.drawn}` : ""}.` : "";
+    };
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, head: "Play the computer",
+      back: () => this.showMenu(),
+      items: [
+        {
+          kind: "option", label: "Opponent", value: level,
+          options: LEVELS.map(l => ({ value: l, label: `${CPU_NAMES[l]} · ${LEVEL_NAMES[l]}` })),
+          desc: v => LEVEL_TEXT[v as Level] + record(v as Level),
+          change: v => { level = v as Level; this.save({ level }); },
+        },
+        {
+          kind: "option", label: "You play", value: color,
+          options: [{ value: "white", label: "White" }, { value: "black", label: "Black" }, { value: "random", label: "Either" }],
+          desc: "White moves first. Either: a coin toss.",
+          change: v => { color = v as ColorChoice; this.save({ color }); },
+        },
+        { label: "Start game", desc: "Good luck!", run: () => this.startCpu(level, color) },
+      ],
+      selected: 2,
+    });
+  }
+
+  private showLocal(): void {
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, head: "Two players",
+      back: () => this.showMenu(),
+      items: [
+        { kind: "input", label: "White", value: this.localNames[0], maxLength: 16, desc: "The name of whoever plays white (and moves first).", change: v => { this.localNames[0] = v; } },
+        { kind: "input", label: "Black", value: this.localNames[1], maxLength: 16, desc: "The name of whoever plays black.", change: v => { this.localNames[1] = v; } },
+        {
+          kind: "option", label: "Turn the board", value: this.settings.turnBoard ? "on" : "off",
+          options: [{ value: "on", label: "Each move" }, { value: "off", label: "Off" }],
+          desc: "Turn the board round after each move, so each player sees it from their own side.",
+          change: v => this.save({ turnBoard: v === "on" }),
+        },
+        {
+          label: "Start game", desc: "Pass the device back and forth.",
+          run: () => {
+            unlockAudio();
+            clearGame();
+            const clean = (s: string, d: string) => s.trim().slice(0, 16) || d;
+            this.play({ kind: "local" }, [clean(this.localNames[0], "Player 1"), clean(this.localNames[1], "Player 2")]);
+          },
+        },
+      ],
+      selected: 3,
+    });
+  }
+
+  private showHelp(back: () => void): void {
+    this.menu.show({
+      kicker: TITLE, title: "How to play", head: "Rules and controls", dim: !this.hud.hidden,
+      back,
+      items: [...HELP.map(([label, desc]) => ({ label, desc, run: () => undefined })), { label: "Done", run: back }],
+    });
   }
 
   private showPause(): void {
-    if (this.hud.hidden) return;
+    if (this.hud.hidden || this.promoting) return;
     if (this.game.phase === "over") { this.showMenu(); return; }
     sfxTap();
     const g = this.game;
-    this.open("dim",
-      h("div", { class: "sheet" },
-        h("h2", {}, "Paused"),
-        this.btn("Resume", () => this.close(), "btn btn-accent btn-big"),
-        h("div", { class: "opt" }, h("span", {}, "Sound"),
-          this.segmented("Sound", [{ value: "on", label: "On" }, { value: "off", label: "Off" }], this.settings.sound ? "on" : "off", v => this.save({ sound: v === "on" }))),
-        g.mode.kind === "local"
-          ? h("div", { class: "opt" }, h("span", {}, "Turn the board"),
-            this.segmented("Turn the board", [{ value: "on", label: "Each move" }, { value: "off", label: "Off" }], this.settings.turnBoard ? "on" : "off", v => { this.save({ turnBoard: v === "on" }); this.applySide(); }))
-          : "",
-        h("div", { class: "row" },
-          this.btn("How to play", () => this.showHelp(() => this.showPause())),
-          this.btn("Resign", () => this.confirmResign())),
-        this.btn("Quit to menu", () => this.showMenu(), "btn btn-ghost"),
-      ));
+    const resume = () => this.menu.hide();
+    const items: MenuItem[] = [
+      { label: "Resume", desc: "Back to the board.", run: resume },
+      { label: "Take back a move", desc: g.mode.kind === "cpu" ? "Your last move and the computer's reply both go." : "The last move goes.", disabled: g.chess.plies === 0, run: () => { this.takeBack(); resume(); } },
+      this.soundRow(),
+    ];
+    if (g.mode.kind === "local") {
+      items.push({
+        kind: "option", label: "Turn the board", value: this.settings.turnBoard ? "on" : "off",
+        options: [{ value: "on", label: "Each move" }, { value: "off", label: "Off" }],
+        desc: "Turn the board round after each move.",
+        change: v => { this.save({ turnBoard: v === "on" }); this.applySide(); },
+      });
+    }
+    items.push(
+      { label: "How to play", desc: "The rules and controls.", run: () => this.showHelp(() => this.showPause()) },
+      { label: "Resign", desc: g.mode.kind === "cpu" ? "Give up this game." : "The player to move gives up.", run: () => this.confirmResign() },
+      { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => this.showMenu() },
+    );
+    this.menu.show({ kicker: TITLE, title: "Paused", head: "Pause menu", items, back: resume, dim: true });
   }
 
   private confirmResign(): void {
     const g = this.game;
     const loser: Color = g.mode.kind === "cpu" ? g.mode.you : g.chess.turn;
     const who = g.mode.kind === "cpu" ? "You resign" : `${this.names[loser > 0 ? 0 : 1]} resigns`;
-    this.open("dim",
-      h("div", { class: "sheet" },
-        h("h2", {}, "Resign?"),
-        h("p", { class: "muted", style: "text-align:center;margin:0" }, `${who} and the game ends.`),
-        h("div", { class: "row" },
-          this.btn("Keep playing", () => this.close(), "btn btn-primary"),
-          this.btn("Resign", () => {
-            this.close();
+    this.menu.show({
+      kicker: TITLE, title: "Resign?", head: who, dim: true,
+      back: () => this.showPause(),
+      items: [
+        { label: "Keep playing", run: () => this.menu.hide() },
+        {
+          label: "Resign", desc: "The game ends and counts as a loss.",
+          run: () => {
+            this.menu.hide();
             g.stop();
             g.phase = "over";
             this.resigned = loser;
             this.over("checkmate", -loser as Color);
-          }))));
-  }
-
-  private resigned: Color | 0 = 0;
-
-  private showHelp(back?: () => void): void {
-    const close = back ?? (() => this.showMenu());
-    const rows: [string, string][] = [
-      ["Move a piece", "Tap one of your pieces to see where it can go (dots, and rings round pieces you can take), then tap a square. Or drag the piece there."],
-      ["Take back", "The curled arrow takes back your last move. Against the computer, its reply goes too."],
-      ["Turn the board", "The circling arrows turn the board round to look from the other side."],
-      ["Special moves", "Castling: move your king two squares towards a rook. En passant and promotion work as in real chess; a pawn reaching the far end becomes the piece you pick."],
-      ["Winning", "Checkmate the other king: put it in check with no way out. A game is drawn by stalemate, three repeats of a position, fifty moves without a capture or pawn move, or too little left to mate."],
-      ["Keys", "Esc pauses, Z takes back, F turns the board."],
-    ];
-    this.open(this.hud.hidden ? "menu" : "dim",
-      h("div", { class: "sheet help" },
-        h("h2", {}, "How to play"),
-        h("dl", {}, ...rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
-        this.btn("Got it", close, "btn btn-accent btn-big")));
+          },
+        },
+      ],
+    });
   }
 
   private showOver(status: Status, winner: Color | 0): void {
@@ -495,8 +468,8 @@ export class App {
     const winnerName = winner ? this.names[winner > 0 ? 0 : 1] : "";
     let title: string;
     if (winner === 0) title = "Draw";
-    else if (cpu) title = winner === cpu.you ? "You win!" : `${winnerName} wins`;
-    else title = `${winnerName} wins!`;
+    else if (cpu) title = winner === cpu.you ? "You win" : `${winnerName} wins`;
+    else title = `${winnerName} wins`;
     const reasons: Record<Status, string> = {
       checkmate: "Checkmate",
       stalemate: "Stalemate: no legal moves, but not in check",
@@ -510,37 +483,37 @@ export class App {
       reason = cpu ? "You resigned" : `${this.names[this.resigned > 0 ? 0 : 1]} resigned`;
       this.resigned = 0;
     }
+    const moves = g.sans.length ? Math.ceil(g.sans.length / 2) : 0;
     const stats = cpu ? loadStats()[cpu.level] : null;
-    this.open("dim",
-      h("div", { class: "sheet over" },
-        h("div", { class: "over-avatar" }, winner ? this.avatarFor(winner) : this.avatarFor(1)),
-        h("h2", {}, title),
-        reason ? h("p", { class: "muted" }, reason) : "",
-        h("p", { class: "muted small" }, `${g.sans.length ? Math.ceil(g.sans.length / 2) : 0} moves`),
-        stats ? h("p", { class: "muted small" }, `You've won ${stats.won} of ${stats.played} against ${CPU_NAMES[cpu!.level]}`) : "",
-        this.btn("Play again", () => {
-          // swap colours for the next game
-          const mode: Mode = cpu ? { ...cpu, you: (this.settings.color === "random" ? (Math.random() < 0.5 ? 1 : -1) : -cpu.you) as Color } : { kind: "local" };
-          const names: [string, string] = cpu ? (mode.kind === "cpu" && mode.you > 0 ? [this.myName(), CPU_NAMES[cpu.level]] : [CPU_NAMES[cpu.level], this.myName()]) : [this.names[1], this.names[0]];
-          this.play(mode, names);
-        }, "btn btn-accent btn-big"),
-        h("div", { class: "row" },
-          this.btn("See board", () => this.close()),
-          this.btn("Menu", () => this.showMenu())),
-      ));
+    const subtitle = `${moves} moves${stats ? ` · you've won ${stats.won} of ${stats.played} against ${CPU_NAMES[cpu!.level]}` : ""}`;
+    this.menu.show({
+      kicker: reason, title, subtitle, head: "Game over",
+      items: [
+        {
+          label: "Play again", desc: cpu ? "A new game against the same opponent, with the colours swapped." : "A new game, with the colours swapped.",
+          run: () => {
+            const mode: Mode = cpu ? { ...cpu, you: (this.settings.color === "random" ? (Math.random() < 0.5 ? 1 : -1) : -cpu.you) as Color } : { kind: "local" };
+            const names: [string, string] = cpu
+              ? (mode.kind === "cpu" && mode.you > 0 ? [this.myName(), CPU_NAMES[cpu.level]] : [CPU_NAMES[cpu.level], this.myName()])
+              : [this.names[1], this.names[0]];
+            this.play(mode, names);
+          },
+        },
+        { label: "See the board", desc: "Look at the final position. The menu button brings you back.", run: () => this.menu.hide() },
+        { label: "Main menu", run: () => this.showMenu() },
+      ],
+    });
   }
 
   private onKey(e: KeyboardEvent): void {
     if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+    if (this.menu.open) return; // the menu handles its own keys
     if (e.key === "Escape") {
-      if (this.promoting) return;
       if (this.game.key(e)) return;
-      if (!this.overlay.hidden && !this.hud.hidden && this.game.phase !== "over") { this.close(); return; }
-      if (!this.hud.hidden && this.game.phase !== "over") this.showPause();
-      else if (!this.hud.hidden && this.overlay.hidden && this.game.phase === "over") this.showMenu();
+      if (!this.hud.hidden) this.showPause();
       return;
     }
-    if (!this.overlay.hidden || this.hud.hidden) return;
+    if (this.hud.hidden) return;
     if (e.key === "z" || e.key === "Z") this.takeBack();
     else if (e.key === "f" || e.key === "F") this.flip();
   }
