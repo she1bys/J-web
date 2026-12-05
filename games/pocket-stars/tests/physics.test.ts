@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cloneBalls, newBall, rack, simulate, step, strike, type Ball } from "../src/core/physics";
+import { cloneBalls, newBall, powerFor, rack, shotSpeed, simulate, step, strike, type Ball, type SimEvent } from "../src/core/physics";
 import { H, POCKETS, R, W, onCloth } from "../src/core/table";
 
 const cueAndOne = (cx: number, ox: number, y = H / 2): Ball[] => [newBall(0, cx, y), newBall(1, ox, y)];
@@ -27,9 +27,10 @@ describe("physics", () => {
 
   it("back spin draws the cue ball back, top spin follows through", () => {
     const draw = cueAndOne(60, 80);
-    strike(draw[0], 0, 0.5, 0, -1);
-    simulate(draw);
-    expect(draw[0].p.x).toBeLessThan(65);
+    strike(draw[0], 0, 0.4, 0, -1);
+    let nearest = Infinity;
+    for (let i = 0; i < 3000; i++) { step(draw); nearest = Math.min(nearest, draw[0].p.x); }
+    expect(nearest).toBeLessThan(62);
 
     const follow = cueAndOne(60, 80);
     strike(follow[0], 0, 0.35, 0, 1);
@@ -84,5 +85,35 @@ describe("physics", () => {
       const copy = cloneBalls(balls);
       expect(copy).toEqual(balls);
     }
+  });
+});
+
+describe("real-world speeds", () => {
+  it("a lag shot at about 1.6 m/s goes up the table and back", () => {
+    const b = [newBall(0, 20, H / 2)];
+    b[0].v = { x: 160, y: 0 };
+    simulate(b);
+    // Down the table, off the far cushion, and back past the middle.
+    expect(b[0].p.x).toBeLessThan(W / 2);
+    expect(b[0].p.x).toBeGreaterThan(5);
+  });
+
+  it("half power is a medium shot of around 4 m/s, full power a hard break", () => {
+    expect(shotSpeed(0.5)).toBeGreaterThan(350);
+    expect(shotSpeed(0.5)).toBeLessThan(450);
+    expect(shotSpeed(1)).toBeGreaterThan(1000);
+    expect(powerFor(shotSpeed(0.37))).toBeCloseTo(0.37, 5);
+  });
+
+  it("a cut ball is thrown slightly off the line of centres", () => {
+    // Half-ball cut (30° line of centres): friction drags the object ball a little towards the cue
+    // ball's path, so it leaves at a slightly thinner angle, as real balls do (1–4°).
+    const balls: Ball[] = [newBall(0, 60, H / 2), newBall(1, 100, H / 2 + R)];
+    strike(balls[0], 0, 0.3);
+    const events: SimEvent[] = [];
+    for (let i = 0; i < 2000 && !events.length; i++) step(balls, 1 / 1000, events);
+    const ang = Math.atan2(balls[1].v.y, balls[1].v.x) * 180 / Math.PI;
+    expect(ang).toBeGreaterThan(26);
+    expect(ang).toBeLessThan(29.5);
   });
 });

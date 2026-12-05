@@ -21,8 +21,9 @@ Everything (code, art, sounds, music) is original and made for this project.
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
 | **Settings** | Email, password, sign out, delete account, sounds on / off, open games in this tab or a new one, install as an app, clear history |
 
-The look is flat and 2D: a black night sky with small twinkling stars, white outlines, white
-text, and one pink for the main action (Play). Your character stands on a little planet; poke it,
+The look is flat and 2D: a deep blue night sky with twinkling stars and a few faraway coloured
+planets, white outlines, white text, pink for the main action (Play), and a bright colour of its own
+for each game (on its tiles, its page and the Featured carousel). Your character stands on a little planet; poke it,
 and pop the blocks floating around it. Little sounds play on every point and press. The font is
 Comic Sans (with Comic Neue, an open look-alike, on phones that don't have it). Everything
 respects the system's *reduce motion* setting.

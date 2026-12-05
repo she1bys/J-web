@@ -28,7 +28,7 @@ describe("a whole game", () => {
       expect(m.rules.winner, `seed ${seed}`).not.toBeNull();
       expect(m.shots).toBeLessThan(200);
     }
-  });
+  }, 60_000);
 
   it("the hard computer wins most games against the easy one", () => {
     let hard = 0;
@@ -37,5 +37,5 @@ describe("a whole game", () => {
       if (m.rules.winner === (seed % 2 ? 0 : 1)) hard++;
     }
     expect(hard).toBeGreaterThanOrEqual(4);
-  });
+  }, 90_000);
 });

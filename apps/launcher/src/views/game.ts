@@ -4,7 +4,7 @@ import { link } from "../app/router";
 import { append, h } from "../components/dom";
 import { icon } from "../components/icons";
 import { openLightbox } from "../components/lightbox";
-import { empty, hero, playLink, sectionHead, type View, type ViewContext } from "./parts";
+import { empty, hero, playLink, sectionHead, tint, type View, type ViewContext } from "./parts";
 import { celebrateLink } from "../components/fx";
 import { NotFoundView } from "./notFound";
 
@@ -93,7 +93,7 @@ export const GameView: View = ctx => {
     playLink(game, ctx.prefs, { label: `Play ${game.title}` }),
     h("div", { class: "sub" }, h("span", null, icon("check", 14), " Free"), h("span", null, "·"), h("span", null, icon("offline", 14), game.offline ? " Works offline" : " Online")));
 
-  return h("div", { class: "page" },
+  return h("div", { class: "page game-page", style: tint(game) },
     h("a", { class: "back", href: link("games"), "data-sfx": "nav" }, icon("chevronLeft", 18), "All games"),
     hero(game, ctx.prefs, { className: "game-hero" }),
     h("div", { class: "game-layout" },

@@ -37,7 +37,7 @@ launcher), along with your record against each computer player.
 | Folder | What's in it |
 | --- | --- |
 | `src/core/` | No DOM, fully tested. `table.ts` (sizes, cushions with angled jaws, pockets), `physics.ts` (sliding and rolling balls with top, back and side spin; collisions; the rack), `rules.ts` (8-ball rules: fouls, groups, the black), `match.ts` (one rack, re-spotting, ball in hand), `ai.ts` (the computer players), `ai.worker.ts` |
-| `src/game/` | `render.ts` (the table, rolling balls drawn pixel by pixel, the cue, the aiming lines; the table stands up on tall screens), `Game.ts` (a match on the canvas: input, the shot, the computer's turn) |
+| `src/game/` | `render.ts` (the wooden table, cloth and pockets; the balls, drawn pixel by pixel as lit 3D spheres whose numbers turn as they roll, with shadows and a cloth-coloured bounce light; the cue; the aiming lines; the table stands up on tall screens), `Game.ts` (a match on the canvas: input, the shot, the computer's turn) |
 | `src/app/` | `App.ts` (menu, HUD, power bar, spin, pause, game over), `store.ts` (settings, saved match, record), `platform.ts` (launcher link, play time) |
 | `src/ui/` | Sounds made with WebAudio, avatars, a small DOM helper |
 | `store/` | The launcher's store page: manifest, cover and screenshots |
@@ -45,8 +45,12 @@ launcher), along with your record against each computer player.
 **Physics in short**: each ball has a velocity `v`, a "roll" `s` (the speed its bottom would need
 to roll without slipping) and side spin `e`. While `v` and `s` differ the ball skids and cloth
 friction pulls them together; then it rolls and slows gently. Ball-to-ball hits swap the speed
-along the line of centres and leave spin alone, which is what makes follow and draw work. Side spin
-pushes the ball sideways off a cushion. The simulation runs in 1 ms steps.
+along the line of centres and leave spin alone, which is what makes follow and draw work, with a
+little "throw" from the friction between the balls. Side spin pushes the ball sideways off a
+cushion. The simulation runs in 1 ms steps, in centimetres, with real-world numbers: a 2.86 cm ball
+on a 254 × 127 cm table, sliding friction 0.2, rolling resistance 0.012, cushions that give back
+68–90% of the speed (less on harder hits), and a hardest shot of about 10.5 m/s (a typical shot is
+3–5 m/s). A gentle lag shot takes a few seconds to come back down the table, like on a real one.
 
 ```bash
 npm run dev:pool                         # from the repository root: http://localhost:5175

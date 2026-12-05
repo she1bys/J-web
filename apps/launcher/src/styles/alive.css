@@ -33,10 +33,10 @@
 .fb-sand { --top: #ffe08a; --side: #e8b04a; }
 .fb-ice { --top: #dff6ff; --side: #7fcff0; }
 /* A pool ball among the blocks, for Pocket Stars. */
-.fb-ball { border-radius: 50%; background: #111; display: grid; place-items: center; }
+.fb-ball { border-radius: 50%; background: var(--fill-2); display: grid; place-items: center; }
 .fb-ball::after {
   content: "8"; display: grid; place-items: center; width: 52%; height: 52%; border-radius: 50%;
-  background: #fff; color: #000; font: 700 calc(15px * var(--s, 1)) / 1 var(--font);
+  background: #fff; color: var(--on-light); font: 700 calc(15px * var(--s, 1)) / 1 var(--font);
 }
 .float-block.popped { animation: block-pop 0.4s var(--ease) forwards; pointer-events: none; }
 .float-block.back { animation: hover-float 6s ease-in-out infinite, appear 0.4s var(--ease); }
@@ -71,12 +71,12 @@
 .bubble {
   position: absolute; z-index: 3; bottom: calc(100% + 6px); left: 50%;
   width: max-content; max-width: 230px; padding: 9px 15px;
-  background: #000; color: #fff; font-weight: 700; font-size: 16px; line-height: 1.3; text-align: center;
+  background: var(--solid); color: #fff; font-weight: 700; font-size: 16px; line-height: 1.3; text-align: center;
   border: var(--bw) solid #fff; border-radius: 16px;
   transform: translate(-50%, 6px); opacity: 0;
   transition: transform 0.3s var(--ease), opacity 0.2s var(--ease); pointer-events: none;
 }
-.bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px; background: #000; border-right: var(--bw) solid #fff; border-bottom: var(--bw) solid #fff; transform: translateX(-50%) rotate(45deg); }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px; background: var(--solid); border-right: var(--bw) solid #fff; border-bottom: var(--bw) solid #fff; transform: translateX(-50%) rotate(45deg); }
 .bubble.show { transform: translate(-50%, 0); opacity: 1; }
 .buddy-sm .bubble { font-size: 14px; }
 

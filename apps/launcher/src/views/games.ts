@@ -2,7 +2,7 @@ import { GAMES, type Game } from "../catalog/catalog";
 import { h } from "../components/dom";
 import { icon } from "../components/icons";
 import { sfx } from "../components/sound";
-import { empty, gameTile, soonTile, type View } from "./parts";
+import { empty, gameTile, soonTile, type View, candyFor } from "./parts";
 
 type Sort = "updated" | "released" | "az";
 
@@ -35,7 +35,7 @@ export const GamesView: View = ctx => {
   };
   const drawChips = () => chips.replaceChildren(
     ...["", ...genres].map(g => h("button", {
-      type: "button", class: "chip chip-btn", "aria-pressed": String(genre === g), "data-sfx": "pick",
+      type: "button", class: "chip chip-btn", "aria-pressed": String(genre === g), "data-sfx": "pick", style: { "--c": g ? candyFor(g) : "#fff" },
       onclick: () => { genre = g; drawChips(); draw(); },
     }, g || "Everything")));
 

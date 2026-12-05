@@ -18,6 +18,23 @@ export type View = (ctx: ViewContext) => HTMLElement;
 
 export const bg = (url: string): Record<string, string> => (url ? { backgroundImage: `url("${url}")` } : {});
 
+/** The candy colours, for anything that wants a colour of its own (genre chips, section marks). */
+const CANDY = ["var(--c-sky)", "var(--c-yellow)", "var(--c-mint)", "var(--c-violet)", "var(--c-orange)", "var(--c-pink)"];
+
+/** The same word always gets the same colour. */
+export function candyFor(word: string): string {
+  let n = 0;
+  for (const ch of word) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+  return CANDY[n % CANDY.length];
+}
+
+/** A game's own colour, for its tiles and page. */
+export const tint = (game: Game): Record<string, string> => ({ "--tint": game.accent });
+
+export function genreChip(genre: string): HTMLElement {
+  return h("span", { class: "chip chip-candy", style: { "--c": candyFor(genre) } }, genre);
+}
+
 export function sectionHead(title: string, extra?: Child): HTMLElement {
   return h("div", { class: "section-head" }, h("h2", null, title), extra);
 }
@@ -43,7 +60,7 @@ export function isUpdated(game: Game, days = 14): boolean {
 /** A big game tile: leans towards the pointer, the picture drifts, and Play pops up. */
 export function gameTile(game: Game, prefs: Prefs): HTMLElement {
   const tag = isNew(game) ? h("span", { class: "sticker" }, "New") : isUpdated(game) ? h("span", { class: "sticker" }, "Updated") : null;
-  const tile = h("article", { class: "tile" },
+  const tile = h("article", { class: "tile", style: tint(game) },
     h("a", { class: "tile-link", href: link(`games/${game.id}`), "aria-label": `${game.title}: details`, "data-sfx": "nav" },
       h("div", { class: `tile-cover${game.coverUrl ? "" : " no-art"}` },
         h("div", { class: "tile-img", style: bg(game.coverUrl) }), tag),
@@ -67,12 +84,12 @@ export function soonTile(): HTMLElement {
 
 /** A big banner for a game, with its cover behind it. */
 export function hero(game: Game, prefs: Prefs, o: { kicker?: string; className?: string } = {}): HTMLElement {
-  return h("section", { class: `hero ${o.className ?? ""}${game.coverUrl ? "" : " no-art"}`, "aria-label": game.title },
+  return h("section", { class: `hero ${o.className ?? ""}${game.coverUrl ? "" : " no-art"}`, "aria-label": game.title, style: tint(game) },
     h("div", { class: "hero-img", style: bg(game.coverUrl) }),
     h("div", { class: "hero-body" },
       h("div", { class: "chips" },
         (o.kicker || isNew(game)) && h("span", { class: "sticker" }, o.kicker ?? "New"),
-        game.genres.slice(0, 3).map(g => h("span", { class: "chip chip-dark" }, g))),
+        game.genres.slice(0, 3).map(genreChip)),
       h("h1", null, game.title),
       h("p", null, game.tagline),
       h("div", { class: "hero-actions" }, playLink(game, prefs)),

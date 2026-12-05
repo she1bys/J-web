@@ -9,11 +9,11 @@
   ],
   "path": "games/pocket-stars/",
   "devUrl": "http://localhost:5175/",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "released": "2026-12-04",
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "developer": "Joana's Games",
-  "accent": "#2f6fe0",
+  "accent": "#4cc9f0",
   "genres": ["Sports", "Pool", "Casual"],
   "modes": ["Vs computer", "Two players"],
   "players": { "min": 1, "max": 2, "label": "1 or 2 players on one device" },
@@ -24,7 +24,7 @@
     { "icon": "users", "title": "Computer or a friend", "text": "Three computer players from easy to hard, or pass and play on one device." },
     { "icon": "trophy", "title": "Real 8-ball rules", "text": "Solids and stripes, fouls, ball in hand, and calling your pocket for the black." },
     { "icon": "eye", "title": "Aiming lines", "text": "See where the object ball goes and where the cue ball heads off. Long or short." },
-    { "icon": "gamepad", "title": "Spin and power", "text": "Draw, follow and side spin, with real sliding and rolling physics." },
+    { "icon": "gamepad", "title": "Spin and power", "text": "Draw, follow and side spin, with real sliding, rolling and throw, at real-world speeds." },
     { "icon": "palette", "title": "Your table", "text": "Five cloth colours and four cues." },
     { "icon": "offline", "title": "Play anywhere", "text": "Touch, mouse or keyboard, standing up or sideways. Works offline." }
   ],
@@ -46,6 +46,11 @@
     { "action": "Pause", "keyboard": "[Esc]", "touch": "Menu button", "gamepad": "" }
   ],
   "news": [
+    {
+      "date": "2026-12-05",
+      "title": "Real 3D balls and real-world speeds",
+      "text": "The balls are now lit 3D spheres that roll and spin, on a wooden table with proper pockets. Shots travel at real speeds and the cushions, cloth and collisions behave like a real table."
+    },
     {
       "date": "2026-12-04",
       "title": "Pocket Stars is here",

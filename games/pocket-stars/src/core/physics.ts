@@ -26,23 +26,32 @@ export type SimEvent =
   | { kind: "rail"; ball: number; speed: number }
   | { kind: "pocket"; ball: number; pocket: number; speed: number };
 
+/*
+ * Values measured on real tables and balls (standard cloth, phenolic balls; see Dr. Dave
+ * Alciatore's pool physics notes): a ball skids with friction 0.2, rolls with resistance about
+ * 0.012, balls bounce off each other at 0.95 and rub with friction 0.06 (which "throws" a cut ball
+ * a degree or two), and cushions give back 70–90% of the speed (less for faster balls).
+ */
 const G = 981;
 /** Cloth friction while a ball skids. */
 const MU_SLIDE = 0.2;
-/** Rolling resistance (as a share of g), plus a little drag that grows with speed. */
-const MU_ROLL = 0.018;
-const DRAG = 0.45;
-/** How quickly side spin wears off (cm/s²). */
-const SPIN_DECAY = 55;
+/** Rolling resistance, as a share of g. */
+const MU_ROLL = 0.012;
+/** How quickly side spin wears off against the cloth (as surface speed, cm/s²). */
+const SPIN_DECAY = 32;
 const BALL_BOUNCE = 0.95;
-const RAIL_BOUNCE = 0.76;
+/** Ball-on-ball friction. */
+const MU_BALL = 0.06;
 /** How much side spin turns into sideways speed at a cushion. */
 const RAIL_GRIP = 0.3;
-const REST = 0.6;
+const REST = 0.5;
+
+/** Cushion bounce for a ball arriving at `speed` cm/s: lively when slow, deader when hit hard. */
+export const railBounce = (speed: number): number => Math.max(0.68, Math.min(0.9, 0.9 - speed * 0.00004));
 
 export const STEP = 1 / 1000;
-/** The hardest shot, in cm/s. */
-export const MAX_SPEED = 820;
+/** The hardest shot, in cm/s: a firm amateur break is 8–9 m/s, a pro's 11 or more. */
+export const MAX_SPEED = 1050;
 
 export const newBall = (n: number, x: number, y: number): Ball => ({ n, p: { x, y }, v: { x: 0, y: 0 }, s: { x: 0, y: 0 }, e: 0, pocket: null });
 
@@ -53,6 +62,12 @@ export const moving = (b: Ball): boolean => b.pocket === null && (b.v.x !== 0 ||
 
 export const anyMoving = (balls: Ball[]): boolean => balls.some(moving);
 
+/** How fast the cue ball leaves the tip for a power from 0 to 1 (cm/s). */
+export const shotSpeed = (power: number): number => Math.max(0.015, Math.min(1, power)) ** 1.3 * MAX_SPEED;
+
+/** The power that sends the cue ball off at `speed` cm/s. */
+export const powerFor = (speed: number): number => Math.min(1, Math.max(0, speed / MAX_SPEED) ** (1 / 1.3));
+
 /**
  * Strike the cue ball.
  * @param angle direction of the shot (radians, screen coordinates)
@@ -61,7 +76,8 @@ export const anyMoving = (balls: Ball[]): boolean => balls.some(moving);
  * @param spinY -1 (draw, low) to 1 (follow, high)
  */
 export function strike(cue: Ball, angle: number, power: number, spinX = 0, spinY = 0): void {
-  const speed = Math.max(0.02, Math.min(1, power)) ** 1.15 * MAX_SPEED;
+  // A gentle curve gives finer control over soft shots; 50% power is about 4.2 m/s.
+  const speed = shotSpeed(power);
   const dx = Math.cos(angle), dy = Math.sin(angle);
   cue.v = { x: dx * speed, y: dy * speed };
   // A cue hits up to half a radius off centre; 2.5 × offset / R is the spin that gives.
@@ -84,7 +100,7 @@ function friction(b: Ball, dt: number): void {
     // Rolling: the two agree, and the ball slows gently.
     const rx = (5 * b.v.x + 2 * b.s.x) / 7, ry = (5 * b.v.y + 2 * b.s.y) / 7;
     const speed = Math.hypot(rx, ry);
-    const next = Math.max(0, speed - (MU_ROLL * G + DRAG * speed) * dt);
+    const next = Math.max(0, speed - MU_ROLL * G * dt);
     const k = speed > 0 ? next / speed : 0;
     b.v.x = b.s.x = rx * k;
     b.v.y = b.s.y = ry * k;
@@ -111,6 +127,16 @@ function collideBalls(a: Ball, b: Ball, events: SimEvent[]): void {
   const j = ((1 + BALL_BOUNCE) / 2) * approach;
   a.v.x -= nx * j; a.v.y -= ny * j;
   b.v.x += nx * j; b.v.y += ny * j;
+  // The balls rub where they touch: sideways movement and side spin "throw" the object ball a
+  // little, and wear some of the spin off.
+  const tx = -ny, ty = nx;
+  const slip = (a.v.x - b.v.x) * tx + (a.v.y - b.v.y) * ty + a.e + b.e;
+  const limit = MU_BALL * j;
+  const jt = Math.max(-limit, Math.min(limit, slip / 7));
+  a.v.x -= tx * jt; a.v.y -= ty * jt;
+  b.v.x += tx * jt; b.v.y += ty * jt;
+  a.e -= 2.5 * jt;
+  b.e -= 2.5 * jt;
   events.push({ kind: "hit", a: a.n, b: b.n, speed: approach });
 }
 
@@ -128,8 +154,9 @@ function collideCushions(b: Ball, events: SimEvent[]): void {
     const vn = b.v.x * nx + b.v.y * ny;
     if (vn >= 0) continue;
     // Bounce: lose some speed into the rubber.
-    b.v.x -= (1 + RAIL_BOUNCE) * vn * nx;
-    b.v.y -= (1 + RAIL_BOUNCE) * vn * ny;
+    const bounce = railBounce(-vn);
+    b.v.x -= (1 + bounce) * vn * nx;
+    b.v.y -= (1 + bounce) * vn * ny;
     // Side spin grips the cushion and pushes the ball sideways.
     const kick = RAIL_GRIP * b.e;
     b.v.x -= kick * ny;

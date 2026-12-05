@@ -1,28 +1,37 @@
 /*
- * Design tokens: flat and 2D. A black night sky with small stars, everything drawn with plain
- * outlines on black, white text, and a single pink for the main action. No blur, glow or
- * gradients. Comic Sans everywhere (Comic Neue, an open look-alike, on devices without it).
+ * Design tokens: flat and 2D. A deep blue night sky with stars and a few faraway coloured planets,
+ * everything drawn with plain outlines, white text, pink for the main action, and a bright candy
+ * colour for each game. No blur or glass, no gradient text. Comic Sans everywhere (Comic Neue, an
+ * open look-alike, on devices without it).
  */
 :root {
   color-scheme: dark;
 
-  --bg: #000;
-  --fill: #000;              /* inside cards, buttons and fields */
-  --fill-2: #141416;         /* hovered rows, pressed tabs */
-  --solid: #000;             /* dialogs, menus */
+  --bg: #0b1233;             /* the night sky */
+  --fill: #121a42;           /* inside cards, buttons and fields */
+  --fill-2: #1a2456;         /* hovered rows, pressed tabs */
+  --solid: #101740;          /* dialogs, menus, bars */
+  --on-light: #0b1233;       /* text on white or coloured fills */
 
   --line: #f2f2f2;           /* the outline everything is drawn with */
   --line-2: #f2f2f2;
   --line-3: #ffffff;
-  --line-soft: #3a3a40;      /* dividers and quiet outlines */
+  --line-soft: #34407a;      /* dividers and quiet outlines */
   --bw: 2px;
   --border: var(--bw) solid var(--line);
 
   --ink: #ffffff;
-  --ink-2: #cfcfd6;
-  --muted: #8b8b95;
+  --ink-2: #d4d9f0;
+  --muted: #9aa3c7;
 
-  --accent: #ff5fa2;         /* the one colour: Play, "New", the current page */
+  --accent: #ff5fa2;         /* Play, "New", the current page */
+  /* Candy colours: each game's tint, genre chips, section marks, faraway planets. */
+  --c-yellow: #ffd23f;
+  --c-mint: #3ddc97;
+  --c-sky: #4cc9f0;
+  --c-violet: #a17bff;
+  --c-orange: #ff8c42;
+  --c-pink: #ff7eb6;
   --good: #4ade80;
   --bad: #ff6b81;
 

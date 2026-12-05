@@ -5,7 +5,7 @@ import { STEP, anyMoving, cloneBalls, step, strike, traceShot, type Ball, type S
 import { groupOf, legalTargets, onBlack, type Outcome, type Seat } from "../core/rules";
 import { POCKETS, R, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, unlockAudio } from "../ui/audio";
-import { BallArt, drawCue, drawGuide, drawHandRing, drawKitchen, drawPocketCall, drawStars, drawTable, makeView, toScreen, toTable, useView, type Cloth, type CueLook, type View } from "./render";
+import { BallArt, drawCue, drawShadows, drawGuide, drawHandRing, drawKitchen, drawPocketCall, drawStars, drawTable, makeView, toScreen, toTable, useView, type Cloth, type CueLook, type View } from "./render";
 
 /**
  * Runs a match on the canvas: aiming, the shot itself, the computer's turns.
@@ -103,7 +103,15 @@ export class Game {
   setLook(cloth: Cloth, cue: CueLook): void {
     this.cloth = cloth;
     this.cue = cue;
+    for (const art of this.arts.values()) this.tint(art);
     this.redrawBack();
+  }
+
+  /** Balls pick up a little colour from the cloth underneath. */
+  private tint(art: BallArt): void {
+    const c = this.cloth.cloth;
+    art.bounce = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+    art.invalidate();
   }
 
   setInset(inset: { top: number; right: number; bottom: number; left: number }): void {
@@ -118,7 +126,11 @@ export class Game {
     this.interactive = interactive;
     this.drops = [];
     this.arts.clear();
-    for (const b of match.balls) this.arts.set(b.n, new BallArt(b.n));
+    for (const b of match.balls) {
+      const art = new BallArt(b.n);
+      this.tint(art);
+      this.arts.set(b.n, art);
+    }
     this.spin = { x: 0, y: 0 };
     this.power = 0;
     this.called = null;
@@ -515,6 +527,7 @@ export class Game {
       drawGuide(g, v, { from: this.cueBall.p, contact: t.at, target: t.hit, legal, angle: this.aim, long: this.guideLong });
     }
 
+    drawShadows(g, v, this.match.balls);
     // Balls (dropping ones shrink into their pocket)
     useView(g, v);
     for (const d of this.drops) {

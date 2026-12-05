@@ -1,4 +1,4 @@
-import { cloneBalls, simulate, strike, traceShot, type Ball } from "./physics";
+import { cloneBalls, powerFor, simulate, strike, traceShot, type Ball } from "./physics";
 import { judge, legalTargets, onBlack, summarize, type RulesState } from "./rules";
 import { HEAD_X, H, POCKETS, R, W, onCloth, type Vec } from "./table";
 
@@ -84,10 +84,13 @@ export function candidates(state: RulesState, balls: Ball[], cueAt: Vec): Candid
       const angle = Math.atan2(aimDir.y, aimDir.x);
       const first = traceShot(balls, cueAt, angle);
       if (first.hit?.n !== n) continue;
-      // Enough pace for the object ball to reach the pocket with some to spare, and for the cue ball to get there.
-      const objSpeed = Math.sqrt(2 * 60 * (d2 + 25)) + 40;
-      const cueSpeed = objSpeed / Math.max(0.35, cut) + Math.sqrt(2 * 40 * d1);
-      const power = Math.min(0.95, Math.max(0.12, (cueSpeed / 820) ** (1 / 1.15)));
+      // Enough pace for the object ball to reach the pocket with some to spare (it skids first and
+      // keeps 5/7 of its speed once rolling), and for the cue ball to get there.
+      const roll = 0.012 * 981;
+      const objSpeed = (Math.sqrt(40 * 40 + 2 * roll * (d2 + 20)) * 7) / 5;
+      const atContact = objSpeed / (0.975 * Math.max(0.35, cut));
+      const cueSpeed = Math.sqrt(atContact * atContact + 2 * roll * d1) * 1.08;
+      const power = Math.min(0.95, Math.max(0.1, powerFor(cueSpeed)));
       const score = cut ** 2.2 / (1 + (d1 + d2 * 1.4) / 220) * (pk.corner ? 1 : 0.85);
       out.push({ target: n, pocket: pk.id, angle, power, score });
     }

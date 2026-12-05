@@ -7,7 +7,7 @@ import { h } from "../components/dom";
 import { celebrateLink } from "../components/fx";
 import { icon } from "../components/icons";
 import { phaseOf, planetStage } from "../components/planet";
-import { bg, gameTile, greetingWord, isNew, playLink, sectionHead, shortTime, soonTile, type View, type ViewContext } from "./parts";
+import { bg, gameTile, genreChip, greetingWord, isNew, playLink, sectionHead, shortTime, soonTile, tint, type View, type ViewContext } from "./parts";
 
 const PHASE_LINES = {
   dawn: "The sun's coming up. Early game?",
@@ -71,8 +71,8 @@ function welcome(ctx: ViewContext): HTMLElement {
       : h("a", { class: "btn btn-lg", href: link("profile"), "data-sfx": "nav" }, icon("palette", 20), "Dress me up");
 
   const title = name
-    ? h("h1", null, `${greetingWord()},`, h("br"), `${name}!`)
-    : h("h1", null, "Welcome to", h("br"), PLATFORM.name);
+    ? h("h1", null, `${greetingWord()},`, h("br"), h("span", { class: "hi" }, `${name}!`))
+    : h("h1", null, "Welcome to", h("br"), h("span", { class: "hi" }, PLATFORM.name));
 
   return h("section", { class: "welcome", "aria-label": "Welcome" },
     h("div", { class: "welcome-text" },
@@ -91,7 +91,7 @@ function continuePlaying(ctx: ViewContext): HTMLElement | null {
     sectionHead("Jump back in"),
     h("div", { class: "rail" }, items.map(a => {
       const game = gameById(a.game)!;
-      const card = h("a", { class: "resume", href: playUrl(game, a.resume ?? "") },
+      const card = h("a", { class: "resume", href: playUrl(game, a.resume ?? ""), style: tint(game) },
         h("span", { class: "resume-thumb", style: bg(game.coverUrl) }, h("span", { class: "resume-play" }, icon("play", 20))),
         h("span", { class: "resume-text" },
           h("b", null, a.title),
@@ -103,24 +103,73 @@ function continuePlaying(ctx: ViewContext): HTMLElement | null {
   );
 }
 
-/** The newest game gets a big card of its own for its first few weeks. */
-function spotlight(ctx: ViewContext): HTMLElement | null {
-  const game = [...GAMES].sort((a, b) => b.released.localeCompare(a.released))[0];
-  if (!game || !isNew(game) || GAMES.length < 2) return null;
-  const details = link(`games/${game.id}`);
-  return h("section", { class: "section" },
-    sectionHead("New game"),
-    h("article", { class: "spot" },
-      h("a", { class: "spot-cover", href: details, "aria-label": `${game.title}: details`, "data-sfx": "nav" },
+/** One big card per game, newest first, turning over on its own every few seconds. */
+function showcase(ctx: ViewContext): HTMLElement | null {
+  const games = [...GAMES].sort((a, b) => b.released.localeCompare(a.released));
+  if (!games.length) return null;
+  const slides = games.map(game => {
+    const details = link(`games/${game.id}`);
+    return h("article", { class: "spot", style: tint(game), "aria-roledescription": "slide", "aria-label": game.title },
+      h("a", { class: "spot-cover", href: details, "aria-label": `${game.title}: details`, "data-sfx": "nav", tabindex: "-1" },
         h("span", { class: "spot-img", style: bg(game.coverUrl) })),
       h("div", { class: "spot-body" },
-        h("div", { class: "chips" }, h("span", { class: "sticker" }, "New"), game.genres.slice(0, 2).map(g => h("span", { class: "chip" }, g))),
+        h("div", { class: "chips" }, isNew(game) && h("span", { class: "sticker" }, "New"), game.genres.slice(0, 2).map(genreChip)),
         h("h3", null, game.title),
         h("p", null, game.tagline),
-        h("ul", { class: "spot-features" }, game.features.slice(0, 3).map(f => h("li", null, icon(f.icon, 18), f.title))),
+        h("ul", { class: "spot-features" }, game.features.slice(0, 3).map(f => h("li", null, h("span", { class: "spot-ic" }, icon(f.icon, 18)), f.title))),
         h("div", { class: "spot-actions" },
           playLink(game, ctx.prefs, { label: `Play ${game.title}` }),
-          h("a", { class: "btn btn-lg", href: details, "data-sfx": "nav" }, "Details")))));
+          h("a", { class: "btn btn-lg", href: details, "data-sfx": "nav" }, "Details"))));
+  });
+
+  let at = 0;
+  let wait = 0;
+  let paused = false;
+  const dots = games.map((g, i) => h("button", { type: "button", class: "show-dot", style: tint(g), "aria-label": `Show ${g.title}`, "data-sfx": "pick", onclick: () => go(i, true) }));
+  const stage = h("div", { class: "show-stage", "aria-live": "polite" }, slides[0]);
+  const go = (i: number, byHand = false) => {
+    const n = (i + games.length) % games.length;
+    if (n === at) return;
+    const dir = n > at || (at === games.length - 1 && n === 0 && !byHand) ? "next" : "prev";
+    at = n;
+    slides[n].classList.remove("in-next", "in-prev");
+    void slides[n].offsetWidth;
+    slides[n].classList.add(`in-${dir}`);
+    stage.replaceChildren(slides[n]);
+    dots.forEach((d, k) => d.setAttribute("aria-current", String(k === n)));
+    if (byHand) wait = Date.now() + 15000;
+  };
+  dots[0].setAttribute("aria-current", "true");
+
+  const many = games.length > 1;
+  const el = h("section", { class: "section show", "aria-roledescription": "carousel", "aria-label": "Featured games" },
+    sectionHead("Featured", many && h("div", { class: "show-nav" },
+      h("button", { type: "button", class: "icon-btn sound-btn", "aria-label": "Previous game", "data-sfx": "pick", onclick: () => go(at - 1, true) }, icon("chevronLeft", 20)),
+      h("button", { type: "button", class: "icon-btn sound-btn", "aria-label": "Next game", "data-sfx": "pick", onclick: () => go(at + 1, true) }, icon("chevronRight", 20)))),
+    stage,
+    many && h("div", { class: "show-dots" }, dots));
+
+  // Swipe sideways to turn it over by hand.
+  let sx = 0, sy = 0;
+  stage.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  stage.addEventListener("touchend", e => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (many && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(at + (dx < 0 ? 1 : -1), true);
+  }, { passive: true });
+
+  // Turn over on its own, but not while someone is reading or pointing at it.
+  el.addEventListener("pointerenter", () => (paused = true));
+  el.addEventListener("pointerleave", () => (paused = false));
+  el.addEventListener("focusin", () => (paused = true));
+  el.addEventListener("focusout", () => (paused = false));
+  if (many && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const timer = setInterval(() => {
+      if (!el.isConnected) return void clearInterval(timer);
+      if (paused || document.hidden || Date.now() < wait) return;
+      go(at + 1);
+    }, 7000);
+  }
+  return el;
 }
 
 function whatsNew(): HTMLElement | null {
@@ -129,7 +178,7 @@ function whatsNew(): HTMLElement | null {
   return h("section", { class: "section" },
     sectionHead("What's new"),
     h("div", { class: "news" }, items.map(n =>
-      h("a", { class: "news-card", href: link(`games/${n.game.id}`), "data-sfx": "nav" },
+      h("a", { class: "news-card", href: link(`games/${n.game.id}`), "data-sfx": "nav", style: tint(n.game) },
         h("time", { datetime: n.date }, formatDate(n.date)),
         h("b", null, n.title),
         h("p", null, n.text),
@@ -141,7 +190,7 @@ export const HomeView: View = ctx => {
   return h("div", { class: "page home" },
     welcome(ctx),
     continuePlaying(ctx),
-    spotlight(ctx),
+    showcase(ctx),
     h("section", { class: "section" },
       sectionHead("Games", h("a", { class: "more", href: link("games"), "data-sfx": "nav" }, "See all")),
       h("div", { class: "tiles" }, GAMES.map(g => gameTile(g, ctx.prefs)), soonTile())),

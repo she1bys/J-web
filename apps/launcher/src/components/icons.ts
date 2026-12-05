@@ -57,6 +57,6 @@ export function icon(name: keyof typeof PATHS | string, size = 20): DocumentFrag
 /** The Joana's Games mark: a white pixel J in an outlined square. */
 export function logoMark(size = 32): DocumentFragment {
   return trusted(
-    `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 12 12" aria-hidden="true"><rect x="0.6" y="0.6" width="10.8" height="10.8" rx="2.6" fill="#000" stroke="#fff" stroke-width="1.2"/><path shape-rendering="crispEdges" transform="translate(3 2.5)" fill="#fff" d="M2 0h4v4H6v2H5v1H1V6H0V4h2v2h2V1H2z"/></svg>`,
+    `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 12 12" aria-hidden="true"><rect x="0.6" y="0.6" width="10.8" height="10.8" rx="2.6" fill="#ff5fa2" stroke="#fff" stroke-width="1.2"/><path shape-rendering="crispEdges" transform="translate(3 2.5)" fill="#fff" d="M2 0h4v4H6v2H5v1H1V6H0V4h2v2h2V1H2z"/></svg>`,
   );
 }

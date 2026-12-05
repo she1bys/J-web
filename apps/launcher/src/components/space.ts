@@ -1,7 +1,8 @@
 import { h } from "./dom";
 
 /**
- * The night sky behind the whole launcher: pure black, with small stars drawn on a canvas.
+ * The night sky behind the whole launcher: deep blue, with small stars and a few faraway coloured
+ * planets drawn on a canvas.
  * Stars sit at different depths (near ones are a touch bigger, brighter and move more), glow
  * softly and twinkle, drift very slowly, lean away from the pointer and the page scroll, and now
  * and then a faint shooting star crosses.
@@ -12,6 +13,62 @@ interface Shooter { x: number; y: number; vx: number; vy: number; life: number; 
 
 /** Star colours: mostly white, a few faintly blue or warm. */
 const COLORS = ["255,255,255", "255,255,255", "255,255,255", "255,255,255", "214,228,255", "255,240,220"];
+
+/** Faraway planets: where they sit (fractions of the screen), size (of the shorter side), colours. */
+interface Planet { x: number; y: number; r: number; body: string; band: string; ring?: string; tilt: number; z: number }
+const PLANETS: Planet[] = [
+  { x: 0.985, y: 0.6, r: 0.1, body: "#ffb347", band: "#f08a3c", ring: "#ffe3a8", tilt: -0.32, z: 0.5 },
+  { x: 0.015, y: 0.93, r: 0.06, body: "#3ddc97", band: "#25b27a", tilt: 0, z: 0.35 },
+  { x: 0.3, y: 0.13, r: 0.014, body: "#ff7eb6", band: "#e45d98", tilt: 0, z: 0.2 },
+  { x: 0.55, y: 1.0, r: 0.035, body: "#a17bff", band: "#7f58e6", ring: "#d4c4ff", tilt: 0.4, z: 0.3 },
+]
+
+/** Blend a colour towards the sky, so faraway things look faraway. */
+function haze(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const sky = [11, 18, 51];
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v + (sky[i] - v) * k));
+  return `rgb(${c.join(",")})`;
+}
+
+/** A flat little planet: a body, a band, a crescent of shade, and maybe a ring. */
+function drawPlanet(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, p: Planet): void {
+  const k = 0.5 - p.z * 0.3;
+  const ring = (front: boolean) => {
+    if (!p.ring) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(p.tilt);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.75, r * 0.42, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2);
+    ctx.strokeStyle = haze(p.ring, k);
+    ctx.lineWidth = Math.max(1.5, r * 0.14);
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.restore();
+  };
+  ring(false);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = haze(p.body, k);
+  ctx.fill();
+  ctx.clip();
+  ctx.fillStyle = haze(p.band, k);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(p.tilt);
+  ctx.fillRect(-r, -r * 0.16, r * 2, r * 0.3);
+  ctx.fillRect(-r, r * 0.4, r * 2, r * 0.14);
+  ctx.restore();
+  // The night side, away from a light up and to the left.
+  ctx.beginPath();
+  ctx.arc(x + r * 0.5, y + r * 0.42, r * 1.05, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(8,12,40,0.38)";
+  ctx.fill();
+  ctx.restore();
+  ring(true);
+}
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -46,6 +103,7 @@ export function space(): HTMLElement {
   let raf = 0;
   let last = performance.now();
   let drift = 0;
+  let sky: CanvasGradient | null = null;
 
   const seed = () => {
     const n = Math.min(560, Math.round((w * ht) / 3000));
@@ -70,12 +128,21 @@ export function space(): HTMLElement {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(ht * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sky = null;
     seed();
     if (reducedMotion()) draw(performance.now(), 0);
   };
 
   const draw = (now: number, dt: number) => {
-    ctx.clearRect(0, 0, w, ht);
+    if (!sky) {
+      sky = ctx.createLinearGradient(0, 0, 0, ht);
+      sky.addColorStop(0, "#17256b");
+      sky.addColorStop(0.55, "#0e1846");
+      sky.addColorStop(1, "#0a1031");
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, ht);
     px += (tx - px) * Math.min(1, dt * 2.5);
     py += (ty - py) * Math.min(1, dt * 2.5);
     drift += dt * 6;
@@ -103,6 +170,16 @@ export function space(): HTMLElement {
       ctx.beginPath();
       ctx.arc(x, y, s.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Faraway planets, which lean and drift a little, like the far stars.
+    ctx.globalAlpha = 1;
+    const side = Math.min(w, ht);
+    for (const p of PLANETS) {
+      const r = Math.max(6, p.r * side * (w < 720 ? 0.8 : 1));
+      const x = p.x * w - px * 26 * p.z - Math.sin(t * 0.05 + p.x * 9) * 6 * p.z;
+      const y = p.y * ht - py * 18 * p.z - scroll * 0.05 * p.z + Math.cos(t * 0.07 + p.y * 7) * 4 * p.z;
+      drawPlanet(ctx, x, y, r, p);
     }
 
     // Shooting stars
