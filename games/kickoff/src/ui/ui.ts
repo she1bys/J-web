@@ -14,7 +14,7 @@ import type { MatchEvent } from '../game/match.ts';
 import { type Settings, defaultSettings, saveSettings } from '../game/settings.ts';
 import type { CarEvent, Subsystem } from '../game/systems.ts';
 import { ICON, type Action, type Device, bound, prompt, refreshPrompts, setBinds, setDevice, setPadStyle } from './glyphs.ts';
-import { BIND_GROUPS, BIND_LABEL, type BindAction, PAD_FIXED, defaultBinds, padStyleOf } from '../game/binds.ts';
+import { BIND_GROUPS, BIND_LABEL, type BindAction, PAD_FIXED, PAD_LAYOUTS, defaultBinds, layoutBinds, matchLayout, padStyleOf } from '../game/binds.ts';
 import { Hud, TEAM_NAME, statsTable } from './hud.ts';
 import { Chat } from './chat.ts';
 import { type Item, MenuView, type ScreenDef } from './menus.ts';
@@ -403,6 +403,19 @@ export class Ui implements Subsystem {
       else this.game.settings.binds.keys = d.keys;
       this.bindsChanged();
     } });
+    if (dev === 'pad') {
+      // a ready-made layout, which stick does what, and which way is nose up (Joana's Games)
+      const s = this.game.settings;
+      const names = [...PAD_LAYOUTS.map((l) => l.name), 'Custom'];
+      items.push({ kind: 'choice', id: 'layout', label: 'Button layout', options: names,
+        get: () => { const m = matchLayout(s.binds.pad); return m < 0 ? names.length - 1 : m; },
+        set: (i) => { if (i < PAD_LAYOUTS.length) { s.binds.pad = layoutBinds(i); this.bindsChanged(); } } });
+      const stickChoice = (id: 'swapSticks' | 'invertPitch', label: string, options: [string, string]): Item => ({ kind: 'choice', id, label, options,
+        get: () => (s.controls[id] ? 1 : 0),
+        set: (i) => { s.controls[id] = i === 1; saveSettings(s); this.render(true, this.menu.focusedId()); } });
+      items.push(stickChoice('swapSticks', 'Steer and aim with', ['Left stick', 'Right stick']));
+      items.push(stickChoice('invertPitch', 'Nose up in the air', ['Pull back', 'Push forward']));
+    }
     for (const g of BIND_GROUPS) {
       for (const a of g.actions) {
         if (dev === 'pad' && PAD_FIXED.includes(a)) continue;

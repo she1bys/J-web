@@ -233,13 +233,15 @@ export class Input {
       const active = p.buttons.some((x) => x.pressed) || Math.abs(ax(0)) > 0.3 || Math.abs(ax(1)) > 0.3 || Math.abs(ax(2)) > 0.3 || Math.abs(ax(3)) > 0.3;
       if (active) this.usingPad = true;
       if (this.usingPad) {
-        const lx = dz(ax(0), s.controls.deadzone);
-        const ly = dz(ax(1), s.controls.deadzone);
+        // which stick drives and which looks (Settings, Controls, Controller)
+        const drive = s.controls.swapSticks ? 2 : 0, look = s.controls.swapSticks ? 0 : 2;
+        const lx = dz(ax(drive), s.controls.deadzone);
+        const ly = dz(ax(drive + 1), s.controls.deadzone);
         throttle = pv('forward') - pv('reverse');
         rawX = lx;
         rawY = ly;
         steer = sens(lx, s.controls.steeringSensitivity);
-        pitch = sens(ly, s.controls.aerialSensitivity);
+        pitch = sens(s.controls.invertPitch ? -ly : ly, s.controls.aerialSensitivity);
         yaw = sens(lx, s.controls.aerialSensitivity);
         roll = (ph('airRollRight') ? 1 : 0) - (ph('airRollLeft') ? 1 : 0);
         if (ph('airRoll') && inAir) {
@@ -252,8 +254,8 @@ export class Input {
         c.handbrake = ph('powerslide');
         ballCam = ph('ballCam');
         out.rearView = ph('rearView');
-        out.swivelX = dz(ax(2), s.controls.deadzone);
-        out.swivelY = dz(ax(3), s.controls.deadzone);
+        out.swivelX = dz(ax(look), s.controls.deadzone);
+        out.swivelY = dz(ax(look + 1), s.controls.deadzone);
         reset = ph('reset');
         if (!fp) fp = ph('fpFront') ? 1 : ph('fpCar') ? 2 : ph('fpPop') ? 4 : ph('fpShot') ? 5 : 0;
         if (!qc) qc = ph('qc1') ? 1 : ph('qc2') ? 2 : ph('qc3') ? 3 : ph('qc4') ? 4 : 0;

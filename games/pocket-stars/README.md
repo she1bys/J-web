@@ -1,16 +1,20 @@
 # Pocket Stars
 
-8-ball pool in the browser, on a table under the night sky. Play one of three computer players or
+8-ball pool in the browser, on a 3D table in a deep blue room. Play one of three computer players or
 pass the device to a friend. It runs inside Joana's Games at `/games/pocket-stars/`.
 
-Everything here (the physics, the table, the balls, the sounds) is original and drawn or made in code.
+Everything here (the physics, the table, the balls, the sounds) is original and made in code.
+Everything you see in the game is a 3D model rendered with three.js: the table, the balls, the
+cue, the aiming aids, and the HUD's pictures too (the balls in each player's rack, the computer
+players' faces, the spin ball, the cue in the power bar, the fine-aim roller and the menu's cloth
+and cue swatches). The only flat things left are the menu's text, buttons and icons.
 
 ## Playing
 
 | | Mouse / keyboard | Touch |
 | --- | --- | --- |
 | Aim | Drag on the table, tap a spot, `←` `→` (hold `Shift` for small steps) | Drag on the table, or tap where to aim |
-| Fine aim | `↑` `↓`, the mouse wheel, or the ridged wheel | The ridged wheel on the right |
+| Fine aim | `↑` `↓`, the mouse wheel, or the ridged roller | The ridged roller on the right |
 | Shoot | Pull the power bar down and let go, or hold `Space` and let go | Pull the power bar down and let go |
 | Spin | `S`, or the white ball at the top right | Tap the white ball |
 | Ball in hand | Drag the cue ball | Drag the cue ball |
@@ -37,7 +41,7 @@ launcher), along with your record against each computer player.
 | Folder | What's in it |
 | --- | --- |
 | `src/core/` | No DOM, fully tested. `table.ts` (sizes, cushions with angled jaws, pockets), `physics.ts` (sliding and rolling balls with top, back and side spin; collisions; the rack), `rules.ts` (8-ball rules: fouls, groups, the black), `match.ts` (one rack, re-spotting, ball in hand), `ai.ts` (the computer players), `ai.worker.ts` |
-| `src/game/` | `render.ts` (the wooden table, cloth and pockets; the balls, drawn pixel by pixel as lit 3D spheres whose numbers turn as they roll, with shadows and a cloth-coloured bounce light; the cue; the aiming lines; the table stands up on tall screens), `Game.ts` (a match on the canvas: input, the shot, the computer's turn) |
+| `src/game/` | `three/table3d.ts` (the 3D scene: wooden frame with a deep apron and legs, raised cushions, pocket cups with leather rims, pearl diamonds, the carpet, the lamp and its shadows; glossy balls that roll and drop into the pockets; the cue lifted over the rail; the aiming line, ghost ball, pocket rings and ball-in-hand ring as objects on the cloth. The camera looks straight down, so the plane through the balls lines up exactly with `render.ts`'s screen mapping, and the table stands up on tall screens), `three/models.ts` (balls, cue, wood, felt, carpet), `three/hud3d.ts` (the HUD's pictures, rendered from the same models), `render.ts` (screen mapping, ball colours, each ball's turn as it rolls), `Game.ts` (a match on the table: input, the shot, the computer's turn) |
 | `src/app/` | `App.ts` (menu, HUD, power bar, spin, pause, game over), `store.ts` (settings, saved match, record), `platform.ts` (launcher link, play time) |
 | `src/ui/` | Sounds made with WebAudio, avatars, a small DOM helper |
 | `store/` | The launcher's store page: manifest, cover and screenshots |

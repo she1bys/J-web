@@ -24,6 +24,9 @@ export type Settings = {
     landingAssist: boolean;
     smoothSteer: boolean;
     autoRecover: boolean;
+    // controller sticks (Joana's Games): steer and aim with the right stick (and look with the left); push up for nose up
+    swapSticks: boolean;
+    invertPitch: boolean;
   };
   audio: { master: number; sfx: number; music: number; crowd: number };
   // resolutionScale: 0.5..1, the share of the display's pixels the game draws (the renderer multiplies its pixel ratio by it)
@@ -39,7 +42,7 @@ export const defaultSettings = (): Settings => ({
     fov: 110, distance: 270, height: 100, angle: -3, stiffness: 0.5,
     swivelSpeed: 10, transitionSpeed: 1.5, shake: false, ballCamToggle: true, invertSwivel: true,
   },
-  controls: { steeringSensitivity: 1.6, aerialSensitivity: 2.34, deadzone: 0.2, dodgeDeadzone: 0.6, vibration: true, landingAssist: true, smoothSteer: true, autoRecover: true },
+  controls: { steeringSensitivity: 1.6, aerialSensitivity: 2.34, deadzone: 0.2, dodgeDeadzone: 0.6, vibration: true, landingAssist: true, smoothSteer: true, autoRecover: true, swapSticks: false, invertPitch: false },
   audio: { master: 0.8, sfx: 1, music: 0.5, crowd: 0.7 },
   video: { quality: 'auto', pixelRatioCap: 2, resolutionScale: 1, awards: 'default' },
   binds: defaultBinds(),

@@ -63,4 +63,11 @@ npm run test:full -w games/kickoff # adds the slow ones: match stats, online pla
 | Ball camera | Triangle / Y | Space |
 | Menu | Options / Menu | Esc |
 
-Every button can be changed on the Controls page in the game's settings.
+Every button can be changed on the Controls page in the game's settings. On the controller tab
+there are also (`src/game/binds.ts`, `src/game/input.ts`):
+
+- **Button layout**: *Standard* (above), *Bumpers* (boost on R1, powerslide and air roll on L1,
+  air roll left and right on Square and Circle) or *Buttons* (for worn triggers: drive on Cross,
+  reverse on Square, jump on R1). Changing any button makes it *Custom*.
+- **Steer and aim with**: the left stick (and look with the right) or the other way round.
+- **Nose up in the air**: pull back (the default) or push forward.

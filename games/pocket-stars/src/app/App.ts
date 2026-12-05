@@ -3,9 +3,9 @@ import type { Level } from "../core/ai";
 import { newMatch, type Match } from "../core/match";
 import { other, type Outcome, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
-import { colorOf } from "../game/render";
+import { ballImage, clothSwatch, cueImage, cueSwatch, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { setSound, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
-import { CPU_NAMES, blankAvatar, cpuAvatar, playerAvatar } from "../ui/avatars";
+import { CPU_NAMES, playerAvatar } from "../ui/avatars";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
 import {
@@ -32,9 +32,12 @@ export class App {
   private readonly toast = h("div", { class: "toast", role: "status" });
   private readonly overlay = h("div", { class: "overlay", hidden: true });
   private readonly power = h("div", { class: "power", "aria-label": "Power: pull down and let go to shoot" });
-  private readonly powerFill = h("div", { class: "power-fill" });
+  /** The cue in the power bar: a picture of the 3D cue that slides down as you pull. */
+  private readonly powerCue = h("img", { class: "power-cue", alt: "", draggable: "false" });
   private readonly fine = h("div", { class: "fine", "aria-label": "Fine aim: drag up or down" });
+  private readonly roller = h("canvas", { class: "fine-roller" });
   private readonly spinBtn = h("button", { class: "spin-btn", type: "button", "aria-label": "Cue ball spin" });
+  private readonly spinPic = h("canvas", { class: "spin-pic", width: 92, height: 92 });
   private toastTimer = 0;
 
   constructor(private readonly root: HTMLElement) {
@@ -79,6 +82,7 @@ export class App {
   private applyLook(): void {
     const c = clothOf(this.settings.cloth);
     this.game.setLook({ cloth: c.cloth, dark: c.dark }, cueOf(this.settings.cue));
+    this.powerCue.src = cueImage(cueOf(this.settings.cue), 24, 300);
   }
 
   private save(patch: Partial<Settings>): void {
@@ -106,8 +110,7 @@ export class App {
     const top = h("div", { class: "hud-top" }, pause, this.cards[0], this.status, this.cards[1]);
 
     // Power: pull the handle down, let go to shoot.
-    const handle = h("div", { class: "power-handle" });
-    const track = h("div", { class: "power-track" }, this.powerFill, handle);
+    const track = h("div", { class: "power-track" }, this.powerCue);
     this.power.append(track, h("span", { class: "power-label" }, "Pull"));
     let startY = 0, active = false;
     const setFromY = (y: number) => {
@@ -135,10 +138,17 @@ export class App {
     track.addEventListener("pointerup", () => release(true));
     track.addEventListener("pointercancel", () => release(false));
 
-    // Fine aim: a ridged wheel.
-    const ridges = h("div", { class: "fine-ridges" });
-    this.fine.append(ridges);
-    let fineY = 0, fineOn = false, offset = 0;
+    // Fine aim: a ridged roller.
+    this.fine.append(this.roller);
+    let fineY = 0, fineOn = false, turn = 0;
+    const paintRoller = () => {
+      const k = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.round((this.fine.clientWidth || 34) * k), hh = Math.round((this.fine.clientHeight || 220) * k);
+      if (this.roller.width !== w || this.roller.height !== hh) { this.roller.width = w; this.roller.height = hh; }
+      drawRoller(this.roller, turn);
+    };
+    requestAnimationFrame(paintRoller);
+    window.addEventListener("resize", () => requestAnimationFrame(paintRoller));
     this.fine.addEventListener("pointerdown", e => {
       fineOn = true;
       fineY = e.clientY;
@@ -149,8 +159,9 @@ export class App {
       const dy = e.clientY - fineY;
       fineY = e.clientY;
       this.game.turnAim(dy * 0.0011);
-      offset = (offset + dy) % 24;
-      ridges.style.backgroundPositionY = `${offset}px`;
+      // the roller turns with the finger (its surface moves as far as the finger does)
+      turn -= dy / ((this.fine.clientHeight || 220) / 2);
+      paintRoller();
     });
     this.fine.addEventListener("pointerup", () => (fineOn = false));
     this.fine.addEventListener("pointercancel", () => (fineOn = false));
@@ -162,18 +173,26 @@ export class App {
 
   private paintPower(): void {
     const p = this.game.power;
-    this.powerFill.style.height = `${p * 100}%`;
     this.power.style.setProperty("--p", String(p));
   }
 
   private paintSpinBtn(): void {
     const s = this.game.spin;
-    this.spinBtn.replaceChildren(svg(`<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#f4f1ea" stroke="#fff" stroke-width="2"/><circle cx="${20 + s.x * 10}" cy="${20 - s.y * 10}" r="4.2" fill="#e24058"/></svg>`));
+    const key = `${s.x.toFixed(3)},${s.y.toFixed(3)}`;
+    if (this.spinPic.dataset.key === key) return;
+    this.spinPic.dataset.key = key;
+    drawSpin(this.spinPic, s.x, s.y);
+    if (this.spinPic.parentNode !== this.spinBtn) this.spinBtn.replaceChildren(this.spinPic);
   }
 
-  private avatarFor(seat: Seat): string {
-    if (this.mode.kind === "cpu") return seat === 0 ? playerAvatar(myLook()) : cpuAvatar(this.mode.level);
-    return seat === 0 ? playerAvatar(myLook()) : blankAvatar();
+  /** A player's picture: your own character, or a 3D ball with a face for the computer and for a friend. */
+  private avatarFor(seat: Seat): Node {
+    const img = (src: string) => h("img", { src, alt: "", draggable: "false" });
+    if (seat === 0) {
+      const look = myLook();
+      return look ? svg(playerAvatar(look)) : img(faceImage("friend"));
+    }
+    return img(this.mode.kind === "cpu" ? faceImage(this.mode.level) : faceImage("friend"));
   }
 
   private updateHud(): void {
@@ -193,7 +212,7 @@ export class App {
       }
       card.classList.toggle("active", rules.turn === seat && rules.winner === null);
       card.replaceChildren(
-        h("div", { class: "avatar" }, svg(this.avatarFor(seat))),
+        h("div", { class: "avatar" }, this.avatarFor(seat)),
         h("div", { class: "pinfo" }, h("div", { class: "pname" }, this.names[seat]), chips),
       );
     }
@@ -217,10 +236,12 @@ export class App {
   }
 
   private chip(n: number, down: boolean, locked = false): HTMLElement {
-    return h("span", {
-      class: `chip${n > 8 ? " stripe" : ""}${down ? " down" : ""}${locked ? " locked" : ""}`,
-      "--c": colorOf(n),
+    return h("img", {
+      class: `chip${down ? " down" : ""}${locked ? " locked" : ""}`,
+      src: ballImage(n),
+      alt: String(n),
       title: String(n),
+      draggable: "false",
     });
   }
 
@@ -318,11 +339,11 @@ export class App {
     return group;
   }
 
-  private swatches(label: string, items: readonly { id: string; name: string; color: string }[], value: string, onPick: (id: string) => void): HTMLElement {
+  private swatches(label: string, items: readonly { id: string; name: string; pic: string }[], value: string, onPick: (id: string) => void): HTMLElement {
     const row = h("div", { class: "swatches", role: "radiogroup", "aria-label": label });
     const paint = (v: string) => row.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.v === v)));
     for (const it of items) {
-      row.append(h("button", { type: "button", role: "radio", class: "swatch", "data-v": it.id, title: it.name, "aria-label": it.name, "--c": it.color, onclick: () => { sfxTap(); paint(it.id); onPick(it.id); } }));
+      row.append(h("button", { type: "button", role: "radio", class: "swatch", "data-v": it.id, title: it.name, "aria-label": it.name, style: `background-image:url(${it.pic})`, onclick: () => { sfxTap(); paint(it.id); onPick(it.id); } }));
     }
     paint(value);
     return row;
@@ -391,9 +412,9 @@ export class App {
 
     const look = h("div", { class: "look" },
       h("div", { class: "look-row" }, h("span", { class: "field-label" }, "Cloth"),
-        this.swatches("Cloth", CLOTHS.map(c => ({ id: c.id, name: c.name, color: c.cloth })), this.settings.cloth, id => this.save({ cloth: id }))),
+        this.swatches("Cloth", CLOTHS.map(c => ({ id: c.id, name: c.name, pic: clothSwatch(c.cloth) })), this.settings.cloth, id => this.save({ cloth: id }))),
       h("div", { class: "look-row" }, h("span", { class: "field-label" }, "Cue"),
-        this.swatches("Cue", CUES.map(c => ({ id: c.id, name: c.name, color: c.butt })), this.settings.cue, id => this.save({ cue: id }))),
+        this.swatches("Cue", CUES.map(c => ({ id: c.id, name: c.name, pic: cueSwatch(c) })), this.settings.cue, id => this.save({ cue: id }))),
     );
 
     const soundBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Sound", "aria-pressed": String(this.settings.sound) }, icon(this.settings.sound ? "soundOn" : "soundOff"));
@@ -457,12 +478,12 @@ export class App {
     if (this.game.phase !== "aim" || !this.game.humanTurn) return;
     sfxTap();
     const size = 220;
-    const dot = h("div", { class: "spin-dot" });
-    const ball = h("div", { class: "spin-ball", style: `width:${size}px;height:${size}px` }, h("div", { class: "spin-cross" }), dot);
+    // the cue ball in 3D, big, with the red dot where the cue will hit it
+    const k = Math.min(2, window.devicePixelRatio || 1);
+    const ball = h("canvas", { class: "spin-ball", width: Math.round(size * k), height: Math.round(size * k), style: `width:${size}px;height:${size}px` });
     const paint = () => {
       const s = this.game.spin;
-      dot.style.left = `${50 + s.x * 40}%`;
-      dot.style.top = `${50 - s.y * 40}%`;
+      drawSpin(ball, s.x, s.y);
       this.paintSpinBtn();
     };
     const setFrom = (e: PointerEvent) => {
@@ -497,7 +518,7 @@ export class App {
     const stats = cpu ? loadStats()[(this.mode as { level: Level }).level] : null;
     this.open("dim",
       h("div", { class: "sheet over" },
-        h("div", { class: "over-avatar" }, svg(this.avatarFor(winner))),
+        h("div", { class: "over-avatar" }, this.avatarFor(winner)),
         h("h2", {}, title),
         reason ? h("p", { class: "muted" }, reason) : "",
         stats ? h("p", { class: "muted small" }, `You've won ${stats.won} of ${stats.played} against ${this.names[1]}`) : "",

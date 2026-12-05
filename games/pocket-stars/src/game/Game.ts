@@ -5,10 +5,11 @@ import { STEP, anyMoving, cloneBalls, step, strike, traceShot, type Ball, type S
 import { groupOf, legalTargets, onBlack, type Outcome, type Seat } from "../core/rules";
 import { POCKETS, R, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, unlockAudio } from "../ui/audio";
-import { BallArt, drawCue, drawShadows, drawGuide, drawHandRing, drawKitchen, drawPocketCall, drawStars, drawTable, makeView, toScreen, toTable, useView, type Cloth, type CueLook, type View } from "./render";
+import { BallArt, makeView, toScreen, toTable, type Cloth, type CueLook, type Guide, type View } from "./render";
+import { DROP_TIME, Table3D } from "./three/table3d";
 
 /**
- * Runs a match on the canvas: aiming, the shot itself, the computer's turns.
+ * Runs a match on the table (drawn in 3D by three/table3d.ts): aiming, the shot itself, the computer's turns.
  * The HUD around it (players, power, spin) is plain HTML owned by the app; this class reports to
  * it through the hooks below and takes the player's input from it.
  */
@@ -42,12 +43,9 @@ const shortest = (from: number, to: number) => {
 interface Drop { ball: Ball; pocket: Vec; t: number }
 
 export class Game {
-  readonly canvas = document.createElement("canvas");
-  private readonly ctx = this.canvas.getContext("2d")!;
-  private readonly back = document.createElement("canvas");
+  private readonly table3d = new Table3D();
+  readonly canvas = this.table3d.renderer.domElement;
   private view!: View;
-  private width = 0;
-  private height = 0;
   private inset = { top: 70, right: 56, bottom: 12, left: 76 };
 
   match!: Match;
@@ -64,8 +62,6 @@ export class Game {
   /** Shows the cue and guide (off on the menu's demo table). */
   interactive = false;
 
-  private cloth: Cloth = { cloth: "#0d7468", dark: "#095449" };
-  private cue: CueLook = { shaft: "#e9d3a8", butt: "#1b1b1b", band: "#fff" };
   private arts = new Map<number, BallArt>();
   private drops: Drop[] = [];
   private before: Ball[] = [];
@@ -101,17 +97,8 @@ export class Game {
   // ————— Setup —————
 
   setLook(cloth: Cloth, cue: CueLook): void {
-    this.cloth = cloth;
-    this.cue = cue;
-    for (const art of this.arts.values()) this.tint(art);
-    this.redrawBack();
-  }
-
-  /** Balls pick up a little colour from the cloth underneath. */
-  private tint(art: BallArt): void {
-    const c = this.cloth.cloth;
-    art.bounce = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-    art.invalidate();
+    this.table3d.setCloth(cloth);
+    this.table3d.setCue(cue);
   }
 
   setInset(inset: { top: number; right: number; bottom: number; left: number }): void {
@@ -126,11 +113,8 @@ export class Game {
     this.interactive = interactive;
     this.drops = [];
     this.arts.clear();
-    for (const b of match.balls) {
-      const art = new BallArt(b.n);
-      this.tint(art);
-      this.arts.set(b.n, art);
-    }
+    for (const b of match.balls) this.arts.set(b.n, new BallArt(b.n));
+    this.table3d.setBalls(match.balls);
     this.spin = { x: 0, y: 0 };
     this.power = 0;
     this.called = null;
@@ -179,22 +163,8 @@ export class Game {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
-    this.width = w;
-    this.height = h;
-    this.canvas.width = this.back.width = Math.round(w * dpr);
-    this.canvas.height = this.back.height = Math.round(h * dpr);
     this.view = makeView(w, h, this.inset, dpr);
-    this.redrawBack();
-  }
-
-  private redrawBack(): void {
-    if (!this.view) return;
-    const g = this.back.getContext("2d")!;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = "#000";
-    g.fillRect(0, 0, this.back.width, this.back.height);
-    drawStars(g, this.width, this.height, this.view.dpr);
-    drawTable(g, this.view, this.cloth);
+    this.table3d.setView(this.view, w, h);
   }
 
   /** A point on the table in css pixels (also handy for automated tests). */
@@ -475,7 +445,7 @@ export class Game {
       if (this.phase === "cpu") this.animateCpu(dt);
       if (this.phase === "shooting") this.simulate(dt);
       for (const d of this.drops) d.t += dt;
-      this.drops = this.drops.filter(d => d.t < 0.35);
+      this.drops = this.drops.filter(d => d.t < DROP_TIME);
       this.draw();
     }
     requestAnimationFrame(t => this.frame(t));
@@ -509,53 +479,29 @@ export class Game {
   }
 
   private draw(): void {
-    const g = this.ctx;
-    const v = this.view;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.drawImage(this.back, 0, 0);
     const rules = this.match.rules;
     const aiming = this.interactive && (this.phase === "aim" || this.phase === "cpu");
     const human = this.humanTurn && this.phase === "aim";
-    if (aiming && human && rules.ballInHand === "kitchen") drawKitchen(g, v);
-    if (aiming && human && this.onBlack) drawPocketCall(g, v, this.called, this.time);
-    else if (aiming && !human && this.called !== null && this.onBlack) drawPocketCall(g, v, this.called, this.time);
-
-    // Guide
+    let guide: Guide | null = null;
     if (aiming && human && !this.placing) {
       const t = traceShot(this.match.balls, this.cueBall.p, this.aim);
       const legal = t.hit === null || legalTargets(rules, this.match.balls).includes(t.hit.n);
-      drawGuide(g, v, { from: this.cueBall.p, contact: t.at, target: t.hit, legal, angle: this.aim, long: this.guideLong });
+      guide = { from: this.cueBall.p, contact: t.at, target: t.hit, legal, angle: this.aim, long: this.guideLong };
     }
-
-    drawShadows(g, v, this.match.balls);
-    // Balls (dropping ones shrink into their pocket)
-    useView(g, v);
-    for (const d of this.drops) {
-      const k = d.t / 0.35;
-      const x = d.ball.p.x + (d.pocket.x - d.ball.p.x) * ease(Math.min(1, k * 1.4));
-      const y = d.ball.p.y + (d.pocket.y - d.ball.p.y) * ease(Math.min(1, k * 1.4));
-      const r = R * (1 - k * 0.55);
-      const art = this.arts.get(d.ball.n);
-      if (!art) continue;
-      g.globalAlpha = 1 - k * 0.6;
-      g.drawImage(art.draw(v), x - r, y - r, r * 2, r * 2);
-    }
-    g.globalAlpha = 1;
-    for (const b of this.match.balls) {
-      if (b.pocket !== null) continue;
-      const art = this.arts.get(b.n);
-      if (!art) continue;
-      const img = art.draw(v);
-      useView(g, v);
-      g.drawImage(img, b.p.x - R, b.p.y - R, R * 2, R * 2);
-    }
-
-    if (aiming && rules.ballInHand !== "none" && (this.humanTurn || this.cpuAnim?.fromPlace)) {
-      drawHandRing(g, v, this.cueBall.p, this.placing ? this.placing.ok : true, this.time);
-    }
-    if (aiming && !this.placing && !(this.phase === "cpu" && !this.cpuAnim)) {
-      drawCue(g, v, this.cueBall.p, this.aim, 1 + this.power * 26, this.cue);
-    }
+    const showCall = aiming && this.onBlack && (human || this.called !== null);
+    const showHand = aiming && rules.ballInHand !== "none" && (this.humanTurn || !!this.cpuAnim?.fromPlace);
+    const showCue = aiming && !this.placing && !(this.phase === "cpu" && !this.cpuAnim);
+    this.table3d.render({
+      balls: this.match.balls,
+      arts: this.arts,
+      drops: this.drops,
+      cue: showCue ? { at: this.cueBall.p, angle: this.aim, pull: this.power * 26, spin: this.spin } : null,
+      guide,
+      kitchen: aiming && human && rules.ballInHand === "kitchen",
+      pocketCall: showCall ? { called: this.called } : null,
+      hand: showHand ? { at: this.cueBall.p, ok: this.placing ? this.placing.ok : true } : null,
+      time: this.time,
+    });
   }
 
   /** For the HUD: how many of each group are down, and what's live. */

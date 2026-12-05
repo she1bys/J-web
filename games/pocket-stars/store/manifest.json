@@ -48,6 +48,11 @@
   "news": [
     {
       "date": "2026-12-05",
+      "title": "Everything in 3D",
+      "text": "The table, cushions, pockets, balls and cue are now real 3D models with lamp-light shadows, on a table you can see the depth of. Balls drop into the pockets, and the aiming aids, the spin ball, the power cue and the players' pictures are 3D too."
+    },
+    {
+      "date": "2026-12-05",
       "title": "Real 3D balls and real-world speeds",
       "text": "The balls are now lit 3D spheres that roll and spin, on a wooden table with proper pockets. Shots travel at real speeds and the cushions, cloth and collisions behave like a real table."
     },

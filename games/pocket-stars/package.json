@@ -12,6 +12,10 @@
   },
   "dependencies": {
     "@fontsource/comic-neue": "^5.3.0",
-    "@joanagame/shared": "*"
+    "@joanagame/shared": "*",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0"
   }
 }

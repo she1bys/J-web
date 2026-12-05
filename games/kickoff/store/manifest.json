@@ -48,6 +48,11 @@
   "news": [
     {
       "date": "2026-12-05",
+      "title": "Your own controller layout",
+      "text": "Pick a ready-made button layout (Standard, Bumpers or Buttons), steer with either stick, and choose which way is nose up in the air. Every button can still be changed one by one."
+    },
+    {
+      "date": "2026-12-05",
       "title": "Steadier cars and tyre marks",
       "text": "Cars now level out and land on their wheels, steer smoothly on the keyboard and roll back over by themselves after landing on the roof. Each help can be switched off under Settings, Controls. Sliding wheels now leave marks on the grass."
     },

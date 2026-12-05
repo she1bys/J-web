@@ -69,6 +69,30 @@ export const defaultBinds = (): Binds => ({
   },
 });
 
+// Ready-made controller layouts (Joana's Games), offered above the button list. Each starts from the default and
+// moves a few actions; anything not named stays where the default puts it.
+export type PadLayout = { name: string; pad: Partial<Record<BindAction, number[]>> };
+export const PAD_LAYOUTS: PadLayout[] = [
+  { name: 'Standard', pad: {} },
+  // boost and powerslide on the shoulders, so the right thumb never leaves jump
+  { name: 'Bumpers', pad: { boost: [5], powerslide: [4], airRoll: [4], airRollLeft: [2], airRollRight: [1] } },
+  // for worn or stiff triggers: drive and reverse on the face buttons, jump on R1
+  { name: 'Buttons', pad: { forward: [0], reverse: [2], jump: [5], boost: [1], powerslide: [4], airRoll: [4], airRollLeft: [6], airRollRight: [7] } },
+];
+export function layoutBinds(i: number): Binds['pad'] {
+  const d = defaultBinds().pad;
+  for (const [a, b] of Object.entries(PAD_LAYOUTS[i]?.pad ?? {})) d[a as BindAction] = [...(b as number[])];
+  return d;
+}
+/** Which ready-made layout the controller's buttons match, or -1 for a layout of the player's own. */
+export function matchLayout(pad: Binds['pad']): number {
+  const same = (a: number[], b: number[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+  return PAD_LAYOUTS.findIndex((_, i) => {
+    const l = layoutBinds(i);
+    return (Object.keys(l) as BindAction[]).every((a) => same(l[a], pad[a] ?? []));
+  });
+}
+
 // buttons that cannot be taken: pause / back on the controller, Escape on the keyboard
 export const PAD_RESERVED = new Set([9]);
 export const KEY_RESERVED = new Set(['Escape']);
