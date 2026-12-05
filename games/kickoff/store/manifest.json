@@ -9,7 +9,7 @@
   ],
   "path": "games/kickoff/",
   "devUrl": "http://127.0.0.1:5580/",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "released": "2026-12-05",
   "updated": "2026-12-05",
   "developer": "Patch (blendi)",
@@ -26,6 +26,7 @@
     { "icon": "spark", "title": "Fly on boost", "text": "Drive on walls and the roof, double jump, dodge, air roll and fly." },
     { "icon": "gamepad", "title": "Controller first", "text": "DualSense, Xbox and other pads, or keys and mouse. Every button can be changed." },
     { "icon": "map", "title": "Free play", "text": "Practise on your own, with unlimited boost if you like." },
+    { "icon": "spark", "title": "Garage", "text": "Six cars to choose from, shown on the pitch before you pick." },
     { "icon": "gear", "title": "Fits your computer", "text": "High, Medium, Low or Auto graphics that keep the frame rate smooth." }
   ],
   "screenshots": [
@@ -46,6 +47,11 @@
     { "action": "Menu", "keyboard": "[Esc]", "touch": "", "gamepad": "Options / Menu" }
   ],
   "news": [
+    {
+      "date": "2026-12-05",
+      "title": "A garage for your car",
+      "text": "The title screen now shows your car parked on the pitch. Open the Garage to look round all six cars and pick the one you drive. It only changes the look: every car handles the same."
+    },
     {
       "date": "2026-12-05",
       "title": "Your own controller layout",

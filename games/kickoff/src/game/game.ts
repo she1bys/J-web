@@ -13,6 +13,7 @@ import { ChaseCamera, type View } from './camera.ts';
 import { Pacer } from './pacer.ts';
 import { Input, type PlayerInput } from './input.ts';
 import { Assist } from './assist.ts';
+import { SHOW_SPOT, SHOW_YAW, type ShowMode, showAngle, showroomView } from './showroom.ts';
 import { Match, type MatchEvent, type MatchMode } from './match.ts';
 import { type Settings, loadSettings } from './settings.ts';
 import type { Subsystem } from './systems.ts';
@@ -135,6 +136,7 @@ export class Game {
 
   // Start a session: free play (alone, optional unlimited boost) or a match against bots.
   start(opts: Partial<GameOptions>): void {
+    this.showroom = false;
     if (this.net !== null && this.net.active) this.net.stop(); // a menu started something else: out of the room
     this.options = { ...this.options, ...opts };
     const o = this.options;
@@ -237,6 +239,8 @@ export class Game {
   ballShape: BodyShape = (['car', 'round', 'tall'] as const).find((x) => x === new URLSearchParams(location.search).get('shape')) ?? 'round';
   playerCar = ''; // model name of the player's car ('' = the first one loaded)
   carChoices: string[] = [];
+  // the Garage's names and credits, by model name (main.ts, from public/cars/garage.json)
+  carInfo: Record<string, { name: string; by?: string; licence?: string }> = {};
   // Fantasy mode: on, the players are characters on foot (render/panda.ts); off, the plain game with its cars. Each keeps
   // its own "Play as" pick, and the characters load the first time it is switched on (main.ts sets both hooks).
   fantasy = false;
@@ -359,6 +363,37 @@ export class Game {
     // drawn where it now is, with no streak from where it was
     this.ballPrev = { pos: { ...pos }, quat: { ...b.quat } };
     this.ballCur = { ...this.ballPrev };
+  }
+
+  // ---- the showroom (title screen and Garage: game/showroom.ts) ----
+  showroom = false; // the player's car stands parked on the pitch; nothing is simulated
+  showMode: ShowMode = 'title';
+  private showTime = 0;
+  // Park the player's car on the centre spot, alone, with no ball, and let it settle on its springs.
+  startShowroom(): void {
+    this.start({ mode: 'freeplay', unlimitedBoost: false });
+    this.showroom = true;
+    this.showTime = 0;
+    this.world.ballGone = true;
+    this.player.place(SHOW_SPOT.x, SHOW_SPOT.y, K.CAR_SPAWN_REST_Z * K.TO_CM, SHOW_YAW);
+    for (let i = 0; i < 150; i++) this.world.step();
+    this.snapAll();
+    for (const sys of this.systems) sys.onTeleport?.(this);
+  }
+  private showFrame(dt: number): void {
+    this.lastInput = this.input.read(this.settings, false, this.world.tick);
+    this.showTime += dt;
+    const c = this.bundle.renderer.domElement;
+    const aspect = c.clientWidth > 0 && c.clientHeight > 0 ? c.clientWidth / c.clientHeight : 16 / 9;
+    this.render(1, dt, showroomView(showAngle(this.showMode, this.showTime), aspect));
+  }
+  // the Garage shows a car before it is chosen: null goes back to the player's own
+  previewCar: string | null = null;
+  preview(slug: string | null): void {
+    if (slug === this.previewCar) return;
+    const was = this.previewCar ?? this.playerCar;
+    this.previewCar = slug;
+    if ((slug ?? this.playerCar) !== was) this.rebuildVisuals();
   }
 
   // Free play's reset, as the genre's reference does it: the ball back on the centre spot and the car at one of the
@@ -661,6 +696,10 @@ export class Game {
       return;
     }
     const dtReal = this.pacer.step(gap); // a late frame is made up over the next few, not all at once
+    if (this.showroom) {
+      this.showFrame(dtReal);
+      return;
+    }
     if (this.replaying && this.paused) {
       this.lastInput = this.input.read(this.settings, false, this.world.tick);
       this.render(this.replay.current().t, dtReal, this.replay.view(0, this.match.lastGoal?.scorer ?? 0));
@@ -860,6 +899,10 @@ export class Game {
         this.render(this.replay.current().t, frameDt, this.replay.view(frameDt, this.match.lastGoal?.scorer ?? 0));
         return;
       }
+    }
+    if (this.showroom) {
+      this.showFrame(frameDt);
+      return;
     }
     for (let i = 0; i < n; i++) this.tick();
     this.render(1, frameDt);

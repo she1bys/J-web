@@ -56,7 +56,14 @@ load('nocars', async () => {
     game.addSystem(new P.PandaLife());
   })().catch((e) => console.warn('the panda failed to load', e));
   game.fantasy = game.hasFantasy && (params.get('fantasy') ?? (() => { try { return localStorage.getItem('carball.fantasy.1'); } catch { return null; } })()) === '1'; // off until the player switches it on
-  await Promise.all([lib.load(params.has('allcars') ? m.CAR_SLUGS : m.PLAYABLE_CARS), game.fantasy ? game.loadCharacters() : null]);
+  // The Garage's cars (public/cars/garage.json). The first is everyone else's car: it loads at once with the player's
+  // own pick, so the title shows the right car straight away; the rest follow once the stadium is in.
+  const garage = await m.loadGarage();
+  lib.order = garage.map((c) => c.slug);
+  game.carInfo = Object.fromEntries(garage.map((c) => [c.slug, c]));
+  const stored = params.get('car') ?? game.storedBody();
+  const first = params.has('allcars') ? lib.order : [...new Set([lib.order[0], ...(lib.order.includes(stored) ? [stored] : [])])];
+  await Promise.all([lib.load(first), game.fantasy ? game.loadCharacters() : null]);
   carLib = lib;
   // on: the characters first (everyone's body unless the player picks another), then the cars
   const choices = (): string[] => [...(game.fantasy && panda ? [PANDA] : []), ...lib.loaded];
@@ -78,7 +85,7 @@ load('nocars', async () => {
   game.carFactory = (car) => {
     const all = choices();
     if (!all.length) throw new Error('no bodies');
-    const pick = game.playerCar;
+    const pick = game.previewCar ?? game.playerCar;
     // everyone else is the default body, so all of them on the pitch are the same size and shape; online, each car is
     // what its own player chose, told by their page (net/online.ts), so every page draws everyone alike
     let slug = car === game.player && pick && all.includes(pick) ? pick : all[0];
@@ -104,6 +111,8 @@ load('nocars', async () => {
   // up, the warm-up does this a face a frame: render/warm.ts)
   await game.bundle.ready.catch(() => undefined);
   if (params.has('manual') && game.bundle.quality !== 'low' && game.bundle.captureArenaEnv(game.visuals.map((v) => v.root))) game.rebuildVisuals();
+  // then the rest of the Garage, in the background (the cover doesn't wait for them)
+  if (!params.has('allcars')) void lib.load(lib.order).then(() => { game.carChoices = choices(); });
 });
 ready.push(track(game.bundle.ready.catch(() => undefined).finally(() => { loadTimes.stadium = Math.round(performance.now()); })));
 ready.push(game.netReady);

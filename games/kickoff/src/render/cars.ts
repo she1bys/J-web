@@ -27,9 +27,24 @@ import { liveTier } from '../game/settings.ts';
 import { shadowCascade } from './pitch/sun.ts';
 
 export const CAR_SLUGS = ['box-hatch', 'cartoon-sports', 'rally-hatch', 'cartoon-suv', 'toon-muscle', 'offroad'] as const;
-// the cars in the game for now: only the Hatch (blendi, 2026-11-24); the others stay in the project for later and load
-// with ?allcars
+// Patch's game had only the Hatch; here the Garage offers every car listed in public/cars/garage.json (CAR_SLUGS is
+// the fallback when that list can't be read)
 export const PLAYABLE_CARS: readonly string[] = ['box-hatch'];
+
+// A car in the Garage: its file is cars/<slug>.glb; name is what the menus call it; by and licence are its credit.
+export type GarageCar = { slug: string; name: string; by?: string; licence?: string };
+export async function loadGarage(): Promise<GarageCar[]> {
+  try {
+    const r = await fetch('./cars/garage.json');
+    if (!r.ok) throw new Error(String(r.status));
+    const d = (await r.json()) as { cars?: GarageCar[] };
+    const cars = (d.cars ?? []).filter((c) => typeof c.slug === 'string' && /^[\w-]+$/.test(c.slug) && typeof c.name === 'string');
+    if (cars.length) return cars;
+  } catch (e) {
+    console.warn('garage list', e);
+  }
+  return CAR_SLUGS.map((slug) => ({ slug, name: slug }));
+}
 // Bodies built for this game at its own scale (1 cm = 0.01 m) with the origin on the ground under the simulation's car
 // origin: they are placed as they are, so their axles, nose and tail land where they were modelled.
 const EXACT = new Set<string>(['box-hatch']);
@@ -338,6 +353,7 @@ export class CarLibrary {
   // the cars other than the player's: make(..., lod = true)
   private lods = new Map<string, Template>();
   private restLength: number[] | null = null;
+  order: string[] = [...CAR_SLUGS]; // the Garage's order (main.ts sets it from garage.json)
 
   async load(slugs: readonly string[] = CAR_SLUGS): Promise<void> {
     const loader = new GLTFLoader();
@@ -373,6 +389,7 @@ export class CarLibrary {
       return { scene: gltf.scene, length: size.z, width: size.x, height: size.y };
     };
     await Promise.all(slugs.map(async (slug) => {
+      if (this.templates.has(slug)) return; // already in (the Garage loads the rest after the first)
       try {
         // ?carfile=<name> loads cars/<name>.glb in place of the default body (for looking at a model being built)
         const file = slug === CAR_SLUGS[0] && CAR_FILE && /^[\w-]+$/.test(CAR_FILE) ? CAR_FILE : slug;
@@ -395,7 +412,7 @@ export class CarLibrary {
   }
   get loaded(): string[] {
     // in the listed order, whatever order the files arrived in
-    const known = CAR_SLUGS.filter((s) => this.templates.has(s)) as string[];
+    const known = this.order.filter((s) => this.templates.has(s));
     return [...known, ...[...this.templates.keys()].filter((k) => !known.includes(k))];
   }
 

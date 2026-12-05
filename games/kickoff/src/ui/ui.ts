@@ -43,7 +43,7 @@ const TABS = ['Camera', 'Controls', 'Audio', 'Video'] as const;
 
 // hooks other systems may offer; every use is optional
 type SoundHooks = { ui?: (name: string) => void; nowPlaying?: unknown; next?: () => void; applySettings?: (s: Settings) => void };
-type GameHooks = { setPlayerCar?: (slug: string) => void; playerCar?: string; carChoices?: string[]; fantasy?: boolean; hasFantasy?: boolean; setFantasy?: (on: boolean) => void };
+type GameHooks = { setPlayerCar?: (slug: string) => void; playerCar?: string; carChoices?: string[]; carInfo?: Record<string, { name: string; by?: string; licence?: string }>; fantasy?: boolean; hasFantasy?: boolean; setFantasy?: (on: boolean) => void };
 type Credits = { sections: { title?: string; items?: { name?: string; by?: string; licence?: string; url?: string }[] }[] };
 type BundleHooks = { applyVideo?: (v: Settings['video']) => void; setQuality?: (q: string) => void };
 
@@ -94,6 +94,8 @@ export class Ui implements Subsystem {
   private code = new CodePad();
   private marks = new Marks();
   private signal!: Signal;
+  private plate!: HTMLElement; // the parked car's name card (title and Garage)
+  private carsSeen = 0;
   private netToast!: NetToast;
 
   // ---- for tests ----
@@ -124,6 +126,9 @@ export class Ui implements Subsystem {
     this.menu.onPointer = () => { game.input.usingPad = false; };
     this.ob.onDone = () => this.finishTutorial();
     this.signal = new Signal(root);
+    this.plate = document.createElement('div');
+    this.plate.className = 'car-plate';
+    root.appendChild(this.plate);
     this.netToast = new NetToast(root);
     this.listenCodeEntry();
     this.hud.reset(game, true);
@@ -172,7 +177,9 @@ export class Ui implements Subsystem {
     if (!id) return;
     this.game.menuOpen = true;
     this.closing = false;
+    this.game.showMode = id === 'garage' ? 'garage' : 'title';
     this.menu.show(this.build(id), { keep, focusId });
+    this.showPlate();
     if (id === 'join') this.code.attach(this.root);
     this.marks.bind(this.root);
   }
@@ -180,6 +187,7 @@ export class Ui implements Subsystem {
     this.flushSettings();
     this.stack = [];
     this.menu.hide();
+    this.showPlate();
     this.closing = true; // the game takes input again once accept/back are let go
   }
 
@@ -193,14 +201,37 @@ export class Ui implements Subsystem {
     this.stack = ['title'];
     this.render();
   }
+  // Behind the title: the player's car parked on the pitch, as in a showroom (game/showroom.ts). Patch's game ran a bot
+  // match here.
   private startAttract(): void {
     const g = this.game;
     this.attract = true;
     this.attractRestart = 0;
-    g.start({ mode: 'match', teamSize: 1, botSkill: 0.6, unlimitedBoost: false });
-    g.bots.add(g.player.id); // the computer drives every car behind the title
-    g.ballCam = true;
-    g.camInput.ballCam = true;
+    g.startShowroom();
+  }
+  // The parked car's name card, bottom right: on the title its name, in the Garage the car in focus and its credit.
+  private shownSig = '';
+  private showPlate(): void {
+    const g = this.game;
+    const screen = this.screen;
+    const on = g.showroom && this.menu.visible && (screen === 'title' || screen === 'garage');
+    const hooks = g as unknown as GameHooks;
+    const slug = g.previewCar ?? (hooks.carChoices?.includes(g.playerCar) ? g.playerCar : hooks.carChoices?.[0] ?? '');
+    const info = hooks.carInfo?.[slug];
+    const cars = hooks.carChoices ?? [];
+    const garage = screen === 'garage';
+    const sig = on ? `${screen}|${slug}|${cars.length}|${g.playerCar}` : '';
+    if (sig === this.shownSig) return;
+    this.shownSig = sig;
+    this.plate.classList.toggle('on', on && !!slug);
+    this.plate.classList.toggle('big', garage);
+    if (!on || !slug) return;
+    const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
+    const name = info?.name ?? carName(slug);
+    const using = slug === g.playerCar || (!cars.includes(g.playerCar) && slug === cars[0]);
+    const kick = garage ? (using ? 'Your car' : `${cars.indexOf(slug) + 1} of ${cars.length}`) : 'Your car';
+    const credit = garage && info?.by ? `<div class="cp-by">Model by ${esc(info.by)}${info.licence ? ` · ${esc(info.licence)}` : ''}</div>` : '';
+    this.plate.innerHTML = `<div class="cp-k">${esc(kick)}</div><div class="cp-n">${esc(name)}</div>${credit}`;
   }
   private pause(): void {
     this.game.paused = true;
@@ -270,7 +301,8 @@ export class Ui implements Subsystem {
     const hooks = g as unknown as GameHooks;
     // the car models the game has loaded (it remembers the pick itself)
     const cars = hooks.carChoices ?? [];
-    const carItem: Item[] = typeof hooks.setPlayerCar === 'function' && cars.length > 1 ? [{
+    // (in the plain game the car is chosen in the Garage; Fantasy mode picks its character here)
+    const carItem: Item[] = hooks.fantasy && typeof hooks.setPlayerCar === 'function' && cars.length > 1 ? [{
       kind: 'choice', id: 'car', label: hooks.fantasy ? 'Play as' : 'Car', options: cars.map(carName),
       get: () => Math.max(0, cars.indexOf(hooks.playerCar ?? '')),
       set: (i) => hooks.setPlayerCar?.(cars[i]),
@@ -290,7 +322,8 @@ export class Ui implements Subsystem {
             ...(this.net?.available ? [btn('online', 'Online', () => this.open('online'))] : []),
             // straight in: unlimited boost is switched inside free play (pause), and with one car there is nothing to pick
             // (asked when pressed: the bodies may load after this screen is built)
-            btn('freeplay', 'Free play', () => ((hooks.carChoices ?? []).length > 1 ? this.open('freeplay') : this.begin(() => this.startFreeplay()))),
+            btn('freeplay', 'Free play', () => (hooks.fantasy && (hooks.carChoices ?? []).length > 1 ? this.open('freeplay') : this.begin(() => this.startFreeplay()))),
+            btn('garage', 'Garage', () => this.open('garage')),
             ...fantasyItem,
             btn('settings', 'Settings', () => this.open('settings')),
             btn('controls', 'Controls', () => this.open('controls')),
@@ -310,6 +343,23 @@ export class Ui implements Subsystem {
             btn('start', 'Start', () => this.begin(() => this.startMatch()), true),
           ],
         };
+      case 'garage': {
+        // every car loaded so far, one to a line: the one in focus is parked on the pitch; Select drives it from now on
+        const name = (slug: string): string => hooks.carInfo?.[slug]?.name ?? carName(slug);
+        const mine = cars.includes(g.playerCar) ? g.playerCar : cars[0];
+        return {
+          id, title: 'Garage', kicker: 'Choose your car', layout: 'side', startOn: mine,
+          back: () => { g.preview(null); this.back(); },
+          hints: ['move', ['accept', 'Drive this car'], 'back'],
+          onFocus: (slug) => { if (cars.includes(slug)) { g.preview(slug === g.playerCar ? null : slug); this.showPlate(); } },
+          items: cars.map((slug) => btn(slug, name(slug), () => {
+            g.setPlayerCar(slug);
+            g.preview(null);
+            this.sfx('select');
+            this.render(true, slug);
+          }, false)).map((it) => (it.id === mine ? { ...it, note: 'In use' } : it)),
+        };
+      }
       case 'freeplay':
         return {
           id, title: 'Free play', layout: 'side', back, hints: ['move', 'adjust', 'select', 'back'],
@@ -1016,6 +1066,13 @@ export class Ui implements Subsystem {
       }
     } else if (nav.pause && !this.attract && game.match.phase !== 'ended') {
       this.pause();
+    }
+
+    const carCount = (game as unknown as GameHooks).carChoices?.length ?? 0;
+    if (carCount !== this.carsSeen) {
+      this.carsSeen = carCount;
+      if (this.screen === 'garage') this.render(true, this.menu.focusedId());
+      else this.showPlate();
     }
 
     if (this.saveIn > 0) {

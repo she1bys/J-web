@@ -1,0 +1,11 @@
+{
+  "about": "The cars in the Garage, in the order they are listed there. The first is everyone else's car and the one a new player starts with. To add a car: put its .glb in this folder (built to the convention in cars.json: forward +Z, up +Y, origin on the ground, nodes body and wheel_fl/fr/rl/rr, paint materials named paint), add a line here, and credit its author in ../credits.json. README.md, Adding a car, has the details.",
+  "cars": [
+    { "slug": "box-hatch", "name": "Hatch", "by": "Patch", "licence": "CC0" },
+    { "slug": "cartoon-sports", "name": "Sports", "by": "Nirvana Studio", "licence": "CC BY 4.0" },
+    { "slug": "rally-hatch", "name": "Rally", "by": "Daniel Zhabotinsky", "licence": "CC BY 4.0" },
+    { "slug": "cartoon-suv", "name": "SUV", "by": "Nirvana Studio", "licence": "CC BY 4.0" },
+    { "slug": "toon-muscle", "name": "Muscle", "by": "animanyarty", "licence": "CC BY 4.0" },
+    { "slug": "offroad", "name": "Offroad", "by": "Pontene", "licence": "CC BY 4.0" }
+  ]
+}

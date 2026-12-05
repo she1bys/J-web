@@ -39,6 +39,32 @@ Their original README is kept as [UPSTREAM-README.md](UPSTREAM-README.md).
     half a second, which rolls it back onto its wheels.
 - **Tyre marks** (`src/render/fx/skids.ts`): sliding wheels leave soft dark stripes on the turf
   that fade over about nine seconds.
+- **Showroom title screen** (`src/game/showroom.ts`): instead of a computer match, the title shows
+  your car parked on the centre spot with the stadium behind it, the menu on the left and a card with
+  the car's name bottom right. The camera drifts a little; nothing is simulated.
+- **Garage** (title menu): every car in `public/cars/garage.json`, one to a line. The car in focus is
+  parked on the pitch while the camera goes round it, with its author and licence on the card;
+  Select drives it from then on (remembered on this device). The other cars on the pitch stay the
+  Hatch, and every car drives the same: each body is fitted over the same hitbox
+  (`src/render/cars.ts`), so the choice only changes the look. The first car on the list loads with
+  the game, the others in the background. Patch's game offered only the Hatch; the other five were
+  already in its repository with their credits.
+
+## Adding a car
+
+1. Get a model you're allowed to use: on Sketchfab, a *downloadable* model under CC BY or CC0 that is
+   the uploader's own work. Not a rip from another game or film, and no real brands or characters.
+   Note the title, author, licence and link.
+2. Turn it into the game's format (the full rules are under `convention` in `public/cars/cars.json`):
+   a `.glb` with forward +Z, up +Y, origin on the ground under the middle of the car, about 4.2 m
+   long. It needs five top-level nodes, `body`, `wheel_fl`, `wheel_fr`, `wheel_rl` and `wheel_rr`,
+   each wheel at its axle centre, and the team colour goes on materials named `paint`. Compress
+   it with meshopt, with WebP textures.
+3. Put it in `public/cars/<slug>.glb` and add a line to `public/cars/garage.json`:
+   `{ "slug": "<slug>", "name": "Short name", "by": "Author", "licence": "CC BY 4.0" }`.
+4. Credit it in `public/credits.json` under Cars (name, by, licence, url). CC BY requires that
+   credit. Add its full record to `public/cars/cars.json` too.
+5. `npm run build -w games/kickoff`, then check it in the Garage.
 
 ## Run it
 

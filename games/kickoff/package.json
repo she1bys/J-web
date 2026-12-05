@@ -8,7 +8,7 @@
     "dev": "vite --port 5580 --strictPort",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/sim.test.ts && node tests/assist.test.ts && node tests/layouts.test.ts && node tests/autoq.test.ts && node tests/autolive.test.ts && node tests/pacer.test.ts && node tests/nav-stick.test.ts && node tests/net-wire.test.ts",
+    "test": "node tests/sim.test.ts && node tests/assist.test.ts && node tests/layouts.test.ts && node tests/showroom.test.ts && node tests/autoq.test.ts && node tests/autolive.test.ts && node tests/pacer.test.ts && node tests/nav-stick.test.ts && node tests/net-wire.test.ts",
     "test:full": "npm test && node tests/stats.test.ts && node tests/net.test.ts && node tests/net-sim.test.ts && node tests/bot.test.ts"
   },
   "dependencies": {

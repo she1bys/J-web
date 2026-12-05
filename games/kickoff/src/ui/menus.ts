@@ -21,6 +21,7 @@ export type ScreenDef = {
   body?: string; // extra markup between the heading and the items
   back?: () => void; // what Back does; absent on the root screen
   startOn?: string; // item focused when the screen opens fresh (default: the first that is not tabs)
+  onFocus?: (id: string) => void; // the item in focus changed (and once when the screen opens)
   hints?: ('move' | 'select' | 'adjust' | 'tabs' | 'scroll' | 'back' | [Action, string])[]; // a pair: any button with its own word
 };
 
@@ -129,6 +130,7 @@ export class MenuView {
     this.setupScroll(opts.keep ? this.scroll?.y ?? 0 : 0);
     this.paintFocus();
     this.refresh();
+    def.onFocus?.(this.focusedId());
   }
 
   private itemHtml(it: Item, i: number): string {
@@ -180,6 +182,7 @@ export class MenuView {
     this.paintFocus();
     this.nodes[i]?.scrollIntoView?.({ block: 'nearest' }); // long lists (the controls) scroll with the focus
     if (sound) this.sfx('hover');
+    this.def.onFocus?.(this.focusedId());
   }
 
   focusedId(): string {
