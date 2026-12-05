@@ -5,7 +5,6 @@ import { startGamepad } from "../components/gamepad";
 import { h } from "../components/dom";
 import { reveal } from "../components/fx";
 import { icon, logoMark } from "../components/icons";
-import { space } from "../components/space";
 import { setSoundEnabled, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
 import { GameView } from "../views/game";
@@ -39,7 +38,6 @@ function viewFor(section: string): View {
 export class Launcher {
   private main = h("main", { class: "main", id: "main", tabindex: "-1" });
   private pills = h("nav", { class: "pills", "aria-label": "Main" });
-  private pillMark = h("span", { class: "pill-mark", "aria-hidden": "true" });
   private navLinks: HTMLAnchorElement[] = [];
   private chipSlot = h("div", { class: "chip-slot" });
   private topbar = h("header", { class: "topbar" });
@@ -54,7 +52,8 @@ export class Launcher {
 
   constructor(root: HTMLElement) {
     setSoundEnabled(this.prefs.sound);
-    root.replaceChildren(space(), this.frame());
+    // a quiet dark backdrop behind every page
+    root.replaceChildren(h("div", { class: "space", "aria-hidden": "true" }), this.frame());
     wireSounds(document.body);
     this.drawSound();
     startGamepad({
@@ -80,8 +79,7 @@ export class Launcher {
       else this.visited.push(location.hash);
       this.render(true);
     });
-    window.addEventListener("resize", () => this.movePill());
-    // The top bar turns to frosted glass once the page scrolls under it.
+    // The top bar gets a solid backing once the page scrolls under it.
     const onScroll = () => this.topbar.classList.toggle("scrolled", window.scrollY > 8);
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
@@ -123,7 +121,7 @@ export class Launcher {
         h("span", { class: "brand-name" }, "Joana's ", h("b", null, "Games"))),
       this.pills,
       h("div", { class: "top-right" }, this.soundBtn, this.chipSlot));
-    this.pills.append(this.pillMark, ...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")));
+    this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")));
     const tabbar = h("nav", { class: "tabbar", "aria-label": "Main" }, NAV.map(n => this.navLink(n.path, n.label, n.icon, "tab-link")));
     this.soundBtn.addEventListener("click", () => {
       this.setPrefs({ sound: !this.prefs.sound });
@@ -145,18 +143,6 @@ export class Launcher {
     const a = h("a", { class: cls, href: link(path), dataset: { path, sfx: "nav" } }, icon(ic, 22), h("span", null, label));
     this.navLinks.push(a);
     return a;
-  }
-
-  /** Slide the highlight under the current page's pill. */
-  private movePill(): void {
-    const on = this.pills.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!on) {
-      this.pillMark.style.opacity = "0";
-      return;
-    }
-    this.pillMark.style.opacity = "1";
-    this.pillMark.style.width = `${on.offsetWidth}px`;
-    this.pillMark.style.transform = `translateX(${on.offsetLeft}px)`;
   }
 
   private drawSound(): void {
@@ -209,7 +195,6 @@ export class Launcher {
       if (p === section) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    this.movePill();
     document.title = PLATFORM.name;
     const ctx: ViewContext = { route, account: this.acct, prefs: this.prefs, setPrefs: this.setPrefs };
     const scroll = window.scrollY;

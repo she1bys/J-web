@@ -1,6 +1,5 @@
-// Comic Sans where the device has it; Comic Neue (an open look-alike) everywhere else.
-import "@fontsource/comic-neue/400.css";
-import "@fontsource/comic-neue/700.css";
+// The shared look: Barlow type, square menus and buttons.
+import "@joanagame/shared/ui.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/layout.css";

@@ -1,31 +1,30 @@
 /*
- * Design tokens: flat and 2D. A deep blue night sky with stars and a few faraway coloured planets,
- * everything drawn with plain outlines, white text, pink for the main action, and a bright candy
- * colour for each game. No blur or glass, no gradient text. Comic Sans everywhere (Comic Neue, an
- * open look-alike, on devices without it).
+ * Design tokens: minimal, square and bold. Near-black backgrounds, white condensed capitals, thin
+ * quiet lines, one bright accent for the main action, and each game's own colour as a small mark.
+ * No rounded corners anywhere. Type: Barlow and Barlow Condensed (from the shared ui.css).
  */
 :root {
   color-scheme: dark;
 
-  --bg: #0b1233;             /* the night sky */
-  --fill: #121a42;           /* inside cards, buttons and fields */
-  --fill-2: #1a2456;         /* hovered rows, pressed tabs */
-  --solid: #101740;          /* dialogs, menus, bars */
-  --on-light: #0b1233;       /* text on white or coloured fills */
+  --bg: #0a0b0f;             /* the room */
+  --fill: #13151b;           /* inside cards and fields */
+  --fill-2: #1b1e26;         /* hovered rows, pictures still loading */
+  --solid: #0e1015;          /* dialogs, menus, bars */
+  --on-light: #0a0a0c;       /* text on white or coloured fills */
 
-  --line: #f2f2f2;           /* the outline everything is drawn with */
-  --line-2: #f2f2f2;
+  --line: #ffffff;           /* strong lines: buttons, the selected thing */
+  --line-2: #ffffff;
   --line-3: #ffffff;
-  --line-soft: #34407a;      /* dividers and quiet outlines */
+  --line-soft: rgb(255 255 255 / 0.12); /* dividers and quiet outlines */
   --bw: 2px;
-  --border: var(--bw) solid var(--line);
+  --border: 1px solid var(--line-soft);
 
   --ink: #ffffff;
-  --ink-2: #d4d9f0;
-  --muted: #9aa3c7;
+  --ink-2: rgb(255 255 255 / 0.78);
+  --muted: rgb(255 255 255 / 0.52);
 
-  --accent: #ff5fa2;         /* Play, "New", the current page */
-  /* Candy colours: each game's tint, genre chips, section marks, faraway planets. */
+  --accent: var(--ui-accent); /* Play, "New", the current page */
+  /* Each game's tint and the genre marks pick from these. */
   --c-yellow: #ffd23f;
   --c-mint: #3ddc97;
   --c-sky: #4cc9f0;
@@ -33,21 +32,22 @@
   --c-orange: #ff8c42;
   --c-pink: #ff7eb6;
   --good: #4ade80;
-  --bad: #ff6b81;
+  --bad: #ff5a6e;
 
-  --radius: 16px;
-  --radius-sm: 12px;
-  --radius-lg: 22px;
+  --radius: 0;
+  --radius-sm: 0;
+  --radius-lg: 0;
 
-  --font: "Comic Sans MS", "Comic Sans", "Comic Neue", "Chalkboard SE", "Comic Relief", cursive;
+  --font: var(--ui-font);
+  --display: var(--ui-display);
   --top-h: 76px;
-  --tabs-h: 68px;
-  --max: 1200px;
+  --tabs-h: 64px;
+  --max: 1240px;
 
   /* Motion: quick to start, soft to land. */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --spring: cubic-bezier(0.34, 1.35, 0.64, 1);
-  --fast: 0.15s;
-  --mid: 0.25s;
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --fast: 0.12s;
+  --mid: 0.22s;
   --slow: 0.5s;
 }

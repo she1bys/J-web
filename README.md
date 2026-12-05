@@ -23,11 +23,13 @@ Everything (code, art, sounds, music) is original and made for this project.
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
 | **Settings** | Email, password, sign out, delete account, sounds on / off, open games in this tab or a new one, install as an app, clear history |
 
-The look is flat and 2D: a deep blue night sky with twinkling stars and a few faraway coloured
-planets, white outlines, white text, pink for the main action (Play), and a bright colour of its own
-for each game (on its tiles, its page and the Featured carousel). Your character stands on a little planet; poke it,
-and pop the blocks floating around it. Little sounds play on every point and press. The font is
-Comic Sans (with Comic Neue, an open look-alike, on phones that don't have it). Everything
+The look is minimal, square and bold: near-black backgrounds, big white condensed capitals, thin
+quiet lines, a white bar for whatever is selected, one bright accent for the main action (Play),
+and each game's own colour as a small mark on its tiles and page. No rounded corners. Your character
+stands on a spotlit floor on the Me page. Little sounds play on every point and press. The type is
+Barlow and Barlow Condensed (SIL Open Font Licence). The games' menus share the same kit
+(`@joanagame/shared/menu` and `ui.css`): a title, a coloured header bar and a list of rows, worked
+with the mouse, touch, arrow keys or WASD, Enter and Esc. Everything
 respects the system's *reduce motion* setting.
 
 **Controllers**: the whole launcher works with a DualSense, DualShock, Xbox or any standard

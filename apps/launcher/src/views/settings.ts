@@ -141,7 +141,7 @@ export const SettingsView: View = ctx => {
         h("div", { class: "credits" },
           h("p", null, h("b", null, PLATFORM.name), ` ${PLATFORM.version} · ${PLATFORM.domain}`),
           h("p", null, `${GAMES.length} ${GAMES.length === 1 ? "game" : "games"}: ${GAMES.map(g => `${g.title} ${g.version}`).join(", ")}`),
-          h("p", null, "All games, art, music and sounds are original and made for this site."),
+          h("p", null, "Most games, music and sounds are made for this site. Some games and 3D models come from other creators and are used under their licences, credited on each game's page."),
           h("p", { class: "muted" }, `Accounts: ${s.status === "disabled" ? "not set up" : "on"} · ${navigator.onLine ? "Online" : "Offline"}`))),
     ),
   );

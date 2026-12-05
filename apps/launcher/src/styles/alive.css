@@ -1,46 +1,15 @@
-/* Everything that moves: the planet, the character, the blocks, confetti. Drawn flat, with outlines. */
+/* Everything that moves: the character, cards rising into view, confetti. */
 
-/* ---------- The planet stage ---------- */
-.stage { position: absolute; inset: 0; --planet: 220px; }
-.stage-inner { position: absolute; inset: 0; transform: translate(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px)); transition: transform 0.9s var(--ease); }
-.stage-glow { display: none; }
-.planet-wrap { position: absolute; left: 50%; bottom: 10px; width: var(--planet); height: var(--planet); transform: translateX(-50%); }
-.planet { position: absolute; inset: 0; border-radius: 50%; background: #6d4ad6; border: 3px solid #fff; overflow: hidden; }
-/* A flat band and a few craters */
-.planet::before, .planet::after { content: ""; position: absolute; border-radius: 50%; background: #5636b8; border: 2px solid #fff; }
-.planet::before { width: 24%; height: 24%; left: 56%; top: 20%; }
-.planet::after { width: 14%; height: 14%; left: 22%; top: 56%; }
-.atmo { position: absolute; width: 9%; height: 9%; left: 62%; top: 62%; border-radius: 50%; background: #5636b8; border: 2px solid #fff; pointer-events: none; }
-/* The ring: the back half behind the planet, the front half in front. */
-.ring { position: absolute; left: -34%; right: -34%; top: 40%; height: 24%; border-radius: 50%; border: 3px solid #fff; transform: rotate(-12deg); pointer-events: none; }
-.ring-back { z-index: -1; clip-path: inset(0 0 50% 0); }
-.ring-front { z-index: 1; clip-path: inset(50% 0 0 0); }
-.stage .buddy { position: absolute; z-index: 2; left: 50%; bottom: calc(10px + var(--planet) - 14px); transform: translateX(-50%); }
-@media (max-width: 860px) { .stage { --planet: 170px; } }
-
-/* Floating blocks you can pop */
-.float-block {
-  --top: #6ee7a8; --side: #2f9e6b;
-  position: absolute; z-index: 3; width: calc(40px * var(--s, 1)); height: calc(40px * var(--s, 1)); padding: 0;
-  border: var(--bw) solid #fff; border-radius: 8px;
-  background: linear-gradient(180deg, var(--top) 0 34%, var(--side) 34%);
-  animation: hover-float 6s ease-in-out infinite;
-  transition: transform var(--mid) var(--ease);
-  cursor: pointer;
+/* ---------- The character's plinth: a spotlit floor in a dark room ---------- */
+.plinth {
+  position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 18%;
+  background:
+    radial-gradient(ellipse 46% 9% at 50% 82%, rgb(255 255 255 / 0.14), transparent 70%),
+    radial-gradient(ellipse 60% 70% at 50% 20%, rgb(255 255 255 / 0.07), transparent 70%),
+    linear-gradient(180deg, #121419 0%, #0b0c10 100%);
 }
-.float-block:hover { transform: scale(1.12) rotate(8deg); }
-.fb-gem { --top: #ff9ccb; --side: #ff5fa2; border-radius: 50% 50% 8px 8px; }
-.fb-sand { --top: #ffe08a; --side: #e8b04a; }
-.fb-ice { --top: #dff6ff; --side: #7fcff0; }
-/* A pool ball among the blocks, for Pocket Stars. */
-.fb-ball { border-radius: 50%; background: var(--fill-2); display: grid; place-items: center; }
-.fb-ball::after {
-  content: "8"; display: grid; place-items: center; width: 52%; height: 52%; border-radius: 50%;
-  background: #fff; color: var(--on-light); font: 700 calc(15px * var(--s, 1)) / 1 var(--font);
-}
-.float-block.popped { animation: block-pop 0.4s var(--ease) forwards; pointer-events: none; }
-.float-block.back { animation: hover-float 6s ease-in-out infinite, appear 0.4s var(--ease); }
-@media (max-width: 860px) { .float-block:nth-of-type(n+4) { display: none; } }
+.plinth::after { content: ""; position: absolute; left: 0; right: 0; top: 82%; border-top: 1px solid rgb(255 255 255 / 0.12); }
+.plinth .buddy { position: relative; z-index: 1; }
 
 /* ---------- The character ---------- */
 .buddy { position: relative; display: inline-grid; place-items: end center; padding: 0; border: 0; background: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
@@ -72,7 +41,7 @@
   position: absolute; z-index: 3; bottom: calc(100% + 6px); left: 50%;
   width: max-content; max-width: 230px; padding: 9px 15px;
   background: var(--solid); color: #fff; font-weight: 700; font-size: 16px; line-height: 1.3; text-align: center;
-  border: var(--bw) solid #fff; border-radius: 16px;
+  border: var(--bw) solid #fff; border-radius: 0;
   transform: translate(-50%, 6px); opacity: 0;
   transition: transform 0.3s var(--ease), opacity 0.2s var(--ease); pointer-events: none;
 }
@@ -95,8 +64,6 @@
 @keyframes appear { from { opacity: 0; transform: scale(0.5); } }
 @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 @keyframes shimmer { to { background-position: -200% 0; } }
-@keyframes hover-float { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -12px; rotate: 6deg; } }
-@keyframes block-pop { 30% { transform: scale(1.35) rotate(20deg); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
 @keyframes idle-bob { 50% { transform: translateY(-0.6px); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
 @keyframes sway { 50% { transform: rotate(3deg); } }

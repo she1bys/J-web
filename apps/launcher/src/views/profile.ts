@@ -7,7 +7,6 @@ import { link } from "../app/router";
 import { openAuth } from "../components/authDialog";
 import { Buddy } from "../components/buddy";
 import { h } from "../components/dom";
-import { planetStage } from "../components/planet";
 import { icon } from "../components/icons";
 import { toast } from "../components/toast";
 import { bg, empty, sectionHead, shortTime, type View } from "./parts";
@@ -94,7 +93,7 @@ function lookEditor(start: CharacterLook, title: string, subtitle: HTMLElement):
     },
   }, icon("dice", 18), "Surprise me");
   const editor = h("section", { class: "card me-card" },
-    h("div", { class: "me-stage" }, planetStage({ character: buddy.el, blocks: false })),
+    h("div", { class: "me-stage" }, h("div", { class: "plinth" }, buddy.el)),
     h("div", { class: "me-side" },
       h("div", { class: "me-name" }, h("h1", null, title), subtitle),
       row("Skin", "skin", SKIN), row("Hair", "hair", HAIR), row("Outfit", "outfit", OUTFIT), row("Heart", "accent", ACCENT),

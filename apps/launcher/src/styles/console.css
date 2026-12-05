@@ -22,22 +22,22 @@
 .cx-shade {
   position: absolute; inset: 0;
   background:
-    linear-gradient(90deg, var(--bg) 0%, rgb(11 18 51 / 0.82) 34%, rgb(11 18 51 / 0.25) 70%, rgb(11 18 51 / 0.45) 100%),
-    linear-gradient(180deg, rgb(11 18 51 / 0.55) 0%, transparent 30%);
+    linear-gradient(90deg, var(--bg) 0%, rgb(10 11 15 / 0.82) 34%, rgb(10 11 15 / 0.2) 70%, rgb(10 11 15 / 0.4) 100%),
+    linear-gradient(180deg, rgb(10 11 15 / 0.6) 0%, transparent 30%);
 }
 
 .cx-top { display: grid; gap: 10px; max-width: 760px; }
-.cx-hello { color: var(--ink-2); font-weight: 700; font-size: 18px; }
+.cx-hello { color: var(--ink-2); font: 700 15px/1 var(--display); letter-spacing: 0.2em; text-transform: uppercase; }
 .cx-info { display: grid; gap: 11px; justify-items: start; min-height: 250px; align-content: end; animation: rise 0.35s var(--ease); }
-.cx-title { font-size: clamp(40px, 6vw, 76px); line-height: 1; }
-.cx-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ink-2); font-size: 15px; font-weight: 700; }
+.cx-title { font-size: clamp(56px, 8vw, 112px); line-height: 0.86; text-shadow: 0 2px 30px rgb(0 0 0 / 0.4); }
+.cx-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ink-2); font: 700 14px/1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; }
 .cx-meta > span { display: inline-flex; align-items: center; gap: 6px; }
 .cx-meta svg { color: var(--tint, var(--ink)); }
 .cx-controls { gap: 8px !important; }
 .cx-tag { font-size: 19px; max-width: 44ch; }
 .cx-features { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.cx-features li { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 4px; border: var(--bw) solid var(--line-soft); border-radius: 999px; background: var(--fill); font-size: 14px; font-weight: 700; color: var(--ink-2); }
-.cx-ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--tint, #fff); color: var(--on-light); }
+.cx-features li { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 0; background: rgb(10 11 15 / 0.6); font: 700 14px/1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.cx-ic { display: grid; place-items: center; width: 32px; height: 32px; background: var(--tint, #fff); color: var(--on-light); }
 .cx-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
 
 /* The row of games. Padding leaves room for the chosen card to lift without being cut off. */
@@ -52,35 +52,31 @@
   --tint: var(--c-sky);
   position: relative; display: flex; flex-direction: column; justify-content: flex-end;
   width: clamp(170px, 15vw, 220px); aspect-ratio: 3 / 4; overflow: hidden;
-  border: var(--bw) solid var(--line-soft); border-radius: 18px; background: var(--fill-2);
-  text-decoration: none; outline: none;
-  transition: transform 0.35s var(--spring), box-shadow 0.3s var(--ease), border-color 0.2s, opacity 0.3s;
+  border: 0; background: var(--fill-2);
+  text-decoration: none; outline: 3px solid transparent; outline-offset: 0;
+  transition: transform 0.3s var(--ease), outline-color 0.12s linear, opacity 0.3s;
 }
 .cx-art { position: absolute; inset: 0; background: center / cover no-repeat; transition: transform 0.8s var(--ease); }
 .cx-card .sticker { position: absolute; top: 12px; left: 12px; z-index: 1; }
 .cx-name {
-  position: relative; z-index: 1; padding: 12px 14px; font-weight: 700; font-size: 18px; line-height: 1.15;
+  position: relative; z-index: 1; padding: 12px 14px; font: 800 20px/1 var(--display); letter-spacing: 0.05em; text-transform: uppercase;
   background: var(--solid); border-top: 4px solid var(--tint);
 }
-/* The chosen card: lifted, outlined in white, with its colour behind it. */
-.cx-card.on {
-  transform: translateY(-14px) scale(1.06);
-  border-color: #fff;
-  box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--tint), 10px 14px 0 4px var(--tint);
-}
-.cx-card.on .cx-art { transform: scale(1.06); }
-.cx-shelf:has(.cx-card.on) .cx-card:not(.on) { opacity: 0.78; }
+/* The chosen card: lifted a little, outlined in white, its name bar turned white. */
+.cx-card.on { transform: translateY(-10px); outline-color: #fff; }
+.cx-card.on .cx-name { background: #fff; color: var(--on-light); }
+.cx-card.on .cx-art { transform: scale(1.05); }
+.cx-shelf:has(.cx-card.on) .cx-card:not(.on) { opacity: 0.6; }
 .cx-card:focus-visible { outline: none; }
-.cx-more { --tint: var(--line); align-items: stretch; border-style: dashed; background: var(--fill); }
+.cx-more { --tint: rgb(255 255 255 / 0.3); align-items: stretch; background: var(--fill); }
 .cx-more-q { flex: 1; display: grid; place-items: center; color: var(--ink-2); }
-.cx-more.on { border-style: solid; }
 
 /* What the buttons do. */
-.cx-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 22px; color: var(--ink-2); font-weight: 700; font-size: 15px; min-height: 30px; }
+.cx-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 22px; color: var(--ink-2); font: 700 14px/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; min-height: 30px; }
 .hint { display: inline-flex; align-items: center; gap: 8px; }
 .hint > .cap + .cap { margin-left: -4px; }
-.cap { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 7px; border: var(--bw) solid var(--ink); border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--fill); }
-.cap-face { width: 28px; padding: 0; border-radius: 50%; }
+.cap { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border: 0; font: 700 13px/1 var(--display); letter-spacing: 0.04em; color: var(--on-light); background: #fff; }
+.cap-face { width: 28px; padding: 0; border-radius: 0; }
 /* Xbox face buttons wear their colours; PlayStation ones are drawn as shapes. */
 html[data-pad="xbox"] .cap-a { border-color: #5bd35b; color: #5bd35b; }
 html[data-pad="xbox"] .cap-b { border-color: #ff6b6b; color: #ff6b6b; }
@@ -94,7 +90,7 @@ html[data-pad="ps"] .cap-y { color: #48e0b4; }
 /* With a controller, whatever is chosen gets a clear ring everywhere in the launcher. */
 html[data-input="pad"] :focus { outline: 3px solid #fff; outline-offset: 3px; }
 html[data-input="pad"] .cx-card:focus { outline: none; }
-html[data-input="pad"] .btn:focus { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); outline: none; }
+html[data-input="pad"] .btn:focus { background: #fff; color: var(--on-light); outline: none; }
 
 /* Short screens: drop the feature list and use smaller cards, so the whole screen fits. */
 @media (max-height: 860px) and (min-width: 861px) {
@@ -106,12 +102,12 @@ html[data-input="pad"] .btn:focus { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px v
 @media (max-width: 860px) {
   .cx { min-height: 0; gap: 14px; }
   .cx-info { min-height: 0; }
-  .cx-card { width: 160px; border-radius: 14px; }
-  .cx-name { font-size: 15px; padding: 9px 11px; }
+  .cx-card { width: 160px; }
+  .cx-name { font-size: 17px; padding: 9px 11px; }
   .cx-backdrop { bottom: 40%; }
   .cx-tag { font-size: 17px; }
   .cx-features { display: none; }
-  .cx-card.on { transform: translateY(-8px) scale(1.04); }
+  .cx-card.on { transform: translateY(-6px); }
 }
 @media (hover: none) and (pointer: coarse) { .cx-legend { display: none; } }
 @media (max-width: 720px) { .cx-shelf { margin: 0 -16px; padding: 18px 16px 14px; } }

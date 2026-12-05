@@ -33,9 +33,9 @@ Plain TypeScript and CSS, no framework: pages are built with a tiny `h()` helper
 | --- | --- |
 | `src/app/` | `Launcher.ts` (top bar with page pills, phone tabs, router), `router.ts` (`#/games/gracia` style links, which work on any static host), preferences, install-as-app |
 | `src/views/` | One file per page: `home`, `games`, `game`, `profile`, `settings`, `notFound`; `parts.ts` has the shared pieces (game cards, banner, Play button) |
-| `src/components/` | Sign-in dialog, dialogs, screenshot viewer, toasts, avatar, icons; `buddy.ts` (the character that watches the pointer), `space.ts` (the deep blue starry sky behind every page, with faraway planets), `planet.ts` (the planet your character stands on), `sound.ts` (UI sounds made with Web Audio, no files), `fx.ts` (confetti, cards fading in), `gamepad.ts` (controller support: moves focus by direction on any page, A/B/shoulders/Start, which pad is in use), `buttonHint.ts` (button symbols for PlayStation, Xbox or keys) |
+| `src/components/` | Sign-in dialog, dialogs, screenshot viewer, toasts, avatar, icons; `buddy.ts` (the character that watches the pointer), `sound.ts` (UI sounds made with Web Audio, no files), `fx.ts` (confetti, cards fading in), `gamepad.ts` (controller support: moves focus by direction on any page, A/B/shoulders/Start, which pad is in use), `buttonHint.ts` (button symbols for PlayStation, Xbox or keys) |
 | `src/catalog/catalog.ts` | Finds every game by its `games/*/store/manifest.json` at build time |
-| `src/styles/` | `tokens.css` (colours, sizes, motion), `layout.css`, `components.css`, `views.css`, `alive.css` (planet, character, blocks, animations), `console.css` (the console-style home screen and button hints) |
+| `src/styles/` | `tokens.css` (colours, sizes, motion), `layout.css`, `components.css`, `views.css`, `alive.css` (the character, its plinth, animations), `console.css` (the console-style home screen and button hints) |
 
 ## Games (`games/<id>`)
 
@@ -55,6 +55,8 @@ TypeScript used directly from source (no build step).
 | `activity.ts` | Play time and recently played |
 | `avatar.ts` | The player's character colours, used by the launcher and the games |
 | `validation.ts` | Username, password, email and display name rules |
+| `menu.ts` | The menu every game uses: a title, a coloured header bar and a list of rows (actions, options to flick through, text fields), worked with mouse, touch or keys (import `@joanagame/shared/menu`) |
+| `ui/ui.css` | The shared look: Barlow type, square menus, buttons and colours; each app sets `--ui-accent` (import `@joanagame/shared/ui.css`) |
 | `vite/serviceWorker.ts` | Makes each app work offline; each one only caches its own files |
 
 ## Offline
