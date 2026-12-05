@@ -8,6 +8,7 @@ time follow you from game to game and from device to device.
 - Games so far:
   - **[Gracia](games/gracia/README.md)**, a pixel-art block world (survival, creative, online with friends)
   - **[Pocket Stars](games/pocket-stars/README.md)**, 8-ball pool against the computer or a friend
+  - **[KICKOFF](games/kickoff/README.md)**, rocket-car football, made by [Patch](https://patch.gg/games/blendi/kickoff) and shared under the MIT licence
 
 Everything (code, art, sounds, music) is original and made for this project.
 
@@ -40,7 +41,8 @@ into their account the first time they sign in.
 ├── games/
 │   ├── gracia/              One folder per game (served at /games/<id>/)
 │   │   └── store/           The game's store page: manifest.json, cover, screenshots
-│   └── pocket-stars/        8-ball pool
+│   ├── pocket-stars/        8-ball pool
+│   └── kickoff/             Rocket-car football (Patch's, MIT: see its README)
 ├── packages/
 │   └── shared/              Code every app and game uses: accounts, cloud saves, play time, avatar, config
 ├── supabase/
@@ -61,6 +63,7 @@ npm install
 npm run dev            # the launcher at http://localhost:5173
 npm run dev:gracia     # Gracia at http://localhost:5174 (run both to go from one to the other)
 npm run dev:pool       # Pocket Stars at http://localhost:5175
+npm run dev:kickoff    # KICKOFF at http://127.0.0.1:5580
 ```
 
 | Command | What it does |
@@ -68,6 +71,7 @@ npm run dev:pool       # Pocket Stars at http://localhost:5175
 | `npm run dev` | Launcher development server |
 | `npm run dev:gracia` | Gracia development server |
 | `npm run dev:pool` | Pocket Stars development server |
+| `npm run dev:kickoff` | KICKOFF development server |
 | `npm run build` | Build the whole site into `dist/` (launcher at the root, games in `dist/games/`) |
 | `npm run preview` | Serve the built site at http://localhost:4173 |
 | `npm test` | Run every workspace's tests |
@@ -88,3 +92,4 @@ minutes: see **[docs/SUPABASE.md](docs/SUPABASE.md)**.
 - [docs/SUPABASE.md](docs/SUPABASE.md): turn on accounts and cloud saves
 - [games/gracia/README.md](games/gracia/README.md): everything about Gracia
 - [games/pocket-stars/README.md](games/pocket-stars/README.md): everything about Pocket Stars
+- [games/kickoff/README.md](games/kickoff/README.md): where KICKOFF comes from, its licences, and what's changed

@@ -1,0 +1,22 @@
+{
+  "name": "@joanagame/kickoff",
+  "private": true,
+  "version": "1.1.2",
+  "type": "module",
+  "description": "KICKOFF: rocket-car football, by Patch (patch.gg/games/blendi/kickoff), MIT code.",
+  "scripts": {
+    "dev": "vite --port 5580 --strictPort",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/sim.test.ts && node tests/autoq.test.ts && node tests/autolive.test.ts && node tests/pacer.test.ts && node tests/nav-stick.test.ts && node tests/net-wire.test.ts",
+    "test:full": "npm test && node tests/stats.test.ts && node tests/net.test.ts && node tests/net-sim.test.ts && node tests/bot.test.ts"
+  },
+  "dependencies": {
+    "@joanagame/shared": "*",
+    "three": "0.186.1",
+    "postprocessing": "6.39.5"
+  },
+  "devDependencies": {
+    "@types/three": "0.186.0"
+  }
+}

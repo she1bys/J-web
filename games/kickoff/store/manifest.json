@@ -1,0 +1,55 @@
+{
+  "id": "kickoff",
+  "title": "KICKOFF",
+  "tagline": "Rocket-car football: drive, jump, boost and fly into a giant ball",
+  "description": [
+    "KICKOFF is rocket-car football. Drive up the walls and across the roof, jump, double jump, dodge and fly on boost to knock a giant ball into the other team's goal.",
+    "Play 1v1, 2v2 or 3v3 against computer players on three levels, from Rookie to All-Star, in a stadium on the edge of a city, with a crowd, replays after every goal, overtime and an MVP. Or take a car into free play and practise on your own.",
+    "Made by Patch (patch.gg/games/blendi/kickoff) and shared under the MIT licence; this copy runs here on Joana's Games. Online play works only on Patch."
+  ],
+  "path": "games/kickoff/",
+  "devUrl": "http://127.0.0.1:5580/",
+  "version": "1.1.2",
+  "released": "2026-12-05",
+  "updated": "2026-12-05",
+  "developer": "Patch (blendi)",
+  "accent": "#ff8c42",
+  "genres": ["Sports", "Racing", "Action"],
+  "modes": ["Match", "Free play"],
+  "players": { "min": 1, "max": 1, "label": "1 player against the computer" },
+  "controls": ["gamepad", "keyboard"],
+  "offline": true,
+  "saves": "Your settings and controls, on this device",
+  "features": [
+    { "icon": "trophy", "title": "Full matches", "text": "1v1 to 3v3, kickoff countdown, replays, overtime, stats and an MVP." },
+    { "icon": "users", "title": "Computer teammates", "text": "Bots on three levels, on your team and against you." },
+    { "icon": "spark", "title": "Fly on boost", "text": "Drive on walls and the roof, double jump, dodge, air roll and fly." },
+    { "icon": "gamepad", "title": "Controller first", "text": "DualSense, Xbox and other pads, or keys and mouse. Every button can be changed." },
+    { "icon": "map", "title": "Free play", "text": "Practise on your own, with unlimited boost if you like." },
+    { "icon": "gear", "title": "Fits your computer", "text": "High, Medium, Low or Auto graphics that keep the frame rate smooth." }
+  ],
+  "screenshots": [
+    { "file": "shot-kickoff.jpg", "caption": "Lined up for the kickoff" },
+    { "file": "shot-title.jpg", "caption": "The stadium on the edge of the city" },
+    { "file": "shot-match.jpg", "caption": "Pick a team size and the computer's level" }
+  ],
+  "cover": "cover.jpg",
+  "howToPlay": [
+    { "action": "Drive, brake and reverse", "keyboard": "[W], [S]", "touch": "", "gamepad": "Right trigger, left trigger" },
+    { "action": "Steer, and aim in the air", "keyboard": "[A], [D] ([W] [S] in the air)", "touch": "", "gamepad": "Left stick" },
+    { "action": "Jump (twice to double jump, with a direction to dodge)", "keyboard": "[K] or the right mouse button", "touch": "", "gamepad": "Cross / A" },
+    { "action": "Boost", "keyboard": "Left mouse button or [J]", "touch": "", "gamepad": "Circle / B" },
+    { "action": "Powerslide, air roll", "keyboard": "[Shift]", "touch": "", "gamepad": "Square / X" },
+    { "action": "Air roll left, right", "keyboard": "[Q], [E]", "touch": "", "gamepad": "L1, R1" },
+    { "action": "Ball camera", "keyboard": "[Space]", "touch": "", "gamepad": "Triangle / Y" },
+    { "action": "Scoreboard", "keyboard": "[Tab]", "touch": "", "gamepad": "Press the left stick" },
+    { "action": "Menu", "keyboard": "[Esc]", "touch": "", "gamepad": "Options / Menu" }
+  ],
+  "news": [
+    {
+      "date": "2026-12-05",
+      "title": "KICKOFF arrives",
+      "text": "Rocket-car football from Patch, now on Joana's Games: full matches against the computer and free play."
+    }
+  ]
+}
