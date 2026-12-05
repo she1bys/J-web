@@ -230,6 +230,7 @@ export class Board3D {
     const data = unpack(new Uint8Array(await res.arrayBuffer()));
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data.buffer as ArrayBuffer, "");
     const root = gltf.scene;
+    root.updateMatrixWorld(true);
     const types = [0, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING];
     for (const t of types.slice(1)) {
       for (const [side, sign] of [["white", 1], ["black", -1]] as const) {
@@ -352,8 +353,15 @@ export class Board3D {
   // ————— the pieces —————
 
   private make(p: number): THREE.Object3D {
+    // A holder stands on the square; inside it the model keeps its own placement (the compressed
+    // meshes carry an offset that lifts each piece's base to the holder's floor).
+    const obj = new THREE.Group();
     const t = this.templates.get(p);
-    const obj = t ? t.clone() : new THREE.Object3D();
+    if (t) {
+      const inner = t.clone();
+      t.matrixWorld.decompose(inner.position, inner.quaternion, inner.scale);
+      obj.add(inner);
+    }
     // black's pieces face white; knights turn their heads aside a little, so from a player's
     // chair you see the horse's face three-quarters on rather than a thin sliver
     obj.rotation.y = (p < 0 ? Math.PI : 0) + (Math.abs(p) === KNIGHT ? KNIGHT_TURN : 0);
@@ -617,7 +625,7 @@ export class Board3D {
     const key2 = new THREE.DirectionalLight("#fff4e6", 2.4);
     key2.position.set(-3, 5, 6);
     s.add(key2);
-    const obj = t.clone();
+    const obj = this.make(p);
     // the knight shows its profile
     obj.rotation.y = Math.abs(p) === KNIGHT ? (p > 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
     s.add(obj);
