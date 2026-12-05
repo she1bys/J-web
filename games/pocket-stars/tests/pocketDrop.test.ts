@@ -1,0 +1,56 @@
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { G, newBall } from "../src/core/physics";
+import { POCKETS, R, W } from "../src/core/table";
+import { CUP_DEPTH, HOLE_R, dropStep, startDrop } from "../src/game/three/pocketDrop";
+
+// Balls going into a pocket, in 3D: they carry on as they went in, roll over the lip, fall under
+// standard gravity and end up out of sight in the pocket, never back on the rail.
+const corner = POCKETS[0], side = POCKETS[1];
+const entries: [string, number, number, number, number, { x: number; y: number }][] = [
+  ["corner, slow, straight in", 1.8, 1.8, -60, -60, corner],
+  ["corner, hard, straight in", 1.8, 1.8, -320, -320, corner],
+  ["corner, along the rail", 4, R, -150, 0, corner],
+  ["side, straight in", W / 2, 1.3, 0, -120, side],
+  ["side, hard at an angle", W / 2 - 2, 1.3, 150, -260, side],
+];
+
+describe("a ball going down a pocket", () => {
+  it("uses standard gravity", () => expect(G).toBeCloseTo(980.665, 3));
+
+  for (const [name, x, y, vx, vy, hole] of entries) {
+    it(name, () => {
+      const b = newBall(1, x, y);
+      b.v = { x: vx, y: vy };
+      const f = startDrop(b, hole, new THREE.Quaternion());
+      let gone = Infinity, highest = -Infinity;
+      for (let t = 0; t <= 0.6; t += 0.005) {
+        dropStep(f, t);
+        highest = Math.max(highest, f.p.y);
+        const d = Math.hypot(f.p.x - hole.x, f.p.z - hole.y);
+        // once below the cloth it is inside the pocket's shaft
+        if (f.p.y < 0) expect(d).toBeLessThanOrEqual(HOLE_R - R + 1e-6);
+        if (f.p.y < -R && gone === Infinity) gone = t;
+      }
+      expect(highest).toBeLessThanOrEqual(R + 1e-6); // never jumps up onto the rail
+      expect(gone).toBeLessThan(0.35); // out of sight quickly, well inside the drop's time
+      expect(f.p.y).toBeCloseTo(-CUP_DEPTH - R, 3); // resting at the bottom
+    });
+  }
+
+  it("falls like a dropped ball: about √(2h/g) from the lip to the bottom", () => {
+    // straight down the middle at the slowest entry speed: time from leaving the cloth to the bottom
+    const b = newBall(1, corner.x + 4, corner.y + 4);
+    b.v = { x: -50, y: -50 };
+    const f = startDrop(b, corner, new THREE.Quaternion());
+    let leave = -1, land = -1;
+    for (let t = 0; t <= 0.6; t += 0.001) {
+      dropStep(f, t);
+      if (leave < 0 && f.p.y < R - 0.05) leave = t;
+      if (land < 0 && f.p.y <= -CUP_DEPTH - R + 1e-6) land = t;
+    }
+    const free = Math.sqrt((2 * (R + CUP_DEPTH + R)) / G);
+    expect(land - leave).toBeGreaterThan(free * 0.8);
+    expect(land - leave).toBeLessThan(free * 1.6);
+  });
+});

@@ -19,10 +19,10 @@ describe("physics", () => {
   it("a stun shot stops the cue ball dead and sends the object ball on", () => {
     const balls = cueAndOne(60, 75);
     strike(balls[0], 0, 0.5);
-    // Half a second later the object ball is well on its way and the cue ball has hardly moved.
-    for (let i = 0; i < 500; i++) step(balls);
+    // A quarter of a second later the object ball is well on its way and the cue ball has hardly moved.
+    for (let i = 0; i < 250; i++) step(balls);
     expect(Math.abs(balls[0].p.x - (75 - 2 * R))).toBeLessThan(6);
-    expect(balls[1].p.x).toBeGreaterThan(200);
+    expect(balls[1].p.x).toBeGreaterThan(150);
   });
 
   it("back spin draws the cue ball back, top spin follows through", () => {
@@ -89,9 +89,9 @@ describe("physics", () => {
 });
 
 describe("real-world speeds", () => {
-  it("a lag shot at about 1.6 m/s goes up the table and back", () => {
+  it("a lag shot at about 1.5 m/s goes up the 8-foot table and back", () => {
     const b = [newBall(0, 20, H / 2)];
-    b[0].v = { x: 160, y: 0 };
+    b[0].v = { x: 150, y: 0 };
     simulate(b);
     // Down the table, off the far cushion, and back past the middle.
     expect(b[0].p.x).toBeLessThan(W / 2);

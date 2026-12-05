@@ -3,9 +3,9 @@ import { planShot } from "../core/ai";
 import { canPlace, clampPlacement, finishShot, type Match } from "../core/match";
 import { STEP, anyMoving, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
 import { groupOf, legalTargets, onBlack, type Outcome, type Seat } from "../core/rules";
-import { POCKETS, R, type Vec } from "../core/table";
+import { H, POCKETS, R, W, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTray, unlockAudio } from "../ui/audio";
-import { BallArt, makeView, toScreen, toTable, type Cloth, type CueLook, type Guide, type View } from "./render";
+import { BallArt, RAIL, makeView, toScreen, toTable, type Cloth, type CueLook, type Guide, type View } from "./render";
 import { DROP_TIME, TRAY_ARRIVE, Table3D } from "./three/table3d";
 
 /**
@@ -70,6 +70,8 @@ export class Game {
   private stroke: { t: number; dur: number; from: number; power: number } | null = null;
   /** Potted balls on their way down the return rail and lined up in it, in the order they went in. */
   private tray: { n: number; t: number }[] = [];
+  /** The balls potted by the shot being played (or the last one), in the order they went in: the HUD shows them. */
+  potted: number[] = [];
   private before: Ball[] = [];
   private events: SimEvent[] = [];
   private seen = 0;
@@ -118,6 +120,7 @@ export class Game {
     this.seats = seats;
     this.interactive = interactive;
     this.drops = [];
+    this.potted = [];
     this.stroke = null;
     // a saved match comes back with its potted balls already in the rail
     this.tray = match.balls.filter(b => b.pocket !== null && b.n !== 0).map(b => ({ n: b.n, t: 99 }));
@@ -183,8 +186,8 @@ export class Game {
 
   /** Where the table sits on screen (css px), for laying out the HUD around it. */
   tableBox(): { x: number; y: number; w: number; h: number; upright: boolean } {
-    const a = toScreen(this.view, { x: -11, y: -11 });
-    const b = toScreen(this.view, { x: 254 + 11, y: 127 + 11 });
+    const a = toScreen(this.view, { x: -RAIL, y: -RAIL });
+    const b = toScreen(this.view, { x: W + RAIL, y: H + RAIL });
     return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y), upright: this.view.upright };
   }
 
@@ -228,6 +231,7 @@ export class Game {
     this.stroke = null;
     sfxCue(power);
     this.before = cloneBalls(this.match.balls);
+    this.potted = [];
     this.events = [];
     this.seen = 0;
     this.acc = 0;
@@ -498,9 +502,10 @@ export class Game {
         sfxPocket(e.speed);
         const pk = POCKETS[e.pocket];
         const ball = balls.find(b => b.n === e.ball)!;
-        // Start the drop from where it went in.
-        this.drops.push({ ball: { ...ball, p: { ...ball.p } }, pocket: { x: pk.x, y: pk.y }, t: 0 });
+        // Start the drop from where it went in, moving as it was.
+        this.drops.push({ ball: { ...ball, p: { ...e.at }, v: { ...e.v } }, pocket: { x: pk.x, y: pk.y }, t: 0 });
         if (ball.n !== 0 && !this.tray.some(x => x.n === ball.n)) this.tray.push({ n: ball.n, t: 0 });
+        this.potted.push(ball.n);
         this.hooks.update();
       }
     }

@@ -9,7 +9,7 @@ import { H, R, W, type Vec } from "../core/table";
  */
 
 /** Wood around the cushions, and the cushion rubber, in cm. */
-export const RAIL = 11;
+export const RAIL = 16;
 export const CUSH = 2.6;
 /** Room beside the foot rail for the ball-return rail, where potted balls line up (cm). */
 export const TRAY = 13;

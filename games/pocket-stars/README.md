@@ -36,6 +36,27 @@ options and aim less precisely. They think in a Web Worker, so the table keeps m
 Unfinished games are kept on the device ("Continue" on the menu, or "Jump back in" in the
 launcher), along with your record against each computer player.
 
+### The table model
+
+The table is **"Pool Table Traditional" by fizyman**
+(https://sketchfab.com/3d-models/pool-table-traditional-e0b938c0c2e74eb794a49ebde2543977), licensed
+**CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/), modified: trimmed to the table alone
+(its lamp, cues and balls left out), the pocket nets removed (every triangle drawn from the
+see-through net part of its texture), textures converted to WebP and the mesh compressed
+(`public/models/pool-table.glb`, 546 KB). In the
+game its felt takes the chosen cloth colour, the wood is warmed and made satin, and the lamp's light
+is painted over it. The credit is shown under the main menu.
+
+It is a real 8-foot table, so the playing area is now 224 × 112 cm (`src/core/table.ts`) and the
+model is drawn at its own size, the cushions and pockets to scale. The balls are played a little
+bigger than real ones (70 mm across instead of 57, `R` in `src/core/table.ts`) so they read well on a
+screen; the pockets still take them easily. The
+drawn table in `three/table3d.ts` stays as the fallback while it loads. Under each pocket hole is a
+dark cup (`pocketCups`): black at the bottom, deep brown at the lip, unlit, so the pockets read as
+deep round holes. Checked by drawing the physics over a render: the game's cushion lines lie on
+the model's cushion noses and jaws, so balls bounce exactly where the cushions are drawn, and its
+pockets on the model's holes (about 10.5 cm across).
+
 ### Feel
 
 - **Power and speed.** The pull sets the cue ball's speed (`shotSpeed` in `src/core/physics.ts`:
@@ -44,6 +65,23 @@ launcher), along with your record against each computer player.
   about 1/1.6 of the ball's speed, speeding up all the way). The physics uses measured cloth,
   ball and cushion values; `tests/stroke.test.ts` checks that more pull always means a faster,
   longer shot.
+- **Gravity.** Standard gravity, 9.80665 m/s² (`G` in `src/core/physics.ts`), for the cloth's
+  friction and for balls falling into pockets.
+- **Pockets.** A potted ball isn't animated along a fixed path: `three/pocketDrop.ts` carries on
+  from where and how fast it went in, in 3D, with gravity, the round lip of the hole, the back of
+  the pocket and the ball's spin. It rolls over the lip, drops, knocks against the back if it went
+  in hard and sinks into the dark, out of sight in about a fifth of a second
+  (`tests/pocketDrop.test.ts`: it never jumps back up onto the rail, stays inside the pocket once
+  below the cloth, and falls about as fast as a dropped ball would).
+- **Light and balls.** A warm yellow lamp over the table, the room dark around it (a vignette over
+  the picture, `.vignette` in `styles.css`). The balls are shaded like the balls in a top-down pool
+  game (`ballMaterial` in `three/models.ts`): true colours, lit from the top left and darkening to
+  the bottom right edge so they look round, one small sharp highlight, no reflections and no
+  glare, and a soft dark shadow on the cloth under each one. Their pictures are 2048 × 1024 with
+  the numbers sampled smoothly (`ballTexture`), so they stay sharp.
+- **Potted balls at the top.** Each player's balls sit in a dark tray of sockets beside their name;
+  a potted ball leaves its socket empty. The box in the middle shows the balls the shot has potted
+  as they drop, until the next shot.
 - **The table.** The lamp is painted into the cloth (`lampPool` in `three/table3d.ts`): bright in
   the middle, darker towards the cushions. Lacquered walnut rails, gunmetal caps round the
   pockets, and a chrome return rail beside the foot end where potted balls roll down and line

@@ -29,6 +29,9 @@ export class App {
   private readonly hud = h("div", { class: "hud", hidden: true });
   private readonly cards: [HTMLElement, HTMLElement] = [h("div", { class: "player" }), h("div", { class: "player right" })];
   private readonly status = h("div", { class: "status", "aria-live": "polite" });
+  /** The balls the shot in play has potted, popping in as they drop. */
+  private readonly potBox = h("div", { class: "pot-box", hidden: true, "aria-label": "Potted this shot" });
+  private potShown: number[] = [];
   private readonly toast = h("div", { class: "toast", role: "status" });
   private readonly overlay = h("div", { class: "overlay", hidden: true });
   private readonly power = h("div", { class: "power", "aria-label": "Power: pull down and let go to shoot" });
@@ -50,7 +53,7 @@ export class App {
     this.game.guideLong = this.settings.guide === "long";
     this.applyLook();
     this.buildHud();
-    root.append(h("div", { class: "stage" }, this.game.canvas, this.hud, this.toast, this.overlay));
+    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.overlay));
     this.layout();
     window.addEventListener("resize", () => this.layout());
     // The power bar follows the computer's cue and the Space key too.
@@ -107,7 +110,7 @@ export class App {
 
   private buildHud(): void {
     const pause = h("button", { class: "icon-btn pause-btn", type: "button", "aria-label": "Pause", onclick: () => this.showPause() }, icon("menu"));
-    const top = h("div", { class: "hud-top" }, pause, this.cards[0], this.status, this.cards[1]);
+    const top = h("div", { class: "hud-top" }, pause, this.cards[0], h("div", { class: "centre" }, this.potBox, this.status), this.cards[1]);
 
     // Power: pull the handle down, let go to shoot.
     const track = h("div", { class: "power-track" }, this.powerCue);
@@ -204,6 +207,7 @@ export class App {
       const group = rules.groups[seat];
       const chips = h("div", { class: "rack" });
       if (group) {
+        // each ball in its socket; a potted one leaves the socket empty
         for (const b of g.groupBalls(seat)) chips.append(this.chip(b.n, b.down));
         const all = g.groupBalls(seat).every(b => b.down);
         chips.append(this.chip(8, !g.ballLeft(8), !all));
@@ -229,6 +233,7 @@ export class App {
       else text = `${who} shot`;
     }
     this.status.textContent = text;
+    this.paintPotted();
     const mine = g.phase === "aim" && g.humanTurn;
     this.hud.classList.toggle("their-turn", !mine);
     this.paintPower();
@@ -236,13 +241,21 @@ export class App {
   }
 
   private chip(n: number, down: boolean, locked = false): HTMLElement {
-    return h("img", {
-      class: `chip${down ? " down" : ""}${locked ? " locked" : ""}`,
-      src: ballImage(n),
-      alt: String(n),
-      title: String(n),
-      draggable: "false",
-    });
+    const socket = h("span", { class: `socket${down ? " empty" : ""}${locked ? " locked" : ""}`, title: down ? `${n}, potted` : String(n) });
+    if (!down) socket.append(h("img", { class: "chip", src: ballImage(n), alt: String(n), draggable: "false" }));
+    return socket;
+  }
+
+  /** The centre box: the balls this shot has potted, each one popping in as it drops. */
+  private paintPotted(): void {
+    const now = this.game.potted;
+    const same = now.length >= this.potShown.length && this.potShown.every((n, i) => now[i] === n);
+    if (!same) { this.potBox.replaceChildren(); this.potShown = []; }
+    for (const n of now.slice(this.potShown.length)) {
+      this.potBox.append(h("img", { class: `pot-ball${n === 0 ? " scratch" : ""}`, src: ballImage(n), alt: n === 0 ? "cue ball" : String(n), draggable: "false" }));
+    }
+    this.potShown = [...now];
+    this.potBox.hidden = now.length === 0;
   }
 
   private say(text: string): void {
@@ -435,6 +448,10 @@ export class App {
         h("p", { class: "subtitle" }, "8-ball pool"),
         cont ?? "",
         tabs, cpuPanel, localPanel, play, look),
+      // the table model's licence (CC BY 4.0) asks for this credit wherever it is shown
+      h("p", { class: "credit" },
+        "Table: ", h("a", { href: "https://sketchfab.com/3d-models/pool-table-traditional-e0b938c0c2e74eb794a49ebde2543977", target: "_blank", rel: "noopener" }, "\u201cPool Table Traditional\u201d"),
+        " by fizyman, ", h("a", { href: "https://creativecommons.org/licenses/by/4.0/", target: "_blank", rel: "noopener" }, "CC BY 4.0"), ", modified."),
     );
   }
 

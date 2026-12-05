@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { R } from "../../core/table";
 import { colorOf } from "../render";
 
 /**
@@ -7,7 +8,8 @@ import { colorOf } from "../render";
  * Everything is in centimetres.
  */
 
-export const BALL_R = 2.86;
+/** The balls' radius: the game's (core/table.ts). */
+export const BALL_R = R;
 
 // ————— Balls —————
 
@@ -20,42 +22,58 @@ export type Face = "smile" | "flat" | "frown";
 
 /** The white spot with the number (or a face) on it, as pixels. */
 function decal(n: number, face?: Face): { data: Uint8ClampedArray; size: number } {
-  const size = 160;
+  const size = 320;
+  const k = size / 160; // drawn at twice the old size: the numbers stay sharp close up
   const c = document.createElement("canvas");
   c.width = c.height = size;
   const g = c.getContext("2d")!;
-  const m = size / 2;
+  g.scale(k, k);
+  const s0 = 80; // the centre, in the 160-px drawing below
   g.fillStyle = "#f8f6ef";
   g.beginPath();
-  g.arc(m, m, m - 1, 0, Math.PI * 2);
+  g.arc(s0, s0, s0 - 1, 0, Math.PI * 2);
   g.fill();
   g.fillStyle = "#111";
   g.strokeStyle = "#111";
   g.lineCap = "round";
   if (face) {
     g.beginPath();
-    g.arc(m - 22, m - 12, 10, 0, Math.PI * 2);
-    g.arc(m + 22, m - 12, 10, 0, Math.PI * 2);
+    g.arc(s0 - 22, s0 - 12, 10, 0, Math.PI * 2);
+    g.arc(s0 + 22, s0 - 12, 10, 0, Math.PI * 2);
     g.fill();
     g.lineWidth = 9;
     g.beginPath();
-    if (face === "smile") g.arc(m, m + 8, 28, 0.2 * Math.PI, 0.8 * Math.PI);
-    else { g.moveTo(m - 22, m + 32); g.lineTo(m + 22, m + 32); }
+    if (face === "smile") g.arc(s0, s0 + 8, 28, 0.2 * Math.PI, 0.8 * Math.PI);
+    else { g.moveTo(s0 - 22, s0 + 32); g.lineTo(s0 + 22, s0 + 32); }
     g.stroke();
     if (face === "frown") {
       g.beginPath();
-      g.moveTo(m - 40, m - 40); g.lineTo(m - 12, m - 28);
-      g.moveTo(m + 40, m - 40); g.lineTo(m + 12, m - 28);
+      g.moveTo(s0 - 40, s0 - 40); g.lineTo(s0 - 12, s0 - 28);
+      g.moveTo(s0 + 40, s0 - 40); g.lineTo(s0 + 12, s0 - 28);
       g.stroke();
     }
   } else if (n > 0) {
     g.font = `700 ${n > 9 ? 74 : 90}px "Arial Rounded MT Bold", "Comic Sans MS", "Comic Neue", Arial, sans-serif`;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(String(n), m, m + 5);
-    if (n === 6 || n === 9) g.fillRect(m - 22, m + 42, 44, 8);
+    g.fillText(String(n), s0, s0 + 5);
+    if (n === 6 || n === 9) g.fillRect(s0 - 22, s0 + 42, 44, 8);
   }
   return { data: g.getImageData(0, 0, size, size).data, size };
+}
+
+/** The decal's colour at a fractional pixel (bilinear; alpha 0…1, colour premultiplied back out). */
+function sample(dec: { data: Uint8ClampedArray; size: number }, fx: number, fy: number): [number, number, number, number] {
+  const n = dec.size - 1;
+  const x0 = Math.min(n, Math.max(0, Math.floor(fx))), y0 = Math.min(n, Math.max(0, Math.floor(fy)));
+  const x1 = Math.min(n, x0 + 1), y1 = Math.min(n, y0 + 1);
+  const tx = Math.min(1, Math.max(0, fx - x0)), ty = Math.min(1, Math.max(0, fy - y0));
+  let r = 0, g = 0, b = 0, a = 0;
+  for (const [x, y, w] of [[x0, y0, (1 - tx) * (1 - ty)], [x1, y0, tx * (1 - ty)], [x0, y1, (1 - tx) * ty], [x1, y1, tx * ty]] as const) {
+    const i = (y * dec.size + x) * 4, al = dec.data[i + 3] / 255;
+    r += dec.data[i] * al * w; g += dec.data[i + 1] * al * w; b += dec.data[i + 2] * al * w; a += al * w;
+  }
+  return a > 0 ? [r / a, g / a, b / a, a] : [0, 0, 0, 0];
 }
 
 const hexRgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
@@ -71,7 +89,7 @@ export function ballTexture(n: number, face?: Face): THREE.Texture {
   const key = `${n}|${face ?? ""}`;
   const cached = ballTextures.get(key);
   if (cached) return cached;
-  const w = 1024, h = 512;
+  const w = 2048, h = 1024;
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -81,13 +99,18 @@ export function ballTexture(n: number, face?: Face): THREE.Texture {
   const [cr, cg, cb] = n === 0 ? [246, 243, 234] : hexRgb(colorOf(n));
   const stripe = n > 8;
   const dec = n === 0 && !face ? null : decal(n, face);
+  const cosPhi = new Float32Array(w), sinPhi = new Float32Array(w);
+  for (let px = 0; px < w; px++) {
+    const phi = ((px + 0.5) / w) * Math.PI * 2;
+    cosPhi[px] = Math.cos(phi);
+    sinPhi[px] = Math.sin(phi);
+  }
   for (let py = 0; py < h; py++) {
     const theta = ((py + 0.5) / h) * Math.PI;
     const st = Math.sin(theta), ct = Math.cos(theta);
     for (let px = 0; px < w; px++) {
-      const phi = ((px + 0.5) / w) * Math.PI * 2;
       // three's sphere direction, then the ball's own frame
-      const X = -Math.cos(phi) * st, Y = ct, Z = Math.sin(phi) * st;
+      const X = -cosPhi[px] * st, Y = ct, Z = sinPhi[px] * st;
       const qx = X, qy = -Z, qz = Y;
       let r = cr, gg = cg, b = cb;
       if (n === 0 && !face) {
@@ -101,14 +124,12 @@ export function ballTexture(n: number, face?: Face): THREE.Texture {
           const sgn = qx > 0 ? 1 : -1;
           const tu = (sgn * qy) / SPOT_SIN, tv = -qz / SPOT_SIN;
           const fx = (tu * 0.5 + 0.5) * (dec.size - 1), fy = (tv * 0.5 + 0.5) * (dec.size - 1);
-          const ix = Math.min(dec.size - 1, Math.max(0, Math.round(fx)));
-          const iy = Math.min(dec.size - 1, Math.max(0, Math.round(fy)));
-          const ti = (iy * dec.size + ix) * 4;
-          const a = dec.data[ti + 3] / 255;
+          // sampled smoothly between the decal's pixels, so the numbers' edges are clean
+          const [dr, dg, db, a] = sample(dec, fx, fy);
           if (a > 0) {
-            r += (dec.data[ti] - r) * a;
-            gg += (dec.data[ti + 1] - gg) * a;
-            b += (dec.data[ti + 2] - b) * a;
+            r += (dr - r) * a;
+            gg += (dg - gg) * a;
+            b += (db - b) * a;
           }
         }
       }
@@ -119,20 +140,53 @@ export function ballTexture(n: number, face?: Face): THREE.Texture {
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   ballTextures.set(key, t);
   return t;
 }
 
-/** A glossy phenolic ball: the colours under a hard clear coat. */
+/** Where the balls' light comes from, in the camera's frame: from the viewer, up and to the left on screen. */
+const BALL_LIGHT = new THREE.Vector3(-0.5, 0.45, 1).normalize();
+
+/**
+ * A phenolic ball, shaded like a ball in a top-down pool game: true colours, lit from the top left
+ * and falling off to a dark edge at the bottom right, so it looks round, with one small, sharp
+ * highlight. The scene's lights only give its diffuse colour: no reflections of the room, no
+ * specular glare (which from several lights read as a glow), and the highlight is drawn here.
+ */
 export function ballMaterial(n: number, face?: Face): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
+  const mat = new THREE.MeshPhysicalMaterial({
     map: ballTexture(n, face),
-    roughness: 0.22,
-    clearcoat: 1,
-    clearcoatRoughness: 0.04,
-    envMapIntensity: 0.9,
+    roughness: 1,
+    metalness: 0,
+    specularIntensity: 0,
+    envMapIntensity: 0,
   });
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.uBallLight = { value: BALL_LIGHT };
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uBallLight;")
+      .replace(
+        "#include <opaque_fragment>",
+        `{
+          vec3 L = uBallLight;
+          vec3 V = normalize(vViewPosition);
+          vec3 N = normalize(normal);
+          // round: full light facing the lamp, down to a quarter at the far edge
+          float lit = smoothstep(-0.35, 0.9, dot(N, L));
+          outgoingLight *= mix(0.24, 1.08, lit);
+          // the edge all round a touch darker still, so the ball sits on the cloth
+          outgoingLight *= mix(0.62, 1.0, smoothstep(0.0, 0.55, dot(N, V)));
+          // one small, sharp highlight
+          float sp = pow(max(dot(N, normalize(L + V)), 0.0), 260.0);
+          // (the material's colour is turned down as a ball sinks into a pocket: the highlight goes too)
+          outgoingLight += vec3(1.0, 0.97, 0.9) * sp * 0.85 * diffuse.g;
+        }
+        #include <opaque_fragment>`,
+      );
+  };
+  mat.customProgramCacheKey = () => "ballShade";
+  return mat;
 }
 
 let ballGeo: THREE.SphereGeometry | null = null;

@@ -1,15 +1,18 @@
 /**
  * The table, top down, in centimetres. x runs along the long side to the right, y runs down.
- * (0, 0) is the top-left corner of the cloth inside the cushions. Sizes are close to a 9-foot table,
- * with pockets a little more generous than a real one so shots feel fair on a small screen.
+ * (0, 0) is the top-left corner of the cloth inside the cushions. The playing area is a standard
+ * 8-foot table's (224 × 112 cm), the size of the table model it is drawn with. The balls are drawn
+ * and played a little bigger than real ones (70 mm across rather than 57) so they read well on a
+ * small screen against the pockets; the pockets catch a little more generously than a real one's
+ * so shots feel fair.
  */
 
 export interface Vec { x: number; y: number }
 
-export const W = 254;
-export const H = 127;
+export const W = 224;
+export const H = 112;
 /** Ball radius. */
-export const R = 2.86;
+export const R = 3.5;
 
 /** The cue ball starts here, and must be placed behind the head string (x < HEAD_X) for the break. */
 export const HEAD_X = W / 4;

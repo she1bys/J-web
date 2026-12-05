@@ -24,7 +24,8 @@ export interface Ball {
 export type SimEvent =
   | { kind: "hit"; a: number; b: number; speed: number }
   | { kind: "rail"; ball: number; speed: number }
-  | { kind: "pocket"; ball: number; pocket: number; speed: number };
+  /** `at` and `v`: where the ball was and how it was moving as it went in (for the drop into the hole). */
+  | { kind: "pocket"; ball: number; pocket: number; speed: number; at: Vec; v: Vec };
 
 /*
  * Values measured on real tables and balls (standard cloth, phenolic balls; see Dr. Dave
@@ -32,7 +33,8 @@ export type SimEvent =
  * 0.012, balls bounce off each other at 0.95 and rub with friction 0.06 (which "throws" a cut ball
  * a degree or two), and cushions give back 70–90% of the speed (less for faster balls).
  */
-const G = 981;
+/** Standard gravity, 9.80665 m/s², in cm/s². */
+export const G = 980.665;
 /** Cloth friction while a ball skids. */
 const MU_SLIDE = 0.2;
 /** Rolling resistance, as a share of g. */
@@ -194,10 +196,11 @@ function checkPockets(b: Ball, events: SimEvent[]): void {
   const escaped = b.p.x < -R || b.p.x > W + R || b.p.y < -R || b.p.y > H + R;
   if (bestD < pocket.r || escaped) {
     const speed = Math.hypot(b.v.x, b.v.y);
+    const at = { ...b.p }, v = { ...b.v };
     b.pocket = pocket.id;
     b.p = { x: pocket.x, y: pocket.y };
     b.v = { x: 0, y: 0 }; b.s = { x: 0, y: 0 }; b.e = 0;
-    events.push({ kind: "pocket", ball: b.n, pocket: pocket.id, speed });
+    events.push({ kind: "pocket", ball: b.n, pocket: pocket.id, speed, at, v });
   }
 }
 

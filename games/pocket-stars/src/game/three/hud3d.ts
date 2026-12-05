@@ -74,7 +74,7 @@ function ballShot(n: number, size: number, face?: Face): HTMLCanvasElement {
 
 /** One ball, for the players' racks. */
 export function ballImage(n: number): string {
-  return still(`ball${n}`, () => ballShot(n, Math.round(28 * dpr())));
+  return still(`ball${n}`, () => ballShot(n, Math.round(40 * dpr())));
 }
 
 /** The computer players (and a friend with no character): a ball with a face. */

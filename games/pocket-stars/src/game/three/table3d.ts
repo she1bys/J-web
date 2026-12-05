@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Ball } from "../../core/physics";
+import { CUP_DEPTH, dropStep, startDrop, type Fall } from "./pocketDrop";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
 import { CUSH, RAIL, toTable, type BallArt, type Guide, type View } from "../render";
 import { buildCue, ballGeometry, ballMaterial, carpetTexture, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
@@ -33,7 +36,7 @@ export interface Scene3DState {
 }
 
 /** How long a ball takes to drop out of sight in a pocket (s). */
-export const DROP_TIME = 0.5;
+export const DROP_TIME = 0.6;
 /** When a potted ball reaches its place in the return rail (s after it went in). */
 export const TRAY_ARRIVE = 1.45;
 
@@ -50,6 +53,75 @@ const pocketCircles = POCKETS.map(pk => ({
 }));
 
 const TAU = Math.PI * 2;
+
+/*
+ * The table model: "Pool Table Traditional" by fizyman (Sketchfab, CC BY 4.0), trimmed to the
+ * table in public/models/pool-table.glb (README, Credits). Measured from a top-down render of it
+ * (metres, glTF axes: x across, y up, z along): the cushion noses run x −0.566 … 0.567 and
+ * z −1.122 … 1.127 and the cloth is at y 0.7605. It is an 8-foot table, and so is the game's
+ * (core/table.ts), so it is used at its own size: its cushion noses and jaws lie on the game's
+ * cushion lines, and its holes (about 10.5 cm across) on the game's pockets. Its pocket nets are
+ * cut out of the file (README): each pocket is a dark cup instead (pocketCups).
+ */
+const MODEL = { x0: -0.566, x1: 0.567, z0: -1.122, z1: 1.127, cloth: 0.7605 };
+const MODEL_ALONG = W / ((MODEL.z1 - MODEL.z0) * 100);
+const MODEL_ACROSS = H / ((MODEL.x1 - MODEL.x0) * 100);
+/** The middle of each of the model's holes (table cm): the game's pockets (checked against a render). */
+const HOLES: Vec[] = POCKETS.map(pk => ({ x: pk.x, y: pk.y }));
+
+let shadowGeo: THREE.PlaneGeometry | null = null;
+const shadowGeometry = (): THREE.PlaneGeometry => (shadowGeo ??= new THREE.PlaneGeometry(R * 3, R * 3).rotateX(-Math.PI / 2));
+let shadowTex: THREE.Texture | null = null;
+/** A ball's shadow: dark under the ball, fading out just beyond its edge. One material per ball (its own fade). */
+function shadowMaterial(): THREE.MeshBasicMaterial {
+  if (!shadowTex) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    // the ball covers the middle two thirds; past its edge the shadow fades out
+    grad.addColorStop(0, "rgba(0,0,0,0.85)");
+    grad.addColorStop(0.55, "rgba(0,0,0,0.75)");
+    grad.addColorStop(0.72, "rgba(0,0,0,0.35)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    shadowTex = new THREE.CanvasTexture(c);
+  }
+  return new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+}
+
+
+/**
+ * Under each of the model's pocket holes, a dark cup: black at the bottom, a deep brown at the lip,
+ * lit by nothing, so from above the pocket reads as a deep round hole. Wider than the hole, its
+ * lip hides under the rails.
+ */
+function pocketCups(): THREE.Group {
+  const g = new THREE.Group();
+  const wall = new THREE.CylinderGeometry(8.5, 6.5, CUP_DEPTH, 40, 4, true);
+  // shade the wall by height: lip a deep brown, falling to black
+  const pos = wall.getAttribute("position");
+  const col = new Float32Array(pos.count * 3);
+  const lip = new THREE.Color("#1c130c"), deep = new THREE.Color("#000000"), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const k = (pos.getY(i) + CUP_DEPTH / 2) / CUP_DEPTH; // 0 bottom … 1 lip
+    c.copy(deep).lerp(lip, k * k);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  wall.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const wallMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
+  const floor = new THREE.CircleGeometry(6.5, 40).rotateX(-Math.PI / 2);
+  const floorMat = new THREE.MeshBasicMaterial({ color: "#000000" });
+  for (const p of HOLES) {
+    const w = new THREE.Mesh(wall, wallMat);
+    w.position.set(p.x, -0.4 - CUP_DEPTH / 2, p.y);
+    const f = new THREE.Mesh(floor, floorMat);
+    f.position.set(p.x, -0.4 - CUP_DEPTH, p.y);
+    g.add(w, f);
+  }
+  return g;
+}
 
 // The return rail beside the foot end: a chrome channel running the table's width, potted balls
 // rolling down it and lining up from the far end.
@@ -94,6 +166,10 @@ export class Table3D {
   private readonly clothMats: THREE.MeshStandardMaterial[] = [];
   private readonly cushionMats: THREE.MeshStandardMaterial[] = [];
   private readonly ballMeshes = new Map<number, THREE.Mesh>();
+  /** The balls going down a pocket, by number. */
+  private readonly falling = new Map<number, Fall>();
+  /** A soft dark shadow under each ball on the cloth, a little to the bottom right (away from the light). */
+  private readonly ballShadows = new Map<number, THREE.Mesh>();
   private readonly cue: THREE.Group;
   private readonly aids = new THREE.Group();
   private readonly aimLine: THREE.Mesh;
@@ -109,6 +185,12 @@ export class Table3D {
   private readonly ghostMat: THREE.ShaderMaterial;
   private readonly handMat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
   private view: View | null = null;
+  /** The drawn table until the model arrives (and if it can't load). */
+  private readonly builtTable = new THREE.Group();
+  private model: THREE.Object3D | null = null;
+  private readonly floorMesh: THREE.Mesh;
+  /** The model's cloth colour and the lamp, shared with its shader. */
+  private readonly modelCloth = { value: new THREE.Color("#0d7468") };
 
   constructor() {
     const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -120,11 +202,12 @@ export class Table3D {
     this.renderer = r;
     const pmrem = new THREE.PMREMGenerator(r);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.45;
+    this.scene.environmentIntensity = 0.28;
     this.scene.background = new THREE.Color("#0b1233");
 
     this.lights();
-    this.buildTable();
+    this.floorMesh = this.buildTable();
+    this.loadModel();
     this.cue = buildCue({ shaft: "#e9d3a8", butt: "#1b1b1b", band: "#ffffff" });
     this.scene.add(this.cue);
 
@@ -191,9 +274,10 @@ export class Table3D {
   // ————— Building —————
 
   private lights(): void {
-    this.scene.add(new THREE.HemisphereLight("#c9d6ff", "#141a3a", 0.45));
+    this.scene.add(new THREE.HemisphereLight("#d8c9a8", "#120d06", 0.3));
     // The lamp over the table: the shadows come from it.
-    const key = new THREE.DirectionalLight("#fff4e6", 3.0);
+    // a warm, yellow lamp, softer than daylight
+    const key = new THREE.DirectionalLight("#ffd793", 2.1);
     key.position.set(W / 2 - 70, 320, H / 2 - 90);
     key.target.position.set(W / 2, 0, H / 2);
     key.castShadow = true;
@@ -206,14 +290,14 @@ export class Table3D {
     s.radius = 3;
     this.scene.add(key, key.target);
     // A soft pool of light on the table, falling away into the room.
-    const pool = new THREE.SpotLight("#ffffff", 2.2, 0, 0.62, 0.85, 0);
+    const pool = new THREE.SpotLight("#ffcc6e", 1.6, 0, 0.62, 0.85, 0);
     pool.position.set(W / 2, 330, H / 2);
     pool.target.position.set(W / 2, 0, H / 2);
     this.scene.add(pool, pool.target);
   }
 
-  private buildTable(): void {
-    const table = new THREE.Group();
+  private buildTable(): THREE.Mesh {
+    const table = this.builtTable;
     table.name = "table";
 
     // The bed: the cloth under the balls, with holes where the pockets are.
@@ -350,6 +434,10 @@ export class Table3D {
     });
 
     // The return rail: a dark channel with two chrome runners and a rounded stop at the far end.
+    // (Its own group: it stays when the model table replaces the drawn one.)
+    const rail = new THREE.Group();
+    rail.name = "returnRail";
+    this.scene.add(rail);
     const chrome = new THREE.MeshPhysicalMaterial({ color: "#dfe4ec", metalness: 1, roughness: 0.14, envMapIntensity: 1.3 });
     const runner = R * 0.32;
     const len = TRAY_END - TRAY_TOP;
@@ -358,25 +446,25 @@ export class Table3D {
       tube.rotation.x = Math.PI / 2;
       tube.position.set(TRAY_X + side * (R + runner * 0.6), TRAY_Y + R * 0.15, (TRAY_TOP + TRAY_END) / 2);
       tube.castShadow = true;
-      table.add(tube);
+      rail.add(tube);
     }
     const stop = new THREE.Mesh(new THREE.TorusGeometry(R + runner * 0.6, runner, 12, 32, Math.PI), chrome);
     stop.rotation.set(-Math.PI / 2, 0, Math.PI);
     stop.position.set(TRAY_X, TRAY_Y + R * 0.15, TRAY_END);
-    table.add(stop);
+    rail.add(stop);
     // where balls come out from under the table, at the top end
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(R + runner * 0.6, runner, 12, 32, Math.PI), chrome);
     mouth.rotation.set(-Math.PI / 2, 0, 0);
     mouth.position.set(TRAY_X, TRAY_Y + R * 0.15, TRAY_TOP);
-    table.add(mouth);
+    rail.add(mouth);
     const channel = new THREE.Mesh(new THREE.BoxGeometry(R * 2 + runner * 2, 1, len), new THREE.MeshStandardMaterial({ color: "#121318", roughness: 0.7 }));
     channel.position.set(TRAY_X, TRAY_Y - R - 0.5, (TRAY_TOP + TRAY_END) / 2);
     channel.receiveShadow = true;
-    table.add(channel);
+    rail.add(channel);
     // the bracket holding it to the frame
     const bracket = new THREE.Mesh(new THREE.BoxGeometry(TRAY_X - (W + RAIL) + 1, 1.2, len * 0.9), new THREE.MeshStandardMaterial({ color: "#26272d", roughness: 0.5, metalness: 0.6 }));
     bracket.position.set((W + RAIL + TRAY_X) / 2 - 0.5, TRAY_Y - R - 0.4, (TRAY_TOP + TRAY_END) / 2);
-    table.add(bracket);
+    rail.add(bracket);
 
     // Mother-of-pearl diamonds set into the rails.
     const pearl = new THREE.MeshPhysicalMaterial({ color: "#f4ecdc", roughness: 0.25, iridescence: 0.7, iridescenceIOR: 1.4, clearcoat: 1 });
@@ -409,15 +497,111 @@ export class Table3D {
     const carpet = carpetTexture().clone();
     carpet.needsUpdate = true;
     carpet.repeat.set(14, 14);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#59639a", map: carpet, roughness: 1 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#2f3352", map: carpet, roughness: 1 }));
     floor.position.set(W / 2, FLOOR, H / 2);
     floor.receiveShadow = true;
     this.scene.add(floor);
+    return floor;
+  }
+
+  // ————— The model table —————
+
+  private loadModel(): void {
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    loader.loadAsync(new URL("models/pool-table.glb", document.baseURI).href).then(gltf => {
+      const m = gltf.scene;
+      // glTF z (along) → table x, glTF x (across) → table y; centimetres; cloth at y 0
+      m.rotation.y = Math.PI / 2;
+      m.scale.set(100 * MODEL_ACROSS, 100 * (MODEL_ALONG + MODEL_ACROSS) / 2, 100 * MODEL_ALONG);
+      m.updateMatrix();
+      const centre = new THREE.Vector3((MODEL.x0 + MODEL.x1) / 2, MODEL.cloth, (MODEL.z0 + MODEL.z1) / 2).applyMatrix4(m.matrix);
+      m.position.set(W / 2 - centre.x, -centre.y, H / 2 - centre.z);
+      const done = new Set<THREE.Material>();
+      m.traverse(o => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          if (done.has(mat)) continue;
+          done.add(mat);
+          this.dressModel(mat as THREE.MeshStandardMaterial);
+        }
+      });
+      this.scene.add(m);
+      this.scene.add(pocketCups());
+      this.model = m;
+      this.builtTable.visible = false;
+      // the floor under its feet
+      const feet = new THREE.Box3().setFromObject(m).min.y;
+      this.floorMesh.position.y = feet - 0.2;
+    }).catch(e => console.warn("table model failed to load; keeping the drawn table", e));
+  }
+
+  /**
+   * The model's one material, finished for the game: the cloth takes the chosen colour (the
+   * felt's own light and dark kept), the lamp's pool of light falls on it, and the wood around
+   * it darkens a little towards the edges as well.
+   */
+  private dressModel(mat: THREE.MeshStandardMaterial): void {
+    mat.envMapIntensity = 0.3;
+    const cloth = this.modelCloth;
+    mat.onBeforeCompile = shader => {
+      shader.uniforms.uCloth = cloth;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vWorld;")
+        .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      shader.uniforms.uHoles = { value: HOLES.map(p => new THREE.Vector2(p.x, p.y)) };
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", `#include <common>
+          varying vec3 vWorld;
+          #define vPlan vWorld.xz
+          uniform vec3 uCloth;
+          uniform vec2 uHoles[6];
+          float gFelt = 0.0;
+          float gHole = 0.0;`)
+        .replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+          {
+            vec3 c = diffuseColor.rgb;
+            // the felt is the green in the texture: wood and leather are not
+            float felt = smoothstep(0.012, 0.05, c.g - max(c.r, c.b));
+            gFelt = felt;
+            float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            vec3 dyed = uCloth * clamp(lum / 0.16, 0.0, 1.6);
+            // the wood reads grey from straight above under the lamp: warm it towards walnut
+            vec3 warm = c * vec3(0.92, 0.74, 0.58);
+            diffuseColor.rgb = mix(warm, dyed, felt);
+            vec2 q = (vPlan - vec2(${(W / 2).toFixed(2)}, ${(H / 2).toFixed(2)})) / vec2(${(W * 0.66).toFixed(2)}, ${(H * 0.82).toFixed(2)});
+            float pool = mix(1.32, 0.42, smoothstep(0.05, 1.05, length(q)));
+            diffuseColor.rgb *= mix(mix(1.0, pool, 0.45), pool, felt);
+            // The pockets: deep dark holes. The pocket liners, below the cloth and inside a hole,
+            // are drawn solid and near black, a shade lighter at the rim so the hole has depth.
+            // Any texel left from the nets' see-through strip (on the edge of a hole) goes dark too.
+            float near = 1e5;
+            for (int i = 0; i < 6; i++) near = min(near, distance(vPlan, uHoles[i]));
+            bool liner = vWorld.y < -0.15 && vWorld.y > -30.0 && near < 10.0;
+            if (liner || (diffuseColor.a < 0.97 && near < 14.0)) {
+              // deep brown at the lip, black a few centimetres down, like the cups under them
+              float k = clamp(1.0 + vWorld.y / 5.0, 0.0, 1.0);
+              diffuseColor = vec4(mix(vec3(0.0), vec3(0.011, 0.0066, 0.0039), k * k), 1.0);
+              gHole = 1.0;
+            }
+          }`,
+        )
+        // satin wood rather than a mirror: from straight above the lamp's glare washed it out
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(max(roughnessFactor, 0.62), roughnessFactor, gFelt), 1.0, gHole);");
+    };
+    mat.customProgramCacheKey = () => "poolTableModelHoles";
+    mat.needsUpdate = true;
   }
 
   // ————— Setup —————
 
   setCloth(c: Cloth): void {
+    this.modelCloth.value.set(c.cloth);
     for (const m of this.clothMats) m.color.set(c.cloth);
     for (const m of this.cushionMats) m.color.set(c.dark);
   }
@@ -429,8 +613,14 @@ export class Table3D {
   /** Make a mesh for each ball (a new match). */
   setBalls(balls: Ball[]): void {
     for (const m of this.ballMeshes.values()) this.scene.remove(m);
+    for (const m of this.ballShadows.values()) this.scene.remove(m);
     this.ballMeshes.clear();
+    this.ballShadows.clear();
     for (const b of balls) {
+      const sh = new THREE.Mesh(shadowGeometry(), shadowMaterial());
+      sh.renderOrder = 1;
+      this.ballShadows.set(b.n, sh);
+      this.scene.add(sh);
       const m = new THREE.Mesh(ballGeometry(), ballMaterial(b.n));
       m.castShadow = true;
       m.receiveShadow = true;
@@ -475,16 +665,30 @@ export class Table3D {
       if (art) orientBall(m, art.rot);
       shown.add(b.n);
     }
-    // Balls dropping: slide over the hole, then fall into the cup.
+    // Balls dropping: each one carries on as it went in, rolls over the lip of the hole, falls,
+    // knocks against the inside of the pocket and sinks into the dark (dropStep).
+    const live = new Set<number>();
     for (const d of s.drops) {
       const m = this.ballMeshes.get(d.ball.n);
       if (!m) continue;
-      const k = Math.min(1, d.t / DROP_TIME);
-      const slide = Math.min(1, k * 2.2);
-      const e = slide * slide * (3 - 2 * slide);
-      const fall = Math.max(0, k - 0.25) / 0.75;
-      m.position.set(d.ball.p.x + (d.pocket.x - d.ball.p.x) * e, R - fall * fall * 13, d.ball.p.y + (d.pocket.y - d.ball.p.y) * e);
+      live.add(d.ball.n);
+      let f = this.falling.get(d.ball.n);
+      if (!f) {
+        f = startDrop(d.ball, this.model ? this.netFor(d.pocket) : d.pocket, m.quaternion);
+        this.falling.set(d.ball.n, f);
+      }
+      dropStep(f, d.t);
+      m.position.copy(f.p);
+      m.quaternion.copy(f.q);
+      // darker the deeper it goes
+      (m.material as THREE.MeshStandardMaterial).color.setScalar(THREE.MathUtils.clamp(1 + f.p.y / 7, 0.06, 1));
       shown.add(d.ball.n);
+    }
+    for (const [n] of this.falling) {
+      if (live.has(n)) continue;
+      this.falling.delete(n);
+      const m = this.ballMeshes.get(n);
+      if (m) (m.material as THREE.MeshStandardMaterial).color.setScalar(1);
     }
     // Balls in the return rail: out from under the table at the top end, rolling down, faster as
     // they go, to their place in the line (numbers up once they stop).
@@ -500,7 +704,17 @@ export class Table3D {
       m.quaternion.copy(trayTurn).multiply(NUMBER_UP);
       shown.add(b.n);
     });
-    for (const [n, m] of this.ballMeshes) m.visible = shown.has(n);
+    for (const [n, m] of this.ballMeshes) {
+      m.visible = shown.has(n);
+      // the shadow while the ball is on the cloth (or just going over the edge of a hole)
+      const sh = this.ballShadows.get(n)!;
+      const up = m.position.y / R;
+      sh.visible = m.visible && up > 0.55 && m.position.x > -RAIL && m.position.x < W + RAIL;
+      if (sh.visible) {
+        sh.position.set(m.position.x + R * 0.32, 0.05, m.position.z + R * 0.3);
+        (sh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (up - 0.55) / 0.45);
+      }
+    }
 
     // The cue: tip just behind the cue ball, pointing along the aim, butt raised.
     if (s.cue) {
@@ -563,6 +777,16 @@ export class Table3D {
       this.handMat.color.set(s.hand.ok ? "#ffffff" : "#ff6b81");
     }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** The hole nearest a pocket's centre. */
+  private netFor(p: Vec): Vec {
+    let best = 0, bd = Infinity;
+    POCKETS.forEach((pk, i) => {
+      const d = Math.hypot(pk.x - p.x, pk.y - p.y);
+      if (d < bd) { bd = d; best = i; }
+    });
+    return HOLES[best];
   }
 
   /** Lay a strip flat on the cloth from a to b. */

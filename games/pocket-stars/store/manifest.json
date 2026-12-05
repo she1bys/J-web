@@ -9,7 +9,7 @@
   ],
   "path": "games/pocket-stars/",
   "devUrl": "http://localhost:5175/",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "released": "2026-12-04",
   "updated": "2026-12-05",
   "developer": "Joana's Games",
@@ -46,6 +46,11 @@
     { "action": "Pause", "keyboard": "[Esc]", "touch": "Menu button", "gamepad": "" }
   ],
   "news": [
+    {
+      "date": "2026-12-05",
+      "title": "A real wooden table under a warm lamp",
+      "text": "A detailed wooden 8-foot table with carved rails, turned legs and deep dark pockets (\u201cPool Table Traditional\u201d by fizyman, CC BY 4.0). Bigger balls with sharp numbers, true colours and soft shadows, and no glare. Potted balls roll over the lip and fall into the pocket under real gravity, and pop up in a box at the top of the screen."
+    },
     {
       "date": "2026-12-05",
       "title": "A lit table, a real stroke and a ball return",
