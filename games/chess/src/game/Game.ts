@@ -304,7 +304,13 @@ export class Game {
 
   private down(e: PointerEvent): void {
     if (this.phase !== "you" || !this.board3d.loaded || this.press) return;
-    const sq = this.board3d.squareAt(e.clientX, e.clientY);
+    let sq = this.board3d.squareAt(e.clientX, e.clientY);
+    // With a piece picked up, a tap that lands on another piece standing in front of one of its
+    // moves (a pawn hiding the foot of the knight behind it) means the square under the finger.
+    if (this.selected >= 0 && !this.targets.includes(sq) && !this.mine(sq)) {
+      const floor = this.board3d.squareAt(e.clientX, e.clientY, false);
+      if (this.targets.includes(floor)) sq = floor;
+    }
     if (sq < 0) { this.select(-1); return; }
     if (this.selected >= 0 && this.targets.includes(sq) && !this.mine(sq)) {
       void this.tryMove(sq);
