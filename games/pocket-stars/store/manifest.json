@@ -48,6 +48,11 @@
   "news": [
     {
       "date": "2026-12-07",
+      "title": "Play for money",
+      "text": "You now have a wallet with $100 in it. Bet on your games against the computer: win and you get double your bet back, lose and it's gone. Your balance shows in the menu and your bet at the top of the table."
+    },
+    {
+      "date": "2026-12-07",
       "title": "Real pool sounds",
       "text": "Every sound on the table is now a real recording: the crack of the balls, the cue's tip on the cue ball, the thump of a cushion and the ball dropping into the pocket. Each hit picks one of several takes and sounds harder or softer with the shot."
     },

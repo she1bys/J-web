@@ -32,10 +32,12 @@ export interface Settings {
   sound: boolean;
   guide: Guide;
   level: Level;
+  /** The last bet made against the computer. */
+  bet: number;
   camera: Camera;
 }
 
-const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top" };
+const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10 };
 
 export function loadSettings(): Settings {
   const s = readJSON<Partial<Settings>>(key("settings"), {});
@@ -57,6 +59,8 @@ export interface SavedMatch {
   rules: RulesState;
   shots: number;
   at: number;
+  /** Money already taken from the wallet for this game; a win pays back double. */
+  bet?: number;
 }
 
 export function loadMatch(): SavedMatch | null {

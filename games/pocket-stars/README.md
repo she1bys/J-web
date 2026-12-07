@@ -35,6 +35,14 @@ pocket, keep the shots with a clear path and a sensible cut, try the best ones o
 table, and play the one that pots a ball and leaves a good next shot. Easier levels look at fewer
 options and aim less precisely. They think in a Web Worker, so the table keeps moving.
 
+**Money**: you start with $100 (the green dollar sign, `moneyIcon` in `src/app/wallet.ts`). Before a
+game against the computer you pick a bet (or no bet; only amounts you have are offered). The bet
+leaves your wallet when the game starts and is shown under the turn line; win and you get double
+back, lose and it's gone. A continued game keeps its bet. Starting a different game, or a new rack
+from the pause menu, while one is unfinished counts as losing that bet. Two-player games are never
+for money. The wallet is kept on this device for now (`src/app/wallet.ts`, the only file that reads
+or writes it), ready to move to your account.
+
 Unfinished games are kept on the device ("Continue" on the menu, or "Jump back in" in the
 launcher), along with your record against each computer player.
 
@@ -155,7 +163,7 @@ They are not the sounds of any other pool game: no game's sounds were copied.
 | --- | --- |
 | `src/core/` | No DOM, fully tested. `table.ts` (sizes, cushions with angled jaws, pockets), `physics.ts` (sliding and rolling balls with top, back and side spin; collisions; the rack), `rules.ts` (8-ball rules: fouls, groups, the black), `match.ts` (one rack, re-spotting, ball in hand), `ai.ts` (the computer players), `ai.worker.ts` |
 | `src/game/` | `three/table3d.ts` (the 3D scene: wooden frame with a deep apron and legs, raised cushions, pocket cups with leather rims, pearl diamonds, the carpet, the lamp and its shadows; glossy balls that roll and drop into the pockets; the cue lifted over the rail; the aiming line, ghost ball, pocket rings and ball-in-hand ring as objects on the cloth. The camera looks straight down, so the plane through the balls lines up exactly with `render.ts`'s screen mapping, and the table stands up on tall screens), `three/returnRail.ts` (the wire ball return and how balls roll down it), `three/camera.ts` (the player's-eye camera), `three/pocketDrop.ts` (balls falling into the pockets), `three/models.ts` (balls, cue, wood, felt, carpet), `three/hud3d.ts` (the HUD's pictures, rendered from the same models), `render.ts` (screen mapping, ball colours, each ball's turn as it rolls), `Game.ts` (a match on the table: input, the shot and the cue's stroke, the computer's turn, the balls in the return rail) |
-| `src/app/` | `App.ts` (menu, HUD, power bar, spin, pause, game over), `store.ts` (settings, saved match, record), `platform.ts` (launcher link, play time) |
+| `src/app/` | `App.ts` (menu, HUD, power bar, spin, pause, game over), `store.ts` (settings, saved match, record), `wallet.ts` (money and bets), `platform.ts` (launcher link, play time) |
 | `src/ui/` | Sounds (recordings, with WebAudio stand-ins), avatars, a small DOM helper |
 | `store/` | The launcher's store page: manifest, cover and screenshots |
 

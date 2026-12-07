@@ -24,6 +24,8 @@ export type MenuItem =
     desc?: string | ((value: string) => string);
     options: { value: string; label: string }[];
     value: string;
+    /** SVG markup shown before the value (or none for this value). */
+    icon?: (value: string) => string | undefined;
     change: (value: string) => void;
   }
   | {
@@ -54,6 +56,8 @@ export interface MenuPage {
   dim?: boolean;
   /** The row selected at first. */
   selected?: number;
+  /** Something small at the right of the header bar (a balance). */
+  badge?: Node;
 }
 
 export interface MenuSounds {
@@ -115,7 +119,13 @@ export class Menu {
     }
     const head = el("div", "ui-head");
     const count = el("span", "ui-count");
-    head.append(el("span", undefined, page.head), count);
+    head.append(el("span", undefined, page.head));
+    if (page.badge) {
+      const b = el("span", "ui-badge");
+      b.append(page.badge);
+      head.append(b);
+    }
+    head.append(count);
     const list = el("div", "ui-list");
     list.setAttribute("role", "listbox");
     list.setAttribute("aria-label", page.head);
@@ -212,8 +222,12 @@ export class Menu {
       right.type = "button";
       right.innerHTML = RIGHT;
       right.setAttribute("aria-label", `Next ${item.label}`);
-      const text = el("span");
-      const paint = () => { text.textContent = item.options.find(o => o.value === item.value)?.label ?? item.value; };
+      const text = el("span", "ui-value-text");
+      const paint = () => {
+        text.textContent = item.options.find(o => o.value === item.value)?.label ?? item.value;
+        const svg = item.icon?.(item.value);
+        if (svg) text.insertAdjacentHTML("afterbegin", svg);
+      };
       paint();
       left.addEventListener("click", e => { e.stopPropagation(); this.select(i, false); this.flick(item, -1, paint); });
       right.addEventListener("click", e => { e.stopPropagation(); this.select(i, false); this.flick(item, 1, paint); });

@@ -9,6 +9,7 @@ import { setSound, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
+import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
 import {
   CLOTHS, CUES, addResult, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStats, saveMatch, saveSettings,
   type Mode, type SavedMatch, type Settings,
@@ -41,6 +42,11 @@ export class App {
   private mode: Mode = { kind: "cpu", level: "normal" };
   private names: [string, string] = ["You", "Nova"];
   private firstBreak: Seat = 0;
+  /** Money on this game (already out of the wallet). */
+  private bet = 0;
+  /** The bet on the game that just finished. */
+  private lastBet = 0;
+  private readonly stake = h("div", { class: "stake", hidden: true });
   private readonly clock = new PlayClock(GAME_ID);
 
   private readonly hud = h("div", { class: "hud", hidden: true });
@@ -150,7 +156,7 @@ export class App {
     const pause = h("button", { class: "ui-square pause-btn", type: "button", "aria-label": "Pause", title: "Pause (Esc)", onclick: () => this.showPause() }, icon("menu"));
     this.cameraBtn.addEventListener("click", () => this.toggleCamera());
     this.paintCameraBtn();
-    const top = h("div", { class: "hud-top" }, h("div", { class: "hud-btns" }, pause, this.cameraBtn), this.cards[0], h("div", { class: "centre" }, this.potBox, this.status), this.cards[1]);
+    const top = h("div", { class: "hud-top" }, h("div", { class: "hud-btns" }, pause, this.cameraBtn), this.cards[0], h("div", { class: "centre" }, this.potBox, this.status, this.stake), this.cards[1]);
 
     // Power: pull the handle down, let go to shoot.
     const track = h("div", { class: "power-track" }, this.powerCue);
@@ -311,7 +317,15 @@ export class App {
     return { names: this.names, cpu: this.mode.kind === "cpu" ? [null, this.mode.level] : [null, null] };
   }
 
-  private play(mode: Mode, names: [string, string], match?: Match): void {
+  /**
+   * Start a game (or carry on with `match`). For a new game against the computer, `bet` comes out
+   * of the wallet here; a continued game keeps the bet it was started with.
+   */
+  private play(mode: Mode, names: [string, string], match?: Match, bet = 0): void {
+    if (mode.kind !== "cpu") bet = 0;
+    if (!match && bet > 0 && !spend(bet)) bet = 0;
+    this.bet = bet;
+    this.paintStake();
     this.mode = mode;
     this.names = names;
     const m = match ?? newMatch(this.firstBreak);
@@ -332,7 +346,20 @@ export class App {
   private resume(saved: SavedMatch): void {
     const match: Match = { balls: saved.balls, rules: saved.rules, shots: saved.shots };
     const names: [string, string] = saved.mode.kind === "cpu" ? [this.myName(), saved.names[1]] : saved.names;
-    this.play(saved.mode, names, match);
+    this.play(saved.mode, names, match, saved.bet ?? 0);
+  }
+
+  private paintStake(): void {
+    this.stake.hidden = this.bet <= 0;
+    this.stake.innerHTML = this.bet > 0 ? `${moneyIcon(18)}<span>${money(this.bet).slice(1)}</span>` : "";
+    this.stake.title = this.bet > 0 ? `${money(this.bet)} bet: win to get ${money(this.bet * PAYOUT)}` : "";
+  }
+
+  /** The wallet, for a menu's header bar. */
+  private purse(amount = balance(), sign = ""): Node {
+    const f = document.createDocumentFragment();
+    f.append(svg(moneyIcon(20)), `${sign}${money(amount).slice(1)}`);
+    return f;
   }
 
   private title(): string {
@@ -348,7 +375,7 @@ export class App {
   private store(): void {
     const m = this.game.match;
     if (m.rules.winner !== null) return;
-    saveMatch({ mode: this.mode, names: this.names, balls: m.balls, rules: m.rules, shots: m.shots, at: Date.now() });
+    saveMatch({ mode: this.mode, names: this.names, balls: m.balls, rules: m.rules, shots: m.shots, at: Date.now(), bet: this.bet });
   }
 
   private shotDone(out: Outcome): void {
@@ -362,6 +389,11 @@ export class App {
     const winner = out.state.winner;
     const won = this.mode.kind === "cpu" ? winner === 0 : true;
     if (this.mode.kind === "cpu") addResult(this.mode.level, winner === 0);
+    // pay out straight away, so leaving during the fanfare can't lose it
+    this.lastBet = this.bet;
+    if (this.mode.kind === "cpu" && winner === 0 && this.bet > 0) earn(this.bet * PAYOUT);
+    this.bet = 0;
+    this.paintStake();
     this.note(this.mode.kind === "cpu" ? (winner === 0 ? "You won" : `${this.names[1]} won`) : `${this.names[winner]} won`);
     sfxResult(won);
     this.firstBreak = other(this.firstBreak);
@@ -399,7 +431,8 @@ export class App {
     const items: MenuItem[] = [];
     if (saved) {
       const who = saved.mode.kind === "cpu" ? `vs ${saved.names[1]}` : `${saved.names[0]} vs ${saved.names[1]}`;
-      items.push({ label: "Continue", tag: `${who} · ${saved.shots} shots in`, desc: "Pick up your unfinished game where you left it.", run: () => { unlockAudio(); this.resume(saved); } });
+      const stake = saved.bet ? ` · ${money(saved.bet)} bet` : "";
+      items.push({ label: "Continue", tag: `${who}${stake}`, desc: "Pick up your unfinished game where you left it.", run: () => { unlockAudio(); this.resume(saved); } });
     }
     items.push(
       { label: "Play the computer", desc: "Three opponents, from friendly Pip to sharp-shooting Orion.", run: () => this.showCpu() },
@@ -409,7 +442,7 @@ export class App {
       this.soundRow(),
       { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
     );
-    this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "8-ball pool", head: "Main menu", items, foot: this.credit() });
+    this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "8-ball pool", head: "Main menu", badge: this.purse(), items, foot: this.credit() });
   }
 
   private showCpu(): void {
@@ -419,8 +452,15 @@ export class App {
       const r = stats[l];
       return r.played ? ` You've won ${r.won} of ${r.played}.` : "";
     };
+    const have = balance();
+    const choices = betChoices(have);
+    // the last bet, or the biggest you can still afford under it
+    let bet = [...choices].reverse().find(b => b <= this.settings.bet) ?? 0;
+    const saved = loadMatch();
+    const lose = saved?.bet ? ` Your unfinished game and its ${money(saved.bet)} bet will be lost.` : saved ? " Your unfinished game will be lost." : "";
     this.menu.show({
       kicker: PLATFORM.name, title: TITLE, subtitle: "8-ball pool", head: "Play the computer",
+      badge: this.purse(have),
       back: () => this.showMenu(),
       items: [
         {
@@ -430,11 +470,20 @@ export class App {
           change: v => { level = v as Level; this.save({ level }); },
         },
         {
-          label: "Start game", desc: "Good luck!",
-          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "cpu", level }, [this.myName(), CPU_NAMES[level]]); },
+          kind: "option", label: "Bet", value: String(bet),
+          options: choices.map(b => ({ value: String(b), label: b ? money(b).slice(1) : "No bet" })),
+          icon: v => (v !== "0" ? moneyIcon(18) : undefined),
+          desc: v => (v === "0"
+            ? (choices.length === 1 ? "You have no money left to bet. Play just for fun." : "Just for fun: nothing to win or lose.")
+            : `Win and you get ${money(Number(v) * PAYOUT)}. Lose and the ${money(Number(v))} is gone.`),
+          change: v => { bet = Number(v); this.save({ bet }); },
+        },
+        {
+          label: "Start game", desc: `Good luck!${lose}`,
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "cpu", level }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
         },
       ],
-      selected: 1,
+      selected: 2,
     });
   }
 
@@ -502,7 +551,13 @@ export class App {
           change: v => this.save({ guide: v as Settings["guide"] }),
         },
         { label: "How to play", run: () => this.showHelp(() => this.showPause()) },
-        { label: "New rack", desc: "Start this game again from the break.", run: () => { clearMatch(); this.play(this.mode, this.names); } },
+        {
+          label: "New rack",
+          desc: this.bet > 0
+            ? `Start again from the break. This counts as a loss: your ${money(this.bet)} bet is lost${balance() >= this.bet ? " and the same bet is placed again" : ""}.`
+            : "Start this game again from the break.",
+          run: () => { const again = this.bet; clearMatch(); this.play(this.mode, this.names, undefined, again); },
+        },
         { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => this.showMenu() },
       ],
     });
@@ -566,12 +621,22 @@ export class App {
     const title = cpu ? (winner === 0 ? "You win" : `${this.names[1]} wins`) : `${this.names[winner]} wins`;
     const reason = out.message.replace(/\s*\S+ wins?!?$/, "").replace(/\.$/, "");
     const stats = cpu ? loadStats()[(this.mode as { level: Level }).level] : null;
+    const bet = this.lastBet;
+    const won = cpu && winner === 0;
+    const record = stats ? `You've won ${stats.won} of ${stats.played} against ${this.names[1]}` : undefined;
+    const subtitle = bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record;
+    const again = bet > 0 && balance() >= bet ? bet : 0;
     this.menu.show({
-      kicker: reason || "Game over", title,
-      subtitle: stats ? `You've won ${stats.won} of ${stats.played} against ${this.names[1]}` : undefined,
+      kicker: reason || "Game over", title, subtitle,
       head: "Game over", dim: true,
+      badge: bet > 0 ? this.purse() : undefined,
       items: [
-        { label: "Play again", desc: "A new rack. The other player breaks.", run: () => this.play(this.mode, this.names) },
+        {
+          label: "Play again", tag: again ? `${money(again)} bet` : undefined,
+          desc: again ? `A new rack with the same ${money(again)} bet. The other player breaks.` : "A new rack. The other player breaks.",
+          run: () => this.play(this.mode, this.names, undefined, again),
+        },
+        ...(cpu ? [{ label: "Change opponent or bet", run: () => this.showCpu() }] : []),
         { label: "Main menu", run: () => this.showMenu() },
       ],
     });
