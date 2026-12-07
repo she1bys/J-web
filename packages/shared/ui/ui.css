@@ -163,6 +163,16 @@
   .ui-title { font-size: 44px; margin-bottom: 10px; }
   .ui-row { min-height: 42px; }
 }
+@media (max-height: 460px) {
+  .ui-screen { padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .ui-screen.ui-dim.ui-many .ui-title, .ui-screen.ui-dim.ui-many .ui-kicker { display: none; }
+  .ui-title { font-size: 36px; }
+  .ui-head { min-height: 38px; font-size: 18px; }
+  .ui-row { min-height: 36px; font-size: 16px; }
+  .ui-value { font-size: 15px; }
+  .ui-arrow { height: 28px; }
+  .ui-desc { min-height: 0; padding: 8px 14px; font-size: 14px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ui-screen, .ui-panel { animation: none; }
 }

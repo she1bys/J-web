@@ -57,8 +57,12 @@ export const STEP = 1 / 1000;
  * firm 3–5, a break 7–11 (Dr. Dave Alciatore's measurements).
  */
 export const MAX_SPEED = 750;
-/** How the pull maps to speed: a curve, so most of the bar is the everyday shots. */
-const SPEED_CURVE = 1.75;
+/**
+ * How the pull maps to speed: power^(a + b·power), a curve so most of the bar is the everyday
+ * shots, but gentler at the soft end than a plain power law, so a small pull still sends the ball
+ * a useful way (15% about half a metre a second).
+ */
+const CURVE_A = 1.38, CURVE_B = 0.37;
 
 export const newBall = (n: number, x: number, y: number): Ball => ({ n, p: { x, y }, v: { x: 0, y: 0 }, s: { x: 0, y: 0 }, e: 0, pocket: null });
 
@@ -71,12 +75,23 @@ export const anyMoving = (balls: Ball[]): boolean => balls.some(moving);
 
 /**
  * How fast the cue ball leaves the tip for a power from 0 to 1 (cm/s): a quarter pull is a soft
- * 0.65 m/s, half a medium 2.2 m/s, three quarters a firm 4.5 m/s, a full pull the break.
+ * 1 m/s, half a medium 2.5 m/s, three quarters a firm 4.7 m/s, a full pull the break.
  */
-export const shotSpeed = (power: number): number => Math.max(0.015, Math.min(1, power)) ** SPEED_CURVE * MAX_SPEED;
+export const shotSpeed = (power: number): number => {
+  const p = Math.max(0.015, Math.min(1, power));
+  return p ** (CURVE_A + CURVE_B * p) * MAX_SPEED;
+};
 
-/** The power that sends the cue ball off at `speed` cm/s. */
-export const powerFor = (speed: number): number => Math.min(1, Math.max(0, speed / MAX_SPEED) ** (1 / SPEED_CURVE));
+/** The power that sends the cue ball off at `speed` cm/s (the curve always rises, so halve the range). */
+export const powerFor = (speed: number): number => {
+  if (speed >= MAX_SPEED) return 1;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (shotSpeed(mid) < speed) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+};
 
 /**
  * How long the cue takes to come forward from `pull` cm back. A cue tip leaves the ball going

@@ -14,12 +14,12 @@ and cue swatches). The only flat things left are the menu's text, buttons and ic
 
 | | Mouse / keyboard | Touch |
 | --- | --- | --- |
-| Aim | Drag on the table, tap a spot, `←` `→` (hold `Shift` for small steps); in the player's view, drag sideways | Drag on the table, or tap where to aim; in the player's view, drag sideways |
-| Fine aim | `↑` `↓`, the mouse wheel, or the ridged roller | The ridged roller on the right |
+| Aim | Drag on the table, tap a ball or a spot, `←` `→` (a third of a degree; hold `Shift` for a fifteenth); in the player's view, drag sideways | Drag on the table, or tap a ball or a spot; in the player's view, drag sideways |
+| Fine aim | `↑` `↓`, the mouse wheel (under a degree a notch; `Shift` finer), or the ridged roller | The ridged roller (its whole length is only a few degrees) |
 | Shoot | Pull the power bar down and let go, or hold `Space` and let go | Pull the power bar down and let go |
 | Spin | `S`, or the white ball at the top right | Tap the white ball |
 | Ball in hand | Drag the cue ball | Drag the cue ball |
-| Call the pocket (on the black) | Click a pocket | Tap a pocket |
+| Call the pocket (on the black) | Click a pocket: it turns gold and the turn line says "pocket called" | Tap a pocket |
 | Camera: from above, or the player's view | `C`, or the camera button by the menu button | The camera button |
 | Pause | `Esc` | The menu button |
 
@@ -39,9 +39,23 @@ options and aim less precisely. They think in a Web Worker, so the table keeps m
 game against the computer you pick a bet (or no bet; only amounts you have are offered). The bet
 leaves your wallet when the game starts and is shown under the turn line; win and you get double
 back, lose and it's gone. A continued game keeps its bet. Starting a different game, or a new rack
-from the pause menu, while one is unfinished counts as losing that bet. Two-player games are never
+from the pause menu, while one is unfinished counts as losing that bet; New rack always asks first
+("Yes, lose $10" / "No, keep playing", with the cancel selected), saying what goes and what the new
+rack will take, in two-player games too. The pause menu shows the wallet. Two-player games are never
 for money. The wallet is kept on this device for now (`src/app/wallet.ts`, the only file that reads
 or writes it), ready to move to your account.
+
+**Layout**: on a phone held upright the table takes the whole width, and the power bar and the
+aiming tools sit on its long rails between the side pockets and the bottom corners (`layout` in
+`src/app/App.ts`), so they cover no cloth. The player's view on a tall screen draws the lower part
+of a taller picture (`playerLens` in `three/table3d.ts`), so the table, not the room above it,
+fills the screen; with a cushion close behind the cue ball the camera steps in and looks down over
+the rail. In the player's view the aiming lines are drawn over the balls, so a ball close in front
+can't hide them. During the break the head string is drawn, with the area behind it lit faintly.
+Messages show high up, clear of the cue ball. The controls and menus are solid enough that the
+cue and the table don't show through, and the game fades back behind a menu; on a short window a
+long menu drops its big title and tightens its rows. Esc in a submenu comes back to the row you
+left from.
 
 Unfinished games are kept on the device ("Continue" on the menu, or "Jump back in" in the
 launcher), along with your record against each computer player.
@@ -70,9 +84,12 @@ pockets on the model's holes (about 10.5 cm across).
 ### Feel
 
 - **Power and speed.** The pull sets the cue ball's speed at real shot speeds (`shotSpeed` in
-  `src/core/physics.ts`, measured ranges in brackets): a quarter pull is a soft 0.65 m/s (0.5–1),
-  half a medium 2.2 m/s (1.5–3), three quarters a firm 4.5 m/s (3–5), and a full pull a 7.5 m/s
-  break (7–11). The cue drives forward from where it was pulled to the ball before it goes,
+  `src/core/physics.ts`, measured ranges in brackets): a quarter pull is a soft 1 m/s (0.5–1),
+  half a medium 2.5 m/s (1.5–3), three quarters a firm 4.7 m/s (3–5), and a full pull a 7.5 m/s
+  break (7–11). The curve, power^(1.38 + 0.37·power), is gentler at the soft end than a plain
+  power law, so a 15% pull still sends the ball half a metre a second. The shot keeps the line it
+  had when the cue started forward, whatever the pointer does meanwhile (`lastShot` on the game
+  records each one: aim, power and spin). The cue drives forward from where it was pulled to the ball before it goes,
   quicker the harder the shot (`strokeTime`: the tip moves at about 1/1.6 of the ball's speed,
   speeding up all the way). Cloth, ball and cushion values are measured ones (rolling resistance
   0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the

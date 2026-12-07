@@ -7,6 +7,8 @@ import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { setSound, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
+import { H } from "../core/table";
+import { RAIL } from "../game/render";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
 import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
@@ -24,15 +26,20 @@ const LEVEL_TEXT: Record<Level, string> = {
   hard: "Orion sees every angle and rarely leaves you a shot.",
 };
 const TITLE = "Pocket Stars";
+/** The index of the row with this label (for coming back to the row you left from). */
+const rowOf = (items: MenuItem[], label?: string): number | undefined => {
+  const i = label ? items.findIndex(it => it.label === label) : -1;
+  return i >= 0 ? i : undefined;
+};
 const HELP: [string, string][] = [
-  ["Aim", "Drag on the table to turn the cue, or tap where you want it to point. Arrow keys and the mouse wheel work too."],
-  ["Fine aim", "Drag the ridged wheel on the right for tiny turns."],
+  ["Aim", "Drag on the table to turn the cue, or tap a ball or a spot to point straight at it. Arrow keys and the mouse wheel work too."],
+  ["Fine aim", "Drag the ridged wheel on the right for tiny turns. Hold Shift with the arrows or the wheel for finer still."],
   ["Shoot", "Pull the power bar down and let go. Or hold Space and let go."],
   ["Spin", "Tap the white ball at the right (or press S) and pick where the cue hits it: low to screw back, high to follow, left or right to bend off cushions."],
   ["Ball in hand", "After a foul, drag the cue ball anywhere. For the break it goes behind the line."],
   ["Groups", "Pot a ball after the break to take that group: solids (1–7) or stripes (9–15)."],
-  ["The black", "Clear your group, then call a pocket and sink the black. The black early, or in the wrong pocket, loses."],
-  ["Fouls", "Scratching, missing everything, or hitting the other group first gives your opponent ball in hand."],
+  ["The black", "Clear your group, then tap a pocket to call it (it lights up gold) and sink the black there. The black early, or in the wrong pocket, loses."],
+  ["Fouls", "Scratching, missing everything, hitting the other group first, or no ball reaching a cushion after the hit gives your opponent ball in hand."],
 ];
 
 /** The whole game screen: the table canvas, the HUD around it, and the menus over it. */
@@ -67,6 +74,7 @@ export class App {
   private readonly powerPct = h("span", { class: "power-pct", "aria-live": "off" }, "0%");
   private readonly fine = h("div", { class: "fine", "aria-label": "Fine aim: drag up or down" });
   private readonly roller = h("canvas", { class: "fine-roller" });
+  private readonly aimTools = h("div", { class: "aim-tools" });
   private readonly spinBtn = h("button", { class: "spin-btn", type: "button", "aria-label": "Cue ball spin" });
   private readonly spinPic = h("canvas", { class: "spin-pic", width: 92, height: 92 });
   private toastTimer = 0;
@@ -142,14 +150,37 @@ export class App {
     this.cameraBtn.replaceChildren(icon(top ? "camTop" : "camPlayer"));
   }
 
-  /** Room for the HUD: the table fits in what's left. */
+  /**
+   * Room for the HUD: the table fits in what's left. On a phone held upright the table takes the
+   * whole width, and the power bar and the aiming tools sit on its long rails, between the side
+   * pockets and the bottom corners, where they cover no cloth.
+   */
   private layout(): void {
-    const narrow = window.innerWidth < 560;
-    const short = window.innerHeight < 460;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const narrow = vw < 560;
+    const short = vh < 460;
+    const rails = narrow && vh > vw * 1.35;
     this.root.classList.toggle("narrow", narrow);
     this.root.classList.toggle("short", short);
-    const side = narrow ? 58 : 84;
-    this.game.setInset({ top: short ? 58 : 76, right: narrow ? 52 : 70, bottom: short ? 8 : 16, left: side });
+    this.root.classList.toggle("rails", rails);
+    for (const el of [this.power, this.aimTools]) el.removeAttribute("style");
+    if (!rails) {
+      const side = narrow ? 58 : 84;
+      this.game.setInset({ top: short ? 58 : 76, right: narrow ? 52 : 70, bottom: short ? 8 : 16, left: side });
+      return;
+    }
+    this.game.setInset({ top: 112, right: 4, bottom: 10, left: 4 });
+    const b = this.game.tableBox();
+    const k = b.w / (H + RAIL * 2); // px per cm
+    const rail = RAIL * k;
+    const clothTop = b.y + rail, clothBottom = b.y + b.h - rail;
+    const y0 = (clothTop + clothBottom) / 2 + 12 * k, y1 = clothBottom - 13 * k;
+    const wide = Math.round(Math.max(26, Math.min(40, rail - 6)));
+    const put = (el: HTMLElement, cx: number) =>
+      el.setAttribute("style", `left:${Math.round(cx - wide / 2)}px;top:${Math.round(y0)}px;height:${Math.round(y1 - y0)}px;--w:${wide}px`);
+    // over the wood and the cushion, not the bed of the cloth
+    put(this.power, b.x + rail * 0.46);
+    put(this.aimTools, b.x + b.w - rail * 0.46);
   }
 
   // ————— HUD —————
@@ -158,7 +189,7 @@ export class App {
     const pause = h("button", { class: "ui-square pause-btn", type: "button", "aria-label": "Pause", title: "Pause (Esc)", onclick: () => this.showPause() }, icon("menu"));
     this.cameraBtn.addEventListener("click", () => this.toggleCamera());
     this.paintCameraBtn();
-    const top = h("div", { class: "hud-top" }, h("div", { class: "hud-btns" }, pause, this.cameraBtn), this.cards[0], h("div", { class: "centre" }, this.potBox, this.status, this.stake), this.cards[1]);
+    const top = h("div", { class: "hud-top" }, h("div", { class: "hud-btns" }, pause, this.cameraBtn), this.cards[0], h("div", { class: "centre" }, this.status, this.stake, this.potBox), this.cards[1]);
 
     // Power: pull the handle down, let go to shoot.
     const track = h("div", { class: "power-track" }, h("div", { class: "power-fill" }), this.powerCue);
@@ -209,7 +240,8 @@ export class App {
       if (!fineOn) return;
       const dy = e.clientY - fineY;
       fineY = e.clientY;
-      this.game.turnAim(dy * 0.0011);
+      // a finger's whole travel down the wheel is only a few degrees
+      this.game.turnAim(dy * (e.shiftKey ? 0.00006 : 0.00025));
       // the roller turns with the finger (its surface moves as far as the finger does)
       turn -= dy / ((this.fine.clientHeight || 220) / 2);
       paintRoller();
@@ -219,7 +251,10 @@ export class App {
 
     this.spinBtn.addEventListener("click", () => this.showSpin());
     this.paintSpinBtn();
-    this.hud.append(top, this.power, h("div", { class: "aim-tools" }, this.spinBtn, this.fine));
+    this.aimTools.append(this.spinBtn, this.fine);
+    this.hud.append(top, this.power, this.aimTools);
+    // the roller is drawn to its size, which changes with the layout
+    new ResizeObserver(() => paintRoller()).observe(this.fine);
   }
 
   private paintPower(): void {
@@ -246,7 +281,7 @@ export class App {
       const look = myLook();
       return look ? svg(playerAvatar(look)) : img(faceImage("friend"));
     }
-    return img(this.mode.kind === "cpu" ? faceImage(this.mode.level) : faceImage("friend"));
+    return img(this.mode.kind === "cpu" ? faceImage(this.mode.level) : faceImage("friend2"));
   }
 
   private updateHud(): void {
@@ -280,7 +315,7 @@ export class App {
       const who = you ? "Your" : `${name}'s`;
       if (rules.breakShot) text = `${who} break`;
       else if (rules.ballInHand !== "none") text = `${who} shot · ball in hand`;
-      else if (g.onBlack) text = `${who} shot · on the black`;
+      else if (g.onBlack) text = g.calledByHand ? `${who} shot · pocket called` : `${who} shot · tap a pocket to call it`;
       else text = `${who} shot`;
     }
     this.status.textContent = text;
@@ -424,7 +459,8 @@ export class App {
     return f;
   }
 
-  showMenu(): void {
+  /** The main menu; `focus`: the row to start on (the one you came back from). */
+  showMenu(focus?: string): void {
     this.hud.hidden = true;
     this.closeSheet();
     this.clock.stop();
@@ -443,11 +479,11 @@ export class App {
       { label: "Play the computer", desc: "Three opponents, from friendly Pip to sharp-shooting Orion.", run: () => this.showCpu() },
       { label: "Two players", desc: "Take turns on this device.", run: () => this.showLocal() },
       { label: "Table and cue", desc: "Pick a cloth colour and a cue.", run: () => this.showLook() },
-      { label: "How to play", desc: "Aiming, power, spin and the rules of 8-ball.", run: () => this.showHelp(() => this.showMenu()) },
+      { label: "How to play", desc: "Aiming, power, spin and the rules of 8-ball.", run: () => this.showHelp(() => this.showMenu("How to play")) },
       this.soundRow(),
       { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
     );
-    this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "8-ball pool", head: "Main menu", badge: this.purse(), items, foot: this.credit() });
+    this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "8-ball pool", head: "Main menu", badge: this.purse(), items, foot: this.credit(), selected: rowOf(items, focus) });
   }
 
   private showCpu(): void {
@@ -466,7 +502,7 @@ export class App {
     this.menu.show({
       kicker: PLATFORM.name, title: TITLE, subtitle: "8-ball pool", head: "Play the computer",
       badge: this.purse(have),
-      back: () => this.showMenu(),
+      back: () => this.showMenu("Play the computer"),
       items: [
         {
           kind: "option", label: "Opponent", value: level,
@@ -497,7 +533,7 @@ export class App {
     const clean = (s: string, d: string) => s.trim().slice(0, 16) || d;
     this.menu.show({
       kicker: PLATFORM.name, title: TITLE, subtitle: "8-ball pool", head: "Two players",
-      back: () => this.showMenu(),
+      back: () => this.showMenu("Two players"),
       items: [
         { kind: "input", label: "Player 1", value: names[0], desc: "Breaks first.", change: v => { names[0] = v; } },
         { kind: "input", label: "Player 2", value: names[1], change: v => { names[1] = v; } },
@@ -514,7 +550,7 @@ export class App {
   private showLook(): void {
     this.menu.show({
       kicker: PLATFORM.name, title: TITLE, subtitle: "8-ball pool", head: "Table and cue",
-      back: () => this.showMenu(),
+      back: () => this.showMenu("Table and cue"),
       items: [
         {
           kind: "option", label: "Cloth", value: this.settings.cloth,
@@ -528,19 +564,17 @@ export class App {
           desc: "Your cue, for every game.",
           change: v => this.save({ cue: v }),
         },
-        { label: "Done", run: () => this.showMenu() },
+        { label: "Done", run: () => this.showMenu("Table and cue") },
       ],
     });
   }
 
-  private showPause(): void {
+  private showPause(focus?: string): void {
     if (this.game.phase === "over" || this.hud.hidden) return;
-    sfxTap();
+    if (!focus) sfxTap();
     this.closeSheet();
     const resume = () => this.menu.hide();
-    this.menu.show({
-      kicker: TITLE, title: "Paused", head: "Pause menu", dim: true, back: resume,
-      items: [
+    const items: MenuItem[] = [
         { label: "Resume", run: resume },
         this.soundRow(),
         {
@@ -555,16 +589,40 @@ export class App {
           desc: "How far the lines show where the balls will go.",
           change: v => this.save({ guide: v as Settings["guide"] }),
         },
-        { label: "How to play", run: () => this.showHelp(() => this.showPause()) },
+        { label: "How to play", run: () => this.showHelp(() => this.showPause("How to play")) },
         {
           label: "New rack",
           desc: this.bet > 0
-            ? `Start again from the break. This counts as a loss: your ${money(this.bet)} bet is lost${balance() >= this.bet ? " and the same bet is placed again" : ""}.`
-            : "Start this game again from the break.",
-          run: () => { const again = this.bet; clearMatch(); this.play(this.mode, this.names, undefined, again); },
+            ? `Throw this game away and start again from the break. Your ${money(this.bet)} bet is lost.`
+            : "Throw this game away and start again from the break.",
+          run: () => this.confirmNewRack(),
         },
         { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => this.showMenu() },
+    ];
+    this.menu.show({
+      kicker: TITLE, title: "Paused", head: "Pause menu", dim: true, back: resume,
+      badge: this.mode.kind === "cpu" ? this.purse() : undefined,
+      items, selected: rowOf(items, focus),
+    });
+  }
+
+  /** New rack throws the game (and any bet on it) away, so it asks first. */
+  private confirmNewRack(): void {
+    const bet = this.bet;
+    const again = bet > 0 && balance() >= bet ? bet : 0;
+    const lose = this.mode.kind === "cpu"
+      ? (bet > 0 ? `This game counts as lost and your ${money(bet)} bet is gone.` : "This game will be thrown away.")
+      : `${this.names[0]} and ${this.names[1]}'s game will be thrown away.`;
+    const next = bet > 0 ? (again ? ` The new rack takes another ${money(again)} bet from your ${money(balance())}.` : " You can't cover the same bet again, so the new rack has no bet.") : "";
+    const back = () => this.showPause("New rack");
+    this.menu.show({
+      kicker: TITLE, title: "New rack?", head: "Start again", dim: true, back,
+      badge: this.mode.kind === "cpu" ? this.purse() : undefined,
+      items: [
+        { label: bet > 0 ? `Yes, lose ${money(bet)}` : "Yes, start again", desc: lose + next, run: () => { clearMatch(); this.play(this.mode, this.names, undefined, again); } },
+        { label: "No, keep playing", desc: "Back to your game.", run: () => this.menu.hide() },
       ],
+      selected: 1,
     });
   }
 

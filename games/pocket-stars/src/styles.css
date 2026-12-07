@@ -2,7 +2,10 @@
 :root {
   --ui-accent: #4cc9f0;
   --bg: #05071a;
-  --panel: var(--ui-panel);
+  /* solid enough that the cue and the table don't show through the controls and menus */
+  --panel: rgba(8, 9, 12, 0.92);
+  --ui-row: rgba(7, 8, 11, 0.9);
+  --ui-scrim: rgba(3, 4, 7, 0.74);
   --line: #f2f2f2;
   --muted: var(--ui-muted);
   color-scheme: dark;
@@ -54,7 +57,7 @@ button, input { font: inherit; color: inherit; }
 .socket.locked .chip { opacity: 0.35; }
 .socket.empty { animation: socket-out .35s var(--ui-ease); }
 @keyframes socket-out { from { box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); } }
-.centre { grid-column: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.centre { grid-column: 3; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .status {
   text-align: center; font: 800 20px/1 var(--ui-display); letter-spacing: 0.06em; text-transform: uppercase; color: #fff;
   white-space: nowrap; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 8px rgba(0,0,0,.6);
@@ -64,7 +67,9 @@ button, input { font: inherit; color: inherit; }
   color: #fff; font: 800 17px/1 var(--ui-display); letter-spacing: 0.03em; border-bottom: 2px solid #3fdd8a;
 }
 .stake[hidden] { display: none; }
+/* under the status, out of the layout, so nothing moves when it appears */
 .pot-box {
+  position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
   display: flex; gap: 4px; align-items: center; padding: 5px 8px;
   background: var(--panel); border-bottom: 3px solid var(--ui-accent);
 }
@@ -134,10 +139,26 @@ button, input { font: inherit; color: inherit; }
 .narrow .chip { width: 13px; height: 13px; }
 @media (prefers-reduced-motion: reduce) { .pot-ball, .socket.empty { animation: none; } }
 .short .hud-top { top: 6px; }
+.short .toast { top: 62px; }
+.narrow .toast { top: calc(max(10px, env(safe-area-inset-top)) + 118px); font-size: 17px; padding: 10px 16px; }
+
+/* a phone upright: the power bar and aiming tools on the table's long rails (placed by App.layout) */
+.rails .power, .rails .aim-tools { transform: none; right: auto; gap: 6px; width: var(--w); }
+.rails .power-track { width: var(--w); height: auto; flex: 1; min-height: 0; }
+.rails .power-pct { min-width: var(--w); font-size: 13px; padding: 3px 0; }
+.rails .power-label { display: none; }
+.rails .power-cue { width: 18px; margin-left: -9px; }
+.rails .fine { width: var(--w); height: auto; flex: 1; min-height: 0; }
+.rails .spin-btn { width: var(--w); height: var(--w); }
+
+/* the game behind a menu steps back */
+.hud { transition: opacity .2s var(--ui-ease); }
+.stage:has(> .ui-screen:not([hidden])) .hud { opacity: 0.18; }
 .short .avatar { width: 32px; height: 32px; }
 
+/* messages show high up, clear of the cue ball and the aiming lines */
 .toast {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; pointer-events: none;
+  position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 96px); transform: translateX(-50%); opacity: 0; pointer-events: none; z-index: 5;
   background: var(--ui-panel); border-bottom: 3px solid var(--ui-accent); padding: 14px 22px;
   font: 800 20px/1.1 var(--ui-display); letter-spacing: 0.06em; text-transform: uppercase; text-align: center; max-width: min(90vw, 440px);
   transition: opacity .25s var(--ui-ease);

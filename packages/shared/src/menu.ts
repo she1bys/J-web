@@ -98,7 +98,8 @@ export class Menu {
 
   show(page: MenuPage): void {
     this.page = page;
-    this.el.className = `ui-screen${page.dim ? " ui-dim" : ""}`;
+    // a long list over the game: on a short screen its title gives way (ui.css)
+    this.el.className = `ui-screen${page.dim ? " ui-dim" : ""}${page.items.length > 5 ? " ui-many" : ""}`;
     this.el.setAttribute("aria-label", page.head);
     const panel = el("div", "ui-panel");
     if (page.kicker) {

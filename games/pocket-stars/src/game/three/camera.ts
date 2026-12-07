@@ -57,8 +57,14 @@ export class PlayerCamera {
       this.yaw += shortest(this.yaw, shot.angle) * (1 - Math.exp(-dt * 18));
       this.focus.lerp(new THREE.Vector3(shot.at.x, 0, shot.at.y), 1 - Math.exp(-dt * 10));
       const dx = Math.cos(this.yaw), dz = Math.sin(this.yaw);
-      wantEye.set(this.focus.x - dx * BACK, EYE, this.focus.z - dz * BACK);
-      wantLook.set(this.focus.x + dx * AHEAD, 0, this.focus.z + dz * AHEAD);
+      // with a cushion close behind the ball, step in a little and look down over the rail
+      const tight = Math.max(0, 1 - roomBehind(this.focus.x, this.focus.z, dx, dz) / 32);
+      // on a screen held upright, stand taller and look further down the table, so the table
+      // fills the tall picture rather than the room above it
+      const tall = Math.max(0, Math.min(1, (1.1 - camera.aspect) / 0.6)); // (table3d's lens: a tall screen)
+      const back = BACK - 14 * tight, eye = EYE + 26 * tight + 16 * tall, ahead = AHEAD + 15 * tall;
+      wantEye.set(this.focus.x - dx * back, eye, this.focus.z - dz * back);
+      wantLook.set(this.focus.x + dx * ahead, 0, this.focus.z + dz * ahead);
     } else if (shot.stage === "watch") {
       const dx = Math.cos(shot.angle), dz = Math.sin(shot.angle);
       // back and up from where the shot was played, looking between it and the middle of the table
@@ -84,6 +90,14 @@ export class PlayerCamera {
     this.look.set(W / 2, 0, H / 2);
     this.stage = null;
   }
+}
+
+/** How far it is from (x, z) back to the cushions, going against (dx, dz). */
+function roomBehind(x: number, z: number, dx: number, dz: number): number {
+  let t = Infinity;
+  if (dx > 1e-6) t = Math.min(t, x / dx); else if (dx < -1e-6) t = Math.min(t, (x - W) / dx);
+  if (dz > 1e-6) t = Math.min(t, z / dz); else if (dz < -1e-6) t = Math.min(t, (z - H) / dz);
+  return Math.max(0, t);
 }
 
 /** A vertical field of view that keeps at least `minH` degrees across, however narrow the screen. */

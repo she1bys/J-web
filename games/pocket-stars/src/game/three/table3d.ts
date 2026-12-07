@@ -34,8 +34,8 @@ export interface Scene3DState {
   cue: { at: Vec; angle: number; pull: number; spin: { x: number; y: number } } | null;
   guide: Guide | null;
   kitchen: boolean;
-  /** Rings round the pockets while calling one for the black. */
-  pocketCall: { called: number | null } | null;
+  /** The pockets to call the black into; `sure` once the pocket has been picked (not just guessed from the aim). */
+  pocketCall: { called: number | null; sure: boolean } | null;
   hand: { at: Vec; ok: boolean } | null;
   time: number;
   /** For the player's-eye camera: what it should be doing (null: the view from above). */
@@ -246,12 +246,21 @@ export class Table3D {
     // The kitchen, lit faintly while the cue ball must go behind the line.
     const kg = new THREE.PlaneGeometry(HEAD_X, H);
     kg.rotateX(-Math.PI / 2);
-    this.kitchen = new THREE.Mesh(kg, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.07, depthWrite: false }));
-    this.kitchen.position.set(HEAD_X / 2, 0.06, H / 2);
+    this.kitchen = new THREE.Mesh(kg, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.08, depthWrite: false }));
+    this.kitchen.position.set(HEAD_X / 2, 0.11, H / 2);
+    // and the head string, the line it must stay behind
+    const lg = new THREE.PlaneGeometry(0.55, H);
+    lg.rotateX(-Math.PI / 2);
+    const headLine = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }));
+    headLine.position.set(HEAD_X / 2, 0.02, 0);
+    this.kitchen.add(headLine);
+    // after the table (parts of the model are drawn with the see-through things)
+    this.kitchen.renderOrder = 3;
+    headLine.renderOrder = 3;
     this.aids.add(this.kitchen);
     // Rings over the pockets, for calling the black.
     for (const pk of pocketCircles) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(pk.r + 3.2, 0.42, 10, 56), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(pk.r + 3.2, 0.6, 10, 56), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, toneMapped: false }));
       ring.rotation.x = Math.PI / 2;
       ring.position.set(pk.x, RAIL_TOP + 1.2, pk.y);
       this.rings.push(ring);
@@ -694,6 +703,7 @@ export class Table3D {
     const c = toTable(v, width / 2, height / 2);
     this.camera.fov = fov;
     this.camera.aspect = width / height;
+    this.camera.clearViewOffset();
     this.camera.near = Math.max(5, dist - 200);
     this.camera.far = dist + 400;
     this.camera.position.set(c.x, R + dist, c.y);
@@ -706,9 +716,16 @@ export class Table3D {
 
   /** The player's-eye lens: wide enough to see across the table on any screen. */
   private playerLens(): void {
-    const aspect = this.size.w / this.size.h;
+    const { w, h } = this.size;
+    // On a tall screen most of the picture would be the room above the table: draw the lower part
+    // of a taller picture instead, so the horizon sits near the top and the table fills the screen.
+    const tall = Math.max(0, Math.min(1, (1.1 - w / h) / 0.6));
+    const extra = Math.round(h * 0.5 * tall);
+    const aspect = w / (h + extra);
     this.camera.fov = playerFov(aspect);
     this.camera.aspect = aspect;
+    if (extra > 0) this.camera.setViewOffset(w, h + extra, 0, extra, w, h);
+    else this.camera.clearViewOffset();
     this.camera.near = 2;
     this.camera.far = 3000;
     this.camera.updateProjectionMatrix();
@@ -739,6 +756,14 @@ export class Table3D {
     const rail = this.scene.getObjectByName("returnRail");
     if (rail) rail.visible = top;
     this.beams.visible = !top;
+    // From low down a ball can stand in front of the aiming lines: draw them over everything then.
+    for (const g of [this.aimLine.group, this.objLine.group, this.cueLine.group, this.ghostRing.group, this.ghostX]) {
+      g.traverse(o => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (m) m.depthTest = top;
+        if ((o as THREE.Mesh).isMesh) o.renderOrder = top ? o.renderOrder % 100 : (o.renderOrder % 100) + 100;
+      });
+    }
   }
 
   /** Whether the player's-eye camera is the one showing. */
@@ -920,10 +945,13 @@ export class Table3D {
       const ring = this.rings[i];
       ring.visible = !!s.pocketCall;
       if (!s.pocketCall) continue;
+      // the called pocket in bright gold, the rest faint
       const on = s.pocketCall.called === i;
       const mat = ring.material as THREE.MeshBasicMaterial;
-      mat.opacity = on ? 1 : 0.42;
-      ring.scale.setScalar(on ? 1 + Math.sin(s.time * 5) * 0.05 : 1);
+      mat.color.set(on ? "#ffd23f" : "#ffffff");
+      const sure = on && s.pocketCall.sure;
+      mat.opacity = sure ? 1 : on ? 0.7 : 0.32;
+      ring.scale.setScalar(sure ? 1.08 + Math.sin(s.time * 5) * 0.06 : 1);
     }
     this.hand.visible = !!s.hand;
     if (s.hand) {

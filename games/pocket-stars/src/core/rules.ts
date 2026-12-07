@@ -138,7 +138,7 @@ export function judge(state: RulesState, before: Ball[], s: ShotSummary, calledP
   if (foul) {
     next.turn = them;
     next.ballInHand = "anywhere";
-    return result({ message: `${foul}! Ball in hand for ${names[them]}`, respotBlack: !!blackDown });
+    return result({ message: `${foul}! ${names[them] === "You" ? "Your ball in hand" : `Ball in hand for ${names[them]}`}`, respotBlack: !!blackDown });
   }
 
   // Groups are decided by the first ball potted after the break.
