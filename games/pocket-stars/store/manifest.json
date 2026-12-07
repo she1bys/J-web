@@ -11,7 +11,7 @@
   "devUrl": "http://localhost:5175/",
   "version": "0.5.0",
   "released": "2026-12-04",
-  "updated": "2026-12-05",
+  "updated": "2026-12-07",
   "developer": "Joana's Games",
   "accent": "#4cc9f0",
   "genres": ["Sports", "Pool", "Casual"],
@@ -46,6 +46,11 @@
     { "action": "Pause", "keyboard": "[Esc]", "touch": "Menu button", "gamepad": "" }
   ],
   "news": [
+    {
+      "date": "2026-12-07",
+      "title": "Real pool sounds",
+      "text": "Every sound on the table is now a real recording: the crack of the balls, the cue's tip on the cue ball, the thump of a cushion and the ball dropping into the pocket. Each hit picks one of several takes and sounds harder or softer with the shot."
+    },
     {
       "date": "2026-12-05",
       "title": "See where the cue ball goes, from where you stand",

@@ -3,7 +3,8 @@
 8-ball pool in the browser, on a 3D table in a deep blue room. Play one of three computer players or
 pass the device to a friend. It runs inside Joana's Games at `/games/pocket-stars/`.
 
-Everything here (the physics, the table, the balls, the sounds) is original and made in code.
+The physics, rules, computer players and menus are original and made in code. The table model and
+the table sounds come from other people, used under their licences and credited below.
 Everything you see in the game is a 3D model rendered with three.js: the table, the balls, the
 cue, the aiming aids, and the HUD's pictures too (the balls in each player's rack, the computer
 players' faces, the spin ball, the cue in the power bar, the fine-aim roller and the menu's cloth
@@ -121,11 +122,32 @@ pockets on the model's holes (about 10.5 cm across).
   smooths what jagged edges are left (ball outlines, the aiming lines, highlights). It runs on
   the picture as you see it, where its edge detection works best, so dark edges like the black
   ball on the cloth are caught too.
-- **Sound** (`src/ui/audio.ts`, all made live with WebAudio): ball clicks are a bright snap plus
-  the balls' own short ring, a little different each time and higher when hit harder; cushions a
-  rubbery thump; pockets a knock, a hollow drop and the ball rolling away; the ball return a
-  soft rattle along the wires that gathers speed and a knock into the line; the cue a leather
-  tock that brightens with power.
+- **Sound** (`src/ui/audio.ts`): the table sounds are real recordings (see "The sounds" below).
+  Each hit picks one of several takes (never the same one twice in a row) and plays it louder,
+  brighter (a low-pass filter opens up) and a touch higher the harder the hit, panned a little.
+  Ball clicks have 13 takes, the cue 4, pockets 4. The ball return is a soft rattle made with
+  WebAudio, then a real knock into the line. Until the recordings have loaded, or if they can't,
+  every sound is made live with WebAudio instead; the menu sounds always are.
+
+### The sounds
+
+Real recordings of pool balls, a cue, a cushion and a pocket, all from
+[Freesound](https://freesound.org) and all released under
+**CC0 1.0** (public domain, https://creativecommons.org/publicdomain/zero/1.0/). No credit is
+required, but here they are. Single clean hits were cut out of each (the first 2 ms before the
+hit, a short fade at the end), levelled to the same loudness, and put one after another into one
+file, `public/sounds/pool.mp3` (10 s, 145 KB); `TAKES` in `src/ui/audio.ts` says where each sits.
+
+| Sound | Recording | By |
+| --- | --- | --- |
+| Ball clicks (12 takes) | "Billiard Ball percussive hits" (https://freesound.org/s/245397/) | Cymeon |
+| Ball click (1 take) | "billiard ball clack" (https://freesound.org/s/539854/) | Za-Games |
+| Cue on the cue ball (4 takes) | "Billiards cue stick hits ball" (https://freesound.org/s/675330/) | craigsmith |
+| Cushion | "pool-ball-bounce-off-rail" (https://freesound.org/s/42364/) | mccarthy@bedmas.com |
+| Pockets (4 takes) | "Pool Ball Sinking" (https://freesound.org/s/763601/) | ChloePieterse |
+| First ball into the ball return | "pool ball falling" (https://freesound.org/s/441857/) | Yarmonics |
+
+They are not the sounds of any other pool game: no game's sounds were copied.
 
 ## Code
 
@@ -134,7 +156,7 @@ pockets on the model's holes (about 10.5 cm across).
 | `src/core/` | No DOM, fully tested. `table.ts` (sizes, cushions with angled jaws, pockets), `physics.ts` (sliding and rolling balls with top, back and side spin; collisions; the rack), `rules.ts` (8-ball rules: fouls, groups, the black), `match.ts` (one rack, re-spotting, ball in hand), `ai.ts` (the computer players), `ai.worker.ts` |
 | `src/game/` | `three/table3d.ts` (the 3D scene: wooden frame with a deep apron and legs, raised cushions, pocket cups with leather rims, pearl diamonds, the carpet, the lamp and its shadows; glossy balls that roll and drop into the pockets; the cue lifted over the rail; the aiming line, ghost ball, pocket rings and ball-in-hand ring as objects on the cloth. The camera looks straight down, so the plane through the balls lines up exactly with `render.ts`'s screen mapping, and the table stands up on tall screens), `three/returnRail.ts` (the wire ball return and how balls roll down it), `three/camera.ts` (the player's-eye camera), `three/pocketDrop.ts` (balls falling into the pockets), `three/models.ts` (balls, cue, wood, felt, carpet), `three/hud3d.ts` (the HUD's pictures, rendered from the same models), `render.ts` (screen mapping, ball colours, each ball's turn as it rolls), `Game.ts` (a match on the table: input, the shot and the cue's stroke, the computer's turn, the balls in the return rail) |
 | `src/app/` | `App.ts` (menu, HUD, power bar, spin, pause, game over), `store.ts` (settings, saved match, record), `platform.ts` (launcher link, play time) |
-| `src/ui/` | Sounds made with WebAudio, avatars, a small DOM helper |
+| `src/ui/` | Sounds (recordings, with WebAudio stand-ins), avatars, a small DOM helper |
 | `store/` | The launcher's store page: manifest, cover and screenshots |
 
 **Physics in short**: each ball has a velocity `v`, a "roll" `s` (the speed its bottom would need

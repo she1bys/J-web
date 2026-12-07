@@ -1,7 +1,9 @@
 /**
- * Sounds, made on the spot with WebAudio: no recordings. Ball clicks are a bright snap with the
- * balls' own short high ring, cushions a rubbery thump, pockets a hollow drop that rolls away,
- * and potted balls roll down the return rail and knock into the line.
+ * Sounds. The table sounds are real recordings of pool balls, a cue, a cushion and a pocket
+ * (public-domain recordings from Freesound, credited in the README), cut into one sprite,
+ * `public/sounds/pool.mp3`. Each hit picks one of several takes and plays it louder, brighter and a
+ * touch higher the harder it is. Until the sprite has loaded (or if it can't), the same sounds are
+ * made on the spot with WebAudio, and the menu sounds always are.
  */
 
 let ctx: AudioContext | null = null;
@@ -30,7 +32,68 @@ export function unlockAudio(): void {
   noise = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
   const d = noise.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  loadSprite(ctx);
 }
+
+/* ---------- recorded sounds ---------- */
+
+/** Where each take sits in the sprite: [start, length] in seconds (see the README). */
+const TAKES: Record<string, [number, number][]> = {
+  clack: Array.from({ length: 13 }, (_, i) => [0.12 + i * 0.32, 0.2]),
+  cue: Array.from({ length: 4 }, (_, i) => [4.28 + i * 0.42, 0.3]),
+  cushion: [[5.96, 0.22]],
+  pocket: Array.from({ length: 4 }, (_, i) => [6.3 + i * 0.87, 0.75]),
+  drop: [[9.78, 0.4]],
+};
+
+let sprite: AudioBuffer | null = null;
+const lastTake: Record<string, number> = {};
+
+function loadSprite(c: AudioContext): void {
+  fetch(new URL("sounds/pool.mp3", document.baseURI).href)
+    .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+    // the callback form too, for older Safari
+    .then(data => new Promise<AudioBuffer>((ok, fail) => {
+      const p = c.decodeAudioData(data, ok, fail);
+      if (p && typeof p.then === "function") p.then(ok, fail);
+    }))
+    .then(buf => { sprite = buf; })
+    .catch(() => { /* keep the made-up sounds */ });
+}
+
+/**
+ * Play one take of a recorded sound. `vol` 0..1+, `bright` 0..1 opens a low-pass filter (soft hits
+ * are duller), `rate` shifts pitch, `pan` -1..1. False if the recordings aren't ready.
+ */
+function sample(c: AudioContext, kind: string, vol: number, bright = 1, rate = 1, pan = 0, at = c.currentTime): boolean {
+  const takes = TAKES[kind];
+  if (!sprite || !takes || !master) return false;
+  // never the same take twice in a row
+  let i = Math.floor(Math.random() * takes.length);
+  if (takes.length > 1 && i === lastTake[kind]) i = (i + 1) % takes.length;
+  lastTake[kind] = i;
+  const [start, length] = takes[i]!;
+  const src = c.createBufferSource();
+  src.buffer = sprite;
+  src.playbackRate.value = rate;
+  const f = c.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.value = 1800 + 16000 * bright * bright;
+  f.Q.value = 0.5;
+  const g = c.createGain();
+  g.gain.value = vol;
+  let out: AudioNode = src.connect(f).connect(g);
+  if (pan && c.createStereoPanner) {
+    const p = c.createStereoPanner();
+    p.pan.value = pan;
+    out = out.connect(p);
+  }
+  out.connect(master);
+  src.start(at, start, length / rate);
+  return true;
+}
+
+const vary = (amount: number) => 1 + (Math.random() * 2 - 1) * amount;
 
 function ready(kind: string, gap: number): AudioContext | null {
   if (!enabled || !ctx || !master || ctx.state !== "running") return null;
@@ -95,6 +158,7 @@ export function sfxClack(speed: number): void {
   const c = ready("clack", 0.01);
   if (!c) return;
   const v = level(speed, 520) ** 0.75;
+  if (sample(c, "clack", 1.1 * v, 0.35 + 0.65 * v, vary(0.04) * (0.96 + v * 0.08), (Math.random() - 0.5) * 0.4)) return;
   const t = c.currentTime;
   const pan = (Math.random() - 0.5) * 0.5;
   const pitch = 0.94 + Math.random() * 0.12 + v * 0.06; // harder hits ring a touch higher
@@ -110,6 +174,7 @@ export function sfxCushion(speed: number): void {
   const c = ready("cushion", 0.025);
   if (!c) return;
   const v = level(speed, 450);
+  if (sample(c, "cushion", 1.1 * v, 0.5 + 0.5 * v, vary(0.06))) return;
   const t = c.currentTime;
   burst(c, t, 0.06, 520, 0.8, 0.75 * v, "lowpass");
   tone(c, t, 0.12, 125, 72, 0.5 * v);
@@ -124,6 +189,7 @@ export function sfxPocket(speed: number): void {
   const c = ready("pocket", 0.05);
   if (!c) return;
   const v = 0.5 + 0.5 * level(speed, 300);
+  if (sample(c, "pocket", 0.9 * v, 0.7 + 0.3 * v, vary(0.03))) return;
   const t = c.currentTime;
   ring(c, t, 1900 + Math.random() * 200, 0.03, 0.18 * v);
   burst(c, t + 0.05, 0.09, 420, 2.2, 0.75 * v);
@@ -170,6 +236,7 @@ export function sfxTray(roll: number, first: boolean): void {
   src.start(t);
   src.stop(t + roll + 0.05);
   const at = t + roll;
+  if (first ? sample(c, "drop", 0.35, 0.6, vary(0.04), 0, at) : sample(c, "clack", 0.32, 0.45, vary(0.05) * 0.9, 0, at)) return;
   if (first) {
     // the metal stop at the end
     ring(c, at, 1250, 0.18, 0.16);
@@ -186,6 +253,7 @@ export function sfxCue(power: number): void {
   const c = ready("cue", 0.05);
   if (!c) return;
   const v = 0.3 + 0.7 * power;
+  if (sample(c, "cue", 1.0 * v, 0.45 + 0.55 * power, vary(0.03) * (0.97 + power * 0.06))) return;
   const t = c.currentTime;
   burst(c, t, 0.018, 1500 + power * 1600, 1.4, 0.9 * v);
   ring(c, t, 820 + power * 260, 0.05, 0.3 * v);
