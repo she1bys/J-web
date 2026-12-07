@@ -63,6 +63,8 @@ export class App {
   private readonly power = h("div", { class: "power", "aria-label": "Power: pull down and let go to shoot" });
   /** The cue in the power bar: a picture of the 3D cue that slides down as you pull. */
   private readonly powerCue = h("img", { class: "power-cue", alt: "", draggable: "false" });
+  /** How hard the shot will be, in per cent, over the power bar. */
+  private readonly powerPct = h("span", { class: "power-pct", "aria-live": "off" }, "0%");
   private readonly fine = h("div", { class: "fine", "aria-label": "Fine aim: drag up or down" });
   private readonly roller = h("canvas", { class: "fine-roller" });
   private readonly spinBtn = h("button", { class: "spin-btn", type: "button", "aria-label": "Cue ball spin" });
@@ -159,8 +161,8 @@ export class App {
     const top = h("div", { class: "hud-top" }, h("div", { class: "hud-btns" }, pause, this.cameraBtn), this.cards[0], h("div", { class: "centre" }, this.potBox, this.status, this.stake), this.cards[1]);
 
     // Power: pull the handle down, let go to shoot.
-    const track = h("div", { class: "power-track" }, this.powerCue);
-    this.power.append(track, h("span", { class: "power-label" }, "Pull"));
+    const track = h("div", { class: "power-track" }, h("div", { class: "power-fill" }), this.powerCue);
+    this.power.append(this.powerPct, track, h("span", { class: "power-label" }, "Pull"));
     let startY = 0, active = false;
     const setFromY = (y: number) => {
       const p = Math.max(0, Math.min(1, (y - startY) / (track.clientHeight * 0.92)));
@@ -223,6 +225,9 @@ export class App {
   private paintPower(): void {
     const p = this.game.power;
     this.power.style.setProperty("--p", String(p));
+    const pct = `${Math.round(p * 100)}%`;
+    if (this.powerPct.textContent !== pct) this.powerPct.textContent = pct;
+    this.power.classList.toggle("pulled", p > 0.005);
   }
 
   private paintSpinBtn(): void {

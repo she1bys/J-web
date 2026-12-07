@@ -86,6 +86,17 @@ button, input { font: inherit; color: inherit; }
   position: absolute; left: 50%; top: 4%; width: 24px; height: 100%; margin-left: -12px; pointer-events: none;
   transform: translateY(calc(var(--p, 0) * 46%)); filter: drop-shadow(0 3px 3px rgba(0,0,0,.45));
 }
+/* how hard: fills from the top as the bar is pulled, cool to hot */
+.power-fill {
+  position: absolute; left: 0; right: 0; top: 0; height: calc(var(--p, 0) * 100%);
+  background: linear-gradient(to bottom, rgba(63,221,138,.55), rgba(255,206,84,.6) 60%, rgba(255,77,99,.7));
+  background-size: 100% calc(100% / max(var(--p, 0), 0.01)); pointer-events: none;
+}
+.power-pct {
+  min-width: 50px; padding: 4px 0; text-align: center; background: var(--panel); color: var(--muted);
+  font: 800 18px/1 var(--ui-display); letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
+}
+.power.pulled .power-pct { background: #fff; color: #0a0b0f; }
 .power-label { font: 700 13px/1 var(--ui-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .power.held .power-label { color: #fff; }
 
@@ -107,6 +118,7 @@ button, input { font: inherit; color: inherit; }
 .hud.their-turn .power, .hud.their-turn .aim-tools { opacity: 0.3; pointer-events: none; }
 
 .narrow .power-track { width: 40px; }
+.narrow .power-pct { min-width: 40px; font-size: 15px; }
 .narrow .fine { width: 28px; }
 .narrow .spin-btn { width: 40px; height: 40px; }
 .narrow .hud-top { grid-template-columns: auto 1fr 1fr; grid-template-rows: auto auto; row-gap: 6px; }

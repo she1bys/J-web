@@ -6,11 +6,12 @@ import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import type { Ball } from "../../core/physics";
 import { CUP_DEPTH, dropStep, startDrop, type Fall } from "./pocketDrop";
 import { Ribbon, circle } from "./ribbon";
+import { lightBeam } from "./lightBeam";
 import { TRAY_Y, buildReturnRail, railAt, rolled, slotAt } from "./returnRail";
 import { PlayerCamera, playerFov, type CameraMode, type CameraShot } from "./camera";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
 import { CUSH, RAIL, toTable, type BallArt, type Guide, type View } from "../render";
-import { buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
+import { CUE_LENGTH, buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
 
 /**
  * The table in 3D, seen from straight above like a phone pool game: a wooden frame with real
@@ -167,6 +168,10 @@ export class Table3D {
   /** A soft dark shadow under each ball on the cloth, a little to the bottom right (away from the light). */
   private readonly ballShadows = new Map<number, THREE.Mesh>();
   private readonly cue: THREE.Group;
+  /** How solid the cue is drawn: half see-through while it lies over a ball. */
+  private cueAlpha = 1;
+  /** The soft beams of warm light falling on the table from each side (seen from a player's eye). */
+  private readonly beams = new THREE.Group();
   private readonly aids = new THREE.Group();
   /** The aiming aids: thick white lines with a black outline (ribbon.ts). */
   private readonly aimLine = new Ribbon();
@@ -220,6 +225,7 @@ export class Table3D {
     this.floorMesh = this.buildTable();
     this.loadModel();
     this.cue = buildCue({ shaft: "#e9d3a8", butt: "#1b1b1b", band: "#ffffff" });
+    for (const m of Object.values(this.cue.userData.materials as Record<string, THREE.Material>)) m.transparent = true;
     this.scene.add(this.cue);
 
     // ————— Aiming aids, as objects on the cloth —————
@@ -267,10 +273,10 @@ export class Table3D {
   // ————— Building —————
 
   private lights(): void {
-    this.scene.add(new THREE.HemisphereLight("#d8c9a8", "#120d06", 0.3));
+    this.scene.add(new THREE.HemisphereLight("#d8c9a8", "#120d06", 0.26));
     // The lamp over the table: the shadows come from it.
     // a warm, yellow lamp, softer than daylight
-    const key = new THREE.DirectionalLight("#ffd793", 2.1);
+    const key = new THREE.DirectionalLight("#ffd793", 1.8);
     key.position.set(W / 2 - 70, 320, H / 2 - 90);
     key.target.position.set(W / 2, 0, H / 2);
     key.castShadow = true;
@@ -283,10 +289,46 @@ export class Table3D {
     s.radius = 3;
     this.scene.add(key, key.target);
     // A soft pool of light on the table, falling away into the room.
-    const pool = new THREE.SpotLight("#ffcc6e", 1.6, 0, 0.62, 0.85, 0);
+    const pool = new THREE.SpotLight("#ffcc6e", 1.35, 0, 0.62, 0.85, 0);
     pool.position.set(W / 2, 330, H / 2);
     pool.target.position.set(W / 2, 0, H / 2);
     this.scene.add(pool, pool.target);
+    // Warm light slanting in from both long sides, as from low lamps or a window in the evening:
+    // it catches the near rail, rakes across the cloth and fades before the far side. Gentle,
+    // so the table stays lit by its lamp.
+    const sides: [Vec, Vec][] = [
+      [{ x: W * 0.28, y: -190 }, { x: W * 0.42, y: H * 0.62 }],
+      [{ x: W * 0.72, y: H + 190 }, { x: W * 0.58, y: H * 0.38 }],
+    ];
+    for (const [from, to] of sides) {
+      // real falloff with distance (decay 2): strongest on the near rail, fading across the cloth
+      const lamp = new THREE.SpotLight("#ffb24e", 70000, 0, 0.55, 1, 2);
+      lamp.position.set(from.x, 165, from.y);
+      lamp.target.position.set(to.x, 0, to.y);
+      // soft shadows, longer than the lamp's, falling away from each side as they would
+      lamp.castShadow = true;
+      lamp.shadow.mapSize.set(1024, 1024);
+      lamp.shadow.radius = 7;
+      lamp.shadow.blurSamples = 16;
+      lamp.shadow.bias = -0.0006;
+      lamp.shadow.normalBias = 0.03;
+      lamp.shadow.camera.near = 80;
+      lamp.shadow.camera.far = 600;
+      this.scene.add(lamp, lamp.target);
+    }
+    // and the light itself, seen in the air from a player's eye: soft, wide shafts, parallel
+    // like light through a tall window, slanting down from each side in the same direction as
+    // that side's light, with slowly drifting dust in them; no visible source
+    sides.forEach(([from, to], i) => {
+      const dir = new THREE.Vector3(to.x - from.x, -165, to.y - from.y).normalize();
+      const spots = i === 0 ? [[W * 0.2, 26], [W * 0.38, 18], [W * 0.52, 30]] : [[W * 0.5, 24], [W * 0.66, 32], [W * 0.82, 20]];
+      for (const [x, w] of spots) {
+        const land = new THREE.Vector3(x, -20, i === 0 ? H * 0.55 : H * 0.45);
+        this.beams.add(lightBeam(land.clone().addScaledVector(dir, -460), land, w));
+      }
+    });
+    this.beams.visible = false;
+    this.scene.add(this.beams);
   }
 
   private buildTable(): THREE.Mesh {
@@ -480,17 +522,18 @@ export class Table3D {
       m.updateMatrix();
       const centre = new THREE.Vector3((MODEL.x0 + MODEL.x1) / 2, MODEL.cloth, (MODEL.z0 + MODEL.z1) / 2).applyMatrix4(m.matrix);
       m.position.set(W / 2 - centre.x, -centre.y, H / 2 - centre.z);
-      const done = new Set<THREE.Material>();
+      const done = new Map<THREE.Material, THREE.Material>();
+      const dress = (mat: THREE.Material) => {
+        let d = done.get(mat);
+        if (!d) { d = this.dressModel(mat as THREE.MeshStandardMaterial); done.set(mat, d); }
+        return d;
+      };
       m.traverse(o => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-          if (done.has(mat)) continue;
-          done.add(mat);
-          this.dressModel(mat as THREE.MeshStandardMaterial);
-        }
+        mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dress) : dress(mesh.material);
       });
       this.scene.add(m);
       this.scene.add(pocketCups());
@@ -507,12 +550,18 @@ export class Table3D {
    * felt's own light and dark kept), the lamp's pool of light falls on it, and the wood around
    * it darkens a little towards the edges as well.
    */
-  private dressModel(mat: THREE.MeshStandardMaterial): void {
-    mat.envMapIntensity = 0.3;
+  private dressModel(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+    // matte, oiled wood: no lacquer shine, just a soft sheen
+    const mat = src;
+    mat.envMapIntensity = 0.22;
     const cloth = this.modelCloth;
+    const grain = woodGrain().clone();
+    grain.colorSpace = THREE.NoColorSpace;
+    grain.needsUpdate = true;
     mat.onBeforeCompile = shader => {
       shader.uniforms.uCloth = cloth;
       shader.uniforms.uWeave = { value: clothWeave() };
+      shader.uniforms.uGrain = { value: grain };
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vWorld;")
         .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;");
@@ -523,6 +572,7 @@ export class Table3D {
           #define vPlan vWorld.xz
           uniform vec3 uCloth;
           uniform sampler2D uWeave;
+          uniform sampler2D uGrain;
           uniform vec2 uHoles[6];
           float gFelt = 0.0;
           float gHole = 0.0;`)
@@ -543,8 +593,19 @@ export class Table3D {
             float w2 = texture2D(uWeave, mat2(0.8, -0.6, 0.6, 0.8) * vPlan / 31.0 + 0.37).r;
             float weave = 1.0 + (w1 + w2 - 1.0) * 1.6;
             vec3 dyed = uCloth * 0.52 * weave;
-            // the wood reads grey from straight above under the lamp: warm it towards walnut
-            vec3 warm = c * vec3(0.92, 0.74, 0.58);
+            // The wood: the model's texture is soft close up, so a fine grain runs along each
+            // board (along the table on the long rails, across it on the short ones, and the
+            // same down the sides), in two sizes so it doesn't repeat; then warmed towards a deep,
+            // rich walnut with a little more contrast.
+            vec2 out2 = max(vec2(0.0), max(-vPlan, vPlan - vec2(${W.toFixed(2)}, ${H.toFixed(2)})));
+            bool longRail = out2.y > out2.x;
+            float along = longRail ? vPlan.x : vPlan.y;
+            float across = (longRail ? vPlan.y : vPlan.x) + vWorld.y * 0.8;
+            float g1 = texture2D(uGrain, vec2(along / 95.0, across / 23.0)).r;
+            float g2 = texture2D(uGrain, vec2(along / 41.0 + 0.31, across / 9.0 + 0.17)).r;
+            float grainK = 1.0 + (g1 - 0.5) * 1.5 + (g2 - 0.5) * 0.7;
+            vec3 wood = pow(c, vec3(1.12)) * 1.12;
+            vec3 warm = wood * vec3(0.96, 0.72, 0.52) * grainK;
             diffuseColor.rgb = mix(warm, dyed, felt);
             vec2 q = (vPlan - vec2(${(W / 2).toFixed(2)}, ${(H / 2).toFixed(2)})) / vec2(${(W * 0.66).toFixed(2)}, ${(H * 0.82).toFixed(2)});
             float pool = mix(1.32, 0.42, smoothstep(0.05, 1.05, length(q)));
@@ -564,10 +625,11 @@ export class Table3D {
           }`,
         )
         // satin wood rather than a mirror: from straight above the lamp's glare washed it out
-        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(max(roughnessFactor, 0.62), 0.94, gFelt), 1.0, gHole);");
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(max(roughnessFactor, 0.78), 0.94, gFelt), 1.0, gHole);");
     };
-    mat.customProgramCacheKey = () => "poolTableModelCloth";
+    mat.customProgramCacheKey = () => "poolTableModelWood";
     mat.needsUpdate = true;
+    return mat;
   }
 
   // ————— Setup —————
@@ -676,12 +738,49 @@ export class Table3D {
     this.scene.fog = top ? null : new THREE.Fog("#050609", 380, 1000);
     const rail = this.scene.getObjectByName("returnRail");
     if (rail) rail.visible = top;
+    this.beams.visible = !top;
   }
 
   /** Whether the player's-eye camera is the one showing. */
   get playerView(): boolean {
     return !this.onTop;
   }
+
+  /**
+   * Whether the cue, drawn from its tip at `tip` back along `back`, covers any ball other than the
+   * cue ball on screen while lying in front of it. Checked at points along the cue.
+   */
+  private cueOverBall(tip: THREE.Vector3, back: THREE.Vector3): boolean {
+    const cam = this.camera;
+    const camPos = cam.position;
+    const toScreen = (v: THREE.Vector3, out: THREE.Vector2): number => {
+      const q = this.tmpV.copy(v).project(cam);
+      out.set(((q.x + 1) / 2) * this.size.w, ((1 - q.y) / 2) * this.size.h);
+      return q.z;
+    };
+    const pxPerCm = (dist: number) => this.size.h / (2 * dist * Math.tan((cam.fov * Math.PI) / 360));
+    const balls: { c: THREE.Vector2; r: number; d: number }[] = [];
+    for (const [n, m] of this.ballMeshes) {
+      if (n === 0 || !m.visible || m.position.y < R * 0.5) continue;
+      const d = m.position.distanceTo(camPos);
+      const c = new THREE.Vector2();
+      if (Math.abs(toScreen(m.position, c)) > 1) continue;
+      balls.push({ c, r: R * pxPerCm(d), d });
+    }
+    if (!balls.length) return false;
+    const pt = new THREE.Vector3(), sc = new THREE.Vector2();
+    for (let x = R * 1.2; x <= CUE_LENGTH; x += 2.5) {
+      pt.copy(tip).addScaledVector(back, x);
+      const d = pt.distanceTo(camPos);
+      const z = toScreen(pt, sc);
+      if (z < -1 || z > 1 || d < cam.near * 2) continue;
+      const half = 1.1 * pxPerCm(d); // about the cue's radius
+      for (const b of balls) if (d < b.d && sc.distanceTo(b.c) < b.r + half) return true;
+    }
+    return false;
+  }
+
+  private readonly tmpV = new THREE.Vector3();
 
   // ————— Each frame —————
 
@@ -690,6 +789,7 @@ export class Table3D {
     const now = performance.now();
     const dt = this.lastFrame ? Math.min(0.1, (now - this.lastFrame) / 1000) : 0;
     this.lastFrame = now;
+    for (const b of this.beams.children) ((b as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uTime.value = now / 1000;
     // the camera
     const player = this.cameraMode === "player" && s.shot !== null;
     if (player) {
@@ -727,15 +827,28 @@ export class Table3D {
       dropStep(f, d.t);
       m.position.copy(f.p);
       m.quaternion.copy(f.q);
-      // darker the deeper it goes
-      (m.material as THREE.MeshStandardMaterial).color.setScalar(THREE.MathUtils.clamp(1 + f.p.y / 7, 0.06, 1));
+      // Out of the lamp's light as it goes down the hole: darker, and fading into the black of
+      // the pocket, gone by the time it is a couple of balls deep (and in any case just before
+      // the drop is over), so it never sits visible at the bottom and then vanishes.
+      const mat = m.material as THREE.MeshPhysicalMaterial;
+      const depth = R - f.p.y; // 0 while on the cloth
+      const fade = 1 - Math.max(THREE.MathUtils.smoothstep(depth, R * 0.5, R * 3.2), THREE.MathUtils.smoothstep(d.t, DROP_TIME - 0.2, DROP_TIME - 0.03));
+      mat.color.setScalar(0.05 + 0.95 * THREE.MathUtils.clamp(1 + f.p.y / 7, 0, 1));
+      if (!mat.transparent) { mat.transparent = true; mat.needsUpdate = true; }
+      mat.opacity = fade;
       shown.add(d.ball.n);
     }
     for (const [n] of this.falling) {
       if (live.has(n)) continue;
       this.falling.delete(n);
       const m = this.ballMeshes.get(n);
-      if (m) (m.material as THREE.MeshStandardMaterial).color.setScalar(1);
+      if (m) {
+        const mat = m.material as THREE.MeshPhysicalMaterial;
+        mat.color.setScalar(1);
+        mat.opacity = 1;
+        mat.transparent = false;
+        mat.needsUpdate = true;
+      }
     }
     // Balls in the return rail: out from under the table's side, rolling gently along it to
     // their place in the line (numbers up once they stop).
@@ -774,6 +887,11 @@ export class Table3D {
       this.cue.position.set(at.x, R + spin.y * R * 0.5, at.y).addScaledVector(back, start).add(side);
       this.cue.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), back);
       this.cue.visible = true;
+      // half see-through while it lies over a ball, so the ball can be seen through it
+      const want = this.cueOverBall(this.cue.position, back) ? 0.5 : 1;
+      this.cueAlpha += (want - this.cueAlpha) * (1 - Math.exp(-dt * 14));
+      if (Math.abs(this.cueAlpha - want) < 0.01) this.cueAlpha = want;
+      for (const m of Object.values(this.cue.userData.materials as Record<string, THREE.Material>)) m.opacity = this.cueAlpha;
     } else this.cue.visible = false;
 
     // Aiming aids: the line to the ghost ball, its ring, and from there where the object ball and

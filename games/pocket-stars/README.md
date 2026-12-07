@@ -130,6 +130,21 @@ pockets on the model's holes (about 10.5 cm across).
   smooths what jagged edges are left (ball outlines, the aiming lines, highlights). It runs on
   the picture as you see it, where its edge detection works best, so dark edges like the black
   ball on the cloth are caught too.
+- **Light.** The warm lamp over the table casts the main shadows; two softer, warm lights slant
+  in from the long sides, fading with distance like real lamps (brightest on the near rail),
+  with soft shadows of their own. From a player's eye, a few wide shafts of that light hang
+  faintly in the air with dust drifting in them (`three/lightBeam.ts`); they fade out near the
+  eye and above the table, so they never show an edge.
+- **Wood.** Matte, oiled walnut: the model's texture with a fine grain laid along each board
+  (along the long rails, across the short ones, in two sizes so it never repeats), warmed and
+  given a little more depth; no lacquer shine.
+- **Into the pocket.** A ball going down a hole darkens and fades into the black of the pocket
+  as it sinks, gone by the time it's a couple of balls deep (and always just before its drop
+  ends), so it never sits visible at the bottom and then vanishes.
+- **The cue over a ball.** While the cue lies over another ball on screen (the cue ball doesn't
+  count), it eases to half see-through so the ball shows through it.
+- **Power.** The power bar fills from cool to hot as it's pulled, with the shot's strength in per
+  cent above it.
 - **Sound** (`src/ui/audio.ts`): the table sounds are real recordings (see "The sounds" below).
   Each hit picks one of several takes (never the same one twice in a row) and plays it louder,
   brighter (a low-pass filter opens up) and a touch higher the harder the hit, panned a little.
