@@ -148,8 +148,11 @@ pockets on the model's holes (about 10.5 cm across).
 - **Sound** (`src/ui/audio.ts`): the table sounds are real recordings (see "The sounds" below).
   Each hit picks one of several takes (never the same one twice in a row) and plays it louder,
   brighter (a low-pass filter opens up) and a touch higher the harder the hit, panned a little.
-  Ball clicks have 13 takes, the cue 4, pockets 4. The ball return is a soft rattle made with
-  WebAudio, then a real knock into the line. Until the recordings have loaded, or if they can't,
+  Ball clicks have 13 takes and the cue 4; the pocket is one clean drop (a soft low thunk and a
+  bounce or two) played a little higher or lower each time. A potted ball rolls down the ball
+  return near silently and gives a soft real knock as it reaches the line. A little of a small
+  room's echo (a short, soft reverb made in WebAudio) is shared by all of them, so recordings
+  made in different places sound like one table in one room. Until the recordings have loaded, or if they can't,
   every sound is made live with WebAudio instead; the menu sounds always are.
 
 ### The sounds
@@ -159,7 +162,7 @@ Real recordings of pool balls, a cue, a cushion and a pocket, all from
 **CC0 1.0** (public domain, https://creativecommons.org/publicdomain/zero/1.0/). No credit is
 required, but here they are. Single clean hits were cut out of each (the first 2 ms before the
 hit, a short fade at the end), levelled to the same loudness, and put one after another into one
-file, `public/sounds/pool.mp3` (10 s, 145 KB); `TAKES` in `src/ui/audio.ts` says where each sits.
+file, `public/sounds/pool-2.mp3` (7 s, 98 KB; the name changes with each new set, so no old copy is kept); `TAKES` in `src/ui/audio.ts` says where each sits.
 
 | Sound | Recording | By |
 | --- | --- | --- |
@@ -167,8 +170,7 @@ file, `public/sounds/pool.mp3` (10 s, 145 KB); `TAKES` in `src/ui/audio.ts` says
 | Ball click (1 take) | "billiard ball clack" (https://freesound.org/s/539854/) | Za-Games |
 | Cue on the cue ball (4 takes) | "Billiards cue stick hits ball" (https://freesound.org/s/675330/) | craigsmith |
 | Cushion | "pool-ball-bounce-off-rail" (https://freesound.org/s/42364/) | mccarthy@bedmas.com |
-| Pockets (4 takes) | "Pool Ball Sinking" (https://freesound.org/s/763601/) | ChloePieterse |
-| First ball into the ball return | "pool ball falling" (https://freesound.org/s/441857/) | Yarmonics |
+| A ball dropping into a pocket | "Ball hit by white then sunk" (https://freesound.org/s/655346/), the drop only | jadevelloza |
 
 They are not the sounds of any other pool game: no game's sounds were copied.
 

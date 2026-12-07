@@ -1,7 +1,7 @@
 /**
  * Sounds. The table sounds are real recordings of pool balls, a cue, a cushion and a pocket
  * (public-domain recordings from Freesound, credited in the README), cut into one sprite,
- * `public/sounds/pool.mp3`. Each hit picks one of several takes and plays it louder, brighter and a
+ * `public/sounds/pool-2.mp3`. Each hit picks one of several takes and plays it louder, brighter and a
  * touch higher the harder it is. Until the sprite has loaded (or if it can't), the same sounds are
  * made on the spot with WebAudio, and the menu sounds always are.
  */
@@ -32,6 +32,7 @@ export function unlockAudio(): void {
   noise = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
   const d = noise.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  room = makeRoom(ctx, comp);
   loadSprite(ctx);
 }
 
@@ -42,15 +43,36 @@ const TAKES: Record<string, [number, number][]> = {
   clack: Array.from({ length: 13 }, (_, i) => [0.12 + i * 0.32, 0.2]),
   cue: Array.from({ length: 4 }, (_, i) => [4.28 + i * 0.42, 0.3]),
   cushion: [[5.96, 0.22]],
-  pocket: Array.from({ length: 4 }, (_, i) => [6.3 + i * 0.87, 0.75]),
-  drop: [[9.78, 0.4]],
+  pocket: [[6.3, 0.54]],
 };
 
 let sprite: AudioBuffer | null = null;
+/** A little of a small room, shared by every recording, so they sound like one table in one room. */
+let room: AudioNode | null = null;
+
+function makeRoom(c: AudioContext, out: AudioNode): AudioNode {
+  const len = Math.floor(c.sampleRate * 0.7);
+  const ir = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / c.sampleRate;
+      lp += (Math.random() * 2 - 1 - lp) * 0.35; // soften it: rooms swallow the highs
+      d[i] = lp * Math.exp(-t / 0.13) * (t < 0.012 ? t / 0.012 : 1);
+    }
+  }
+  const conv = c.createConvolver();
+  conv.buffer = ir;
+  const wet = c.createGain();
+  wet.gain.value = 0.16;
+  conv.connect(wet).connect(out);
+  return conv;
+}
 const lastTake: Record<string, number> = {};
 
 function loadSprite(c: AudioContext): void {
-  fetch(new URL("sounds/pool.mp3", document.baseURI).href)
+  fetch(new URL("sounds/pool-2.mp3", document.baseURI).href)
     .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
     // the callback form too, for older Safari
     .then(data => new Promise<AudioBuffer>((ok, fail) => {
@@ -89,6 +111,7 @@ function sample(c: AudioContext, kind: string, vol: number, bright = 1, rate = 1
     out = out.connect(p);
   }
   out.connect(master);
+  if (room) out.connect(room);
   src.start(at, start, length / rate);
   return true;
 }
@@ -189,63 +212,25 @@ export function sfxPocket(speed: number): void {
   const c = ready("pocket", 0.05);
   if (!c) return;
   const v = 0.5 + 0.5 * level(speed, 300);
-  if (sample(c, "pocket", 0.9 * v, 0.7 + 0.3 * v, vary(0.03))) return;
+  // the ball dropping into the pocket: a soft, low thunk and a bounce or two
+  if (sample(c, "pocket", 0.95 * v, 0.45 + 0.35 * v, vary(0.06))) return;
   const t = c.currentTime;
   ring(c, t, 1900 + Math.random() * 200, 0.03, 0.18 * v);
   burst(c, t + 0.05, 0.09, 420, 2.2, 0.75 * v);
   tone(c, t + 0.05, 0.2, 140, 62, 0.7 * v);
-  // rolling off down the ball run
-  const src = c.createBufferSource();
-  src.buffer = noise;
-  src.loop = true;
-  const f = c.createBiquadFilter();
-  f.type = "lowpass";
-  f.frequency.value = 340;
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t + 0.12);
-  g.gain.linearRampToValueAtTime(0.22 * v, t + 0.2);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
-  src.connect(f).connect(g).connect(master!);
-  src.start(t + 0.12);
-  src.stop(t + 0.6);
 }
 
 /**
- * A potted ball coming out into the return rail: it rolls for `roll` seconds, getting louder as
- * it speeds up, then knocks into the line (or the end stop, for the first one).
+ * A potted ball reaching its place in the ball return, `roll` seconds from now: a soft knock
+ * against the ball in front of it (or, for the first, a duller one against the end stop). The
+ * roll itself is near silent, as it is on a real table.
  */
 export function sfxTray(roll: number, first: boolean): void {
   const c = ready("tray", 0.04);
   if (!c) return;
-  const t = c.currentTime;
-  const src = c.createBufferSource();
-  src.buffer = noise;
-  src.loop = true;
-  const f = c.createBiquadFilter();
-  f.type = "bandpass";
-  // a soft rattle along the wires, a little brighter and louder as it gathers speed
-  f.frequency.setValueAtTime(560, t);
-  f.frequency.linearRampToValueAtTime(1050, t + roll);
-  f.Q.value = 0.8;
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.03, t + Math.min(0.2, roll * 0.3));
-  g.gain.linearRampToValueAtTime(0.06, t + roll * 0.97);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + roll + 0.03);
-  src.connect(f).connect(g).connect(master!);
-  src.start(t);
-  src.stop(t + roll + 0.05);
-  const at = t + roll;
-  if (first ? sample(c, "drop", 0.35, 0.6, vary(0.04), 0, at) : sample(c, "clack", 0.32, 0.45, vary(0.05) * 0.9, 0, at)) return;
-  if (first) {
-    // the metal stop at the end
-    ring(c, at, 1250, 0.18, 0.16);
-    ring(c, at, 3170, 0.09, 0.08);
-  } else {
-    burst(c, at, 0.012, 5200, 0.9, 0.5, "highpass");
-    ring(c, at, 2600, 0.05, 0.22);
-    ring(c, at, 3900, 0.03, 0.12);
-  }
+  const at = c.currentTime + roll;
+  if (sample(c, "clack", first ? 0.2 : 0.26, first ? 0.15 : 0.3, first ? 0.72 : vary(0.04) * 0.86, 0.15, at)) return;
+  ring(c, at, first ? 1300 : 2600, 0.04, 0.08);
 }
 
 /** The cue's leather tip striking the cue ball: a soft, woody tock that brightens with power. */
