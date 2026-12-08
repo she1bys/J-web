@@ -60,7 +60,19 @@ is a dark well under its percentage, with marks at each quarter and a small arro
 until you pull; pulled, the header turns cyan and a bright edge marks the power. The fine-aim
 wheel is shaded into its ends with arrows top and bottom, and both light a cyan frame while held.
 The square buttons have a fine frame and give a little when pressed. At the start of a game the
-scoreboard drops in and the side tools slide in from the edges. On a phone held upright the scoreboard takes two rows (pictures and pot, then
+scoreboard drops in and the side tools slide in from the edges.
+
+**The finish** (the last section of `src/styles.css`): one look for every screen. Panels are deep
+glass (`--glass`) with a fine edge and a faint highlight along the top, like the power bar.
+Champagne gold (`--gold`, `--gold-grad`, `--gold-rule`) marks what's prestigious: money (the
+dollar mark itself is gold, `moneyIcon` in `src/app/wallet.ts`), the pot (a gold-edged plaque, the
+prize in gold, a slow glint crossing it), the menus' headers (gold lettering over a gold rule), the
+chosen menu row (lit from the left with a gold bar and a small chevron, instead of a white block),
+the keys, the main buttons (solid gold with a passing glint; the others gold-edged) and the
+winner on the results screen. The title is a white-to-silver gradient with the subtitle in gold
+small capitals after a short rule. Each player's colour stays on whatever says whose turn it is.
+The menus share their layout with the other games (`packages/shared/ui/ui.css`); this finish is
+Pocket Stars' own. On a phone held upright the scoreboard takes two rows (pictures and pot, then
 names and racks), the table takes the whole width, and the power bar and the aiming tools sit on
 its long rails between the side pockets and the bottom corners, so they cover no cloth. The player's view on a tall screen draws the lower part
 of a taller picture (`playerLens` in `three/table3d.ts`), so the table, not the room above it,

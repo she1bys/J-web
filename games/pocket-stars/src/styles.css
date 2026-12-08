@@ -11,6 +11,15 @@
   /* each player's colour: their name bar, picture frame and the turn pill when it's their shot */
   --c0: #4cc9f0;
   --c1: #ff8a5c;
+  /* the prestige finish: champagne gold, deep glass panels with a fine edge */
+  --gold-hi: #fbebbd;
+  --gold: #e3bb62;
+  --gold-lo: #9c7330;
+  --gold-grad: linear-gradient(180deg, #fbebbd 0%, #e8c472 46%, #b98a3c 100%);
+  --gold-rule: linear-gradient(90deg, rgba(227,187,98,0), rgba(227,187,98,.9) 18%, #fbebbd 50%, rgba(227,187,98,.9) 82%, rgba(227,187,98,0));
+  --glass: linear-gradient(180deg, rgba(26,29,40,.95), rgba(9,10,15,.95));
+  --hair: rgba(255,255,255,.1);
+  --edge: inset 0 1px 0 rgba(255,255,255,.07), inset 0 0 0 1px rgba(255,255,255,.08);
   color-scheme: dark;
 }
 
@@ -76,11 +85,11 @@ button, input { font: inherit; color: inherit; }
   position: relative; width: calc(var(--av) * 1.06); height: var(--av); display: grid; place-items: center;
   background: var(--panel); border-bottom: 3px solid rgba(255,255,255,.14);
 }
-.pot.money { border-bottom-color: #3fdd8a; }
+.pot.money { border-bottom-color: var(--gold); }
 .stake { display: flex; flex-direction: column; align-items: center; gap: calc(var(--av) * 0.06); }
 .stake svg, .stake img { width: auto; height: calc(var(--av) * 0.44); display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
 .stake span { font: 800 calc(var(--av) * 0.21)/1 var(--ui-display); letter-spacing: 0.04em; text-transform: uppercase; color: #fff; font-variant-numeric: tabular-nums; }
-.stake em { font: 700 calc(var(--av) * 0.13)/1 var(--ui-display); font-style: normal; letter-spacing: 0.22em; text-transform: uppercase; color: #3fdd8a; margin-right: -0.22em; }
+.stake em { font: 700 calc(var(--av) * 0.13)/1 var(--ui-display); font-style: normal; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin-right: -0.22em; }
 .pot.money .stake { gap: calc(var(--av) * 0.04); }
 .pot.money .stake svg { height: calc(var(--av) * 0.34); }
 .pot:not(.money) .stake span { color: var(--muted); font-size: calc(var(--av) * 0.17); letter-spacing: 0.12em; }
@@ -322,7 +331,7 @@ button, input { font: inherit; color: inherit; }
 .res-mid { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 240px; text-align: center; animation: res-in .5s .16s var(--ui-ease) both; }
 .res-vs { font: 900 clamp(34px, 7vh, 72px)/1 var(--ui-display); color: #ffd36a; letter-spacing: 0.02em; filter: drop-shadow(0 3px 0 #3b2306); }
 .res-pot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 22px; background: var(--panel); border-bottom: 3px solid rgba(255,255,255,.16); }
-.res-pot.money { border-bottom-color: #3fdd8a; }
+.res-pot.money { border-bottom-color: var(--gold); }
 .res-pot.lost { opacity: .6; }
 .res-pot img, .res-pot svg { height: clamp(36px, 7vh, 58px); width: auto; display: block; }
 .res-pot span { font: 800 clamp(18px, 3.2vh, 26px)/1 var(--ui-display); letter-spacing: 0.04em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
@@ -366,3 +375,121 @@ button, input { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ————— The finish —————
+   One look for everything: deep glass panels with a fine edge and a faint highlight along the top
+   (as in the power bar), champagne gold for what's prestigious (the prize, money, winners, the
+   main buttons, the menus' headers), and each player's colour for whose turn it is. */
+
+/* HUD panels */
+.pname, .pot, .chat-btn, .hud .ui-square, .power-pct, .status, .toast, .pot-box, .res-name, .res-pot, .res-wallet {
+  background: var(--glass); box-shadow: var(--edge), 0 6px 18px rgba(0,0,0,.4);
+}
+.pside.active .pname { box-shadow: var(--edge), 0 6px 18px rgba(0,0,0,.4); }
+.hud .ui-square:hover, .hud .ui-square:focus-visible, .chat-btn:hover, .chat-btn:focus-visible { background: var(--gold-grad); color: #1a1207; }
+.chat-btn { color: var(--gold); }
+.chat-btn.muted { color: var(--muted); }
+/* the pictures: a bevelled frame */
+.face .avatar { border-width: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.12), 0 8px 20px rgba(0,0,0,.45); }
+/* the pot: a gold-edged plaque, the prize in gold; a slow glint crosses it */
+.pot { overflow: hidden; }
+.pot.money { border-bottom: 0; box-shadow: var(--edge), inset 0 0 0 1px rgba(227,187,98,.35), 0 6px 18px rgba(0,0,0,.4); }
+.pot.money::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--gold-rule);
+}
+.pot.money .stake span { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 1px 0 rgba(0,0,0,.6)); }
+.pot.money::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+  background: linear-gradient(100deg, rgba(255,240,200,0), rgba(255,240,200,.16) 50%, rgba(255,240,200,0));
+  animation: glint 6s 1.5s ease-in-out infinite;
+}
+@keyframes glint { 0%, 70% { translate: 0 0; } 100% { translate: 400% 0; } }
+.pot-box { border-bottom: 0; box-shadow: var(--edge), inset 0 -2px 0 var(--gold), 0 6px 18px rgba(0,0,0,.4); }
+/* the turn pill and messages: the edge keeps the shooter's colour */
+.status { box-shadow: var(--edge), inset 0 -2px 0 var(--c0), 0 6px 18px rgba(0,0,0,.4); border-bottom: 0; }
+.status[data-seat="1"] { box-shadow: var(--edge), inset 0 -2px 0 var(--c1), 0 6px 18px rgba(0,0,0,.4); }
+.toast { border-bottom: 0; box-shadow: var(--edge), inset 0 -2px 0 var(--gold), 0 6px 18px rgba(0,0,0,.4); }
+/* the power bar keeps its look; its idle header joins the set */
+.power-pct { border-bottom-color: rgba(255,255,255,.1); }
+.power.pulled .power-pct { background: var(--ui-accent); box-shadow: none; }
+/* chat */
+.chat-panel { background: var(--glass); border-top: 0; box-shadow: var(--edge), inset 0 2px 0 var(--gold), 0 18px 44px rgba(0,0,0,.6); }
+.chat-tab { background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.chat-tab.on { background: rgba(227,187,98,.16); color: var(--gold-hi); box-shadow: inset 0 0 0 1px rgba(227,187,98,.45); }
+.chat-line:hover, .chat-line:focus-visible { background: linear-gradient(90deg, rgba(227,187,98,.2), rgba(227,187,98,0)); color: var(--gold-hi); }
+
+/* ————— menus ————— */
+.ui-screen { background: linear-gradient(90deg, rgba(3,4,8,.9) 0%, rgba(3,4,8,.62) 46%, rgba(3,4,8,.1) 100%); }
+.ui-kicker { color: var(--gold); letter-spacing: 0.3em; }
+.ui-kicker a:hover, .ui-kicker a:focus-visible { color: var(--gold-hi); }
+.ui-title {
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, #c9ced9 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 18px rgba(0,0,0,.5)); text-shadow: none;
+}
+/* the subtitle: gold small capitals after a short gold rule */
+.ui-title small {
+  display: flex; align-items: center; gap: 10px; margin-top: 12px; -webkit-text-fill-color: var(--gold);
+  font: 700 13px/1 var(--ui-display); letter-spacing: 0.34em; text-transform: uppercase;
+}
+.ui-title small::before { content: ""; width: 34px; height: 2px; background: linear-gradient(90deg, rgba(227,187,98,0), var(--gold)); }
+.ui-panel { box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+/* the header: dark glass, gold lettering over a gold rule */
+.ui-head {
+  position: relative; background: var(--glass); color: var(--gold-hi); box-shadow: var(--edge);
+  font-size: 18px; letter-spacing: 0.16em;
+}
+.ui-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--gold-rule); }
+.ui-count { color: var(--muted); opacity: 1; }
+.ui-badge { background: rgba(0,0,0,.5); color: var(--gold-hi); box-shadow: inset 0 0 0 1px rgba(227,187,98,.45); letter-spacing: 0.05em; }
+.ui-list { background: linear-gradient(180deg, rgba(12,14,20,.94), rgba(6,7,11,.94)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+.ui-row { border-bottom-color: rgba(255,255,255,.055); transition: background .15s var(--ui-ease), color .15s var(--ui-ease), padding .2s var(--ui-ease); }
+/* the chosen row: lit from the left with a gold bar, not a white block */
+.ui-row[aria-selected="true"] {
+  background: linear-gradient(90deg, rgba(240,204,122,.34) 0%, rgba(227,187,98,.12) 50%, rgba(227,187,98,.03) 100%); color: #fff;
+  box-shadow: inset 3px 0 0 var(--gold), inset 0 1px 0 rgba(227,187,98,.18), inset 0 -1px 0 rgba(227,187,98,.18);
+  padding-left: 22px;
+}
+.ui-row[aria-selected="true"] .ui-value, .ui-row[aria-selected="true"] .ui-arrow { color: var(--gold-hi); }
+/* a row that opens something: a small gold chevron at its end while it's chosen */
+.ui-row[aria-selected="true"]:not(:has(.ui-value, .ui-input))::after {
+  content: ""; width: 8px; height: 8px; margin-right: 4px; flex: none; border-top: 2px solid var(--gold); border-right: 2px solid var(--gold); transform: rotate(45deg);
+  animation: nudge 1.4s var(--ui-ease) infinite;
+}
+@keyframes nudge { 0%, 100% { translate: 0 0; } 50% { translate: 3px 0; } }
+.ui-row[aria-selected="true"] .ui-input { border-color: rgba(227,187,98,.6); background: rgba(0,0,0,.35); }
+.ui-row[aria-disabled="true"][aria-selected="true"] { background: rgba(255,255,255,.06); box-shadow: inset 3px 0 0 rgba(255,255,255,.3); color: var(--muted); }
+.ui-desc { position: relative; border-top: 0; background: linear-gradient(180deg, rgba(14,16,23,.94), rgba(7,8,12,.94)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+.ui-desc::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--gold-rule); }
+.ui-key { background: rgba(0,0,0,.55); color: var(--gold-hi); box-shadow: inset 0 0 0 1px rgba(227,187,98,.55); }
+.ui-hints { color: var(--ui-ink-2); }
+
+/* ————— buttons ————— */
+.ui-btn { border: 1px solid rgba(227,187,98,.6); color: var(--gold-hi); background: rgba(8,9,14,.75); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+.ui-btn:hover, .ui-btn:focus-visible { background: rgba(227,187,98,.16); border-color: var(--gold-hi); color: #fff; }
+/* the main one: solid gold with a glint passing over it */
+.ui-btn.ui-primary {
+  position: relative; overflow: hidden; border: 0; color: #1a1207; background: var(--gold-grad);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(90,60,15,.45), 0 8px 22px rgba(227,187,98,.22);
+}
+.ui-btn.ui-primary::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -50%; width: 35%; pointer-events: none;
+  background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.45) 50%, rgba(255,255,255,0));
+  animation: glint 5s 1s ease-in-out infinite;
+}
+.ui-btn.ui-primary:hover, .ui-btn.ui-primary:focus-visible { background: linear-gradient(180deg, #fff6d8 0%, #f0d185 46%, #c99a48 100%); color: #1a1207; }
+.ui-btn:active { transform: scale(.97); }
+
+/* ————— the spin picker ————— */
+.spin-body { background: linear-gradient(180deg, rgba(14,16,23,.96), rgba(7,8,12,.96)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+.spin-ball { box-shadow: 0 14px 34px rgba(0,0,0,.6), 0 0 0 1px rgba(227,187,98,.35), 0 0 0 6px rgba(0,0,0,.35); }
+
+/* ————— the results ————— */
+.results { background: radial-gradient(ellipse 60% 55% at 50% 38%, rgba(255,196,110,.2), rgba(255,170,80,0) 70%), radial-gradient(ellipse at 50% 120%, rgba(227,187,98,.1), transparent 60%), rgba(4,5,10,.92); }
+.res-wallet { color: var(--gold-hi); box-shadow: var(--edge), inset 0 0 0 1px rgba(227,187,98,.35); }
+.res-face { border-width: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.1), 0 14px 34px rgba(0,0,0,.5); }
+.res-card.won .res-face { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(0,0,0,.7), 0 0 0 5px rgba(227,187,98,.18), 0 0 46px rgba(255,190,90,.45); }
+.res-card.won .res-name { color: var(--gold-hi); box-shadow: var(--edge), inset 0 -2px 0 var(--gold), 0 6px 18px rgba(0,0,0,.4); }
+.res-label, .res-vs { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.res-pot { border-bottom: 0; }
+.res-pot.money { box-shadow: var(--edge), inset 0 0 0 1px rgba(227,187,98,.35), inset 0 -2px 0 var(--gold), 0 6px 18px rgba(0,0,0,.4); }
+.res-pot.money span { color: var(--gold-hi); }
