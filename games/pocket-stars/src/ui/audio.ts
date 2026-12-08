@@ -246,17 +246,107 @@ export function sfxCue(power: number): void {
   ring(c, t + 0.002, 2700, 0.025, 0.14 * v);
 }
 
-/** A button. */
+// ————— The menus and moments: a soft wooden mallet in a warm room —————
+
+let hall: AudioNode | null = null;
+/** A longer, darker room than the table's, for the interface's few notes to bloom in. */
+function uiRoom(c: AudioContext): AudioNode {
+  if (hall) return hall;
+  const len = Math.floor(c.sampleRate * 1.6);
+  const ir = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / c.sampleRate;
+      lp += (Math.random() * 2 - 1 - lp) * 0.18;
+      d[i] = lp * Math.exp(-t / 0.42) * (t < 0.02 ? t / 0.02 : 1);
+    }
+  }
+  const conv = c.createConvolver();
+  conv.buffer = ir;
+  const wet = c.createGain();
+  wet.gain.value = 0.28;
+  conv.connect(wet).connect(master!);
+  hall = conv;
+  return conv;
+}
+
+/**
+ * One soft note, struck like a wooden bar with a felt mallet: a round tone with a faint bright
+ * overtone that dies first, no click, a little of the warm room after it.
+ */
+function mallet(c: AudioContext, at: number, freq: number, decay: number, vol: number, pan = 0): void {
+  const out = c.createGain();
+  out.gain.value = 1;
+  const tone1 = c.createOscillator(), tone4 = c.createOscillator();
+  tone1.type = "sine";
+  tone4.type = "sine";
+  tone1.frequency.value = freq;
+  tone4.frequency.value = freq * 3.98; // a bar's overtone, a shade under two octaves up
+  const g1 = c.createGain(), g4 = c.createGain();
+  g1.gain.setValueAtTime(0.0001, at);
+  g1.gain.linearRampToValueAtTime(vol, at + 0.006);
+  g1.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+  g4.gain.setValueAtTime(0.0001, at);
+  g4.gain.linearRampToValueAtTime(vol * 0.14, at + 0.003);
+  g4.gain.exponentialRampToValueAtTime(0.0001, at + decay * 0.3);
+  const soft = c.createBiquadFilter();
+  soft.type = "lowpass";
+  soft.frequency.value = 5200;
+  tone1.connect(g1).connect(soft);
+  tone4.connect(g4).connect(soft);
+  let node: AudioNode = soft.connect(out);
+  if (pan && c.createStereoPanner) {
+    const p = c.createStereoPanner();
+    p.pan.value = pan;
+    node = node.connect(p);
+  }
+  node.connect(master!);
+  node.connect(uiRoom(c));
+  for (const o of [tone1, tone4]) { o.start(at); o.stop(at + decay + 0.05); }
+}
+
+/** Moving through a menu: the lightest tick. */
+export function sfxMove(): void {
+  const c = ready("move", 0.03);
+  if (!c) return;
+  mallet(c, c.currentTime, 1318.5, 0.09, 0.05);
+}
+
+/** A button or a choice: a soft knock. */
 export function sfxTap(): void {
   const c = ready("tap", 0.04);
   if (!c) return;
-  tone(c, c.currentTime, 0.05, 900, 700, 0.12, "triangle");
+  mallet(c, c.currentTime, 880, 0.22, 0.1);
 }
 
-/** A win (rising notes) or a loss (falling). */
+/** Going back: the same knock, a fourth lower. */
+export function sfxBack(): void {
+  const c = ready("back", 0.04);
+  if (!c) return;
+  mallet(c, c.currentTime, 659.3, 0.2, 0.09);
+}
+
+/** Money coming in: two small bright notes. */
+export function sfxCoins(): void {
+  const c = ready("coins", 0.3);
+  if (!c) return;
+  const t = c.currentTime;
+  mallet(c, t, 1568, 0.35, 0.07, -0.2);
+  mallet(c, t + 0.085, 2093, 0.5, 0.07, 0.2);
+}
+
+/** A win: a warm rising chord, note by note. A loss: two quiet notes falling, kindly. */
 export function sfxResult(won: boolean): void {
   const c = ready("result", 0.5);
   if (!c) return;
-  const notes = won ? [523, 659, 784, 1047] : [440, 392, 330];
-  notes.forEach((f, i) => tone(c, c.currentTime + i * 0.12, 0.28, f, f, 0.18, "triangle"));
+  const t = c.currentTime;
+  if (won) {
+    // C major with a ninth on top, then the octave
+    [523.3, 659.3, 784, 1174.7, 1046.5].forEach((f, i) => mallet(c, t + i * 0.11, f, i === 4 ? 1.6 : 0.9, 0.11, (i - 2) * 0.15));
+  } else {
+    mallet(c, t, 440, 0.9, 0.1, -0.1);
+    mallet(c, t + 0.22, 349.2, 1.3, 0.1, 0.1);
+  }
 }

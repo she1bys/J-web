@@ -118,8 +118,16 @@ pockets on the model's holes (about 10.5 cm across).
   game (`ballMaterial` in `three/models.ts`): true colours, lit from the top left and darkening
   gently to the bottom right edge so they look round, with a satin finish that doesn't shine (only
   a faint, soft hint of the lamp, no bright spot, no reflections, no glare, and white parts never
-  brighter than the ball's own colour), and a soft dark shadow on the cloth under each one. Their pictures are 2048 × 1024 with
-  the numbers sampled smoothly (`ballTexture`), so they stay sharp.
+  brighter than the ball's own colour). In the player's view they are polished: a small, sharp
+  reflection of the lamps, a soft sheen round it and a faint warm rim. Their pictures are 2048 ×
+  1024 with the numbers sampled smoothly (`ballTexture`), so they stay sharp.
+- **The cue.** Built in sections like a real one (`buildCue` in `three/models.ts`): a chalked
+  leather tip, an ivory-white ferrule, a long maple shaft with fine grain and a light clearcoat, a
+  steel joint, then the butt: a forearm with four inlaid points edged in the cue's colour, rings,
+  an Irish linen wrap, a sleeve and a rubber bumper. Every texture is drawn in code.
+- **Ball shadows.** On the model table the cloth's own shader draws them (the balls cast none into
+  the shadow map): a soft dark fade round where each ball sits, darkest at the touch and dying away
+  about a ball's width out, leaning a little away from the nearer lamp. No outline and no hard edge.
 - **Potted balls at the top.** Each player's balls sit in a dark tray of sockets beside their name;
   a potted ball leaves its socket empty. The box in the middle shows the balls the shot has potted
   as they drop, until the next shot.
@@ -135,7 +143,11 @@ pockets on the model's holes (about 10.5 cm across).
 - **Cloth.** A woven billiard cloth made in code (`weaveImage` in `three/models.ts`): a fine 2/2
   twill of 3-px threads, fibre grain, soft fuzz and loose fibres, tiling seamlessly. On the model
   table it is laid over an even dye of the chosen colour, sampled twice at different sizes and
-  angles so it never visibly repeats; none of the model's own low-resolution felt is kept.
+  angles so it never visibly repeats; none of the model's own low-resolution felt is kept. It has
+  relief: the weave's slope tips the cloth's normal, so the lamps catch the raised threads and the
+  felt reads as woven rather than printed (far off, the texture's own blur flattens it, so it never
+  shimmers), and its fibres give a soft sheen along the eye's grazing line. On the cushions' steep
+  faces the weave is laid on from the side, so it doesn't smear into streaks.
 - **The table.** The lamp is painted into the cloth (`lampPool` in `three/table3d.ts`): bright in
   the middle, darker towards the cushions. Lacquered walnut rails and gunmetal caps round the
   pockets.
@@ -151,11 +163,12 @@ pockets on the model's holes (about 10.5 cm across).
   smooths what jagged edges are left (ball outlines, the aiming lines, highlights). It runs on
   the picture as you see it, where its edge detection works best, so dark edges like the black
   ball on the cloth are caught too.
-- **Light.** The warm lamp over the table casts the main shadows; two softer, warm lights slant
-  in from the long sides, fading with distance like real lamps (brightest on the near rail),
-  with soft shadows of their own. From a player's eye, a few wide shafts of that light hang
-  faintly in the air with dust drifting in them (`three/lightBeam.ts`); they fade out near the
-  eye and above the table, so they never show an edge.
+- **Light.** Two lamps hang over the table (`three/lamps.ts`): green glass shades with brass rims,
+  a bar and rods to the ceiling, a warm bulb inside each. They light two warm pools on the cloth
+  that run together down the middle, and from a player's eye a soft cone of light falls from each
+  shade with dust drifting in it (`three/lightBeam.ts`), fading out at both ends so it never shows
+  an edge. Two softer, warm lights slant in from the long sides, fading with distance like real
+  lamps. From above, the shades are out of the picture and only their light is left.
 - **Wood.** Matte, oiled walnut: the model's texture with a fine grain laid along each board
   (along the long rails, across the short ones, in two sizes so it never repeats), warmed and
   given a little more depth; no lacquer shine.
@@ -174,7 +187,10 @@ pockets on the model's holes (about 10.5 cm across).
   return near silently and gives a soft real knock as it reaches the line. A little of a small
   room's echo (a short, soft reverb made in WebAudio) is shared by all of them, so recordings
   made in different places sound like one table in one room. Until the recordings have loaded, or if they can't,
-  every sound is made live with WebAudio instead; the menu sounds always are.
+  every sound is made live with WebAudio instead. The menu sounds are soft mallet notes made live
+  (a sine with a quiet bell overtone, a little hall reverb): a light tick moving between rows, a
+  warm note to pick, a lower one to go back, a two-note chime when winnings land, and a short
+  rising phrase for a win (two falling notes for a loss).
 
 ### The sounds
 

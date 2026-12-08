@@ -5,7 +5,7 @@ import { newMatch, type Match } from "../core/match";
 import { other, type Outcome, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
-import { setSound, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
+import { setSound, sfxBack, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
 import { H } from "../core/table";
 import { RAIL } from "../game/render";
@@ -64,7 +64,7 @@ export class App {
   private readonly potBox = h("div", { class: "pot-box", hidden: true, "aria-label": "Potted this shot" });
   private potShown: number[] = [];
   private readonly toast = h("div", { class: "toast", role: "status" });
-  private readonly menu = new Menu({ move: () => sfxTap(), select: () => sfxTap(), back: () => sfxTap() });
+  private readonly menu = new Menu({ move: () => sfxMove(), select: () => sfxTap(), back: () => sfxBack() });
   /** The spin picker sits here, over the table. */
   private readonly sheet = h("div", { class: "sheet-layer", hidden: true });
   private readonly power = h("div", { class: "power", "aria-label": "Power: pull down and let go to shoot" });
@@ -433,7 +433,10 @@ export class App {
     if (this.mode.kind === "cpu") addResult(this.mode.level, winner === 0);
     // pay out straight away, so leaving during the fanfare can't lose it
     this.lastBet = this.bet;
-    if (this.mode.kind === "cpu" && winner === 0 && this.bet > 0) earn(this.bet * PAYOUT);
+    if (this.mode.kind === "cpu" && winner === 0 && this.bet > 0) {
+      earn(this.bet * PAYOUT);
+      window.setTimeout(() => sfxCoins(), 750);
+    }
     this.bet = 0;
     this.paintStake();
     this.note(this.mode.kind === "cpu" ? (winner === 0 ? "You won" : `${this.names[1]} won`) : `${this.names[winner]} won`);
@@ -665,7 +668,7 @@ export class App {
     ball.addEventListener("pointermove", e => on && setFrom(e));
     ball.addEventListener("pointerup", () => (on = false));
     paint();
-    const close = () => { sfxTap(); this.closeSheet(); };
+    const close = () => { sfxBack(); this.closeSheet(); };
     const btn = (label: string, run: () => void, cls = "ui-btn") => h("button", { class: cls, type: "button", onclick: run }, label);
     this.sheet.replaceChildren(
       h("div", { class: "spin-sheet" },

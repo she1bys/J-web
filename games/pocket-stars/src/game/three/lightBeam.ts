@@ -6,14 +6,23 @@ import * as THREE from "three";
  * it crosses the dark, brighter low down where it meets the table, and full of slowly drifting
  * dust (soft noise moving through it). Drawn added onto the picture, so it only ever brightens.
  */
-export function lightBeam(from: THREE.Vector3, to: THREE.Vector3, width: number, color = "#ffdcaa", strength = 0.065): THREE.Mesh {
+export interface BeamShape {
+  /** How much wider it is where it lands than where it starts (a lamp's cone spreads). */
+  spread?: number;
+  /** Heights (cm) where it fades in from nothing above (`fadeTop` → `fullTop`) and out again low down (`fullLow` → `fadeLow`). */
+  fadeTop?: number; fullTop?: number; fullLow?: number; fadeLow?: number;
+}
+
+export function lightBeam(from: THREE.Vector3, to: THREE.Vector3, width: number, color = "#ffdcaa", strength = 0.065, shape: BeamShape = {}): THREE.Mesh {
+  const { spread = 1.15, fadeTop = 330, fullTop = 160, fullLow = 70, fadeLow = 8 } = shape;
   const dir = new THREE.Vector3().subVectors(to, from);
   const len = dir.length();
-  const geo = new THREE.CylinderGeometry(width, width * 1.15, len, 48, 1, true);
+  const geo = new THREE.CylinderGeometry(width, width * spread, len, 48, 1, true);
   geo.translate(0, -len / 2, 0); // starts at the origin and runs down -y
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: new THREE.Color(color) }, uStrength: { value: strength }, uLen: { value: len }, uTime: { value: 0 },
+      uBand: { value: new THREE.Vector4(fadeTop, fullTop, fullLow, fadeLow) },
     },
     vertexShader: /* glsl */ `
       uniform float uLen;
@@ -36,6 +45,7 @@ export function lightBeam(from: THREE.Vector3, to: THREE.Vector3, width: number,
       uniform vec3 uColor;
       uniform float uStrength;
       uniform float uTime;
+      uniform vec4 uBand;
       varying float vAlong;
       varying vec3 vN;
       varying vec3 vV;
@@ -53,7 +63,7 @@ export function lightBeam(from: THREE.Vector3, to: THREE.Vector3, width: number,
         float face = pow(abs(dot(normalize(vN), normalize(vV))), 3.0);
         // nothing high up, growing lower down, then thinning away above the table so it never
         // shows an edge where it meets anything
-        float along = smoothstep(330.0, 160.0, vWorld.y) * smoothstep(8.0, 70.0, vWorld.y);
+        float along = smoothstep(uBand.x, uBand.y, vWorld.y) * smoothstep(uBand.w, uBand.z, vWorld.y);
         // drifting dust and haze
         vec3 q = vWorld * 0.035 + vec3(0.0, uTime * 0.05, uTime * 0.02);
         float haze = 0.55 + 0.65 * noise(q) + 0.3 * noise(q * 3.1 + 7.0);

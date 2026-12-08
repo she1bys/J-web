@@ -4,7 +4,7 @@ import { canPlace, clampPlacement, finishShot, type Match } from "../core/match"
 import { STEP, anyMoving, shotGuide, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
 import { groupOf, legalTargets, onBlack, type Outcome, type Seat } from "../core/rules";
 import { H, POCKETS, R, W, type Vec } from "../core/table";
-import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTray, unlockAudio } from "../ui/audio";
+import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTap, sfxTray, unlockAudio } from "../ui/audio";
 import { BallArt, RAIL, makeView, toScreen, type Cloth, type CueLook, type Guide, type View } from "./render";
 import type { CameraMode, CameraShot } from "./three/camera";
 import { DROP_TIME, Table3D } from "./three/table3d";
@@ -422,6 +422,7 @@ export class Game {
       if (this.onBlack && !this.ballAt(p)) {
         const pk = POCKETS.find(k => Math.hypot(p.x - k.x, p.y - k.y) < 11);
         if (pk) {
+          sfxTap();
           this.callPocket(pk.id);
           this.hooks.update();
           return;

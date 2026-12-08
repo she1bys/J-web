@@ -140,7 +140,7 @@ export function ballTexture(n: number, face?: Face): THREE.Texture {
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 16;
   ballTextures.set(key, t);
   return t;
 }
@@ -172,7 +172,7 @@ export function ballMaterial(n: number, face?: Face): THREE.MeshPhysicalMaterial
         `{
           // how dark the far side gets, how bright the near side (1: the ball's own colour, so
           // white parts are never blown out), the darker rim, and the faint, soft hint of the lamp
-          const float DARK = 0.38, BRIGHT = 0.98, EDGE = 0.72, SHARP = 140.0, SHINE = 0.16;
+          const float DARK = 0.38, BRIGHT = 0.98, EDGE = 0.72, SHARP = 420.0, SHINE = 0.42;
           vec3 L = uBallLight;
           vec3 V = normalize(vViewPosition);
           vec3 N = normalize(normal);
@@ -184,7 +184,12 @@ export function ballMaterial(n: number, face?: Face): THREE.MeshPhysicalMaterial
           // the lamp's hint
           float sp = pow(max(dot(N, normalize(L + V)), 0.0), SHARP);
           // (the material's colour is turned down as a ball sinks into a pocket: the highlight goes too)
-          outgoingLight += vec3(1.0, 0.97, 0.9) * sp * SHINE * diffuse.g;
+          // polished phenolic: a small, crisp reflection of the lamp, a broad faint sheen
+          // round it, and the warm room caught very faintly at the rim
+          float sheen = pow(max(dot(N, normalize(L + V)), 0.0), 22.0);
+          float rim = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+          vec3 lampHint = vec3(1.0, 0.95, 0.86) * (smoothstep(0.35, 0.75, sp) * SHINE + sheen * 0.045);
+          outgoingLight += (lampHint + vec3(1.0, 0.8, 0.55) * rim * 0.06) * diffuse.g;
         }
         #include <opaque_fragment>`,
       );
@@ -244,31 +249,209 @@ export function woodGrain(): THREE.CanvasTexture {
   grain = new THREE.CanvasTexture(c);
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
   grain.colorSpace = THREE.SRGBColorSpace;
-  grain.anisotropy = 8;
+  grain.anisotropy = 16;
   return grain;
 }
 
+// The cue's surfaces, drawn into canvases. A cylinder's texture runs round it in u and along it
+// in v; v = 1 is the end towards the butt, which is the top row of the canvas.
+
+const seeded = (seed: number) => {
+  let s = seed;
+  return () => ((s = (s * 16807) % 2147483647) / 2147483647);
+};
+
+/** Hard rock maple: pale and even, with a very fine straight grain and the odd soft streak. */
+function mapleShaft(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 2048;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#f3f0ea";
+  g.fillRect(0, 0, c.width, c.height);
+  const rnd = seeded(7);
+  for (let i = 0; i < 160; i++) {
+    const x = rnd() * c.width;
+    const dark = rnd() < 0.7;
+    g.strokeStyle = dark ? `rgba(120,84,40,${0.05 + rnd() * 0.12})` : `rgba(255,255,250,${0.1 + rnd() * 0.2})`;
+    g.lineWidth = 0.5 + rnd() * 1.6;
+    g.beginPath();
+    const amp = rnd() * 2.5, f = 0.002 + rnd() * 0.004, ph = rnd() * 6;
+    for (let y = 0; y <= c.height; y += 16) g.lineTo(x + Math.sin(y * f + ph) * amp, y);
+    g.stroke();
+  }
+  // a few long, soft colour streaks, as maple has
+  for (let i = 0; i < 8; i++) {
+    const x = rnd() * c.width, w = 8 + rnd() * 24;
+    const grad = g.createLinearGradient(x - w, 0, x + w, 0);
+    grad.addColorStop(0, "rgba(200,160,100,0)");
+    grad.addColorStop(0.5, `rgba(200,160,100,${0.05 + rnd() * 0.06})`);
+    grad.addColorStop(1, "rgba(200,160,100,0)");
+    g.fillStyle = grad;
+    g.fillRect(x - w, 0, w * 2, c.height);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.anisotropy = 16;
+  return t;
+}
+
+/** Fine wavy grain lines down a canvas, for figured wood. */
+function grainLines(g: CanvasRenderingContext2D, w: number, h: number, rnd: () => number, n: number, dark: string, light: string): void {
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * w;
+    g.strokeStyle = rnd() < 0.65 ? dark.replace("A", (0.06 + rnd() * 0.16).toFixed(3)) : light.replace("A", (0.04 + rnd() * 0.1).toFixed(3));
+    g.lineWidth = 0.6 + rnd() * 2.2;
+    g.beginPath();
+    const amp = 2 + rnd() * 9, f = 0.004 + rnd() * 0.01, ph = rnd() * 6;
+    for (let y = 0; y <= h; y += 8) g.lineTo(x + Math.sin(y * f + ph) * amp + Math.sin(y * f * 2.7) * amp * 0.3, y);
+    g.stroke();
+  }
+}
+
 /**
- * A cue lying along +x from its tip (at the origin) to its butt: a round, tapered stick in
- * sections: chalked tip, ferrule, maple shaft, joint ring, butt with an inlaid band, rubber bumper.
+ * The forearm: the cue's colour, lacquered over a faint grain, with four long inlaid points of
+ * maple rising from the wrap towards the joint, each edged with veneers (the band's colour, then
+ * black), the classic sign of a hand-made cue.
+ */
+function forearm(look: CueLook): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 1024;
+  const g = c.getContext("2d")!;
+  g.fillStyle = look.butt;
+  g.fillRect(0, 0, c.width, c.height);
+  const rnd = seeded(23);
+  grainLines(g, c.width, c.height, rnd, 140, "rgba(0,0,0,A)", "rgba(255,255,255,A)");
+  const point = (cx: number, half: number, tip: number, fill: string | CanvasGradient) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(cx - half, 0);
+    g.lineTo(cx + half, 0);
+    g.lineTo(cx, tip);
+    g.closePath();
+    g.fill();
+  };
+  for (let i = 0; i < 4; i++) {
+    for (const off of [0, c.width]) {
+      const cx = (i + 0.5) * (c.width / 4) + (off ? -c.width : 0);
+      if (cx < -200) continue;
+      const h = c.height;
+      point(cx, 78, h * 0.84, "#0b0b0c");
+      point(cx, 70, h * 0.82, look.band);
+      point(cx, 62, h * 0.8, "#0b0b0c");
+      const maple = g.createLinearGradient(cx - 56, 0, cx + 56, 0);
+      maple.addColorStop(0, "#d9bb87");
+      maple.addColorStop(0.5, "#ecd6ab");
+      maple.addColorStop(1, "#d4b47d");
+      point(cx, 56, h * 0.78, maple);
+    }
+  }
+  // the maple's own grain over the points
+  g.save();
+  g.globalCompositeOperation = "multiply";
+  grainLines(g, c.width, c.height, rnd, 60, "rgba(150,110,60,A)", "rgba(255,250,240,A)");
+  g.restore();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 16;
+  return t;
+}
+
+/** Irish linen wrap: tight black thread wound round and round, with a fine twist. */
+function linen(look: CueLook): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#151515";
+  g.fillRect(0, 0, c.width, c.height);
+  const rnd = seeded(5);
+  // the thread runs round the cue: rows across the canvas, each one rounded and twisted
+  for (let y = 0; y < c.height; y += 4) {
+    g.fillStyle = `rgba(255,255,255,${0.035 + rnd() * 0.03})`;
+    g.fillRect(0, y, c.width, 1.2);
+    g.fillStyle = "rgba(0,0,0,0.35)";
+    g.fillRect(0, y + 3, c.width, 1);
+    for (let x = (y / 4) % 2 ? 0 : 3; x < c.width; x += 6) {
+      g.fillStyle = `rgba(255,255,255,${0.03 + rnd() * 0.05})`;
+      g.fillRect(x, y + 1, 2, 1.5);
+    }
+  }
+  // a few threads in the cue's colour, flecked through it
+  g.fillStyle = look.butt;
+  g.globalAlpha = 0.35;
+  for (let i = 0; i < 260; i++) g.fillRect(rnd() * c.width, Math.floor(rnd() * 128) * 4 + 1, 3 + rnd() * 6, 1.5);
+  g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 6);
+  t.anisotropy = 16;
+  return t;
+}
+
+/** The tip: layered leather with blue chalk rubbed into it, patchy and powdery. */
+function chalkedTip(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#3a73cf";
+  g.fillRect(0, 0, 128, 128);
+  const rnd = seeded(3);
+  for (let i = 0; i < 900; i++) {
+    const v = rnd();
+    g.fillStyle = v < 0.5 ? `rgba(20,50,120,${0.2 + rnd() * 0.3})` : `rgba(170,200,255,${0.15 + rnd() * 0.25})`;
+    g.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Fine lathe marks round a lacquered sleeve, with thin rings in the band's colour near each end. */
+function sleeve(look: CueLook): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 512;
+  const g = c.getContext("2d")!;
+  g.fillStyle = look.butt;
+  g.fillRect(0, 0, c.width, c.height);
+  for (const y of [40, 56, 456, 472]) {
+    g.fillStyle = "#0b0b0c";
+    g.fillRect(0, y - 3, c.width, 10);
+    g.fillStyle = look.band;
+    g.fillRect(0, y, c.width, 4);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/**
+ * A cue lying along +x from its tip (at the origin) to its butt, made the way a good cue is: a
+ * chalked leather tip, a white ferrule, a long maple shaft, a steel joint collar, a lacquered
+ * forearm with four inlaid points, a linen wrap, a sleeve with rings, and a rubber bumper.
  */
 export function buildCue(look: CueLook): THREE.Group {
   const group = new THREE.Group();
   group.name = "cue";
   const radius = (x: number) => 0.62 + (1.5 - 0.62) * Math.pow(x / CUE_LENGTH, 1.15);
-  const shaftMap = woodGrain().clone();
-  shaftMap.needsUpdate = true;
-  shaftMap.repeat.set(1, 2);
+  const lacquer = { roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.05 };
   const mats = {
-    tip: new THREE.MeshStandardMaterial({ color: "#2f6bcc", roughness: 0.95 }),
-    ferrule: new THREE.MeshPhysicalMaterial({ color: "#f4f1ea", roughness: 0.3, clearcoat: 0.6 }),
-    shaft: new THREE.MeshPhysicalMaterial({ color: look.shaft, map: shaftMap, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.2 }),
-    band: new THREE.MeshPhysicalMaterial({ color: look.band, roughness: 0.25, metalness: 0.35, clearcoat: 1 }),
-    butt: new THREE.MeshPhysicalMaterial({ color: look.butt, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }),
+    tip: new THREE.MeshStandardMaterial({ map: chalkedTip(), roughness: 0.95 }),
+    ferrule: new THREE.MeshPhysicalMaterial({ color: "#f6f2e8", roughness: 0.28, clearcoat: 0.6 }),
+    shaft: new THREE.MeshPhysicalMaterial({ color: look.shaft, map: mapleShaft(), roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.18 }),
+    joint: new THREE.MeshStandardMaterial({ color: "#d9dade", metalness: 1, roughness: 0.22 }),
+    band: new THREE.MeshPhysicalMaterial({ color: look.band, ...lacquer }),
+    forearm: new THREE.MeshPhysicalMaterial({ map: forearm(look), ...lacquer }),
+    wrap: new THREE.MeshStandardMaterial({ map: linen(look), roughness: 0.92 }),
+    sleeve: new THREE.MeshPhysicalMaterial({ map: sleeve(look), ...lacquer }),
     bumper: new THREE.MeshStandardMaterial({ color: "#121212", roughness: 0.8 }),
   };
   const piece = (a: number, b: number, mat: THREE.Material, bulge = 0) => {
-    const geo = new THREE.CylinderGeometry(radius(b) + bulge, radius(a) + bulge, b - a, 40, 1, false);
+    const geo = new THREE.CylinderGeometry(radius(b) + bulge, radius(a) + bulge, b - a, 48, 1, false);
     geo.rotateZ(-Math.PI / 2); // +y (the top, at b) → +x
     const m = new THREE.Mesh(geo, mat);
     m.position.x = (a + b) / 2;
@@ -278,10 +461,12 @@ export function buildCue(look: CueLook): THREE.Group {
   piece(0, 1, mats.tip);
   piece(1, 3.2, mats.ferrule);
   piece(3.2, 92, mats.shaft);
-  piece(92, 94.5, mats.band, 0.05);
-  piece(94.5, 118, mats.butt);
-  piece(118, 121, mats.band, 0.03);
-  piece(121, 145, mats.butt);
+  piece(92, 94.5, mats.joint, 0.06);
+  piece(94.5, 95.6, mats.band, 0.02);
+  piece(95.6, 117, mats.forearm);
+  piece(117, 118, mats.band, 0.02);
+  piece(118, 138, mats.wrap, -0.03);
+  piece(138, 145, mats.sleeve);
   piece(145, CUE_LENGTH, mats.bumper);
   // rounded end of the bumper
   const cap = new THREE.Mesh(new THREE.SphereGeometry(radius(CUE_LENGTH), 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mats.bumper);
@@ -293,15 +478,23 @@ export function buildCue(look: CueLook): THREE.Group {
   dome.rotation.z = Math.PI / 2;
   group.add(dome);
   group.userData.materials = mats;
+  group.userData.look = `${look.shaft}${look.butt}${look.band}`;
   return group;
 }
 
-/** Change a built cue's colours. */
+/** Change a built cue's look. */
 export function paintCue(cue: THREE.Group, look: CueLook): void {
-  const m = cue.userData.materials as Record<string, THREE.MeshStandardMaterial>;
+  const key = `${look.shaft}${look.butt}${look.band}`;
+  if (cue.userData.look === key) return;
+  cue.userData.look = key;
+  const m = cue.userData.materials as Record<string, THREE.MeshPhysicalMaterial>;
   m.shaft.color.set(look.shaft);
-  m.butt.color.set(look.butt);
   m.band.color.set(look.band);
+  for (const [k, make] of [["forearm", forearm], ["wrap", linen], ["sleeve", sleeve]] as const) {
+    m[k].map?.dispose();
+    m[k].map = make(look);
+    m[k].needsUpdate = true;
+  }
 }
 
 // ————— Surfaces —————
@@ -381,7 +574,7 @@ export function clothWeave(): THREE.CanvasTexture {
   weaveTex = new THREE.CanvasTexture(weaveImage());
   weaveTex.colorSpace = THREE.NoColorSpace;
   weaveTex.wrapS = weaveTex.wrapT = THREE.RepeatWrapping;
-  weaveTex.anisotropy = 4;
+  weaveTex.anisotropy = 16;
   return weaveTex;
 }
 
@@ -401,7 +594,7 @@ export function feltTexture(): THREE.CanvasTexture {
   feltTex = new THREE.CanvasTexture(c);
   feltTex.wrapS = feltTex.wrapT = THREE.RepeatWrapping;
   feltTex.colorSpace = THREE.SRGBColorSpace;
-  feltTex.anisotropy = 4;
+  feltTex.anisotropy = 16;
   return feltTex;
 }
 
