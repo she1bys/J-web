@@ -3,7 +3,7 @@ import { planShot } from "../src/core/ai";
 import { CHALLENGES, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../src/core/challenges";
 import { finishShot } from "../src/core/match";
 import { cloneBalls, simulate, strike } from "../src/core/physics";
-import { R, onCloth } from "../src/core/table";
+import { POCKETS, R, onCloth } from "../src/core/table";
 
 /** A repeatable random number source. */
 const seeded = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -36,6 +36,35 @@ describe("challenges", () => {
       expect(m.rules.shotsLeft).toBe(c.shots);
     });
 
+    if (c.target) {
+      it(`${id + 1}. ${c.name}: shots that pot it and stop in the ring are there to find`, () => {
+        const t = c.target!;
+        expect(onCloth(t)).toBe(true);
+        const m0 = challengeMatch(id);
+        const cue = m0.balls[0].p, ball = m0.balls[1].p;
+        // the pocket it's set up for (the nearest), and the line to its ghost ball
+        const pk = POCKETS.reduce((best, p) => Math.hypot(p.mouth.x - ball.x, p.mouth.y - ball.y) < Math.hypot(best.mouth.x - ball.x, best.mouth.y - ball.y) ? p : best);
+        const l = Math.hypot(ball.x - pk.mouth.x, ball.y - pk.mouth.y);
+        const ghost = { x: ball.x + (ball.x - pk.mouth.x) / l * 2 * R, y: ball.y + (ball.y - pk.mouth.y) / l * 2 * R };
+        const aim = Math.atan2(ghost.y - cue.y, ghost.x - cue.x);
+        let found = 0, potted = 0;
+        for (let power = 0.2; power <= 0.9; power += 0.025)
+          for (let sy = -1; sy <= 1.001; sy += 0.1) {
+            const m = challengeMatch(id);
+            const before = cloneBalls(m.balls);
+            strike(m.balls[0], aim, power, 0, sy);
+            finishShot(m, before, simulate(m.balls), null, ["You", ""]);
+            if (m.balls[1].pocket !== null) potted++;
+            if (m.rules.winner === 0) found++;
+          }
+        process.stderr.write(`${c.name}: ${found} of ${potted} pots stop in the ring\n`);
+        expect(found).toBeGreaterThanOrEqual(3);
+        // and not just any pot: most miss it
+        expect(found).toBeLessThan(potted / 2);
+      }, 120000);
+      return;
+    }
+
     it(`${id + 1}. ${c.name}: the hard computer can clear it in its shots`, () => {
       let cleared = 0;
       const tries: (number | null)[] = [];
@@ -43,6 +72,23 @@ describe("challenges", () => {
       process.stderr.write(`${c.name}: ${JSON.stringify(tries)} (par ${c.par}, shots ${c.shots})\n`);
       expect(cleared).toBeGreaterThanOrEqual(2);
     }, 120000);
+  });
+
+  it("a drill cleared with the cue ball outside the ring ends the try; inside, it's cleared", () => {
+    const id = CHALLENGES.findIndex(c => c.target);
+    const t = CHALLENGES[id].target!;
+    const play = (cueAt: { x: number; y: number }) => {
+      const m = challengeMatch(id);
+      const before = cloneBalls(m.balls);
+      // the ball went in, and the cue ball stopped here
+      m.balls[1].pocket = 3;
+      m.balls[0].p = cueAt;
+      finishShot(m, before, [{ kind: "hit", a: 0, b: m.balls[1].n, speed: 1 }, { kind: "pocket", ball: m.balls[1].n, pocket: 3, speed: 1, at: { x: 0, y: 0 }, v: { x: 0, y: 0 } }], null, ["You", ""]);
+      return m.rules;
+    };
+    expect(play({ x: t.x + t.r * 0.9, y: t.y }).winner).toBe(0);
+    const out = play({ x: t.x + t.r + 1, y: t.y });
+    expect(out.winner).toBe(1);
   });
 
   it("gives stars for fewer shots", () => {

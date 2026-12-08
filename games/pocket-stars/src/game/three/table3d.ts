@@ -38,6 +38,8 @@ export interface Scene3DState {
   /** The pockets to call the black into; `sure` once the pocket has been picked (not just guessed from the aim). */
   pocketCall: { called: number | null; sure: boolean } | null;
   hand: { at: Vec; ok: boolean } | null;
+  /** Position drills: the ring the cue ball must stop in (`in`: it's there now). */
+  target: { at: Vec; r: number; in: boolean } | null;
   time: number;
   /** For the player's-eye camera: what it should be doing (null: the view from above). */
   shot: CameraShot | null;
@@ -197,6 +199,9 @@ export class Table3D {
   private readonly kitchen: THREE.Mesh;
   private readonly rings: THREE.Mesh[] = [];
   private readonly hand: THREE.Group;
+  private readonly target: THREE.Group;
+  private readonly targetMat = new THREE.MeshBasicMaterial({ color: "#ffd36b", transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
+  private readonly targetFill = new THREE.MeshBasicMaterial({ color: "#ffd36b", transparent: true, opacity: 0.12, depthWrite: false, toneMapped: false });
   private readonly handMat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
   private view: View | null = null;
   private size = { w: 1, h: 1 };
@@ -290,6 +295,14 @@ export class Table3D {
       this.rings.push(ring);
       this.aids.add(ring);
     }
+    // Position drills: a gold ring on the cloth (made 1 cm across, and scaled), faintly filled.
+    this.target = new THREE.Group();
+    const tRing = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 64), this.targetMat);
+    const tFill = new THREE.Mesh(new THREE.CircleGeometry(0.88, 64), this.targetFill);
+    const tDot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 24), this.targetMat);
+    for (const m of [tRing, tFill, tDot]) { m.rotation.x = -Math.PI / 2; m.renderOrder = 3; this.target.add(m); }
+    this.target.visible = false;
+    this.aids.add(this.target);
     // Ball in hand: a ring of short arcs turning round the cue ball.
     this.hand = new THREE.Group();
     const arcs = 14;
@@ -1066,6 +1079,16 @@ export class Table3D {
       if (g.legal && g.cueLine) this.cueLine.draw(g.cueLine, px);
     }
     this.kitchen.visible = s.kitchen;
+    this.target.visible = !!s.target;
+    if (s.target) {
+      this.target.position.set(s.target.at.x, 0.12, s.target.at.y);
+      this.target.scale.setScalar(s.target.r);
+      // breathing gently; bright green with the cue ball in it
+      this.targetMat.color.set(s.target.in ? "#7dffa8" : "#ffd36b");
+      this.targetFill.color.set(s.target.in ? "#7dffa8" : "#ffd36b");
+      this.targetMat.opacity = s.target.in ? 1 : 0.8 + 0.2 * Math.sin(s.time * 3);
+      this.targetFill.opacity = s.target.in ? 0.25 : 0.14;
+    }
     for (let i = 0; i < this.rings.length; i++) {
       const ring = this.rings[i];
       ring.visible = !!s.pocketCall;

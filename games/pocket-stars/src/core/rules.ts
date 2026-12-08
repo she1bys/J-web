@@ -34,6 +34,8 @@ export interface RulesState {
   avoid?: number[];
   /** Challenges: shots left. */
   shotsLeft?: number;
+  /** Position drills: the ring the cue ball must stop in when the table's cleared (centre, radius). */
+  target?: { x: number; y: number; r: number };
   /** Practice: balls were moved by hand (a clearance then sets no record). */
   arranged?: boolean;
 }

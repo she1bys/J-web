@@ -1,6 +1,6 @@
 import type { Level, Plan } from "../core/ai";
 import { planShot } from "../core/ai";
-import { bringBack, canMove, canPlace, clampPlacement, finishShot, type Match } from "../core/match";
+import { bringBack, canMove, canPlace, clampPlacement, finishShot, inTarget, type Match } from "../core/match";
 import { STEP, anyMoving, shotGuide, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
 import { groupOf, judge, legalTargets, onBlack, solo, summarize, type Outcome, type RulesState, type Seat } from "../core/rules";
 import { H, POCKETS, R, W, type Vec } from "../core/table";
@@ -1086,6 +1086,8 @@ export class Game {
       guide,
       kitchen: aiming && human && rules.ballInHand === "kitchen",
       pocketCall: showCall ? { called: this.called, sure: this.calledByHand || !human } : null,
+      // (lit only once the shot's under way: the cue ball may start in it)
+      target: rules.target ? { at: rules.target, r: rules.target.r, in: this.phase !== "aim" && this.phase !== "stroke" && inTarget(rules.target, this.cueBall) } : null,
       hand: mv ? { at: mv.p, ok: this.moving!.ok } : showHand ? { at: this.cueBall.p, ok: this.placing ? this.placing.ok : true } : null,
       time: this.time,
       shot: this.cameraShot(),

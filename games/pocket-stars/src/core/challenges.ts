@@ -28,6 +28,8 @@ export interface Challenge {
   ordered?: boolean;
   /** These must stay on the table. */
   avoid?: number[];
+  /** Position drills: where the cue ball must stop when the table's cleared (centre, radius in cm). */
+  target?: { x: number; y: number; r: number };
 }
 
 const mouth = (id: number): Vec => POCKETS[id].mouth;
@@ -58,6 +60,13 @@ const combo = lerp(mouth(0), { x: W / 2, y: H / 2 }, 0.2);
 const rail = { x: 150, y: R + 0.1 };
 const drawBall = lerp(mouth(1), { x: W / 2, y: H }, 0.3);
 const cutThin = lerp(mouth(0), { x: W / 2, y: H / 2 }, 0.3);
+/** The position drills' balls. */
+const mid = { x: W / 2, y: H / 2 };
+const d = {
+  stop: lerp(mouth(3), mid, 0.38), follow: lerp(mouth(2), mid, 0.3), draw: lerp(mouth(5), mid, 0.3),
+  tangent: lerp(mouth(0), mid, 0.28), middle: { x: W / 2 + 1, y: H - 20 },
+  rail: lerp(mouth(1), { x: W * 0.7, y: H }, 0.25), long: lerp(mouth(3), mid, 0.45),
+};
 /** One step along a diamond of touching balls. */
 const dia = 2 * R * 0.87 + 0.1;
 
@@ -219,7 +228,48 @@ export const CHALLENGES: Challenge[] = [
     ],
     shots: 16, par: 10, avoid: [8],
   },
+  // ————— Chapter three: position —————
+  // One ball to pot, and a ring the cue ball must stop in. Each ring is where a sound shot of
+  // the kind leaves it (stun, follow, draw...); `tests/challenges.test.ts` finds shots that do it.
+  {
+    name: "Stop shot", text: "Pot the 1 and stop the cue ball dead, in the ring where the 1 was. Firm, and a touch below the middle.",
+    cue: back(d.stop, mouth(3), 32), balls: [{ n: 1, at: d.stop }], shots: 3, par: 1,
+    target: { x: 177.6, y: 88.2, r: 7 },
+  },
+  {
+    name: "Follow on", text: "Pot the 2 and let the cue ball roll on after it, into the ring. Hit above the middle.",
+    cue: back(d.follow, mouth(2), 30), balls: [{ n: 2, at: d.follow }], shots: 3, par: 1,
+    target: { x: 211, y: 7.5, r: 7 },
+  },
+  {
+    name: "Screw back", text: "Pot the 3 and draw the cue ball back to where it started. Hit below the middle.",
+    cue: back(d.draw, mouth(5), 30), balls: [{ n: 3, at: d.draw }], shots: 3, par: 1,
+    target: { ...back(d.draw, mouth(5), 30), r: 7 },
+  },
+  {
+    name: "Middle draw", text: "The 5 into the middle pocket, and the cue ball drawn back into the ring.",
+    cue: back(d.middle, mouth(4), 38), balls: [{ n: 5, at: d.middle }], shots: 3, par: 1,
+    target: { x: 113.8, y: 76.5, r: 7 },
+  },
+  {
+    name: "Long draw", text: "A long way to the 7, and back again past where you started. Plenty of draw, plenty of cue.",
+    cue: back(d.long, mouth(3), 60), balls: [{ n: 7, at: d.long }], shots: 3, par: 1,
+    target: { x: 108.7, y: 54.4, r: 9 },
+  },
+  {
+    name: "The tangent", text: "A cut: after the hit the cue ball runs off square to the 4's path. Send it on into the ring.",
+    cue: turn(back(d.tangent, mouth(0), 40), d.tangent, 30), balls: [{ n: 4, at: d.tangent }], shots: 3, par: 1,
+    target: { x: 86, y: 89.8, r: 9 },
+  },
+  {
+    name: "Off the cushion", text: "Cut the 6 into the top middle pocket; the cue ball comes off the cushion into the ring.",
+    cue: turn(back(d.rail, mouth(1), 45), d.rail, -28), balls: [{ n: 6, at: d.rail }], shots: 3, par: 1,
+    target: { x: 186.5, y: 46.2, r: 9 },
+  },
 ];
+
+/** Where the position drills start in the list. */
+export const DRILLS = CHALLENGES.findIndex(c => c.target);
 
 /** Stars for clearing a challenge in `used` shots (0 when not cleared). */
 export const starsFor = (c: Challenge, cleared: boolean, used: number): number =>
@@ -232,6 +282,7 @@ export function challengeMatch(id: number | Challenge): Match {
   rules.shotsLeft = c.shots;
   if (c.ordered) rules.ordered = true;
   if (c.avoid) rules.avoid = [...c.avoid];
+  if (c.target) rules.target = { ...c.target };
   const balls: Ball[] = [newBall(0, c.cue.x, c.cue.y), ...c.balls.map(b => newBall(b.n, b.at.x, b.at.y))];
   return { balls: balls.sort((a, b) => a.n - b.n), rules, shots: 0 };
 }

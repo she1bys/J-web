@@ -22,7 +22,7 @@ import { H, W } from "../core/table";
 import { RAIL } from "../game/render";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
-import { CHALLENGES, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../core/challenges";
+import { CHALLENGES, DRILLS, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../core/challenges";
 import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
 import {
   CLOTHS, CUES, ROOMS, roomOf, addOwned, addResult, owns, challengeOpen, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStars, loadStats, saveMatch, saveSettings, saveStars, loadCareer, updateCareer, dailyStreak, loadDaily, saveDaily,
@@ -1562,8 +1562,8 @@ export class App {
         label: `${i + 1}. ${c.name}`,
         tag: open ? "★".repeat(got) + "☆".repeat(3 - got) : "Locked",
         desc: open
-          ? `${c.text} ${c.shots} shots; ${c.par === 1 ? "one" : c.par} for three stars. Each new star pays ${money(STAR_PRIZE)}.`
-          : "Clear the challenge before this one to open it.",
+          ? `${c.target ? "Position drill. " : ""}${c.text} ${c.shots} shots; ${c.par === 1 ? "one" : c.par} for three stars. Each new star pays ${money(STAR_PRIZE)}.`
+          : i === DRILLS ? "The position drills: clear challenge 1 to open them." : "Clear the challenge before this one to open it.",
         run: () => {
           if (!open) { sfxBack(); return; }
           unlockAudio();

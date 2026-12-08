@@ -47,7 +47,7 @@ weak break) give ball in hand anywhere, and a 9 potted on a foul comes back to t
 scoreboard shows the balls still up, lowest first, with the one to hit ringed. The rules of every
 game are in `src/core/rules.ts` (`judge` picks the right ones from `RulesState.game`).
 
-**Challenges** (`src/core/challenges.ts`): twenty-five set layouts in two chapters, from a
+**Challenges** (`src/core/challenges.ts`): twenty-five set layouts in two chapters (and seven position drills after them), from a
 dead-straight pot to clearing seven solids round the black, then a thin cut, both middle pockets,
 the four corners, balls frozen on the rail, a run of six in order and an open table of ten. Pot every ball (any shown dimmed must stay up) before the shots run
 out; fewer shots, more stars (par or fewer for three, one more for two). A plain miss only costs
@@ -55,7 +55,17 @@ the shot; a scratch, a ball that must stay up going down, or (in the in-order on
 the wrong first hit ends the try. Each opens when the one before has a star; the best stars are
 kept (`loadStars` in `src/app/store.ts`). The layouts are made from the pockets' mouths, and
 `tests/challenges.test.ts` checks each is fairly set up and that the hard computer can clear it in
-its shots. The panel by your picture counts the shots left; the results drop the stars in one by
+its shots.
+
+**Position drills** (challenges 26–32, a track of their own that opens with a star on the first
+challenge): one ball to pot and a gold ring on the cloth, and the shot that clears the table must
+also leave the cue ball stopped in the ring (`inTarget` in `src/core/match.ts`, checked in
+`finishShot`; the ring is `target` in the rules state). Potted with the cue ball outside it, the
+try's over: "Potted, but the cue ball missed the ring". A stop shot, follow, screw back, a draw into
+the middle pocket, a long draw, the tangent line off a cut, and a cut that brings the cue ball off
+a cushion. Each ring is where a sound shot of the kind leaves the cue ball; the test searches power
+and spin along the potting line and wants several shots that do it, but fewer than half the pots.
+The ring breathes gold, and lights green while the cue ball rolls through or stops in it. The panel by your picture counts the shots left; the results drop the stars in one by
 one, with Next challenge and Try again.
 
 **First-game tips** (`src/app/coach.ts`): a new player's first game shows three short tips, each

@@ -3,6 +3,7 @@ import type { Level } from "../core/ai";
 import type { Graphics } from "../game/quality";
 import type { Ball } from "../core/physics";
 import type { RulesState } from "../core/rules";
+import { DRILLS } from "../core/challenges";
 import { CLUB_ROOM, type Room } from "../game/render";
 
 /** Everything Pocket Stars keeps on this device. */
@@ -208,8 +209,9 @@ export function saveStars(id: number, stars: number): number {
   return s[id];
 }
 
-/** A challenge is open once the one before it has a star. */
-export const challengeOpen = (stars: number[], id: number): boolean => id === 0 || (stars[id - 1] ?? 0) > 0;
+/** A challenge is open once the one before it has a star; the position drills, a track of their own, once the first does. */
+export const challengeOpen = (stars: number[], id: number): boolean =>
+  id === 0 || (stars[id === DRILLS ? 0 : id - 1] ?? 0) > 0;
 
 /** Your play over time (only your own shots: against the computer, in practice and in challenges). */
 export interface Career {

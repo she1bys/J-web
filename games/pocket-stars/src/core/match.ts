@@ -52,6 +52,10 @@ export function bringBack(m: Match, n: number): boolean {
   return true;
 }
 
+/** Position drills: is the cue ball (on the table) stopped in the ring? */
+export const inTarget = (t: { x: number; y: number; r: number }, cue: Ball): boolean =>
+  cue.pocket === null && Math.hypot(cue.p.x - t.x, cue.p.y - t.y) <= t.r;
+
 /** Clamp a wished-for cue ball spot into the allowed area. */
 export function clampPlacement(m: Match, p: Vec): Vec {
   const maxX = m.rules.ballInHand === "kitchen" ? HEAD_X : W - R;
@@ -63,7 +67,12 @@ export function clampPlacement(m: Match, p: Vec): Vec {
  * @param before the balls as they were when the shot was struck
  */
 export function finishShot(m: Match, before: Ball[], events: SimEvent[], called: number | null, names: [string, string]): Outcome {
-  const out = judge(m.rules, before, summarize(events), called, names);
+  let out = judge(m.rules, before, summarize(events), called, names);
+  // a position drill: clearing the table isn't enough, the cue ball must stop in the ring too
+  const t = out.state.target;
+  if (t && out.state.winner === 0 && !inTarget(t, m.balls[0])) {
+    out = { ...out, state: { ...out.state, winner: 1 }, again: false, message: "Potted, but the cue ball missed the ring!" };
+  }
   m.rules = out.state;
   m.shots++;
   if (out.respot !== null) {
