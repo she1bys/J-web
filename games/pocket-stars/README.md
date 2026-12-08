@@ -47,8 +47,9 @@ weak break) give ball in hand anywhere, and a 9 potted on a foul comes back to t
 scoreboard shows the balls still up, lowest first, with the one to hit ringed. The rules of every
 game are in `src/core/rules.ts` (`judge` picks the right ones from `RulesState.game`).
 
-**Challenges** (`src/core/challenges.ts`): fifteen set layouts, from a dead-straight pot to clearing
-seven solids round the black. Pot every ball (any shown dimmed must stay up) before the shots run
+**Challenges** (`src/core/challenges.ts`): twenty-five set layouts in two chapters, from a
+dead-straight pot to clearing seven solids round the black, then a thin cut, both middle pockets,
+the four corners, balls frozen on the rail, a run of six in order and an open table of ten. Pot every ball (any shown dimmed must stay up) before the shots run
 out; fewer shots, more stars (par or fewer for three, one more for two). A plain miss only costs
 the shot; a scratch, a ball that must stay up going down, or (in the in-order ones) a ball down off
 the wrong first hit ends the try. Each opens when the one before has a star; the best stars are
@@ -100,7 +101,7 @@ practice racks cleared and your fastest, and challenge stars. Only your own shot
 
 **The shop** (Table and cue): the five first cloths and four first cues are everyone's; five more
 cloths and six more cues are bought with winnings ($100 to $750) or won with challenge stars
-(Champion gold cloth and Champion cue at 30, the Superstar cue at all 45). Flicking through them
+(Champion gold cloth and Champion cue at 30, the Superstar cue at 45). Flicking through them
 tries each one on the table behind the menu, with its price or the stars it needs; a Buy row
 takes the money (`addOwned` in `src/app/store.ts`), and leaving puts back anything not yours.
 Every new challenge star also pays $10 into the wallet, so an empty wallet can be filled again.
@@ -143,9 +144,9 @@ badge and pays $25. Rookie, then Regular at 5, Hustler at 10, Shark at 15, Pro a
 30 and Legend at 40. The results screen shows your level, the XP the game brought and the bar
 filling; Your stats has the details.
 
-**Achievements** (`src/app/achievements.ts`): twenty-one badges (first pot, a double, a bank, a
+**Achievements** (`src/app/achievements.ts`): twenty-two badges (first pot, a double, a bank, a
 combination, a kick, a long pot, runs of five and eight, beating each of the five computer players, winning the
-cup, the 9 on your break, clearing practice racks, challenge stars, a week of daily challenges, $500 in the wallet). A new one slides down at
+cup, the 9 on your break, clearing practice racks, challenge stars (15, 45 and every one), a week of daily challenges, $500 in the wallet). A new one slides down at
 the top with its name; Your stats lists them all, with the day each was won.
 
 **Computer players**: Pip (easy), Nova (normal), Blaze (wild), Orion (hard) and Vega (expert). Blaze opens once you've beaten Nova, and Vega once you've beaten Orion; until then they show as locked. Blaze weighs pots about as well as Nova but hits them far too hard (`force` in `src/core/ai.ts`), so balls fly everywhere; Vega weighs more shots than Orion, aims almost perfectly and always plays for the next one. They look at every legal ball and

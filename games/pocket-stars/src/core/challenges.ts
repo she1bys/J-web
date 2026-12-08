@@ -57,6 +57,10 @@ const train = [lerp(mouth(5), trainTo, 0.1), lerp(mouth(5), trainTo, 0.22), lerp
 const combo = lerp(mouth(0), { x: W / 2, y: H / 2 }, 0.2);
 const rail = { x: 150, y: R + 0.1 };
 const drawBall = lerp(mouth(1), { x: W / 2, y: H }, 0.3);
+const cutThin = lerp(mouth(0), { x: W / 2, y: H / 2 }, 0.3);
+/** One step along a diamond of touching balls. */
+const dia = 2 * R * 0.87 + 0.1;
+
 
 export const CHALLENGES: Challenge[] = [
   {
@@ -143,6 +147,77 @@ export const CHALLENGES: Challenge[] = [
       { n: 4, at: { x: 186, y: 90 } }, { n: 5, at: { x: 140, y: 84 } }, { n: 6, at: { x: 86, y: 92 } }, { n: 7, at: { x: 26, y: 24 } },
     ],
     shots: 12, par: 7, avoid: [8],
+  },
+
+  // ————— Chapter two —————
+  {
+    name: "Thin cut", text: "Only a sliver of the 9 to hit: cut it hard into the corner.",
+    cue: turn(back(cutThin, mouth(0), 44), cutThin, -42), balls: [{ n: 9, at: cutThin }], shots: 4, par: 1,
+  },
+  {
+    name: "Both middles", text: "One ball by each middle pocket. Pot one, then come back for the other.",
+    cue: { x: 60, y: H / 2 },
+    balls: [{ n: 10, at: lerp(mouth(1), { x: W / 2, y: H / 2 }, 0.28) }, { n: 11, at: lerp(mouth(4), { x: W / 2, y: H / 2 }, 0.26) }],
+    shots: 5, par: 2,
+  },
+  {
+    name: "Four corners", text: "A ball near every corner. Go round the table.",
+    cue: { x: W / 2, y: H / 2 },
+    balls: [0, 2, 3, 5].map((p, i) => ({ n: 1 + i, at: lerp(mouth(p), { x: W / 2, y: H / 2 }, 0.16) })),
+    shots: 8, par: 4,
+  },
+  {
+    name: "Rail runners", text: "Two balls frozen on the top cushion. Roll each one down the rail.",
+    cue: { x: W / 2, y: 70 },
+    balls: [{ n: 12, at: { x: 52, y: R + 0.1 } }, { n: 13, at: { x: 176, y: R + 0.1 } }],
+    shots: 6, par: 2,
+  },
+  {
+    name: "Guarded", text: "The black sits between you and the 14. Find a way round and leave it up.",
+    cue: { x: 50, y: 40 },
+    balls: [{ n: 8, at: { x: 120, y: 46 } }, { n: 14, at: lerp(mouth(2), { x: W / 2, y: H / 2 }, 0.3) }],
+    shots: 5, par: 1, avoid: [8],
+  },
+  {
+    name: "In order, four", text: "The 1 to the 4, lowest first every shot, spread round the table.",
+    cue: { x: W / 2, y: H / 2 },
+    balls: [{ n: 1, at: { x: 40, y: 30 } }, { n: 2, at: { x: 186, y: 28 } }, { n: 3, at: { x: 184, y: 86 } }, { n: 4, at: { x: 44, y: 82 } }],
+    shots: 8, par: 4, ordered: true,
+  },
+  {
+    name: "The diamond", text: "Five balls in a diamond, far from every pocket. Break it open and clear up.",
+    cue: { x: 50, y: H / 2 },
+    balls: [
+      { n: 9, at: { x: 150, y: H / 2 } }, { n: 10, at: { x: 150 + dia, y: H / 2 - R - 0.05 } }, { n: 11, at: { x: 150 + dia, y: H / 2 + R + 0.05 } },
+      { n: 12, at: { x: 150 + 2 * dia, y: H / 2 } }, { n: 13, at: { x: 150 + 2 * dia, y: H / 2 - 2 * R - 0.1 } },
+    ],
+    shots: 12, par: 7,
+  },
+  {
+    name: "Long and short", text: "One sits on the far corner's lip, the other right at the end of the table. Both, please.",
+    cue: { x: 70, y: 60 },
+    balls: [{ n: 6, at: lerp(mouth(3), { x: W / 2, y: H / 2 }, 0.05) }, { n: 7, at: lerp(mouth(5), { x: W / 2, y: H / 2 }, 0.12) }],
+    shots: 5, par: 2,
+  },
+  {
+    name: "Run of six", text: "The 1 to the 6, in order. Every shot sets up the next.",
+    cue: { x: 40, y: 56 },
+    balls: [
+      { n: 1, at: { x: 80, y: 30 } }, { n: 2, at: { x: 150, y: 80 } }, { n: 3, at: { x: 196, y: 26 } },
+      { n: 4, at: { x: 120, y: 30 } }, { n: 5, at: { x: 30, y: 88 } }, { n: 6, at: { x: 190, y: 92 } },
+    ],
+    shots: 11, par: 6, ordered: true,
+  },
+  {
+    name: "Open table", text: "Ten balls spread all over, the black among them. Clear the ten and leave the black.",
+    cue: { x: 30, y: H / 2 },
+    balls: [
+      { n: 8, at: { x: W / 2, y: H / 2 } },
+      { n: 1, at: { x: 60, y: 22 } }, { n: 2, at: { x: 100, y: 84 } }, { n: 3, at: { x: 150, y: 24 } }, { n: 4, at: { x: 200, y: 60 } },
+      { n: 9, at: { x: 176, y: 94 } }, { n: 10, at: { x: 64, y: 96 } }, { n: 11, at: { x: 120, y: 30 } }, { n: 12, at: { x: 34, y: 80 } },
+      { n: 13, at: { x: 196, y: 20 } }, { n: 14, at: { x: 140, y: 74 } },
+    ],
+    shots: 16, par: 10, avoid: [8],
   },
 ];
 
