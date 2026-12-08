@@ -309,8 +309,9 @@ export class App {
       const put = (el: HTMLElement, cx: number) =>
         el.setAttribute("style", `left:${Math.round(cx - wide / 2)}px;top:${Math.round(y0)}px;height:${Math.round(y1 - y0)}px;--w:${wide}px`);
       // over the wood and the cushion, not the bed of the cloth
-      put(this.power, b.x + rail * 0.4);
-      put(this.aimTools, b.x + b.w - rail * 0.4);
+      const [pl, al] = this.settings.hand === "left" ? [b.x + b.w - rail * 0.4, b.x + rail * 0.4] : [b.x + rail * 0.4, b.x + b.w - rail * 0.4];
+      put(this.power, pl);
+      put(this.aimTools, al);
       // the turn pill over the head rail, at the bottom
       const pillY = Math.round(b.y + b.h - rail / 2);
       for (const el of [this.status, this.toast]) el.setAttribute("style", `top:${pillY}px`);
@@ -331,17 +332,26 @@ export class App {
     const rail = RAIL * k;
     const colTop = Math.round(b.y + rail * 0.6), colH = Math.round(b.h - rail * 1.2);
     // the power bar a little nearer the table than the screen's edge
+    // (left-handed, the two columns change sides; the buttons above them stay put)
+    const lefty = this.settings.hand === "left";
     const pw = Math.round(clamp(k * 13, 38, 58));
-    const px = Math.round(b.x * 0.58 - pw / 2);
-    this.power.setAttribute("style", `left:${px}px;top:${colTop}px;height:${colH}px;--w:${pw}px`);
-    // the roller just past the return rail (which runs about 10 cm out from the wood)
     const fw = Math.round(clamp(k * 9, 28, 46));
-    const fx = Math.round(Math.min(b.x + b.w + 10 * k + 8, vw - fw - 8));
+    const leftCol = Math.round(b.x * 0.58);
+    // the right one starts just past the return rail (which runs about 10 cm out from the wood)
+    const rightCol = Math.round(Math.min(b.x + b.w + 10 * k + 8 + fw / 2, vw - (lefty ? pw : fw) / 2 - 8));
+    const px = Math.round((lefty ? rightCol : leftCol) - pw / 2);
+    this.power.setAttribute("style", `left:${px}px;top:${colTop}px;height:${colH}px;--w:${pw}px`);
+    const fx = Math.round((lefty ? leftCol : rightCol) - fw / 2);
     this.aimTools.setAttribute("style", `left:${fx}px;top:${colTop}px;height:${colH}px;--w:${fw}px`);
     // the corners line up with those columns
     const btn = Math.round(clamp(top * 0.62, 40, 66));
-    this.menuBtn.setAttribute("style", `left:${Math.round(px + pw / 2 - btn / 2)}px;--b:${btn}px`);
-    this.corner.setAttribute("style", `left:${Math.round(fx + fw / 2 - btn / 2)}px;--b:${btn}px`);
+    this.menuBtn.setAttribute("style", `left:${Math.round(leftCol - btn / 2)}px;--b:${btn}px`);
+    this.corner.setAttribute("style", `left:${Math.round(rightCol - btn / 2)}px;--b:${btn}px`);
+    if (lefty) {
+      // the power bar's reading sits over its top: keep it clear of the buttons in that corner
+      const clear = Math.round(this.corner.getBoundingClientRect().bottom + 30);
+      if (clear > colTop) this.power.setAttribute("style", `left:${px}px;top:${clear}px;height:${colH - (clear - colTop)}px;--w:${pw}px`);
+    }
     // the turn pill on the near rail, right of the middle pocket
     const pillY = Math.round(b.y + b.h - rail / 2);
     for (const el of [this.status, this.toast]) el.setAttribute("style", `top:${pillY}px;left:${Math.round(b.x + b.w * 0.7)}px`);
@@ -808,6 +818,8 @@ export class App {
     this.hideBubble(1);
     this.hideResults();
     this.hud.hidden = false;
+    // (measured now it's showing: the left-handed power bar keeps clear of the corner buttons)
+    if (this.settings.hand === "left") this.layout();
     // the HUD comes in: the scoreboard drops down, the tools slide in from the sides
     this.hud.classList.remove("enter");
     void this.hud.offsetWidth;
@@ -1303,6 +1315,15 @@ export class App {
     }];
   }
 
+  private handRow(): MenuItem {
+    return {
+      kind: "option", label: "Power bar", value: this.settings.hand,
+      options: [{ value: "right", label: "On the left" }, { value: "left", label: "On the right" }],
+      desc: v => (v === "left" ? "The power bar by your right thumb, the fine-aim roller by your left." : "The power bar by your left thumb, the fine-aim roller by your right."),
+      change: v => { this.save({ hand: v as Settings["hand"] }); this.layout(); },
+    };
+  }
+
   private graphicsRow(): MenuItem {
     return {
       kind: "option", label: "Graphics", value: this.settings.graphics,
@@ -1352,6 +1373,7 @@ export class App {
       { label: "How to play", desc: "Aiming, power, spin, and the rules of 8-ball and 9-ball.", run: () => this.showHelp(() => this.showMenu("How to play")) },
       this.soundRow(),
       ...this.hapticsRows(),
+      this.handRow(),
       this.graphicsRow(),
       { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
     );
@@ -1756,6 +1778,7 @@ export class App {
           desc: v => (v === "basic" ? "Only the line to the ball you'll hit: where it goes after is up to you." : "How far the lines show where the balls will go."),
           change: v => this.save({ guide: v as Settings["guide"] }),
         },
+        this.handRow(),
         this.graphicsRow(),
         { label: "How to play", run: () => this.showHelp(() => this.showPause("How to play")) },
         ...(this.mode.kind === "practice" && !this.ta ? [{

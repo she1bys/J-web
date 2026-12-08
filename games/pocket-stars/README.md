@@ -220,7 +220,9 @@ beside their framed picture (the one to play lit up), and between the two pictur
 winnings at stake, or Friendly / VS). The pause button sits top left and the spin ball top right
 with the camera button under it. The table is centred and as big as it fits; the tall power bar
 is in the left margin, and in the right one the return rail comes out of the table with the tall
-fine-aim roller just past it. Whose turn it is shows in a pill on the near rail, right of the
+fine-aim roller just past it (Power bar: On the right, in the main and pause menus, swaps the two
+for left-handed play, the power bar stepping down clear of the corner buttons; upright, the two
+swap rails). Whose turn it is shows in a pill on the near rail, right of the
 middle pocket, and messages show for a moment in its place. Sizes follow the screen (`--av`, the
 pictures' size). Each player has a colour (you cyan, the opponent coral: `--c0`, `--c1`): it
 lights their name bar and picture frame when it's their shot. The pot says "Prize" over the winnings. The power bar
