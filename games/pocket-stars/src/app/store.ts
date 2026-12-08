@@ -8,20 +8,38 @@ import type { RulesState } from "../core/rules";
 
 const key = (k: string) => `${PLATFORM.storagePrefix}.pocket-stars.${k}`;
 
-export const CLOTHS = [
+/**
+ * Cloths and cues. The first ones are everyone's; the rest are bought with winnings (`price`, in
+ * wallet dollars) or won with challenge stars (`stars`, the total needed).
+ */
+export interface Cloth { id: string; name: string; cloth: string; dark: string; price?: number; stars?: number }
+export interface Cue { id: string; name: string; shaft: string; butt: string; band: string; price?: number; stars?: number }
+
+export const CLOTHS: Cloth[] = [
   { id: "teal", name: "Teal", cloth: "#0d7468", dark: "#095449" },
   { id: "blue", name: "Blue", cloth: "#1d58b0", dark: "#163f80" },
   { id: "plum", name: "Plum", cloth: "#5e3796", dark: "#43266d" },
   { id: "rose", name: "Rose", cloth: "#a8345f", dark: "#7a2544" },
   { id: "graphite", name: "Graphite", cloth: "#3b4048", dark: "#2a2e34" },
-] as const;
+  { id: "forest", name: "Forest", cloth: "#1f6b2c", dark: "#164d20", price: 100 },
+  { id: "crimson", name: "Crimson", cloth: "#8e1f2b", dark: "#651620", price: 150 },
+  { id: "ocean", name: "Ocean", cloth: "#0f5f8c", dark: "#0b4466", price: 250 },
+  { id: "midnight", name: "Midnight", cloth: "#1a2350", dark: "#121838", price: 500 },
+  { id: "gold", name: "Champion gold", cloth: "#8a6d1f", dark: "#634e16", stars: 30 },
+];
 
-export const CUES = [
+export const CUES: Cue[] = [
   { id: "maple", name: "Maple", shaft: "#e9d3a8", butt: "#1b1b1b", band: "#ffffff" },
   { id: "pink", name: "Pink", shaft: "#f1dcc0", butt: "#ff5fa2", band: "#000000" },
   { id: "mint", name: "Mint", shaft: "#ecdcbf", butt: "#3ccf9a", band: "#000000" },
   { id: "night", name: "Night", shaft: "#d9c7a5", butt: "#23345e", band: "#ffd24a" },
-] as const;
+  { id: "rosewood", name: "Rosewood", shaft: "#e6cfa0", butt: "#5a1f14", band: "#e8a593", price: 150 },
+  { id: "ice", name: "Ice", shaft: "#eee2c8", butt: "#9fd8ff", band: "#ffffff", price: 250 },
+  { id: "ember", name: "Ember", shaft: "#e4cc9c", butt: "#c4361b", band: "#ffb347", price: 400 },
+  { id: "galaxy", name: "Galaxy", shaft: "#dccaa6", butt: "#2a1450", band: "#c8a2ff", price: 750 },
+  { id: "champion", name: "Champion", shaft: "#efdcb4", butt: "#0b0b0b", band: "#ffd36b", stars: 30 },
+  { id: "superstar", name: "Superstar", shaft: "#f3e4c4", butt: "#f2efe8", band: "#ffd36b", stars: 45 },
+];
 
 export type Guide = "long" | "short";
 /** The camera: straight down over the table, or a player's eye behind the cue ball. */
@@ -55,8 +73,27 @@ export function loadSettings(): Settings {
 
 export const saveSettings = (s: Settings): void => void writeJSON(key("settings"), s);
 
-export const clothOf = (id: string) => CLOTHS.find(c => c.id === id) ?? CLOTHS[0];
-export const cueOf = (id: string) => CUES.find(c => c.id === id) ?? CUES[0];
+export const clothOf = (id: string): Cloth => CLOTHS.find(c => c.id === id) ?? CLOTHS[0];
+export const cueOf = (id: string): Cue => CUES.find(c => c.id === id) ?? CUES[0];
+
+/** What's been bought ("cloth:ocean", "cue:ember"). */
+export function loadOwned(): string[] {
+  const o = readJSON<string[]>(key("owned"), []);
+  return Array.isArray(o) ? o.filter(x => typeof x === "string") : [];
+}
+
+/** Is this cloth or cue yours: free, bought, or won with enough stars? */
+export function owns(kind: "cloth" | "cue", item: Cloth | Cue, stars = loadStars().reduce((a, b) => a + b, 0)): boolean {
+  if (item.stars !== undefined) return stars >= item.stars;
+  if (item.price === undefined) return true;
+  return loadOwned().includes(`${kind}:${item.id}`);
+}
+
+/** Keep a bought cloth or cue (the money is taken by the caller). */
+export function addOwned(kind: "cloth" | "cue", id: string): void {
+  const o = loadOwned();
+  if (!o.includes(`${kind}:${id}`)) writeJSON(key("owned"), [...o, `${kind}:${id}`]);
+}
 
 /** Which game two players play. */
 export type Rack = "eight" | "nine";

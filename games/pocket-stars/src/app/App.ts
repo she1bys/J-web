@@ -17,8 +17,8 @@ import { PlayClock, launcherUrl } from "./platform";
 import { CHALLENGES, challengeMatch, starsFor } from "../core/challenges";
 import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
 import {
-  CLOTHS, CUES, addResult, challengeOpen, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStars, loadStats, saveMatch, saveSettings, saveStars, loadCareer, updateCareer,
-  type Mode, type Rack, type SavedMatch, type Settings,
+  CLOTHS, CUES, addOwned, addResult, owns, challengeOpen, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStars, loadStats, saveMatch, saveSettings, saveStars, loadCareer, updateCareer,
+  type Cloth, type Cue, type Mode, type Rack, type SavedMatch, type Settings,
 } from "./store";
 
 const GAME_ID = "pocket-stars";
@@ -30,6 +30,8 @@ const LEVEL_TEXT: Record<Level, string> = {
   hard: "Orion sees every angle and rarely leaves you a shot.",
 };
 const TITLE = "Pocket Stars";
+/** What each new challenge star pays into the wallet. */
+const STAR_PRIZE = 10;
 /** The index of the row with this label (for coming back to the row you left from). */
 const rowOf = (items: MenuItem[], label?: string): number | undefined => {
   const i = label ? items.findIndex(it => it.label === label) : -1;
@@ -175,10 +177,11 @@ export class App {
     return n && n !== "Guest" ? n : "You";
   }
 
-  private applyLook(): void {
-    const c = clothOf(this.settings.cloth);
-    this.game.setLook({ cloth: c.cloth, dark: c.dark }, cueOf(this.settings.cue));
-    this.powerCue.src = cueImage(cueOf(this.settings.cue), 24, 300);
+  /** Dress the table: your cloth and cue, or ones being tried on in the shop. */
+  private applyLook(cloth = this.settings.cloth, cue = this.settings.cue): void {
+    const c = clothOf(cloth);
+    this.game.setLook({ cloth: c.cloth, dark: c.dark }, cueOf(cue));
+    this.powerCue.src = cueImage(cueOf(cue), 24, 300);
   }
 
   private save(patch: Partial<Settings>): void {
@@ -789,7 +792,11 @@ export class App {
     const c = CHALLENGES[mode.id];
     const cleared = out.state.winner === 0;
     const stars = starsFor(c, cleared, shots);
-    const best = cleared ? saveStars(mode.id, stars) : (loadStars()[mode.id] ?? 0);
+    const was = loadStars()[mode.id] ?? 0;
+    const best = cleared ? saveStars(mode.id, stars) : was;
+    // every new star pays $10 into the wallet
+    const prize = Math.max(0, best - was) * STAR_PRIZE;
+    if (prize) { earn(prize); window.setTimeout(() => sfxCoins(), 2600); }
     const total = loadStars().reduce((a, b) => a + b, 0);
     this.awards([...(total >= 15 ? ["stars15"] : []), ...(total >= CHALLENGES.length * 3 ? ["stars45"] : [])]);
     this.note(cleared ? `Challenge ${mode.id + 1}: ${"★".repeat(stars)}` : `Challenge ${mode.id + 1}: not yet`);
@@ -801,7 +808,7 @@ export class App {
       note: cleared
         ? `Cleared in ${shots} shot${shots === 1 ? "" : "s"}${stars < 3 ? ` · ${c.par} for three stars` : ""}`
         : out.message.replace(/!$/, ""),
-      reason: best > stars ? `Your best: ${"★".repeat(best)}` : "",
+      reason: [prize ? `+${money(prize)} for new stars` : "", best > stars ? `Your best: ${"★".repeat(best)}` : ""].filter(Boolean).join(" · "),
       again: next !== null && cleared
         ? { label: "Next challenge", run: () => this.play({ kind: "challenge", id: next }, this.names) }
         : { label: "Try again", run: () => this.play(mode, this.names) },
@@ -864,7 +871,7 @@ export class App {
       { label: "Challenges", tag: this.starTag(), desc: "Set shots to clear in as few goes as you can, for up to three stars each.", run: () => this.showChallenges() },
       { label: "Practice", desc: "A full rack on your own: no opponent, no pressure, and you can take shots back.", run: () => this.showPractice() },
       { label: "Your stats", desc: "Your games, pots, best run and longest pot, all kept on this device.", run: () => this.showStats() },
-      { label: "Table and cue", desc: "Pick a cloth colour and a cue.", run: () => this.showLook() },
+      { label: "Table and cue", desc: "Pick a cloth colour and a cue, and buy new ones with your winnings.", run: () => this.showLook() },
       { label: "How to play", desc: "Aiming, power, spin, and the rules of 8-ball and 9-ball.", run: () => this.showHelp(() => this.showMenu("How to play")) },
       this.soundRow(),
       this.graphicsRow(),
@@ -975,7 +982,7 @@ export class App {
         label: `${i + 1}. ${c.name}`,
         tag: open ? "★".repeat(got) + "☆".repeat(3 - got) : "Locked",
         desc: open
-          ? `${c.text} ${c.shots} shots; ${c.par === 1 ? "one" : c.par} for three stars.`
+          ? `${c.text} ${c.shots} shots; ${c.par === 1 ? "one" : c.par} for three stars. Each new star pays ${money(STAR_PRIZE)}.`
           : "Clear the challenge before this one to open it.",
         run: () => {
           if (!open) { sfxBack(); return; }
@@ -1056,26 +1063,66 @@ export class App {
     });
   }
 
-  /** Cloth and cue: the table behind the menu changes as you flick through them. */
-  private showLook(): void {
+  /**
+   * Cloth and cue: the table behind the menu changes as you flick through them, ones you don't
+   * have yet too (with their price, or the stars they need). A third row buys what you're trying.
+   */
+  private showLook(pick = { cloth: this.settings.cloth, cue: this.settings.cue }, row = 0): void {
+    const stars = loadStars().reduce((a, b) => a + b, 0);
+    const have = balance();
+    const cloth = clothOf(pick.cloth), cue = cueOf(pick.cue);
+    const label = (it: Cloth | Cue, kind: "cloth" | "cue") => (owns(kind, it, stars) ? it.name : it.stars !== undefined ? `${it.name} · ★${it.stars}` : `${it.name} · ${money(it.price!)}`);
+    const about = (it: Cloth | Cue, kind: "cloth" | "cue", what: string) => {
+      if (owns(kind, it, stars)) return what;
+      if (it.stars !== undefined) return `Won with ${it.stars} challenge stars: you have ${stars}.`;
+      return have >= it.price! ? `${money(it.price!)} from your ${money(have)}. Buy it with the row below.` : `${money(it.price!)}: you have ${money(have)}. Win games against the computer to earn more.`;
+    };
+    this.applyLook(pick.cloth, pick.cue);
+    // the first thing being tried on that isn't yours, to buy
+    const want = !owns("cloth", cloth, stars) ? { kind: "cloth" as const, it: cloth } : !owns("cue", cue, stars) ? { kind: "cue" as const, it: cue } : null;
+    const leave = () => { this.applyLook(); this.showMenu("Table and cue"); };
+    const keep = () => {
+      // only what's yours is kept
+      const patch: Partial<Settings> = {};
+      if (owns("cloth", cloth, stars)) patch.cloth = cloth.id;
+      if (owns("cue", cue, stars)) patch.cue = cue.id;
+      this.save(patch);
+      leave();
+    };
+    const items: MenuItem[] = [
+      {
+        kind: "option", label: "Cloth", value: cloth.id,
+        options: CLOTHS.map(c => ({ value: c.id, label: label(c, "cloth") })),
+        desc: v => about(clothOf(v), "cloth", "The colour of the table's cloth."),
+        change: v => this.showLook({ ...pick, cloth: v }, 0),
+      },
+      {
+        kind: "option", label: "Cue", value: cue.id,
+        options: CUES.map(c => ({ value: c.id, label: label(c, "cue") })),
+        desc: v => about(cueOf(v), "cue", "Your cue, for every game."),
+        change: v => this.showLook({ ...pick, cue: v }, 1),
+      },
+    ];
+    if (want && want.it.price !== undefined) {
+      const price = want.it.price;
+      items.push({
+        label: `Buy ${want.it.name} · ${money(price)}`, disabled: have < price,
+        desc: have < price ? `You need ${money(price - have)} more.` : `${money(price)} from your ${money(have)}. It's yours for good.`,
+        run: () => {
+          if (!spend(price)) return;
+          addOwned(want.kind, want.it.id);
+          sfxCoins();
+          this.save(want.kind === "cloth" ? { cloth: want.it.id } : { cue: want.it.id });
+          this.showLook(pick, 2);
+        },
+      });
+    }
+    items.push({ label: "Done", desc: want ? "Keeps what's yours; the rest goes back." : undefined, run: keep });
     this.menu.show({
       kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Table and cue",
-      back: () => this.showMenu("Table and cue"),
-      items: [
-        {
-          kind: "option", label: "Cloth", value: this.settings.cloth,
-          options: CLOTHS.map(c => ({ value: c.id, label: c.name })),
-          desc: "The colour of the table's cloth.",
-          change: v => this.save({ cloth: v }),
-        },
-        {
-          kind: "option", label: "Cue", value: this.settings.cue,
-          options: CUES.map(c => ({ value: c.id, label: c.name })),
-          desc: "Your cue, for every game.",
-          change: v => this.save({ cue: v }),
-        },
-        { label: "Done", run: () => this.showMenu("Table and cue") },
-      ],
+      badge: this.purse(have),
+      back: keep,
+      items, selected: Math.min(row, items.length - 1),
     });
   }
 

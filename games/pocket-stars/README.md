@@ -69,6 +69,13 @@ Press it again to stop. It changes nothing: the rail, the potted balls and the s
 down, your best run in one visit, your longest pot (how far the ball rolled to the pocket), fouls,
 practice racks cleared and your fastest, and challenge stars. Only your own shots count.
 
+**The shop** (Table and cue): the five first cloths and four first cues are everyone's; five more
+cloths and six more cues are bought with winnings ($100 to $750) or won with challenge stars
+(Champion gold cloth and Champion cue at 30, the Superstar cue at all 45). Flicking through them
+tries each one on the table behind the menu, with its price or the stars it needs; a Buy row
+takes the money (`addOwned` in `src/app/store.ts`), and leaving puts back anything not yours.
+Every new challenge star also pays $10 into the wallet, so an empty wallet can be filled again.
+
 **Callouts** (`src/core/callouts.ts`): a great legal pot is called across the table with a bright
 flourish: a double, triple or more, a combination (the ball was sent in by another ball), a bank
 (it came off a cushion on its way in), a kick (the cue ball went off a cushion before it reached a
