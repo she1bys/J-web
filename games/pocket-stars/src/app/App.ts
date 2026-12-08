@@ -119,6 +119,7 @@ export class App {
     });
     this.game.guideLong = this.settings.guide === "long";
     this.game.cameraMode = this.settings.camera;
+    this.game.graphics = this.settings.graphics;
     this.applyLook();
     this.buildHud();
     root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.banner, this.results, this.sheet, this.menu.el));
@@ -166,6 +167,7 @@ export class App {
     setSound(this.settings.sound);
     this.game.guideLong = this.settings.guide === "long";
     this.game.cameraMode = this.settings.camera;
+    this.game.graphics = this.settings.graphics;
     this.paintCameraBtn();
     this.applyLook();
   }
@@ -302,7 +304,7 @@ export class App {
     this.fine.append(this.roller);
     let fineY = 0, fineOn = false, turn = 0;
     const paintRoller = () => {
-      const k = Math.min(2, window.devicePixelRatio || 1);
+      const k = Math.min(3, Math.max(1.5, window.devicePixelRatio || 1));
       const w = Math.round((this.fine.clientWidth || 34) * k), hh = Math.round((this.fine.clientHeight || 220) * k);
       if (this.roller.width !== w || this.roller.height !== hh) { this.roller.width = w; this.roller.height = hh; }
       drawRoller(this.roller, turn);
@@ -576,6 +578,15 @@ export class App {
     };
   }
 
+  private graphicsRow(): MenuItem {
+    return {
+      kind: "option", label: "Graphics", value: this.settings.graphics,
+      options: [{ value: "sharp", label: "Sharpest" }, { value: "smooth", label: "Battery saver" }],
+      desc: "Sharpest draws every pixel your screen has. Battery saver draws fewer, for a cooler phone.",
+      change: v => this.save({ graphics: v as Settings["graphics"] }),
+    };
+  }
+
   /** The table model's licence (CC BY 4.0) asks for this credit wherever it is shown. */
   private credit(): Node {
     const f = document.createDocumentFragment();
@@ -609,6 +620,7 @@ export class App {
       { label: "Table and cue", desc: "Pick a cloth colour and a cue.", run: () => this.showLook() },
       { label: "How to play", desc: "Aiming, power, spin and the rules of 8-ball.", run: () => this.showHelp(() => this.showMenu("How to play")) },
       this.soundRow(),
+      this.graphicsRow(),
       { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
     );
     this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "8-ball pool", head: "Main menu", badge: this.purse(), items, foot: this.credit(), selected: rowOf(items, focus) });
@@ -718,6 +730,7 @@ export class App {
           desc: "How far the lines show where the balls will go.",
           change: v => this.save({ guide: v as Settings["guide"] }),
         },
+        this.graphicsRow(),
         { label: "How to play", run: () => this.showHelp(() => this.showPause("How to play")) },
         {
           label: "New rack",
@@ -774,7 +787,7 @@ export class App {
     this.game.cancelCharge();
     sfxTap();
     const size = 220;
-    const k = Math.min(2, window.devicePixelRatio || 1);
+    const k = Math.min(3, Math.max(1.5, window.devicePixelRatio || 1));
     const ball = h("canvas", { class: "spin-ball", width: Math.round(size * k), height: Math.round(size * k), style: `width:${size}px;height:${size}px` });
     const paint = () => {
       const s = this.game.spin;

@@ -9,6 +9,7 @@ import { BallArt, RAIL, makeView, toScreen, type Cloth, type CueLook, type Guide
 import type { CameraMode, CameraShot } from "./three/camera";
 import { DROP_TIME, Table3D } from "./three/table3d";
 import { TRAY_GAP, rollTime } from "./three/returnRail";
+import { FrameWatch, renderScale, type Graphics } from "./quality";
 
 /**
  * Runs a match on the table (drawn in 3D by three/table3d.ts): aiming, the shot itself, the computer's turns.
@@ -102,6 +103,10 @@ export class Game {
   private settleTimer = 0;
   /** The balls have stopped and the shot is waiting to be judged. */
   private settlePending = false;
+  private _graphics: Graphics = "sharp";
+  /** Lowered by the safety net when the device can't keep up. */
+  private scaleCap = Infinity;
+  private readonly watch = new FrameWatch();
 
   constructor(private readonly hooks: GameHooks) {
     this.canvas.className = "table-canvas";
@@ -240,10 +245,28 @@ export class Game {
     if (head) this.aim = Math.atan2(head.p.y - this.cueBall.p.y, head.p.x - this.cueBall.p.x);
   }
 
+  /** How sharp to draw (see `quality.ts`); setting it redraws at the new size. */
+  get graphics(): Graphics {
+    return this._graphics;
+  }
+
+  set graphics(g: Graphics) {
+    if (g === this._graphics) return;
+    this._graphics = g;
+    this.scaleCap = Infinity;
+    this.resize();
+  }
+
+  /** Pixels per css pixel the table is drawn with right now. */
+  get pixelScale(): number {
+    return this.view.dpr;
+  }
+
   private resize(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
+    const dpr = renderScale(window.devicePixelRatio || 1, w, h, this._graphics, this.scaleCap);
+    this.watch.hush(performance.now());
     this.view = makeView(w, h, this.inset, dpr);
     this.table3d.setView(this.view, w, h);
   }
@@ -592,6 +615,11 @@ export class Game {
   // ————— Frame —————
 
   private frame(now: number): void {
+    // too slow to keep up at this sharpness: a step down (see FrameWatch)
+    if (this.match && !this.paused && this.watch.add(now, now - this.last) && this.view.dpr > 1.5) {
+      this.scaleCap = Math.max(1.5, this.view.dpr * 0.75);
+      this.resize();
+    }
     // paused, nothing moves: the balls, the cue, the computer's turn, the clock
     const dt = this.paused ? 0 : Math.min(0.05, (now - this.last) / 1000);
     this.last = now;

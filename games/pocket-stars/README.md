@@ -188,6 +188,14 @@ over a hole (one can still rest on the lip, as on a real table).
   smooths what jagged edges are left (ball outlines, the aiming lines, highlights). It runs on
   the picture as you see it, where its edge detection works best, so dark edges like the black
   ball on the cloth are caught too.
+- **Sharpness** (`src/game/quality.ts`). The table is drawn with every pixel the screen has: a
+  phone's 3× screen at 3× (a 6.1" phone held sideways gets 2556 × 1179, where it used to get
+  1704 × 786), and a 1× or 1.25× monitor at 1.5×, scaled down like supersampling. The picture never
+  goes over about 4K's worth of pixels. The HUD's pictures (the players, the racked balls, the cue
+  in the power bar, the spin ball and the roller) are made at the same density. Graphics in the
+  menus switches to Battery saver (at most 2×). If a device can't keep up (frames slower than 25 a
+  second for two seconds; a phone in low-power mode holds 30, so that never counts) the picture
+  steps down a quarter, never below 1.5×, for the rest of the session (`FrameWatch`).
 - **Light.** Two lamps hang over the table (`three/lamps.ts`): green glass shades with brass rims,
   a bar and rods to the ceiling, a warm bulb inside each. They light two warm pools on the cloth
   that run together down the middle, and from a player's eye a soft cone of light falls from each

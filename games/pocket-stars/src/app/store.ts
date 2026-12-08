@@ -1,5 +1,6 @@
 import { PLATFORM, readJSON, removeKey, writeJSON } from "@joanagame/shared";
 import type { Level } from "../core/ai";
+import type { Graphics } from "../game/quality";
 import type { Ball } from "../core/physics";
 import type { RulesState } from "../core/rules";
 
@@ -37,9 +38,11 @@ export interface Settings {
   camera: Camera;
   /** Hide what the computer says in chat. */
   muteChat: boolean;
+  /** How sharp the table is drawn (`src/game/quality.ts`). */
+  graphics: Graphics;
 }
 
-const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false };
+const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp" };
 
 export function loadSettings(): Settings {
   const s = readJSON<Partial<Settings>>(key("settings"), {});

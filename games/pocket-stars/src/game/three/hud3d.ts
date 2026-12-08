@@ -55,7 +55,7 @@ function still(key: string, make: () => HTMLCanvasElement): string {
   return url;
 }
 
-const dpr = () => Math.min(2, window.devicePixelRatio || 1);
+const dpr = () => Math.min(3, Math.max(1.5, window.devicePixelRatio || 1));
 
 /** A ball seen from the front, number towards you (or its face, for the computer players). */
 function ballShot(n: number, size: number, face?: Face): HTMLCanvasElement {
