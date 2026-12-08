@@ -77,6 +77,12 @@ set, and a dashed gold mark on the power bar shows how hard to hit.
 a rose frame round the picture and "Replay" on the turn pill; then the table is back as it is.
 Press it again to stop. It changes nothing: the rail, the potted balls and the score stay put.
 
+**Races** (Match, on the Play the computer and Two players menus): one game, or a race to 2, 3
+or 5 racks. The racks won sit big in the middle of the scoreboard; the break goes back and forth;
+the next rack is set up and saved the moment one ends, so leaving between racks loses nothing.
+A bet, the computer's record and the results screen (with the final score) are settled once, at
+the end of the match. Cup rounds stay single games.
+
 **The game in numbers** (`src/core/matchStats.ts`): the results screen shows, under each player,
 the balls they potted, their best run in one visit and their pot rate (the share of their shots
 that put a ball down without a foul). They are saved with an unfinished game, so Continue keeps

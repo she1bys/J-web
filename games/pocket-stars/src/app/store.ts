@@ -64,9 +64,11 @@ export interface Settings {
   freeCue: boolean;
   /** The first-game tips have been seen (or skipped). */
   coached: boolean;
+  /** The last match length picked: racks to win. */
+  race: number;
 }
 
-const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp", rack: "eight", freeCue: false, coached: false };
+const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp", rack: "eight", freeCue: false, coached: false, race: 1 };
 
 export function loadSettings(): Settings {
   const s = readJSON<Partial<Settings>>(key("settings"), {});
@@ -105,8 +107,8 @@ export type Rack = "eight" | "nine";
  * on your own, or a challenge (by its number in `core/challenges.ts`).
  */
 export type Mode =
-  | { kind: "cpu"; level: Level; game?: Rack; /** In the cup: the round (0 first, 2 the final). */ cup?: number }
-  | { kind: "local"; game?: Rack }
+  | { kind: "cpu"; level: Level; game?: Rack; /** In the cup: the round (0 first, 2 the final). */ cup?: number; /** Racks to win the match (1: a single game). */ race?: number }
+  | { kind: "local"; game?: Rack; race?: number }
   | { kind: "practice"; freeCue?: boolean }
   | { kind: "challenge"; id: number; /** The daily challenge's day ("2026-12-08"); id is -1. */ daily?: string };
 
@@ -121,6 +123,8 @@ export interface SavedMatch {
   bet?: number;
   /** Each player's numbers so far (`src/core/matchStats.ts`). */
   stats?: unknown;
+  /** A race: racks won so far by each player. */
+  frames?: [number, number];
 }
 
 export function loadMatch(): SavedMatch | null {

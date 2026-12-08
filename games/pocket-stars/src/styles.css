@@ -92,6 +92,11 @@ button, input { font: inherit; color: inherit; }
 .stake span { font: 800 calc(var(--av) * 0.21)/1 var(--ui-display); letter-spacing: 0.04em; text-transform: uppercase; color: #fff; font-variant-numeric: tabular-nums; }
 .stake em { font: 700 calc(var(--av) * 0.13)/1 var(--ui-display); font-style: normal; letter-spacing: 0.22em; text-transform: uppercase; color: var(--rose); margin-right: -0.22em; }
 .pot.money .stake { gap: calc(var(--av) * 0.04); }
+/* a race: the racks won, big, between the two players */
+.pot.race .stake { gap: calc(var(--av) * 0.05); }
+.stake strong.frames { font: 900 calc(var(--av) * 0.36)/1 var(--ui-display); letter-spacing: 0.02em; color: #fff; font-variant-numeric: tabular-nums; }
+.pot.race.money .stake span { color: var(--rose-hi); }
+.res-frames { font-variant-numeric: tabular-nums; }
 .pot.money .stake svg { height: calc(var(--av) * 0.34); }
 .pot:not(.money) .stake span { color: var(--muted); font-size: calc(var(--av) * 0.17); letter-spacing: 0.12em; }
 /* the balls this shot has potted, under the pot, out of the layout */

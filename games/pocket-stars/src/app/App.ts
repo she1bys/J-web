@@ -588,14 +588,15 @@ export class App {
    * Start a game (or carry on with `match`). For a new game against the computer, `bet` comes out
    * of the wallet here; a continued game keeps the bet it was started with.
    */
-  private play(mode: Mode, names: [string, string], match?: Match, bet = 0, stats?: MatchStats): void {
+  private play(mode: Mode, names: [string, string], match?: Match, bet = 0, more: { stats?: MatchStats; frames?: [number, number] } = {}): void {
     if (mode.kind !== "cpu") bet = 0;
     if (!match && bet > 0 && !spend(bet)) bet = 0;
     this.bet = bet;
     this.mode = mode;
     this.names = names;
     this.run = 0;
-    this.stats = stats ?? newStats();
+    this.stats = more.stats ?? newStats();
+    this.frames = more.frames ? [more.frames[0], more.frames[1]] : [0, 0];
     this.paintStake();
     const m = match ?? this.freshMatch(mode);
     this.root.classList.toggle("solo", mode.kind === "practice" || mode.kind === "challenge");
@@ -662,7 +663,9 @@ export class App {
   private resume(saved: SavedMatch): void {
     const match: Match = { balls: saved.balls, rules: saved.rules, shots: saved.shots };
     const names: [string, string] = saved.mode.kind === "cpu" || saved.mode.kind === "practice" ? [this.myName(), saved.names[1]] : saved.names;
-    this.play(saved.mode, names, match, saved.bet ?? 0, statsOf(saved.stats));
+    const f = saved.frames;
+    const frames: [number, number] | undefined = Array.isArray(f) && f.length === 2 && f.every(n => Number.isInteger(n) && n >= 0) ? [f[0], f[1]] : undefined;
+    this.play(saved.mode, names, match, saved.bet ?? 0, { stats: statsOf(saved.stats), frames });
   }
 
   /** The pot between the pictures: the money on the game, or what kind of game it is. */
@@ -686,6 +689,16 @@ export class App {
     delete this.stake.dataset.key;
     const bet = this.bet > 0;
     this.pot.classList.toggle("money", bet);
+    const race = this.raceOf();
+    this.pot.classList.toggle("race", race > 1);
+    if (race > 1) {
+      // the racks won, first to `race`, and what it's for
+      const [a, b] = this.frames;
+      this.stake.replaceChildren(h("em", {}, `Race to ${race}`), h("strong", { class: "frames" }, `${a}–${b}`),
+        h("span", {}, bet ? money(this.bet * PAYOUT) : this.mode.kind === "cpu" ? "Friendly" : "VS"));
+      this.stake.title = `First to ${race} racks wins${bet ? `: ${money(this.bet * PAYOUT)}` : ""}`;
+      return;
+    }
     if (bet) {
       this.stake.innerHTML = `<em>Prize</em>${moneyIcon(34)}<span>${money(this.bet * PAYOUT).slice(1)}</span>`;
       this.stake.title = `${money(this.bet)} bet: win to get ${money(this.bet * PAYOUT)}`;
@@ -721,13 +734,20 @@ export class App {
   private store(): void {
     const m = this.game.match;
     if (m.rules.winner !== null || this.mode.kind === "challenge") return;
-    saveMatch({ mode: this.mode, names: this.names, balls: m.balls, rules: m.rules, shots: m.shots, at: Date.now(), bet: this.bet, stats: this.stats });
+    saveMatch({ mode: this.mode, names: this.names, balls: m.balls, rules: m.rules, shots: m.shots, at: Date.now(), bet: this.bet, stats: this.stats, frames: this.frames });
   }
 
   /** Balls you've potted in a row this visit to the table. */
   private run = 0;
   /** This game's numbers for each player, for the results. */
   private stats: MatchStats = newStats();
+  /** A race: racks won so far by each player. */
+  private frames: [number, number] = [0, 0];
+
+  /** Racks to win this match (1: a single game; the cup's rounds are single games). */
+  private raceOf(m: Mode = this.mode): number {
+    return (m.kind === "cpu" && m.cup === undefined) || m.kind === "local" ? Math.max(1, m.race ?? 1) : 1;
+  }
 
   /** Keep your career record up to date: your shots, pots, runs and fouls. */
   private track(out: Outcome, shout: Callout | null): void {
@@ -821,9 +841,14 @@ export class App {
       if (this.mode.kind === "local" && !out.again) this.say(out.message || `${this.names[out.state.turn]}'s turn`);
       return;
     }
+    const winner = out.state.winner;
+    const race = this.raceOf();
+    if (race > 1) {
+      this.frames[winner]++;
+      if (this.frames[winner] < race) { this.frameOver(winner); return; }
+    }
     clearMatch();
     this.clock.stop();
-    const winner = out.state.winner;
     const won = this.mode.kind === "cpu" ? winner === 0 : true;
     if (this.mode.kind === "cpu") addResult(this.mode.level, winner === 0);
     // pay out straight away, so leaving during the fanfare can't lose it
@@ -857,6 +882,32 @@ export class App {
     const title = champ ? "Champion!" : this.mode.kind === "cpu" ? (winner === 0 ? "You win!" : `${this.names[1]} wins`) : `${this.names[winner]} wins!`;
     window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showBanner(title, won && (this.mode.kind !== "cpu" || winner === 0)); }, 500);
     window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showOver(out); }, 2300);
+  }
+
+  /**
+   * A race: a rack won, the match not over. The next rack is set up (the other player breaks) and
+   * saved straight away, so leaving now loses nothing; then, after the cheer, it's played.
+   */
+  private frameOver(winner: Seat): void {
+    const mode = this.mode, names = this.names, game = this.game.match;
+    const [a, b] = this.frames;
+    const mine = mode.kind === "cpu" ? winner === 0 : true;
+    this.firstBreak = other(this.firstBreak);
+    const next = this.freshMatch(mode);
+    // a new visit to the table for everyone
+    for (const s of this.stats) s.run = 0;
+    this.run = 0;
+    saveMatch({ mode, names, balls: next.balls, rules: next.rules, shots: 0, at: Date.now(), bet: this.bet, stats: this.stats, frames: this.frames });
+    this.paintStake();
+    sfxResult(mine);
+    this.note(`${a}–${b}`);
+    const who = mode.kind === "cpu" && winner === 0 ? "You win" : `${names[winner]} wins`;
+    const later = (ms: number, f: () => void) => window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) f(); }, ms);
+    later(500, () => this.showBanner(`${who} the rack`, mine));
+    later(2600, () => {
+      this.play(mode, names, next, this.bet, { stats: this.stats, frames: this.frames });
+      this.say(`${a}–${b} · ${mode.kind === "cpu" && this.firstBreak === 0 ? "You break" : `${names[this.firstBreak]} breaks`}`);
+    });
   }
 
   /** Practice and challenges: a shot on your own; the end of the rack or the challenge. */
@@ -961,7 +1012,7 @@ export class App {
       const nine = (saved.mode.kind === "cpu" || saved.mode.kind === "local") && saved.mode.game === "nine" ? "9-ball " : "";
       const cup = saved.mode.kind === "cpu" && saved.mode.cup !== undefined ? `Cup ${CUP[saved.mode.cup].name.toLowerCase()} ` : "";
       const who = saved.mode.kind === "practice" ? "Practice" : saved.mode.kind === "cpu" ? `${cup || nine}vs ${saved.names[1]}` : `${nine}${saved.names[0]} vs ${saved.names[1]}`;
-      const stake = saved.bet ? ` · ${money(saved.bet)} bet` : "";
+      const stake = (saved.frames && this.raceOf(saved.mode) > 1 ? ` · ${saved.frames[0]}–${saved.frames[1]}` : "") + (saved.bet ? ` · ${money(saved.bet)} bet` : "");
       items.push({ label: "Continue", tag: `${who}${stake}`, desc: "Pick up your unfinished game where you left it.", run: () => { unlockAudio(); this.resume(saved); } });
     }
     items.push(
@@ -978,6 +1029,16 @@ export class App {
       { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
     );
     this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "Pool", head: "Main menu", badge: this.purse(), items, foot: this.credit(), selected: rowOf(items, focus) });
+  }
+
+  /** One game, or a race: first to win so many racks. */
+  private raceRow(): MenuItem {
+    return {
+      kind: "option", label: "Match", value: String(this.settings.race),
+      options: [1, 2, 3, 5].map(n => ({ value: String(n), label: n === 1 ? "One game" : `Race to ${n}` })),
+      desc: v => (v === "1" ? "A single rack decides it." : `First to win ${v} racks takes the match. The break goes back and forth; a bet is settled at the end.`),
+      change: v => this.save({ race: Number(v) }),
+    };
   }
 
   /** 8-ball or 9-ball, for a match. */
@@ -1185,12 +1246,13 @@ export class App {
             : `Win and you get ${money(Number(v) * PAYOUT)}. Lose and the ${money(Number(v))} is gone.`),
           change: v => { bet = Number(v); this.save({ bet }); },
         },
+        this.raceRow(),
         {
           label: "Start game", desc: `Good luck!${lose}`,
-          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "cpu", level, game: this.settings.rack }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "cpu", level, game: this.settings.rack, race: this.settings.race }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
         },
       ],
-      selected: 3,
+      selected: 4,
     });
   }
 
@@ -1204,12 +1266,13 @@ export class App {
         this.rackRow(() => undefined),
         { kind: "input", label: "Player 1", value: names[0], desc: "Breaks first.", change: v => { names[0] = v; } },
         { kind: "input", label: "Player 2", value: names[1], change: v => { names[1] = v; } },
+        this.raceRow(),
         {
           label: "Start game", desc: "Take turns on this device.",
-          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local", game: this.settings.rack }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local", game: this.settings.rack, race: this.settings.race }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
         },
       ],
-      selected: 3,
+      selected: 4,
     });
   }
 
@@ -1585,7 +1648,7 @@ export class App {
       h("div", { class: "res-stage" },
         card(0),
         h("div", { class: "res-mid" },
-          h("div", { class: "res-vs" }, "VS"),
+          this.raceOf() > 1 ? h("div", { class: "res-vs res-frames" }, `${this.frames[0]}–${this.frames[1]}`) : h("div", { class: "res-vs" }, "VS"),
           h("div", { class: `res-pot${bet > 0 || (cup !== null && won) ? (won ? " money" : " lost") : ""}` }, ...potIn),
           note ? h("div", { class: "res-note" }, note) : "",
           reason ? h("div", { class: "res-reason" }, reason) : ""),
