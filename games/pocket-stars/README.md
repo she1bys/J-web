@@ -57,6 +57,12 @@ kept (`loadStars` in `src/app/store.ts`). The layouts are made from the pockets'
 its shots. The panel by your picture counts the shots left; the results drop the stars in one by
 one, with Next challenge and Try again.
 
+**First-game tips** (`src/app/coach.ts`): a new player's first game shows three short tips, each
+in a card pointing at what it is about: aim (drag on the table, or the arrow keys), then power (the
+bar), then spin (the ball in the corner). Each goes as soon as it has been done; Skip tips ends
+them. Anyone who has played before (shots or games on record) doesn't get them, and How to play
+can turn them back on for the next game.
+
 **Practice**: a full rack on your own: break and clear the table. The cue ball can be played where
 it stops (a scratch puts it in hand) or moved before every shot (Cue ball, on the Practice menu).
 Z, or the arrow on the near rail, takes the last shot back (up to fifty). Clearing the table

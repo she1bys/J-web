@@ -556,3 +556,29 @@ button, input { font: inherit; color: inherit; }
 .award-text strong { font: 800 19px/1 var(--ui-display); letter-spacing: 0.05em; text-transform: uppercase; color: #fff; }
 .res-trophy { font-size: clamp(40px, 8vh, 64px); line-height: 1; filter: drop-shadow(0 4px 10px rgba(255,200,90,.5)); }
 .res-trophy:empty { display: none; }
+/* the first-game tips: a card beside the control it's about, with an arrow pointing at it */
+.coach {
+  position: absolute; z-index: 8; width: min(290px, calc(100vw - 20px)); padding: 12px 14px 10px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(26,20,20,.96), rgba(10,9,10,.96)); box-shadow: inset 3px 0 0 var(--rose, #e8a598), 0 12px 32px rgba(0,0,0,.55);
+  font: 500 14px/1.4 var(--ui-font); color: #f3eeee;
+}
+.coach[hidden] { display: none; }
+.coach.pop { animation: coach-in .35s var(--ui-ease) both; }
+@keyframes coach-in { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+.coach em { display: block; margin-bottom: 5px; font: 700 11px/1 var(--ui-display); font-style: normal; letter-spacing: .2em; text-transform: uppercase; color: var(--rose, #e8a598); }
+.coach p { margin: 0 0 8px; }
+.coach-skip {
+  pointer-events: auto; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  font: 700 12px/1 var(--ui-display); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.55);
+}
+.coach-skip:hover, .coach-skip:focus-visible { color: #fff; outline: none; }
+.coach::before { content: ""; position: absolute; top: calc(var(--ay, 50%) - 8px); border: 8px solid transparent; }
+.coach[data-side="left"]::before { right: 100%; border-right-color: rgba(22,18,18,.96); }
+.coach[data-side="right"]::before { left: 100%; border-left-color: rgba(22,18,18,.96); }
+.coach[data-side="below"]::before { top: auto; bottom: 100%; left: calc(var(--ax, 50%) - 8px); border-bottom-color: rgba(26,20,20,.96); }
+.coach[data-side="none"]::before { display: none; }
+/* the control a tip is about breathes a rose ring */
+.coach-on { animation: coach-ring 1.6s ease-in-out infinite; border-radius: 6px; }
+.spin-btn.coach-on { border-radius: 50%; }
+@keyframes coach-ring { 0%, 100% { box-shadow: 0 0 0 0 rgba(232,165,152,0); } 50% { box-shadow: 0 0 0 4px rgba(232,165,152,.55), 0 0 22px rgba(232,165,152,.35); } }
+@media (prefers-reduced-motion: reduce) { .coach.pop, .coach-on { animation: none; } }

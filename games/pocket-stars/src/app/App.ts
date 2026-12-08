@@ -1,3 +1,4 @@
+import { COACH_TIPS, CoachCard, coachStep, tipText, type CoachSeen } from "./coach";
 import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@joanagame/shared";
 import type { Level } from "../core/ai";
@@ -139,8 +140,18 @@ export class App {
   /** The end of a game: the winner, the two players face to face, what was won. */
   private readonly results = h("div", { class: "results", hidden: true, role: "dialog", "aria-label": "Game over" });
   private resultsKeys: ((e: KeyboardEvent) => void) | null = null;
+  /** The first-game tips, and what the player has done since they began (null: no tips). */
+  private readonly coach = new CoachCard(() => this.endCoach());
+  private coachSeen: CoachSeen | null = null;
+  private coachAim = 0;
+  private coachPhase = "";
 
   constructor(private readonly root: HTMLElement) {
+    // someone who has played before needs no first-game tips
+    if (!this.settings.coached && (loadCareer().shots > 0 || Object.values(loadStats()).some(r => r.played > 0))) {
+      this.settings.coached = true;
+      saveSettings(this.settings);
+    }
     setSound(this.settings.sound);
     this.game = new Game({
       update: () => this.updateHud(),
@@ -152,14 +163,15 @@ export class App {
     this.game.graphics = this.settings.graphics;
     this.applyLook();
     this.buildHud();
-    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.shout, this.banner, this.awardEl, this.results, this.sheet, this.menu.el));
+    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.shout, this.banner, this.awardEl, this.coach.el, this.results, this.sheet, this.menu.el));
     this.layout();
     window.addEventListener("resize", () => this.layout());
     // The power bar follows the computer's cue and the Space key too.
     const tick = () => {
       // a menu over a game (pause, its submenus, a confirmation) stops the game, the computer too
       this.game.paused = this.menu.open && !this.hud.hidden;
-      if (!this.hud.hidden) this.paintPower();
+      if (!this.hud.hidden) { this.paintPower(); this.coachTick(); }
+      else if (this.coachSeen) this.coach.hide();
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -512,6 +524,46 @@ export class App {
   }
 
   /** A message, for a moment, in the turn pill's place. */
+  // ————— First-game tips —————
+
+  /** A new game: the tips, if this player hasn't had them (or has asked for them again). */
+  private startCoach(fresh: boolean): void {
+    this.coach.hide();
+    this.coachSeen = fresh && !this.settings.coached ? { turned: 0, shots: 0, spun: false } : null;
+    this.coachAim = this.game.aim;
+    this.coachPhase = this.game.phase;
+  }
+
+  private endCoach(): void {
+    if (!this.coachSeen) return;
+    this.coachSeen = null;
+    this.coach.hide();
+    this.save({ coached: true });
+  }
+
+  /** Each frame of a game: watch what the player does, and show the tip for what's next. */
+  private coachTick(): void {
+    const seen = this.coachSeen;
+    if (!seen) return;
+    const g = this.game;
+    const ready = g.phase === "aim" && g.humanTurn && g.interactive && !this.menu.open && this.sheet.hidden && this.results.hidden;
+    if (ready) {
+      const d = Math.abs(((g.aim - this.coachAim + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (d < 1) seen.turned += d;
+    }
+    this.coachAim = g.aim;
+    if (this.coachPhase === "aim" && g.phase !== "aim" && g.phase !== "idle") seen.shots++;
+    this.coachPhase = g.phase;
+    const tip = coachStep(seen);
+    if (tip === "spin" && (!this.sheet.hidden || g.spin.x !== 0 || g.spin.y !== 0)) seen.spun = true;
+    const now = coachStep(seen);
+    if (!now) { this.endCoach(); return; }
+    if (!ready || g.phase === "over") { this.coach.hide(); return; }
+    const touch = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    const target = now === "power" ? this.power : now === "spin" ? this.spinBtn : null;
+    this.coach.show(COACH_TIPS.indexOf(now), COACH_TIPS.length, tipText(now, touch), target, this.game.tableBox());
+  }
+
   private say(text: string): void {
     this.toast.textContent = text;
     this.toast.classList.add("show");
@@ -557,6 +609,7 @@ export class App {
     this.hud.classList.add("enter");
     this.game.start(m, this.seats());
     this.updateHud();
+    this.startCoach(!match);
     this.clock.start(!match);
     this.note("Playing");
     if (!match) {
@@ -1289,7 +1342,16 @@ export class App {
     this.menu.show({
       kicker: TITLE, title: "How to play", head: "Rules and controls", dim: !this.hud.hidden,
       back,
-      items: [...HELP.map(([label, desc]) => ({ label, desc, run: () => undefined })), { label: "Done", run: back }],
+      items: [
+        ...HELP.map(([label, desc]) => ({ label, desc, run: () => undefined })),
+        {
+          kind: "option", label: "First-game tips", value: this.settings.coached ? "off" : "on",
+          options: [{ value: "on", label: "Next game" }, { value: "off", label: "Off" }],
+          desc: "Three short tips, beside the controls, on aiming, power and spin.",
+          change: v => { this.save({ coached: v === "off" }); if (v === "on" && !this.hud.hidden) this.startCoach(true); },
+        },
+        { label: "Done", run: back },
+      ],
     });
   }
 
