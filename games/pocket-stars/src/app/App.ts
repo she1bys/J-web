@@ -49,6 +49,14 @@ const CUP: { level: Level; name: string; prize: number }[] = [
   { level: "normal", name: "Semifinal", prize: 40 },
   { level: "hard", name: "Final", prize: 150 },
 ];
+/** The Masters, open to Cup winners: the three hardest, for more. */
+const MASTERS: typeof CUP = [
+  { level: "wild", name: "Round one", prize: 60 },
+  { level: "hard", name: "Semifinal", prize: 120 },
+  { level: "expert", name: "Final", prize: 400 },
+];
+const roundsOf = (masters?: boolean) => (masters ? MASTERS : CUP);
+const cupName = (masters?: boolean) => (masters ? "Masters" : "Cup");
 /** What each new challenge star pays into the wallet. */
 const STAR_PRIZE = 10;
 /** The index of the row with this label (for coming back to the row you left from). */
@@ -989,7 +997,7 @@ export class App {
       this.stake.innerHTML = `<em>Prize</em>${moneyIcon(34)}<span>${money(this.bet * PAYOUT).slice(1)}</span>`;
       this.stake.title = `${money(this.bet)} bet: win to get ${money(this.bet * PAYOUT)}`;
     } else {
-      const cup = m.kind === "cpu" && m.cup !== undefined ? CUP[m.cup].name : null;
+      const cup = m.kind === "cpu" && m.cup !== undefined ? roundsOf(m.masters)[m.cup].name : null;
       this.stake.replaceChildren(h("img", { src: ballImage(m.game === "nine" ? 9 : 8), alt: "", draggable: "false" }), h("span", {}, cup ?? (this.mode.kind === "cpu" ? "Friendly" : "VS")));
       this.stake.title = this.mode.kind === "cpu" ? "Just for fun: no bet" : "";
     }
@@ -1007,7 +1015,7 @@ export class App {
     if (m.kind === "practice") return "Practice";
     if (m.kind === "challenge") return m.daily ? `Daily challenge: ${this.challengeOf(m).name}` : `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
     const game = m.game === "nine" ? "9-ball " : "";
-    if (m.kind === "cpu" && m.cup !== undefined) return `Cup ${CUP[m.cup].name.toLowerCase()} vs ${CPU_NAMES[m.level]}`;
+    if (m.kind === "cpu" && m.cup !== undefined) return `${cupName(m.masters)} ${roundsOf(m.masters)[m.cup].name.toLowerCase()} vs ${CPU_NAMES[m.level]}`;
     return m.kind === "cpu" ? `${game}vs ${CPU_NAMES[m.level]} (${LEVEL_NAMES[m.level]})` : `${game}${this.names[0]} vs ${this.names[1]}`;
   }
 
@@ -1182,12 +1190,16 @@ export class App {
     this.cupPrize = 0;
     if (m.kind === "cpu" && m.cup !== undefined) {
       const round = m.cup;
-      updateCareer(c => { c.cupBest = Math.max(c.cupBest, round + 1); if (winner === 0 && round === 2) c.cups++; });
+      const masters = !!m.masters;
+      updateCareer(c => {
+        if (masters) { c.mastersBest = Math.max(c.mastersBest, round + 1); if (winner === 0 && round === 2) c.masters++; }
+        else { c.cupBest = Math.max(c.cupBest, round + 1); if (winner === 0 && round === 2) c.cups++; }
+      });
       if (winner === 0) {
-        this.cupPrize = CUP[round].prize;
+        this.cupPrize = roundsOf(masters)[round].prize;
         earn(this.cupPrize);
         window.setTimeout(() => sfxCoins(), 750);
-        if (round === 2) this.awards(["cup"]);
+        if (round === 2) this.awards([masters ? "masters" : "cup"]);
         if (balance() >= 500) this.awards(["rich"]);
       }
     }
@@ -1357,14 +1369,14 @@ export class App {
     const items: MenuItem[] = [];
     if (saved) {
       const nine = (saved.mode.kind === "cpu" || saved.mode.kind === "local") && saved.mode.game === "nine" ? "9-ball " : "";
-      const cup = saved.mode.kind === "cpu" && saved.mode.cup !== undefined ? `Cup ${CUP[saved.mode.cup].name.toLowerCase()} ` : "";
+      const cup = saved.mode.kind === "cpu" && saved.mode.cup !== undefined ? `${cupName(saved.mode.masters)} ${roundsOf(saved.mode.masters)[saved.mode.cup].name.toLowerCase()} ` : "";
       const who = saved.mode.kind === "practice" ? "Practice" : saved.mode.kind === "cpu" ? `${cup || nine}vs ${saved.names[1]}` : `${nine}${saved.names[0]} vs ${saved.names[1]}`;
       const stake = (saved.frames && this.raceOf(saved.mode) > 1 ? ` · ${saved.frames[0]}–${saved.frames[1]}` : "") + (saved.bet ? ` · ${money(saved.bet)} bet` : "");
       items.push({ label: "Continue", tag: `${who}${stake}`, desc: "Pick up your unfinished game where you left it.", run: () => { unlockAudio(); this.resume(saved); } });
     }
     items.push(
-      { label: "Play the computer", desc: "Three opponents, from friendly Pip to sharp-shooting Orion.", run: () => this.showCpu() },
-      { label: "Tournament", tag: this.cupTag(), desc: "The Pocket Stars Cup: Pip, then Nova, then Orion in the final. Prize money every round.", run: () => this.showCup() },
+      { label: "Play the computer", desc: "Five opponents, from friendly Pip to Vega, the best of them all.", run: () => this.showCpu() },
+      { label: "Tournament", tag: this.cupTag(), desc: "The Pocket Stars Cup, and for its winners the Masters. Three games in a row, prize money every round.", run: () => this.showTournament() },
       { label: "Two players", desc: "Take turns on this device.", run: () => this.showLocal() },
       { label: "Challenges", tag: this.starTag(), desc: "Set shots to clear in as few goes as you can, for up to three stars each.", run: () => this.showChallenges() },
       { label: "Practice", desc: "A full rack on your own: no opponent, no pressure, and you can take shots back.", run: () => this.showPractice() },
@@ -1405,38 +1417,62 @@ export class App {
   /** Cups won, for the menu. */
   private cupTag(): string {
     const c = loadCareer();
-    return c.cups ? `🏆 ${c.cups}` : "";
+    const n = c.cups + c.masters;
+    return n ? `🏆 ${n}` : "";
   }
 
-  /** The cup: three games in a row, each harder; lose one and you're out. */
-  private showCup(): void {
+  /** The two cups: the Pocket Stars Cup, and the Masters for those who've won it. */
+  private showTournament(focus?: string): void {
+    const c = loadCareer();
+    const open = c.cups > 0;
+    const items: MenuItem[] = [
+      {
+        label: "Pocket Stars Cup", tag: c.cups ? `🏆 ${c.cups}` : "",
+        desc: `Pip, then Nova, then Orion in the final: ${money(CUP.reduce((a, r) => a + r.prize, 0))} for all three.`, run: () => this.showCup(false),
+      },
+      {
+        label: "The Masters", tag: open ? (c.masters ? `🏆 ${c.masters}` : "") : "Locked",
+        desc: open ? `Blaze, then Orion, then Vega in the final: ${money(MASTERS.reduce((a, r) => a + r.prize, 0))} for all three.` : "Win the Pocket Stars Cup to be invited.",
+        run: () => { if (open) this.showCup(true); else sfxBack(); },
+      },
+    ];
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Tournament", badge: this.purse(),
+      back: () => this.showMenu("Tournament"), items, selected: rowOf(items, focus) ?? (open ? 1 : 0),
+    });
+  }
+
+  /** A cup: three games in a row, each harder; lose one and you're out. */
+  private showCup(masters: boolean): void {
     const saved = loadMatch();
     const lose = saved?.bet ? ` Your unfinished game and its ${money(saved.bet)} bet will be lost.` : saved ? " Your unfinished game will be lost." : "";
     const c = loadCareer();
-    const total = CUP.reduce((a, r) => a + r.prize, 0);
-    const best = c.cupBest ? ` Your best: ${c.cups ? `${c.cups} cup${c.cups === 1 ? "" : "s"} won` : `reached the ${CUP[Math.min(2, c.cupBest - 1)].name.toLowerCase()}`}.` : "";
+    const rounds = roundsOf(masters);
+    const total = rounds.reduce((a, r) => a + r.prize, 0);
+    const [won, reached] = masters ? [c.masters, c.mastersBest] : [c.cups, c.cupBest];
+    const best = reached ? ` Your best: ${won ? `won ${won} time${won === 1 ? "" : "s"}` : `reached the ${rounds[Math.min(2, reached - 1)].name.toLowerCase()}`}.` : "";
     this.menu.show({
-      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Tournament",
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: masters ? "The Masters" : "Pocket Stars Cup",
       badge: this.purse(),
-      back: () => this.showMenu("Tournament"),
+      back: () => this.showTournament(masters ? "The Masters" : "Pocket Stars Cup"),
       items: [
         this.rackRow(() => undefined),
-        ...CUP.map((r, i) => ({
+        ...rounds.map((r, i) => ({
           label: `${r.name}: ${CPU_NAMES[r.level]}`, tag: `+${money(r.prize)}`,
           desc: `${LEVEL_TEXT[r.level]} Win to ${i < 2 ? "go through and " : ""}take ${money(r.prize)}.`, run: () => undefined,
         })),
         {
-          label: "Start the cup", desc: `Free to enter. Win all three for ${money(total)} and the trophy.${best}${lose}`,
-          run: () => { unlockAudio(); clearMatch(); this.playCup(0); },
+          label: masters ? "Start the Masters" : "Start the cup", desc: `Free to enter. Win all three for ${money(total)} and the trophy.${best}${lose}`,
+          run: () => { unlockAudio(); clearMatch(); this.playCup(0, masters); },
         },
       ],
       selected: 4,
     });
   }
 
-  private playCup(round: number): void {
-    const r = CUP[round];
-    this.play({ kind: "cpu", level: r.level, game: this.settings.rack, cup: round }, [this.myName(), CPU_NAMES[r.level]]);
+  private playCup(round: number, masters = false): void {
+    const r = roundsOf(masters)[round];
+    this.play({ kind: "cpu", level: r.level, game: this.settings.rack, cup: round, ...(masters ? { masters } : {}) }, [this.myName(), CPU_NAMES[r.level]]);
   }
 
   /** Your challenge stars so far, for the menu. */
@@ -1475,6 +1511,7 @@ export class App {
         row("Daily challenge", dailyStreak() ? `${dailyStreak()} in a row` : `${Object.values(loadDaily()).filter(n => n > 0).length} cleared`,
           `${Object.values(loadDaily()).filter(n => n > 0).length} days cleared in all. Clear it today to keep your streak going.`),
         row("Cups won", String(c.cups), c.cupBest ? (c.cups ? "Pip, Nova and Orion, all beaten in a row." : `Your best run: the ${CUP[c.cupBest - 1].name.toLowerCase()}.`) : "Enter the tournament from the main menu."),
+        ...(c.cups ? [row("Masters won", String(c.masters), c.mastersBest ? (c.masters ? "Blaze, Orion and Vega, all beaten in a row." : `Your best run: the ${MASTERS[c.mastersBest - 1].name.toLowerCase()}.`) : "You're invited: it's in Tournament.")] : []),
         {
           label: "Highlights", tag: String(loadHighlights().length),
           desc: "Your best shots, to watch again: doubles, combinations, banks, kicks and long pots.", run: () => this.showHighlights(),
@@ -2038,9 +2075,11 @@ export class App {
     const record = stats ? `You've won ${stats.won} of ${stats.played} against ${this.names[1]}` : "";
     const m = this.mode;
     const cup = m.kind === "cpu" && m.cup !== undefined ? m.cup : null;
+    const masters = m.kind === "cpu" && !!m.masters;
+    const rounds = roundsOf(masters);
     const cupNote = cup === null ? "" : won
-      ? (cup === 2 ? `Champion! You won the cup and ${money(this.cupPrize)}` : `Through to the ${CUP[cup + 1].name.toLowerCase()} · +${money(this.cupPrize)}`)
-      : `Out in the ${CUP[cup].name.toLowerCase()}`;
+      ? (cup === 2 ? `Champion! You won ${masters ? "the Masters" : "the cup"} and ${money(this.cupPrize)}` : `Through to the ${rounds[cup + 1].name.toLowerCase()} · +${money(this.cupPrize)}`)
+      : `Out in the ${rounds[cup].name.toLowerCase()}`;
     const note = cupNote || (bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record);
     const again = bet > 0 && balance() >= bet ? bet : 0;
     this.hud.hidden = true;
@@ -2052,12 +2091,12 @@ export class App {
     const potIn = bet > 0
       ? [svg(moneyIcon(44)), h("span", {}, money(won ? bet * PAYOUT : bet).slice(1))]
       : cup !== null && won ? [h("span", { class: "res-trophy" }, cup === 2 ? "🏆" : ""), h("span", {}, `+${money(this.cupPrize)}`)]
-      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cup !== null ? CUP[cup].name : cpu ? "Friendly" : "VS")];
+      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cup !== null ? rounds[cup].name : cpu ? "Friendly" : "VS")];
     const go = (f: () => void) => () => { sfxTap(); this.hideResults(); f(); };
     const next = cup === null ? null : won && cup < 2 ? cup + 1 : 0;
     const playAgain = next !== null
-      ? h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.playCup(next)) },
-        won && cup! < 2 ? `${CUP[next].name} · vs ${CPU_NAMES[CUP[next].level]}` : "Play the cup again")
+      ? h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.playCup(next, masters)) },
+        won && cup! < 2 ? `${rounds[next].name} · vs ${CPU_NAMES[rounds[next].level]}` : masters ? "Play the Masters again" : "Play the cup again")
       : h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.play(this.mode, this.names, undefined, again)) },
         again ? `Play again · ${money(again)}` : "Play again");
     const buttons: HTMLElement[] = [

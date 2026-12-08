@@ -38,6 +38,11 @@ results say who's next (Enter plays on) or where you went out, and the final pay
 "Champion!", a trophy and the Cup winner badge. Your stats counts cups won and your best run, and
 the main menu shows the cups beside Tournament.
 
+**The Masters** (`MASTERS` in `src/app/App.ts`): Tournament now offers two cups, and winning the
+Pocket Stars Cup opens the second: Blaze in round one ($60), Orion in the semifinal ($120) and Vega
+in the final ($400). It plays like the Cup, with its own record in Your stats (Masters won, your
+best run) and its own badge, Master.
+
 **9-ball** (pick it with Game on the Play the computer and Two players menus; remembered): nine
 balls racked in a diamond, the 1 at the front and the 9 in the middle (`rackNine` in
 `src/core/physics.ts`). The cue ball must hit the lowest ball on the table first; any ball potted

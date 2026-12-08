@@ -19,6 +19,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "beat-hard", name: "Beat Orion", text: "Win a game against Orion." },
   { id: "beat-expert", name: "Beat Vega", text: "Win a game against Vega, the best of them all." },
   { id: "cup", name: "Cup winner", text: "Win the Pocket Stars Cup: Pip, Nova and Orion in a row." },
+  { id: "masters", name: "Master", text: "Win the Masters: Blaze, Orion and Vega in a row." },
   { id: "golden", name: "Golden break", text: "Pot the 9 on your break in 9-ball." },
   { id: "cleared", name: "All cleared", text: "Clear a whole rack in practice." },
   { id: "fast", name: "Speed clearance", text: "Clear a practice rack in 20 shots or fewer." },
