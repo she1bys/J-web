@@ -3,6 +3,7 @@ import type { Level } from "../core/ai";
 import type { Graphics } from "../game/quality";
 import type { Ball } from "../core/physics";
 import type { RulesState } from "../core/rules";
+import { CLUB_ROOM, type Room } from "../game/render";
 
 /** Everything Pocket Stars keeps on this device. */
 
@@ -14,6 +15,39 @@ const key = (k: string) => `${PLATFORM.storagePrefix}.pocket-stars.${k}`;
  */
 export interface Cloth { id: string; name: string; cloth: string; dark: string; price?: number; stars?: number }
 export interface Cue { id: string; name: string; shaft: string; butt: string; band: string; price?: number; stars?: number }
+/** A room for the table (`Room` in `src/game/render.ts`), and what it costs. */
+export interface RoomItem { id: string; name: string; text: string; look: Room; price?: number; stars?: number }
+
+export const ROOMS: RoomItem[] = [
+  { id: "club", name: "The club", text: "Warm lamps over a deep blue carpet: where it all started.", look: CLUB_ROOM },
+  {
+    id: "midnight", name: "Midnight", text: "Cool white light in the small hours, slate underfoot.", price: 150,
+    look: { bg: "#05070d", fog: "#020305", floor: "#ffffff", sky: "#a9b8d8", ground: "#05060a", key: "#e9f0ff", pool: "#cfe0ff", side: ["#6f8cff", "#6f8cff"],
+      pattern: { kind: "tiles", base: "#2a3040", line: "#11141c", glow: 0.22 } },
+  },
+  {
+    id: "neon", name: "Neon bar", text: "Pink and blue tubes either side, purple in the shadows.", price: 300,
+    look: { bg: "#12061e", fog: "#07020c", floor: "#ffffff", sky: "#c49cff", ground: "#0a0412", key: "#ffe1f4", pool: "#ffd0ee", side: ["#ff3ea5", "#33e1ff"],
+      pattern: { kind: "grid", base: "#0c0614", line: "#ff3ea5", glow: 0.9 } },
+  },
+  {
+    id: "terrace", name: "Sunset terrace", text: "Out on the tiles as the sun goes down, everything amber.", price: 400,
+    look: { bg: "#3a1a12", fog: "#1a0b07", floor: "#ffffff", sky: "#ffcf9e", ground: "#2a1208", key: "#ffc27a", pool: "#ffd49a", side: ["#ff7a2e", "#ff9a3e"],
+      pattern: { kind: "tiles", base: "#8a4a2c", line: "#4a2414", glow: 0.35 } },
+  },
+  {
+    id: "arctic", name: "Arctic hall", text: "Pale ice light on a frosted floor.", price: 500,
+    look: { bg: "#10202c", fog: "#081018", floor: "#ffffff", sky: "#e0f2ff", ground: "#1a2630", key: "#f2fbff", pool: "#e6f6ff", side: ["#9fd8ff", "#9fd8ff"],
+      pattern: { kind: "boards", base: "#4e6272", line: "#33434f", glow: 0.2 } },
+  },
+  {
+    id: "royal", name: "Royal room", text: "Gold lamps and a burgundy carpet, for the stars of the game.", stars: 20,
+    look: { bg: "#0d1a12", fog: "#050a07", floor: "#ffffff", sky: "#f5deb0", ground: "#140808", key: "#ffe3a0", pool: "#ffd780", side: ["#ffc24e", "#ffc24e"],
+      pattern: { kind: "carpet", base: "#5a1628", line: "rgba(255,200,90,0.28)", glow: 0.3 } },
+  },
+];
+
+export const roomOf = (id: string): RoomItem => ROOMS.find(r => r.id === id) ?? ROOMS[0];
 
 export const CLOTHS: Cloth[] = [
   { id: "teal", name: "Teal", cloth: "#0d7468", dark: "#095449" },
@@ -70,9 +104,11 @@ export interface Settings {
   haptics: boolean;
   /** The last shot clock picked, in seconds (0: none). */
   shotClock: number;
+  /** Where the table stands (`ROOMS`). */
+  room: string;
 }
 
-const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp", rack: "eight", freeCue: false, coached: false, race: 1, haptics: true, shotClock: 0 };
+const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp", rack: "eight", freeCue: false, coached: false, race: 1, haptics: true, shotClock: 0, room: "club" };
 
 export function loadSettings(): Settings {
   const s = readJSON<Partial<Settings>>(key("settings"), {});
@@ -91,14 +127,14 @@ export function loadOwned(): string[] {
 }
 
 /** Is this cloth or cue yours: free, bought, or won with enough stars? */
-export function owns(kind: "cloth" | "cue", item: Cloth | Cue, stars = loadStars().reduce((a, b) => a + b, 0)): boolean {
+export function owns(kind: "cloth" | "cue" | "room", item: { id: string; price?: number; stars?: number }, stars = loadStars().reduce((a, b) => a + b, 0)): boolean {
   if (item.stars !== undefined) return stars >= item.stars;
   if (item.price === undefined) return true;
   return loadOwned().includes(`${kind}:${item.id}`);
 }
 
 /** Keep a bought cloth or cue (the money is taken by the caller). */
-export function addOwned(kind: "cloth" | "cue", id: string): void {
+export function addOwned(kind: "cloth" | "cue" | "room", id: string): void {
   const o = loadOwned();
   if (!o.includes(`${kind}:${id}`)) writeJSON(key("owned"), [...o, `${kind}:${id}`]);
 }

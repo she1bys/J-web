@@ -97,6 +97,23 @@ export class BallArt {
 // ————— Looks and the guide —————
 
 export interface Cloth { cloth: string; dark: string }
+
+/**
+ * Where the table stands: the colour beyond it (from above, and the dark it fades into from a
+ * player's eye), the carpet, the light from the sky and the floor, the lamp over the table and
+ * its pool of light, and the low lamps on the two long sides.
+ */
+export interface Room {
+  bg: string; fog: string; floor: string; sky: string; ground: string; key: string; pool: string; side: [string, string];
+  /** The floor's own pattern (none: the club's carpet), and how much it glows of itself. */
+  pattern?: { kind: "carpet" | "tiles" | "grid" | "boards"; base: string; line: string; glow: number };
+}
+
+/** The club: as the table has always stood. */
+export const CLUB_ROOM: Room = {
+  bg: "#0b1233", fog: "#050609", floor: "#2f3352", sky: "#d8c9a8", ground: "#120d06",
+  key: "#ffd793", pool: "#ffcc6e", side: ["#ffb24e", "#ffb24e"],
+};
 export type { CueLook } from "./three/models";
 
 export interface Guide {

@@ -6,7 +6,7 @@ import { groupOf, judge, legalTargets, onBlack, solo, summarize, type Outcome, t
 import { H, POCKETS, R, W, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTap, sfxTray, unlockAudio } from "../ui/audio";
 import { buzzPot, buzzStrike } from "../ui/haptics";
-import { BallArt, RAIL, makeView, toScreen, type Cloth, type CueLook, type Guide, type View } from "./render";
+import { BallArt, RAIL, makeView, toScreen, type Cloth, type CueLook, type Guide, type Room, type View } from "./render";
 import type { CameraMode, CameraShot } from "./three/camera";
 import { DROP_TIME, Table3D } from "./three/table3d";
 import { TRAY_GAP, rollTime } from "./three/returnRail";
@@ -153,6 +153,11 @@ export class Game {
   }
 
   // ————— Setup —————
+
+  /** Where the table stands. */
+  setRoom(room: Room): void {
+    this.table3d.setRoom(room);
+  }
 
   setLook(cloth: Cloth, cue: CueLook): void {
     this.table3d.setCloth(cloth);

@@ -11,8 +11,8 @@ import { LAMPS, buildLamps } from "./lamps";
 import { TRAY_Y, buildReturnRail, railAt, rolled, slotAt } from "./returnRail";
 import { PlayerCamera, playerFov, type CameraMode, type CameraShot } from "./camera";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
-import { CUSH, RAIL, toTable, type BallArt, type Guide, type View } from "../render";
-import { CUE_LENGTH, buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
+import { CLUB_ROOM, CUSH, RAIL, toTable, type BallArt, type Guide, type Room, type View } from "../render";
+import { CUE_LENGTH, buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, floorTexture, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
 
 /**
  * The table in 3D, seen from straight above like a phone pool game: a wooden frame with real
@@ -205,6 +205,13 @@ export class Table3D {
   private readonly playerCam = new PlayerCamera();
   /** Whether the camera is the view from above right now (it is whenever there's no shot to follow). */
   private onTop = true;
+  /** Where the table stands (`setRoom`), and the lights and carpet it colours. */
+  private room: Room = CLUB_ROOM;
+  private hemi!: THREE.HemisphereLight;
+  private keyLight!: THREE.DirectionalLight;
+  private poolLight!: THREE.SpotLight;
+  private readonly sideLamps: THREE.SpotLight[] = [];
+  private carpet!: THREE.Texture;
   private lastFrame = 0;
   private readonly raycaster = new THREE.Raycaster();
   /**
@@ -299,7 +306,8 @@ export class Table3D {
   // ————— Building —————
 
   private lights(): void {
-    this.scene.add(new THREE.HemisphereLight("#d8c9a8", "#120d06", 0.26));
+    this.hemi = new THREE.HemisphereLight("#d8c9a8", "#120d06", 0.26);
+    this.scene.add(this.hemi);
     // The lamp over the table: the shadows come from it.
     // a warm, yellow lamp, softer than daylight
     const key = new THREE.DirectionalLight("#ffd793", 1.8);
@@ -314,11 +322,13 @@ export class Table3D {
     s.normalBias = 0.02;
     s.radius = 3;
     this.scene.add(key, key.target);
+    this.keyLight = key;
     // A soft pool of light on the table, falling away into the room.
     const pool = new THREE.SpotLight("#ffcc6e", 1.35, 0, 0.62, 0.85, 0);
     pool.position.set(W / 2, 330, H / 2);
     pool.target.position.set(W / 2, 0, H / 2);
     this.scene.add(pool, pool.target);
+    this.poolLight = pool;
     // Warm light slanting in from both long sides, as from low lamps or a window in the evening:
     // it catches the near rail, rakes across the cloth and fades before the far side. Gentle,
     // so the table stays lit by its lamp.
@@ -341,6 +351,7 @@ export class Table3D {
       lamp.shadow.camera.near = 80;
       lamp.shadow.camera.far = 600;
       this.scene.add(lamp, lamp.target);
+      this.sideLamps.push(lamp);
     }
     // and the light itself, seen in the air from a player's eye: soft, wide shafts, parallel
     // like light through a tall window, slanting down from each side in the same direction as
@@ -532,6 +543,7 @@ export class Table3D {
     const carpet = carpetTexture().clone();
     carpet.needsUpdate = true;
     carpet.repeat.set(14, 14);
+    this.carpet = carpet;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#2f3352", map: carpet, roughness: 1 }));
     floor.position.set(W / 2, FLOOR, H / 2);
     floor.receiveShadow = true;
@@ -740,6 +752,26 @@ export class Table3D {
     for (const m of this.cushionMats) m.color.set(c.dark);
   }
 
+  /** Stand the table in another room: its colours, carpet and lamps. */
+  setRoom(room: Room): void {
+    this.room = room;
+    this.hemi.color.set(room.sky);
+    this.hemi.groundColor.set(room.ground);
+    this.keyLight.color.set(room.key);
+    this.poolLight.color.set(room.pool);
+    this.sideLamps.forEach((l, i) => l.color.set(room.side[i % 2]));
+    const fm = this.floorMesh.material as THREE.MeshStandardMaterial;
+    fm.color.set(room.floor);
+    const p = room.pattern;
+    const tex = p ? floorTexture(p.kind, p.base, p.line) : this.carpet;
+    fm.map = tex;
+    fm.emissiveMap = p ? tex : null;
+    fm.emissive.set(p ? "#ffffff" : "#000000");
+    fm.emissiveIntensity = p?.glow ?? 0;
+    fm.needsUpdate = true;
+    this.dressRoom();
+  }
+
   setCue(look: CueLook): void {
     paintCue(this.cue, look);
   }
@@ -843,8 +875,8 @@ export class Table3D {
    */
   private dressRoom(): void {
     const top = this.onTop;
-    this.scene.background = new THREE.Color(top ? "#0b1233" : "#050609");
-    this.scene.fog = top ? null : new THREE.Fog("#050609", 560, 1400);
+    this.scene.background = new THREE.Color(top ? this.room.bg : this.room.fog);
+    this.scene.fog = top ? null : new THREE.Fog(this.room.fog, 560, 1400);
     const rail = this.scene.getObjectByName("returnRail");
     if (rail) rail.visible = top;
     this.beams.visible = !top;

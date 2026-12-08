@@ -639,6 +639,81 @@ export function feltTexture(): THREE.CanvasTexture {
 
 let carpetTex: THREE.CanvasTexture | null = null;
 /** The room's carpet: deep blue with a soft woven pattern. */
+/** A floor for a room (`Room.pattern` in ../render.ts), drawn once per room. */
+const floorTexs = new Map<string, THREE.CanvasTexture>();
+export function floorTexture(kind: "carpet" | "tiles" | "grid" | "boards", base: string, line: string): THREE.CanvasTexture {
+  const id = `${kind}|${base}|${line}`;
+  const had = floorTexs.get(id);
+  if (had) return had;
+  const size = 512;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d")!;
+  g.fillStyle = base;
+  g.fillRect(0, 0, size, size);
+  let s = 11;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  if (kind === "carpet") {
+    // a diamond weave, as the club's
+    g.strokeStyle = line;
+    g.lineWidth = 6;
+    for (let i = -size; i < size * 2; i += 64) {
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i + size, size); g.stroke();
+      g.beginPath(); g.moveTo(i, size); g.lineTo(i + size, 0); g.stroke();
+    }
+  } else if (kind === "tiles") {
+    // stone or clay squares, each a shade apart, with grout between
+    const n = 4, t = size / n;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      g.fillStyle = `rgba(${rnd() < 0.5 ? "255,255,255" : "0,0,0"},${(rnd() * 0.08).toFixed(3)})`;
+      g.fillRect(x * t, y * t, t, t);
+    }
+    g.strokeStyle = line;
+    g.lineWidth = 5;
+    for (let i = 0; i <= n; i++) {
+      g.beginPath(); g.moveTo(i * t, 0); g.lineTo(i * t, size); g.stroke();
+      g.beginPath(); g.moveTo(0, i * t); g.lineTo(size, i * t); g.stroke();
+    }
+  } else if (kind === "grid") {
+    // dark, with lines that glow
+    g.strokeStyle = line;
+    g.shadowColor = line;
+    g.shadowBlur = 14;
+    g.lineWidth = 3;
+    for (let i = 0; i <= size; i += 128) {
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i, size); g.stroke();
+      g.beginPath(); g.moveTo(0, i); g.lineTo(size, i); g.stroke();
+    }
+    g.shadowBlur = 0;
+  } else {
+    // boards, staggered
+    const rows = 8, h = size / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * 160 + rnd() * 40;
+      g.fillStyle = `rgba(255,255,255,${(rnd() * 0.07).toFixed(3)})`;
+      g.fillRect(0, r * h, size, h);
+      g.strokeStyle = line;
+      g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, r * h); g.lineTo(size, r * h); g.stroke();
+      for (let x = off; x < size; x += 320) { g.beginPath(); g.moveTo(x, r * h); g.lineTo(x, r * h + h); g.stroke(); }
+    }
+  }
+  // grain
+  const img = g.getImageData(0, 0, size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const k = (rnd() - 0.5) * 16;
+    img.data[i] += k; img.data[i + 1] += k; img.data[i + 2] += k;
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.repeat.set(14, 14);
+  floorTexs.set(id, tex);
+  return tex;
+}
+
 export function carpetTexture(): THREE.CanvasTexture {
   if (carpetTex) return carpetTex;
   const size = 512;
