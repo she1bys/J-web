@@ -88,6 +88,15 @@ foot spot, or as near it as there's room (`bringBack`). Done, or simply playing 
 Each move is taken back with Z like a shot. A table changed by hand is marked (`arranged` in the
 rules state), and clearing it then sets no record and wins no clearance badges or XP.
 
+**Table links**: the share button on that bar (or Share this table, in the pause menu in practice)
+makes a link to the table just as it stands: `?table=` and a code of at most 57 characters
+(`src/core/layout.ts`: each ball still up as its number and where it is to half a centimetre,
+packed into URL-safe base64). Opening the link starts practice on that table with the cue ball
+where it was left, for a friend to try (asking first if it would throw away an unfinished game),
+and takes the code back out of the address so a reload doesn't set it again. A code that isn't a
+table (no cue ball, nothing to hit, a ball twice, off the cloth or in another ball) just opens the
+menu; balls a hair into each other from the rounding are eased apart.
+
 **Hints** (practice and challenges): H or the question mark on the near rail asks the hard computer
 for its best shot (`planShot` with `exact`, in the worker): the cue turns to its line, the spin is
 set, and a dashed gold mark on the power bar shows how hard to hit.

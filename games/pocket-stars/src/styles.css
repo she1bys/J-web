@@ -661,3 +661,5 @@ button, input { font: inherit; color: inherit; }
 .hurry .stake strong.ta-clock { color: #ff7a6b; animation: hurry 1s ease-in-out infinite; }
 @keyframes hurry { 50% { transform: scale(1.12); text-shadow: 0 0 12px rgba(255,90,70,.7); } }
 @media (prefers-reduced-motion: reduce) { .hurry .stake strong.ta-clock { animation: none; } }
+.arrange-share { flex: none; width: var(--b, 30px); height: var(--b, 30px); }
+.arrange-share svg { width: 60%; height: 60%; }

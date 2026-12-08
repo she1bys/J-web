@@ -2,8 +2,10 @@ import { COACH_TIPS, CoachCard, coachStep, tipText, type CoachSeen } from "./coa
 import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@joanagame/shared";
 import type { Level } from "../core/ai";
+import { decodeLayout, encodeLayout } from "../core/layout";
 import { newMatch, type Match } from "../core/match";
-import { groupOf, lowest, other, solo, timeOut, type Outcome, type Seat } from "../core/rules";
+import type { Ball } from "../core/physics";
+import { groupOf, lowest, newRules, other, solo, timeOut, type Outcome, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { callout, type Callout } from "../core/callouts";
@@ -218,7 +220,15 @@ export class App {
     this.game.start(newMatch(0), { names: ["", ""], cpu: [null, null] }, false);
     const params = new URLSearchParams(location.search);
     const saved = loadMatch();
-    if (params.has("continue") && saved) this.resume(saved);
+    const shared = params.has("table") ? decodeLayout(params.get("table")!) : null;
+    if (params.has("table")) {
+      // the link's done its job: a reload shouldn't set the table again
+      params.delete("table");
+      const q = params.toString();
+      history.replaceState(history.state, "", location.pathname + (q ? `?${q}` : "") + location.hash);
+    }
+    if (shared) this.offerTable(shared);
+    else if (params.has("continue") && saved) this.resume(saved);
     else this.showMenu();
   }
 
@@ -867,13 +877,47 @@ export class App {
       b.addEventListener("click", () => { if (this.game.returnBall(n)) sfxTap(); });
       return b;
     });
+    const share = h("button", { class: "ui-square arrange-share", type: "button", "aria-label": "Share this table", title: "Share this table: a link that sets it up just so" }, icon("share", 18));
+    share.addEventListener("click", () => this.shareTable());
     const done = h("button", { class: "ui-btn arrange-done", type: "button" }, "Done");
     done.addEventListener("click", () => this.arrange(false));
     bar.replaceChildren(
       h("span", { class: "arrange-label" }, down.length ? "Tap a ball to put it back" : "Drag any ball"),
       ...(down.length ? [h("div", { class: "arrange-balls" }, ...chips)] : []),
-      done,
+      share, done,
     );
+  }
+
+  /** A link to the table as it stands, to send: the share sheet, or copied. */
+  private shareTable(): void {
+    const url = `${location.origin}${location.pathname}?table=${encodeLayout(this.game.match.balls)}`;
+    sfxTap();
+    if (typeof navigator.share === "function") {
+      navigator.share({ text: "A pool table set up for you in Pocket Stars. Can you clear it?", url }).catch(() => undefined);
+      return;
+    }
+    navigator.clipboard?.writeText(url).then(() => this.say("Link copied: send it to a friend"), () => this.say("Couldn't copy the link"));
+  }
+
+  /** A table from a link: play it in practice (asking first if it would throw away a game). */
+  private offerTable(balls: Ball[]): void {
+    const go = () => {
+      unlockAudio();
+      clearMatch();
+      const rules = { ...newRules(0, "practice"), breakShot: false, ballInHand: "none" as const, arranged: true };
+      this.play({ kind: "practice" }, [this.myName(), ""], { balls, rules, shots: 0 });
+      this.say("A table set up for you: your shot");
+    };
+    const saved = loadMatch();
+    if (!saved) { go(); return; }
+    const lose = saved.bet ? `Your unfinished game and its ${money(saved.bet)} bet will be lost.` : "Your unfinished game will be lost.";
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "A shared table", back: () => this.showMenu(),
+      items: [
+        { label: "Play it", desc: `Someone set the balls up for you: try it in practice. ${lose}`, run: go },
+        { label: "Not now", desc: "Back to the menu, and your game.", run: () => this.showMenu() },
+      ],
+    });
   }
 
   /** Practice: take the last shot back. */
@@ -1665,6 +1709,9 @@ export class App {
         ...(this.mode.kind === "practice" && !this.ta ? [{
           label: "Take a shot back", desc: this.game.canUndo ? "Put the table back as it was before your last shot (Z)." : "No shot to take back yet.",
           run: () => { if (this.game.canUndo) { this.menu.hide(); this.undo(); } },
+        }, {
+          label: "Share this table", desc: "A link that sets these balls up just so, for a friend to try (or you, later). Move them first with M.",
+          run: () => { this.menu.hide(); this.shareTable(); },
         }] : []),
         ...(this.mode.kind === "challenge" ? [{
           label: "Restart challenge", desc: "Set the balls up again and start over.",
