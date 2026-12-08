@@ -30,6 +30,10 @@ const PATHS: Record<string, string> = {
   // the camera: the table from above, and from a player's eye (the far end narrower)
   camTop: '<rect x="3.5" y="6.5" width="17" height="11" rx="2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="10.5" r="1.2"/>',
   camPlayer: '<path d="M7.5 7.5h9l4 10h-17z"/><circle cx="12" cy="14" r="1.3"/>',
+  // a speech bubble with two lines; struck through when the other player's chat is muted
+  chat: '<path d="M5 4.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6.5L7 20.5v-4H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/><path d="M7.5 9h9M7.5 12.5h5.5"/>',
+  chatOff: '<path d="M5 4.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6.5L7 20.5v-4H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/><path d="M3 3l18 18"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0M9 9.5h.01M15 9.5h.01"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
 };
 

@@ -48,6 +48,11 @@
   "news": [
     {
       "date": "2026-12-08",
+      "title": "Quick chat",
+      "text": "Tap the speech button beside your name to send a face or a short line like \"Nice shot!\" to your opponent. The computer players chat back in their own way, and their button mutes them."
+    },
+    {
+      "date": "2026-12-08",
       "title": "A new table layout",
       "text": "The scoreboard now runs across the top, with both players' pictures face to face and the pot between them. The table sits in the middle, bigger, with a tall power bar on the left, the ball return and a tall fine-aim roller on the right, and the spin ball in the top corner. Your turn shows in a pill on the near rail. Winning brings a big banner and a new results screen."
     },

@@ -328,6 +328,15 @@ export function sfxBack(): void {
   mallet(c, c.currentTime, 659.3, 0.2, 0.09);
 }
 
+/** A chat bubble popping up: a tiny two-note pop, a little lower for the other player. */
+export function sfxChat(mine: boolean): void {
+  const c = ready("chat", 0.15);
+  if (!c) return;
+  const t = c.currentTime, f = mine ? 1046.5 : 880;
+  mallet(c, t, f, 0.12, 0.06, mine ? -0.25 : 0.25);
+  mallet(c, t + 0.06, f * 1.25, 0.16, 0.05, mine ? -0.25 : 0.25);
+}
+
 /** Money coming in: two small bright notes. */
 export function sfxCoins(): void {
   const c = ready("coins", 0.3);

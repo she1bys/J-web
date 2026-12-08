@@ -83,6 +83,53 @@ button, input { font: inherit; color: inherit; }
 .pot-ball.scratch { opacity: .85; }
 @keyframes pot-in { 0% { transform: translateY(-14px) scale(.4); opacity: 0; } 60% { transform: translateY(2px) scale(1.12); opacity: 1; } 100% { transform: none; } }
 
+/* quick chat: a bubble button at the outer end of each name bar; the computer's one mutes it */
+.chat-btn {
+  align-self: flex-start; width: calc(var(--av) * 0.42); height: calc(var(--av) * 0.42); display: grid; place-items: center; padding: 0; cursor: pointer;
+  border: 0; background: var(--panel); color: #ffd36a; position: relative; transition: background .15s var(--ui-ease), color .15s var(--ui-ease);
+}
+.chat-btn svg { width: 62%; height: 62%; }
+.chat-btn:hover, .chat-btn:focus-visible { background: #ffd36a; color: #15171c; outline: none; }
+.chat-btn.muted { color: var(--muted); }
+.chat-btn.muted::after { content: ""; position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: #ff4d63; box-shadow: 0 0 0 2px #0a0b10; }
+/* what a player says: a bubble under their picture that pops up, then fades */
+.face { position: relative; }
+.bubble {
+  position: absolute; top: calc(100% + 12px); left: 50%; z-index: 7; transform: translate(-50%, -6px) scale(.6); transform-origin: 50% 0; opacity: 0; pointer-events: none;
+  max-width: 220px; width: max-content; padding: 9px 14px; background: #fff; color: #10131c; border-radius: 12px; box-shadow: 0 8px 22px rgba(0,0,0,.45);
+  font: 800 16px/1.15 var(--ui-display); letter-spacing: 0.03em; text-transform: uppercase; text-align: center;
+  transition: opacity .2s var(--ui-ease), transform .25s cubic-bezier(.3, 1.6, .5, 1);
+}
+.bubble::before { content: ""; position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+.bubble.emoji { padding: 4px 10px; font: 400 calc(var(--av) * 0.6)/1.1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; letter-spacing: 0; }
+.bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+/* the panel: two tabs, the faces in a grid, the lines in a list */
+.chat-panel {
+  position: absolute; z-index: 9; width: min(300px, calc(100vw - 16px)); max-height: calc(100% - 120px); display: flex; flex-direction: column;
+  background: rgba(8, 9, 14, 0.96); box-shadow: 0 14px 40px rgba(0,0,0,.55); border-top: 3px solid #ffd36a; animation: chat-in .2s var(--ui-ease);
+}
+@keyframes chat-in { from { opacity: 0; transform: translateY(-8px); } }
+.chat-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; }
+.chat-tab { height: 44px; display: grid; place-items: center; border: 0; background: rgba(255,255,255,.06); color: var(--muted); cursor: pointer; }
+.chat-tab.on { background: rgba(255,255,255,.16); color: #fff; }
+.chat-tab:focus-visible { outline: 2px solid #ffd36a; outline-offset: -2px; }
+.chat-emojis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px 8px 10px; overflow-y: auto; }
+.chat-emoji {
+  aspect-ratio: 1; border: 0; background: none; cursor: pointer; border-radius: 10px; transition: transform .12s var(--ui-ease), background .12s;
+  font: 400 34px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+.chat-emoji:hover, .chat-emoji:focus-visible { background: rgba(255,255,255,.12); transform: scale(1.12); outline: none; }
+.chat-lines { display: flex; flex-direction: column; padding: 0 8px 8px; overflow-y: auto; }
+.chat-line {
+  text-align: left; padding: 12px 12px; border: 0; background: none; color: #fff; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,.07);
+  font: 700 17px/1.1 var(--ui-display); letter-spacing: 0.04em; text-transform: uppercase;
+}
+.chat-line:hover, .chat-line:focus-visible { background: rgba(255,211,106,.14); color: #ffd36a; outline: none; }
+.short .chat-emoji { font-size: 26px; }
+.short .chat-line { padding: 8px 10px; font-size: 14px; }
+.short .chat-tab { height: 36px; }
+.short .bubble { font-size: 13px; padding: 6px 10px; }
+
 /* the corners: pause on the left, the spin ball and the camera on the right, level with the pictures */
 .menu-btn, .hud-corner { position: absolute; --b: 48px; top: calc(max(8px, env(safe-area-inset-top)) + (var(--av) - var(--b)) / 2); }
 .menu-btn { width: var(--b); height: var(--b); }
@@ -141,8 +188,11 @@ button, input { font: inherit; color: inherit; }
    power bar and aiming tools on the table's long rails (placed by App.layout) */
 .rails .scoreboard {
   left: 8px; right: 8px; transform: none; display: grid; gap: 6px 6px;
-  grid-template-columns: 1fr auto auto auto 1fr; grid-template-areas: ". f0 pot f1 ." "s0 s0 . s1 s1";
+  grid-template-columns: auto 1fr auto auto auto 1fr auto; grid-template-areas: ". . f0 pot f1 . ." "c0 s0 s0 . s1 s1 c1";
 }
+.rails .chat-btn:not(.right) { grid-area: c0; }
+.rails .chat-btn.right { grid-area: c1; }
+.rails .chat-btn { width: 30px; height: 30px; align-self: center; }
 .rails .face:not(.right) { grid-area: f0; }
 .rails .face.right { grid-area: f1; }
 .rails .pot { grid-area: pot; }
@@ -233,7 +283,7 @@ button, input { font: inherit; color: inherit; }
 .rails .res-mid { display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px 16px; max-width: none; }
 .rails .res-note, .rails .res-reason { grid-column: 1 / -1; }
 .rails .res-pot { flex-direction: row; padding: 10px 16px; }
-@media (prefers-reduced-motion: reduce) { .win-banner.show { opacity: 1; transform: translate(-50%, -50%); } }
+@media (prefers-reduced-motion: reduce) { .win-banner.show { opacity: 1; transform: translate(-50%, -50%); } .bubble.show { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ————— the spin picker ————— */
 .sheet-layer { position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; padding: 16px; background: var(--ui-scrim); animation: fade .2s var(--ui-ease); }

@@ -35,9 +35,11 @@ export interface Settings {
   /** The last bet made against the computer. */
   bet: number;
   camera: Camera;
+  /** Hide what the computer says in chat. */
+  muteChat: boolean;
 }
 
-const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10 };
+const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false };
 
 export function loadSettings(): Settings {
   const s = readJSON<Partial<Settings>>(key("settings"), {});

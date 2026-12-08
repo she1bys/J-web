@@ -2,10 +2,11 @@ import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import { PLATFORM, account, forgetActivity, myLook, recordActivity } from "@joanagame/shared";
 import type { Level } from "../core/ai";
 import { newMatch, type Match } from "../core/match";
-import { other, type Outcome, type Seat } from "../core/rules";
+import { groupOf, other, type Outcome, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
-import { setSound, sfxBack, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
+import { setSound, sfxBack, sfxChat, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
+import { EMOJIS, PHRASES, cpuReplies, cpuSays, type ChatEvent, type ChatMessage } from "./chat";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
 import { H, W } from "../core/table";
 import { RAIL } from "../game/render";
@@ -35,7 +36,8 @@ const HELP: [string, string][] = [
   ["Aim", "Drag on the table to turn the cue, or tap a ball or a spot to point straight at it. Arrow keys and the mouse wheel work too."],
   ["Fine aim", "Drag the ridged wheel on the right for tiny turns. Hold Shift with the arrows or the wheel for finer still."],
   ["Shoot", "Pull the power bar down and let go. Or hold Space and let go."],
-  ["Spin", "Tap the white ball at the right (or press S) and pick where the cue hits it: low to screw back, high to follow, left or right to bend off cushions."],
+  ["Spin", "Tap the white ball at the top right (or press S) and pick where the cue hits it: low to screw back, high to follow, left or right to bend off cushions."],
+  ["Chat", "Tap the speech bubble by your name (or press T) to send a face or a quick line. Against the computer, its bubble button mutes what it says."],
   ["Ball in hand", "After a foul, drag the cue ball anywhere. For the break it goes behind the line."],
   ["Groups", "Pot a ball after the break to take that group: solids (1–7) or stripes (9–15)."],
   ["The black", "Clear your group, then tap a pocket to call it (it lights up gold) and sink the black there. The black early, or in the wrong pocket, loses."],
@@ -67,6 +69,21 @@ export class App {
   private readonly status = h("div", { class: "status", "aria-live": "polite" });
   private readonly cameraBtn = h("button", { class: "ui-square corner-btn", type: "button" });
   private readonly menuBtn = h("button", { class: "ui-square menu-btn", type: "button", "aria-label": "Pause", title: "Pause (Esc)" });
+  /** Each player's chat button, at the outer end of their name bar (the computer's mutes it). */
+  private readonly chatBtns: [HTMLButtonElement, HTMLButtonElement] = [
+    h("button", { class: "chat-btn", type: "button" }), h("button", { class: "chat-btn right", type: "button" }),
+  ];
+  /** What each player last said, in a bubble under their picture. */
+  private readonly bubbles: [HTMLElement, HTMLElement] = [
+    h("div", { class: "bubble", "aria-live": "polite" }), h("div", { class: "bubble right", "aria-live": "polite" }),
+  ];
+  private readonly faceSlots: [HTMLElement, HTMLElement] = [h("div", { class: "face-slot" }), h("div", { class: "face-slot" })];
+  private bubbleTimers: [number, number] = [0, 0];
+  /** The quick chat panel: faces and lines to send. */
+  private readonly chatPanel = h("div", { class: "chat-panel", hidden: true, role: "dialog", "aria-label": "Quick chat" });
+  private chatTab: "emoji" | "text" = "emoji";
+  /** When the computer last said something (it doesn't chatter). */
+  private cpuSpoke = 0;
   /** Top right: the spin ball, and the camera under it. */
   private readonly corner = h("div", { class: "hud-corner" });
   /** The balls the shot in play has potted, popping in as they drop. */
@@ -244,7 +261,11 @@ export class App {
     this.paintCameraBtn();
     this.corner.append(this.cameraBtn);
     this.pot.append(this.stake, this.potBox);
-    const board = h("div", { class: "scoreboard" }, this.sides[0], this.faces[0], this.pot, this.faces[1], this.sides[1]);
+    for (const seat of [0, 1] as Seat[]) {
+      this.faces[seat].append(this.faceSlots[seat], this.bubbles[seat]);
+      this.chatBtns[seat].addEventListener("click", () => this.chatButton(seat));
+    }
+    const board = h("div", { class: "scoreboard" }, this.chatBtns[0], this.sides[0], this.faces[0], this.pot, this.faces[1], this.sides[1], this.chatBtns[1]);
 
     // Power: pull the handle down, let go to shoot.
     const track = h("div", { class: "power-track" }, h("div", { class: "power-fill" }), this.powerCue);
@@ -310,7 +331,13 @@ export class App {
     this.paintSpinBtn();
     this.aimTools.append(this.fine);
     this.corner.prepend(this.spinBtn);
-    this.hud.append(board, this.menuBtn, this.corner, this.power, this.aimTools, this.status);
+    this.hud.append(board, this.menuBtn, this.corner, this.power, this.aimTools, this.status, this.chatPanel);
+    // a tap anywhere else closes the chat panel
+    window.addEventListener("pointerdown", e => {
+      if (this.chatPanel.hidden) return;
+      const t = e.target as Node;
+      if (!this.chatPanel.contains(t) && !this.chatBtns.some(b => b.contains(t))) this.closeChat();
+    }, { capture: true });
     // the roller is drawn to its size, which changes with the layout
     new ResizeObserver(() => paintRoller()).observe(this.fine);
   }
@@ -365,9 +392,10 @@ export class App {
       const key = `${seat}:${this.mode.kind === "cpu" ? this.mode.level : "local"}`;
       if (this.faces[seat].dataset.key !== key) {
         this.faces[seat].dataset.key = key;
-        this.faces[seat].replaceChildren(h("div", { class: "avatar" }, this.avatarFor(seat)));
+        this.faceSlots[seat].replaceChildren(h("div", { class: "avatar" }, this.avatarFor(seat)));
       }
     }
+    this.paintChatBtns();
     const name = this.names[rules.turn];
     const you = this.mode.kind === "cpu" && rules.turn === 0;
     let text = "";
@@ -439,6 +467,9 @@ export class App {
     const m = match ?? newMatch(this.firstBreak);
     this.menu.hide();
     this.closeSheet();
+    this.closeChat();
+    this.hideBubble(0);
+    this.hideBubble(1);
     this.hideResults();
     this.hud.hidden = false;
     this.game.start(m, this.seats());
@@ -495,6 +526,18 @@ export class App {
   }
 
   private shotDone(out: Outcome): void {
+    if (this.mode.kind === "cpu") {
+      // the computer may say something about the shot
+      const shooter: Seat = out.again ? out.state.turn : other(out.state.turn);
+      const mine = out.state.groups[shooter];
+      const potted = this.game.potted.filter(n => n !== 0 && n !== 8 && (!mine || groupOf(n) === mine)).length;
+      let ev: ChatEvent | null = null;
+      if (out.state.winner !== null) ev = out.state.winner === 1 ? "itWon" : "youWon";
+      else if (out.foul) ev = shooter === 0 ? "youFouled" : "itFouled";
+      else if (shooter === 0 && potted >= 2) ev = "youPottedLots";
+      else if (shooter === 1 && potted >= 1) ev = "itPotted";
+      if (ev) this.cpuChat(cpuSays(this.mode.level, ev), ev === "itWon" || ev === "youWon" ? 700 : 900);
+    }
     if (out.state.winner === null) {
       this.store();
       if (this.mode.kind === "local" && !out.again) this.say(out.message || `${this.names[out.state.turn]}'s turn`);
@@ -544,6 +587,7 @@ export class App {
   /** The main menu; `focus`: the row to start on (the one you came back from). */
   showMenu(focus?: string): void {
     this.hideResults();
+    this.closeChat();
     this.hud.hidden = true;
     this.toast.classList.remove("show");
     this.closeSheet();
@@ -657,6 +701,7 @@ export class App {
     if (this.game.phase === "over" || this.hud.hidden) return;
     if (!focus) sfxTap();
     this.closeSheet();
+    this.closeChat();
     const resume = () => this.menu.hide();
     const items: MenuItem[] = [
         { label: "Resume", run: resume },
@@ -763,6 +808,115 @@ export class App {
     this.sheet.onpointerdown = e => { if (e.target === this.sheet) close(); };
   }
 
+  // ————— Quick chat —————
+
+  private paintChatBtns(): void {
+    const cpu = this.mode.kind === "cpu";
+    for (const seat of [0, 1] as Seat[]) {
+      const b = this.chatBtns[seat];
+      // against the computer its button mutes it; otherwise each player chats from their own
+      const mute = cpu && seat === 1;
+      const muted = mute && this.settings.muteChat;
+      const label = mute ? (muted ? `Show what ${this.names[1]} says` : `Mute ${this.names[1]}'s chat`) : `Chat as ${this.names[seat]}`;
+      const key = `${mute}:${muted}`;
+      b.setAttribute("aria-label", label);
+      b.title = label;
+      b.classList.toggle("muted", muted);
+      if (b.dataset.key !== key) { b.dataset.key = key; b.replaceChildren(icon(muted ? "chatOff" : "chat", 20)); }
+    }
+  }
+
+  private chatButton(seat: Seat): void {
+    if (this.mode.kind === "cpu" && seat === 1) {
+      this.save({ muteChat: !this.settings.muteChat });
+      if (this.settings.muteChat) this.hideBubble(1);
+      sfxTap();
+      this.paintChatBtns();
+      this.say(this.settings.muteChat ? `${this.names[1]}'s chat muted` : `${this.names[1]}'s chat on`);
+      return;
+    }
+    if (!this.chatPanel.hidden && this.chatPanel.dataset.seat === String(seat)) { this.closeChat(); return; }
+    this.openChat(seat);
+  }
+
+  /** The panel: two tabs, the faces in a grid and the lines in a list. */
+  private openChat(seat: Seat): void {
+    if (this.hud.hidden) return;
+    sfxTap();
+    this.game.cancelCharge();
+    const p = this.chatPanel;
+    p.dataset.seat = String(seat);
+    const send = (m: ChatMessage) => { this.closeChat(); this.sendChat(seat, m); };
+    const tab = (id: "emoji" | "text", name: string, label: string) => h("button", {
+      class: `chat-tab${this.chatTab === id ? " on" : ""}`, type: "button", "aria-label": label, "aria-pressed": String(this.chatTab === id),
+      onclick: () => { this.chatTab = id; sfxMove(); this.openChat(seat); },
+    }, icon(name, 26));
+    const body = this.chatTab === "emoji"
+      ? h("div", { class: "chat-emojis" }, ...EMOJIS.map(e => h("button", { class: "chat-emoji", type: "button", "aria-label": e, onclick: () => send({ emoji: e }) }, e)))
+      : h("div", { class: "chat-lines" }, ...PHRASES.map(t => h("button", { class: "chat-line", type: "button", onclick: () => send({ text: t }) }, t)));
+    p.replaceChildren(h("div", { class: "chat-tabs" }, tab("emoji", "smile", "Faces"), tab("text", "chat", "Lines")), body);
+    p.classList.toggle("right", seat === 1);
+    // under the scoreboard, on the side of the player who is chatting
+    const b = this.chatBtns[seat].getBoundingClientRect();
+    const top = Math.round(Math.max(b.bottom, this.faces[seat].getBoundingClientRect().bottom) + 10);
+    p.setAttribute("style", seat === 0
+      ? `top:${top}px;left:${Math.max(8, Math.round(b.left))}px`
+      : `top:${top}px;right:${Math.max(8, Math.round(window.innerWidth - b.right))}px`);
+    p.hidden = false;
+    // the arrows move between the faces (four to a row) or the lines
+    const items = [...body.querySelectorAll<HTMLElement>("button")];
+    const cols = this.chatTab === "emoji" ? 4 : 1;
+    p.onkeydown = e => {
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+      if (step === undefined) {
+        return;
+      }
+      e.preventDefault();
+      items[Math.max(0, Math.min(items.length - 1, (i < 0 ? 0 : i + step)))]?.focus();
+    };
+    items[0]?.focus({ preventScroll: true });
+  }
+
+  private closeChat(): void {
+    this.chatPanel.hidden = true;
+    this.chatPanel.replaceChildren();
+  }
+
+  private sendChat(seat: Seat, m: ChatMessage): void {
+    this.showBubble(seat, m);
+    if (this.mode.kind === "cpu" && seat === 0) this.cpuChat(cpuReplies(this.mode.level, m), 1300);
+  }
+
+  /** The computer says something (a moment later, not too often, and not while muted). */
+  private cpuChat(m: ChatMessage | null, delay: number): void {
+    if (!m || this.mode.kind !== "cpu") return;
+    const now = performance.now();
+    if (now - this.cpuSpoke < 4000) return;
+    this.cpuSpoke = now;
+    const game = this.game.match;
+    window.setTimeout(() => {
+      if (this.game.match !== game || this.hud.hidden || this.settings.muteChat) return;
+      this.showBubble(1, m);
+    }, delay);
+  }
+
+  private showBubble(seat: Seat, m: ChatMessage): void {
+    const b = this.bubbles[seat];
+    b.className = `bubble${seat === 1 ? " right" : ""}${m.emoji ? " emoji" : ""}`;
+    b.textContent = m.emoji ?? m.text ?? "";
+    void b.offsetWidth; // restart the pop
+    b.classList.add("show");
+    sfxChat(seat === 0 || this.mode.kind === "local");
+    clearTimeout(this.bubbleTimers[seat]);
+    this.bubbleTimers[seat] = window.setTimeout(() => this.hideBubble(seat), m.emoji ? 2600 : 3200);
+  }
+
+  private hideBubble(seat: Seat): void {
+    clearTimeout(this.bubbleTimers[seat]);
+    this.bubbles[seat].classList.remove("show");
+  }
+
   private showBanner(text: string, happy: boolean): void {
     this.banner.textContent = text;
     this.banner.classList.toggle("sad", !happy);
@@ -840,11 +994,14 @@ export class App {
     if ((e.target as HTMLElement)?.tagName === "INPUT") return;
     if (this.menu.open) return; // the menu handles its own keys
     if (down && e.key === "Escape") {
+      if (!this.chatPanel.hidden) { this.closeChat(); return; }
       if (!this.sheet.hidden) { this.closeSheet(); return; }
       if (!this.hud.hidden) this.showPause();
       return;
     }
+    if (!this.chatPanel.hidden) return; // the panel's buttons take the keys
     if (!this.sheet.hidden) return;
+    if (down && (e.key === "t" || e.key === "T") && !this.hud.hidden) { this.openChat(this.mode.kind === "local" ? this.game.turn : 0); return; }
     if (down && (e.key === "s" || e.key === "S")) { this.showSpin(); return; }
     if (down && (e.key === "c" || e.key === "C") && !this.hud.hidden) { this.toggleCamera(); return; }
     if (this.game.key(e, down)) {

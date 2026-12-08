@@ -74,6 +74,15 @@ its longest text (`fitDesc` in `packages/shared/src/menu.ts`), so the panel neve
 selection does, and a click lands on the row you pointed at. Esc in a submenu comes back to the row you
 left from.
 
+**Quick chat** (`src/app/chat.ts`, `openChat` in `src/app/App.ts`): a small speech button sits
+beside each name bar. Yours opens a panel under your picture with two tabs, Faces (16 emoji) and
+Lines (short phrases like "Good luck!" or "Nice shot!"); picking one shows it in a bubble under
+your picture for a few seconds. T opens it from the keyboard (in a two-player game, for whoever is
+to play), arrows move, Enter sends, Esc or a click outside closes it. The computer reacts to the
+game in its own voice (a win, a loss, fouls, good runs: chattier when easy, quieter when hard) and
+often answers what you send; its button mutes it (kept in settings as `muteChat`). Bubbles make a
+soft two-note chime.
+
 Unfinished games are kept on the device ("Continue" on the menu, or "Jump back in" in the
 launcher), along with your record against each computer player.
 
