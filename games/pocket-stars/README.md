@@ -45,15 +45,25 @@ rack will take, in two-player games too. The pause menu shows the wallet. Two-pl
 for money. The wallet is kept on this device for now (`src/app/wallet.ts`, the only file that reads
 or writes it), ready to move to your account.
 
-**Layout**: on a phone held upright the table takes the whole width, and the power bar and the
-aiming tools sit on its long rails between the side pockets and the bottom corners (`layout` in
-`src/app/App.ts`), so they cover no cloth. The player's view on a tall screen draws the lower part
+**Layout** (`layout` in `src/app/App.ts`): lying down (a computer, a tablet, a phone on its side)
+the scoreboard runs across the top: each player's name bar with their rack of balls under it,
+beside their framed picture (the one to play lit up), and between the two pictures the pot (the
+winnings at stake, or Friendly / VS). The pause button sits top left and the spin ball top right
+with the camera button under it. The table is centred and as big as it fits; the tall power bar
+is in the left margin, and in the right one the return rail comes out of the table with the tall
+fine-aim roller just past it. Whose turn it is shows in a pill on the near rail, right of the
+middle pocket, and messages show for a moment in its place. Sizes follow the screen (`--av`, the
+pictures' size). On a phone held upright the scoreboard takes two rows (pictures and pot, then
+names and racks), the table takes the whole width, and the power bar and the aiming tools sit on
+its long rails between the side pockets and the bottom corners, so they cover no cloth. The player's view on a tall screen draws the lower part
 of a taller picture (`playerLens` in `three/table3d.ts`), so the table, not the room above it,
 fills the screen; with a cushion close behind the cue ball the camera steps in and looks down over
 the rail. In the player's view the aiming lines are drawn over the balls, so a ball close in front
 can't hide them. During the break the head string is drawn, with the area behind it lit faintly.
-Messages show high up, clear of the cue ball (on a phone upright, over the turn line, above the
-table). Pausing stops everything: the balls, the cue and the computer's turn wait until you go back
+**The end of a game**: "You win!" swells across the table, then the results: both players face to
+face, "Winner" over the winner's picture, VS and the pot between them (what you won, or the bet
+you lost, or your record against that opponent), and buttons for the main menu (Esc), Play again
+(Enter) and, against the computer, Change opponent. Pausing stops everything: the balls, the cue and the computer's turn wait until you go back
 to the game (`paused` on the game, set while a menu is over it). Quitting (or closing the page) in
 the middle of a shot plays it out at once and judges it (`finishNow`), so the saved game is where
 the balls really stopped and a shot can't be taken back. A Space-held shot is dropped when a menu
@@ -134,8 +144,8 @@ over a hole (one can still rest on the lip, as on a real table).
 - **Ball shadows.** On the model table the cloth's own shader draws them (the balls cast none into
   the shadow map): a soft dark fade round where each ball sits, darkest at the touch and dying away
   about a ball's width out, leaning a little away from the nearer lamp. No outline and no hard edge.
-- **Potted balls at the top.** Each player's balls sit in a dark tray of sockets beside their name;
-  a potted ball leaves its socket empty. The box in the middle shows the balls the shot has potted
+- **Potted balls at the top.** Each player's balls sit in a row of round sockets under their name;
+  a potted ball leaves its socket empty. Under the pot, a box shows the balls the shot has potted
   as they drop, until the next shot.
 - **Two cameras** (the camera button, `C`, or Camera in the pause menu; remembered). *From
   above*: straight down, the plane through the balls lined up exactly with the 2D screen mapping.

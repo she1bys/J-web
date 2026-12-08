@@ -27,10 +27,11 @@ export interface View {
 export function makeView(width: number, height: number, inset: { top: number; right: number; bottom: number; left: number }, dpr: number): View {
   const availW = Math.max(50, width - inset.left - inset.right);
   const availH = Math.max(50, height - inset.top - inset.bottom);
-  // a little room beyond the rails, for the frame's sides seen in perspective, and the return
-  // rail beside the foot end
-  const outerW = W + RAIL * 2 + 6 + TRAY, outerH = H + RAIL * 2 + 6;
+  // a little room beyond the rails, for the frame's sides seen in perspective, and (standing up)
+  // the return rail past the foot end
+  // (lying down, the table sits in the middle and the rail beside it uses the HUD's right margin)
   const upright = availH > availW * 1.15;
+  const outerW = W + RAIL * 2 + 6 + (upright ? TRAY : 0), outerH = H + RAIL * 2 + 6;
   const [tw, th] = upright ? [outerH, outerW] : [outerW, outerH];
   const k = Math.min(availW / tw, availH / th);
   const ox = inset.left + (availW - tw * k) / 2 + (RAIL + 3) * k;

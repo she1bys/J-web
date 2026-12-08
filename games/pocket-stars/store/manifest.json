@@ -48,6 +48,11 @@
   "news": [
     {
       "date": "2026-12-08",
+      "title": "A new table layout",
+      "text": "The scoreboard now runs across the top, with both players' pictures face to face and the pot between them. The table sits in the middle, bigger, with a tall power bar on the left, the ball return and a tall fine-aim roller on the right, and the spin ball in the top corner. Your turn shows in a pill on the near rail. Winning brings a big banner and a new results screen."
+    },
+    {
+      "date": "2026-12-08",
       "title": "Fixes",
       "text": "A ball can no longer stop hanging over a corner pocket's hole: it drops. Quitting in the middle of a shot now saves where the balls really stop, holding Space and opening the menu no longer leaves the cue charging on its own, and letting go of the power bar under a menu no longer plays a shot."
     },

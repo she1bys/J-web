@@ -7,7 +7,7 @@ import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { setSound, sfxBack, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
-import { H } from "../core/table";
+import { H, W } from "../core/table";
 import { RAIL } from "../game/render";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
@@ -53,13 +53,22 @@ export class App {
   private bet = 0;
   /** The bet on the game that just finished. */
   private lastBet = 0;
-  private readonly stake = h("div", { class: "stake", hidden: true });
+  private readonly stake = h("div", { class: "stake" });
   private readonly clock = new PlayClock(GAME_ID);
 
   private readonly hud = h("div", { class: "hud", hidden: true });
-  private readonly cards: [HTMLElement, HTMLElement] = [h("div", { class: "player" }), h("div", { class: "player right" })];
+  /** Each player's name bar and ball rack, beside their picture. */
+  private readonly sides: [HTMLElement, HTMLElement] = [h("div", { class: "pside" }), h("div", { class: "pside right" })];
+  /** Each player's picture, framed; the one to play is lit. */
+  private readonly faces: [HTMLElement, HTMLElement] = [h("div", { class: "face" }), h("div", { class: "face right" })];
+  /** The pot between the two pictures: the bet, or a friendly game. */
+  private readonly pot = h("div", { class: "pot" });
+  /** Whose turn and what to do, in a pill on the near rail. */
   private readonly status = h("div", { class: "status", "aria-live": "polite" });
-  private readonly cameraBtn = h("button", { class: "ui-square", type: "button" });
+  private readonly cameraBtn = h("button", { class: "ui-square corner-btn", type: "button" });
+  private readonly menuBtn = h("button", { class: "ui-square menu-btn", type: "button", "aria-label": "Pause", title: "Pause (Esc)" });
+  /** Top right: the spin ball, and the camera under it. */
+  private readonly corner = h("div", { class: "hud-corner" });
   /** The balls the shot in play has potted, popping in as they drop. */
   private readonly potBox = h("div", { class: "pot-box", hidden: true, "aria-label": "Potted this shot" });
   private potShown: number[] = [];
@@ -78,6 +87,11 @@ export class App {
   private readonly spinBtn = h("button", { class: "spin-btn", type: "button", "aria-label": "Cue ball spin" });
   private readonly spinPic = h("canvas", { class: "spin-pic", width: 92, height: 92 });
   private toastTimer = 0;
+  /** "You win!" across the table, as the game ends. */
+  private readonly banner = h("div", { class: "win-banner", "aria-live": "assertive" });
+  /** The end of a game: the winner, the two players face to face, what was won. */
+  private readonly results = h("div", { class: "results", hidden: true, role: "dialog", "aria-label": "Game over" });
+  private resultsKeys: ((e: KeyboardEvent) => void) | null = null;
 
   constructor(private readonly root: HTMLElement) {
     setSound(this.settings.sound);
@@ -90,7 +104,7 @@ export class App {
     this.game.cameraMode = this.settings.camera;
     this.applyLook();
     this.buildHud();
-    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.sheet, this.menu.el));
+    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.banner, this.results, this.sheet, this.menu.el));
     this.layout();
     window.addEventListener("resize", () => this.layout());
     // The power bar follows the computer's cue and the Space key too.
@@ -155,45 +169,82 @@ export class App {
   }
 
   /**
-   * Room for the HUD: the table fits in what's left. On a phone held upright the table takes the
-   * whole width, and the power bar and the aiming tools sit on its long rails, between the side
-   * pockets and the bottom corners, where they cover no cloth.
+   * The HUD around the table. Lying down (a computer, a phone on its side): the scoreboard across
+   * the top (names and racks either side of the two pictures, the pot between them), the pause
+   * button top left and the spin ball top right, the table in the middle, the tall power bar in the
+   * left margin, the return rail and the fine-aim roller in the right one, and whose turn it is in a
+   * pill on the near rail. On a phone held upright the table takes the whole width, and the power
+   * bar and the aiming tools sit on its long rails, where they cover no cloth.
    */
   private layout(): void {
     const vw = window.innerWidth, vh = window.innerHeight;
     const narrow = vw < 560;
     const short = vh < 460;
     const rails = narrow && vh > vw * 1.35;
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
     this.root.classList.toggle("narrow", narrow);
     this.root.classList.toggle("short", short);
     this.root.classList.toggle("rails", rails);
-    for (const el of [this.power, this.aimTools]) el.removeAttribute("style");
-    if (!rails) {
-      const side = narrow ? 58 : 84;
-      this.game.setInset({ top: short ? 58 : 76, right: narrow ? 52 : 70, bottom: short ? 8 : 16, left: side });
+    for (const el of [this.power, this.aimTools, this.menuBtn, this.corner, this.status, this.toast]) el.removeAttribute("style");
+    const st = this.hud.style;
+    if (rails) {
+      // the scoreboard in two rows over the table; the spin ball goes back on the rail by the roller
+      if (this.spinBtn.parentNode !== this.aimTools) this.aimTools.prepend(this.spinBtn);
+      st.setProperty("--av", `${clamp(Math.round(vw * 0.12), 38, 52)}px`);
+      this.game.setInset({ top: 132, right: 4, bottom: 10, left: 4 });
+      const b = this.game.tableBox();
+      const k = b.w / (H + RAIL * 2); // px per cm
+      const rail = RAIL * k;
+      const clothTop = b.y + rail, clothBottom = b.y + b.h - rail;
+      const y0 = (clothTop + clothBottom) / 2 + 12 * k, y1 = clothBottom - 13 * k;
+      const wide = Math.round(clamp(rail - 9, 26, 38));
+      const put = (el: HTMLElement, cx: number) =>
+        el.setAttribute("style", `left:${Math.round(cx - wide / 2)}px;top:${Math.round(y0)}px;height:${Math.round(y1 - y0)}px;--w:${wide}px`);
+      // over the wood and the cushion, not the bed of the cloth
+      put(this.power, b.x + rail * 0.4);
+      put(this.aimTools, b.x + b.w - rail * 0.4);
+      // the turn pill over the head rail, at the bottom
+      const pillY = Math.round(b.y + b.h - rail / 2);
+      for (const el of [this.status, this.toast]) el.setAttribute("style", `top:${pillY}px`);
       return;
     }
-    this.game.setInset({ top: 112, right: 4, bottom: 10, left: 4 });
+    if (this.spinBtn.parentNode !== this.corner) this.corner.prepend(this.spinBtn);
+    const top = Math.round(clamp(vh * 0.14, 58, 112));
+    const bottom = Math.round(clamp(vh * 0.035, 6, 34));
+    const side = Math.round(clamp(vw * 0.1, 84, 170));
+    st.setProperty("--av", `${top - (short ? 12 : 22)}px`);
+    this.game.setInset({ top, right: side, bottom, left: side });
     const b = this.game.tableBox();
-    const k = b.w / (H + RAIL * 2); // px per cm
+    const k = b.w / (W + RAIL * 2);
     const rail = RAIL * k;
-    const clothTop = b.y + rail, clothBottom = b.y + b.h - rail;
-    const y0 = (clothTop + clothBottom) / 2 + 12 * k, y1 = clothBottom - 13 * k;
-    const wide = Math.round(Math.max(26, Math.min(38, rail - 9)));
-    const put = (el: HTMLElement, cx: number) =>
-      el.setAttribute("style", `left:${Math.round(cx - wide / 2)}px;top:${Math.round(y0)}px;height:${Math.round(y1 - y0)}px;--w:${wide}px`);
-    // over the wood and the cushion, not the bed of the cloth
-    put(this.power, b.x + rail * 0.4);
-    put(this.aimTools, b.x + b.w - rail * 0.4);
+    const colTop = Math.round(b.y + rail * 0.6), colH = Math.round(b.h - rail * 1.2);
+    // the power bar a little nearer the table than the screen's edge
+    const pw = Math.round(clamp(k * 13, 38, 58));
+    const px = Math.round(b.x * 0.58 - pw / 2);
+    this.power.setAttribute("style", `left:${px}px;top:${colTop}px;height:${colH}px;--w:${pw}px`);
+    // the roller just past the return rail (which runs about 10 cm out from the wood)
+    const fw = Math.round(clamp(k * 9, 28, 46));
+    const fx = Math.round(Math.min(b.x + b.w + 10 * k + 8, vw - fw - 8));
+    this.aimTools.setAttribute("style", `left:${fx}px;top:${colTop}px;height:${colH}px;--w:${fw}px`);
+    // the corners line up with those columns
+    const btn = Math.round(clamp(top * 0.62, 40, 66));
+    this.menuBtn.setAttribute("style", `left:${Math.round(px + pw / 2 - btn / 2)}px;--b:${btn}px`);
+    this.corner.setAttribute("style", `left:${Math.round(fx + fw / 2 - btn / 2)}px;--b:${btn}px`);
+    // the turn pill on the near rail, right of the middle pocket
+    const pillY = Math.round(b.y + b.h - rail / 2);
+    for (const el of [this.status, this.toast]) el.setAttribute("style", `top:${pillY}px;left:${Math.round(b.x + b.w * 0.7)}px`);
   }
 
   // ————— HUD —————
 
   private buildHud(): void {
-    const pause = h("button", { class: "ui-square pause-btn", type: "button", "aria-label": "Pause", title: "Pause (Esc)", onclick: () => this.showPause() }, icon("menu"));
+    this.menuBtn.append(icon("menu"));
+    this.menuBtn.addEventListener("click", () => this.showPause());
     this.cameraBtn.addEventListener("click", () => this.toggleCamera());
     this.paintCameraBtn();
-    const top = h("div", { class: "hud-top" }, h("div", { class: "hud-btns" }, pause, this.cameraBtn), this.cards[0], h("div", { class: "centre" }, this.status, this.stake, this.potBox), this.cards[1]);
+    this.corner.append(this.cameraBtn);
+    this.pot.append(this.stake, this.potBox);
+    const board = h("div", { class: "scoreboard" }, this.sides[0], this.faces[0], this.pot, this.faces[1], this.sides[1]);
 
     // Power: pull the handle down, let go to shoot.
     const track = h("div", { class: "power-track" }, h("div", { class: "power-fill" }), this.powerCue);
@@ -257,8 +308,9 @@ export class App {
 
     this.spinBtn.addEventListener("click", () => this.showSpin());
     this.paintSpinBtn();
-    this.aimTools.append(this.spinBtn, this.fine);
-    this.hud.append(top, this.power, this.aimTools);
+    this.aimTools.append(this.fine);
+    this.corner.prepend(this.spinBtn);
+    this.hud.append(board, this.menuBtn, this.corner, this.power, this.aimTools, this.status);
     // the roller is drawn to its size, which changes with the layout
     new ResizeObserver(() => paintRoller()).observe(this.fine);
   }
@@ -295,7 +347,6 @@ export class App {
     if (!g.match || this.hud.hidden) return;
     const rules = g.match.rules;
     for (const seat of [0, 1] as Seat[]) {
-      const card = this.cards[seat];
       const group = rules.groups[seat];
       const chips = h("div", { class: "rack" });
       if (group) {
@@ -304,13 +355,18 @@ export class App {
         const all = g.groupBalls(seat).every(b => b.down);
         chips.append(this.chip(8, !g.ballLeft(8), !all));
       } else {
+        chips.classList.add("open");
         chips.append(h("span", { class: "rack-note" }, rules.breakShot ? "Break" : "Open table"));
       }
-      card.classList.toggle("active", rules.turn === seat && rules.winner === null);
-      card.replaceChildren(
-        h("div", { class: "avatar" }, this.avatarFor(seat)),
-        h("div", { class: "pinfo" }, h("div", { class: "pname" }, this.names[seat]), chips),
-      );
+      const active = rules.turn === seat && rules.winner === null;
+      this.sides[seat].classList.toggle("active", active);
+      this.faces[seat].classList.toggle("active", active);
+      this.sides[seat].replaceChildren(h("div", { class: "pname" }, h("span", {}, this.names[seat])), chips);
+      const key = `${seat}:${this.mode.kind === "cpu" ? this.mode.level : "local"}`;
+      if (this.faces[seat].dataset.key !== key) {
+        this.faces[seat].dataset.key = key;
+        this.faces[seat].replaceChildren(h("div", { class: "avatar" }, this.avatarFor(seat)));
+      }
     }
     const name = this.names[rules.turn];
     const you = this.mode.kind === "cpu" && rules.turn === 0;
@@ -350,11 +406,17 @@ export class App {
     this.potBox.hidden = now.length === 0;
   }
 
+  /** A message, for a moment, in the turn pill's place. */
   private say(text: string): void {
     this.toast.textContent = text;
     this.toast.classList.add("show");
+    this.root.classList.add("toasting");
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toast.classList.remove("show"), 2600);
+    this.toastTimer = window.setTimeout(() => {
+      this.toast.classList.remove("show");
+    this.root.classList.remove("toasting");
+      this.root.classList.remove("toasting");
+    }, 2600);
   }
 
   // ————— Matches —————
@@ -371,12 +433,13 @@ export class App {
     if (mode.kind !== "cpu") bet = 0;
     if (!match && bet > 0 && !spend(bet)) bet = 0;
     this.bet = bet;
-    this.paintStake();
     this.mode = mode;
     this.names = names;
+    this.paintStake();
     const m = match ?? newMatch(this.firstBreak);
     this.menu.hide();
     this.closeSheet();
+    this.hideResults();
     this.hud.hidden = false;
     this.game.start(m, this.seats());
     this.updateHud();
@@ -395,10 +458,17 @@ export class App {
     this.play(saved.mode, names, match, saved.bet ?? 0);
   }
 
+  /** The pot between the pictures: the money on the game, or what kind of game it is. */
   private paintStake(): void {
-    this.stake.hidden = this.bet <= 0;
-    this.stake.innerHTML = this.bet > 0 ? `${moneyIcon(18)}<span>${money(this.bet).slice(1)}</span>` : "";
-    this.stake.title = this.bet > 0 ? `${money(this.bet)} bet: win to get ${money(this.bet * PAYOUT)}` : "";
+    const bet = this.bet > 0;
+    this.pot.classList.toggle("money", bet);
+    if (bet) {
+      this.stake.innerHTML = `${moneyIcon(34)}<span>${money(this.bet * PAYOUT).slice(1)}</span>`;
+      this.stake.title = `${money(this.bet)} bet: win to get ${money(this.bet * PAYOUT)}`;
+    } else {
+      this.stake.replaceChildren(h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, this.mode.kind === "cpu" ? "Friendly" : "VS"));
+      this.stake.title = this.mode.kind === "cpu" ? "Just for fun: no bet" : "";
+    }
   }
 
   /** The wallet, for a menu's header bar. */
@@ -441,13 +511,15 @@ export class App {
       earn(this.bet * PAYOUT);
       window.setTimeout(() => sfxCoins(), 750);
     }
+    // (the pot keeps showing what was played for until the next game)
     this.bet = 0;
-    this.paintStake();
     this.note(this.mode.kind === "cpu" ? (winner === 0 ? "You won" : `${this.names[1]} won`) : `${this.names[winner]} won`);
     sfxResult(won);
     this.firstBreak = other(this.firstBreak);
     const game = this.game.match;
-    window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showOver(out); }, 900);
+    const title = this.mode.kind === "cpu" ? (winner === 0 ? "You win!" : `${this.names[1]} wins`) : `${this.names[winner]} wins!`;
+    window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showBanner(title, won && (this.mode.kind !== "cpu" || winner === 0)); }, 500);
+    window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showOver(out); }, 2300);
   }
 
   // ————— Menus —————
@@ -471,6 +543,7 @@ export class App {
 
   /** The main menu; `focus`: the row to start on (the one you came back from). */
   showMenu(focus?: string): void {
+    this.hideResults();
     this.hud.hidden = true;
     this.toast.classList.remove("show");
     this.closeSheet();
@@ -690,31 +763,77 @@ export class App {
     this.sheet.onpointerdown = e => { if (e.target === this.sheet) close(); };
   }
 
+  private showBanner(text: string, happy: boolean): void {
+    this.banner.textContent = text;
+    this.banner.classList.toggle("sad", !happy);
+    this.banner.classList.remove("show");
+    void this.banner.offsetWidth; // restart the animation
+    this.banner.classList.add("show");
+    window.setTimeout(() => this.banner.classList.remove("show"), 1900);
+  }
+
+  private hideResults(): void {
+    this.results.hidden = true;
+    this.results.replaceChildren();
+    if (this.resultsKeys) window.removeEventListener("keydown", this.resultsKeys, { capture: true });
+    this.resultsKeys = null;
+  }
+
+  /** The end of a game: the winner over their picture, both players face to face, what was won. */
   private showOver(out: Outcome): void {
     const winner = out.state.winner!;
     const cpu = this.mode.kind === "cpu";
-    const title = cpu ? (winner === 0 ? "You win" : `${this.names[1]} wins`) : `${this.names[winner]} wins`;
     const reason = out.message.replace(/\s*\S+ wins?!?$/, "").replace(/\.$/, "");
     const stats = cpu ? loadStats()[(this.mode as { level: Level }).level] : null;
     const bet = this.lastBet;
     const won = cpu && winner === 0;
-    const record = stats ? `You've won ${stats.won} of ${stats.played} against ${this.names[1]}` : undefined;
-    const subtitle = bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record;
+    const record = stats ? `You've won ${stats.won} of ${stats.played} against ${this.names[1]}` : "";
+    const note = bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record;
     const again = bet > 0 && balance() >= bet ? bet : 0;
-    this.menu.show({
-      kicker: reason || "Game over", title, subtitle,
-      head: "Game over", dim: true,
-      badge: bet > 0 ? this.purse() : undefined,
-      items: [
-        {
-          label: "Play again", tag: again ? `${money(again)} bet` : undefined,
-          desc: again ? `A new rack with the same ${money(again)} bet. The other player breaks.` : "A new rack. The other player breaks.",
-          run: () => this.play(this.mode, this.names, undefined, again),
-        },
-        ...(cpu ? [{ label: "Change opponent or bet", run: () => this.showCpu() }] : []),
-        { label: "Main menu", run: () => this.showMenu() },
-      ],
-    });
+    this.hud.hidden = true;
+    const card = (seat: Seat) => h("div", { class: `res-card${seat === winner ? " won" : ""}${seat === 1 ? " right" : ""}` },
+      h("div", { class: "res-label" }, seat === winner ? "Winner" : ""),
+      h("div", { class: "res-face" }, this.avatarFor(seat)),
+      h("div", { class: "res-name" }, this.names[seat]));
+    const potIn = bet > 0
+      ? [svg(moneyIcon(44)), h("span", {}, money(won ? bet * PAYOUT : bet).slice(1))]
+      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cpu ? "Friendly" : "VS")];
+    const go = (f: () => void) => () => { sfxTap(); this.hideResults(); f(); };
+    const playAgain = h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.play(this.mode, this.names, undefined, again)) },
+      again ? `Play again · ${money(again)}` : "Play again");
+    const buttons: HTMLElement[] = [
+      h("button", { class: "ui-square res-back", type: "button", "aria-label": "Main menu", title: "Main menu (Esc)", onclick: go(() => this.showMenu()) }, icon("back", 26)),
+      playAgain,
+    ];
+    if (cpu) buttons.push(h("button", { class: "ui-btn res-change", type: "button", onclick: go(() => this.showCpu()) }, "Change opponent"));
+    this.results.replaceChildren(
+      bet > 0 ? h("div", { class: "res-wallet" }, this.purse()) : "",
+      h("div", { class: "res-stage" },
+        card(0),
+        h("div", { class: "res-mid" },
+          h("div", { class: "res-vs" }, "VS"),
+          h("div", { class: `res-pot${bet > 0 ? (won ? " money" : " lost") : ""}` }, ...potIn),
+          note ? h("div", { class: "res-note" }, note) : "",
+          reason ? h("div", { class: "res-reason" }, reason) : ""),
+        card(1)),
+      h("div", { class: "res-actions" }, ...buttons));
+    this.results.hidden = false;
+    playAgain.focus({ preventScroll: true });
+    // Enter plays again, Escape goes to the main menu, the arrows move between the buttons
+    this.resultsKeys = e => {
+      if (this.results.hidden) return;
+      const i = buttons.indexOf(document.activeElement as HTMLElement);
+      if (e.key === "Escape" || e.key === "Backspace") (buttons[0] as HTMLButtonElement).click();
+      else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        const n = (Math.max(0, i) + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length;
+        buttons[n].focus();
+        sfxMove();
+      } else if (e.key === "Enter" || e.key === " ") (i >= 0 ? buttons[i] : playAgain).click();
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", this.resultsKeys, { capture: true });
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {
