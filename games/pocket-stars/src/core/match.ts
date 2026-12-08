@@ -1,16 +1,16 @@
-import { rack, type Ball, type SimEvent } from "./physics";
-import { judge, newRules, summarize, type Outcome, type RulesState, type Seat } from "./rules";
+import { rack, rackNine, type Ball, type SimEvent } from "./physics";
+import { judge, newRules, summarize, type Outcome, type RulesState, type Seat, type Variant } from "./rules";
 import { FOOT, HEAD_X, H, R, W, onCloth, type Vec } from "./table";
 
-/** One rack of 8-ball: the balls and the rules state, with the bookkeeping between shots. */
+/** One rack: the balls and the rules state, with the bookkeeping between shots. */
 export interface Match {
   balls: Ball[];
   rules: RulesState;
   shots: number;
 }
 
-export function newMatch(first: Seat = 0, random: () => number = Math.random): Match {
-  return { balls: rack(random), rules: newRules(first), shots: 0 };
+export function newMatch(first: Seat = 0, random: () => number = Math.random, game: Variant = "eight"): Match {
+  return { balls: game === "nine" ? rackNine(random) : rack(random), rules: newRules(first, game), shots: 0 };
 }
 
 /** Is there room for a ball centre here? */
@@ -50,11 +50,11 @@ export function finishShot(m: Match, before: Ball[], events: SimEvent[], called:
   const out = judge(m.rules, before, summarize(events), called, names);
   m.rules = out.state;
   m.shots++;
-  if (out.respotBlack) {
-    const black = m.balls.find(b => b.n === 8)!;
-    black.pocket = null;
-    black.v = { x: 0, y: 0 }; black.s = { x: 0, y: 0 }; black.e = 0;
-    black.p = freeSpot(m.balls, FOOT, 8);
+  if (out.respot !== null) {
+    const ball = m.balls.find(b => b.n === out.respot)!;
+    ball.pocket = null;
+    ball.v = { x: 0, y: 0 }; ball.s = { x: 0, y: 0 }; ball.e = 0;
+    ball.p = freeSpot(m.balls, FOOT, ball.n);
   }
   const cue = m.balls.find(b => b.n === 0)!;
   if (cue.pocket !== null) {

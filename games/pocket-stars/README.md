@@ -1,7 +1,8 @@
 # Pocket Stars
 
-8-ball pool in the browser, on a 3D table in a deep blue room. Play one of three computer players or
-pass the device to a friend. It runs inside J Web at `/games/pocket-stars/`.
+Pool in the browser, on a 3D table in a deep blue room: 8-ball or 9-ball against one of three
+computer players or a friend on the same device, star challenges, and practice on your own. It
+runs inside J Web at `/games/pocket-stars/`.
 
 The physics, rules, computer players and menus are original and made in code. The table model and
 the table sounds come from other people, used under their licences and credited below.
@@ -29,6 +30,44 @@ Fouls give your opponent ball in hand anywhere: scratching, missing everything, 
 group (or the black) first, or no ball reaching a cushion. Potting the black early, on a foul, or in
 the wrong pocket loses. A break must pot a ball or send four to a cushion; the black potted on the
 break comes back to the foot spot.
+
+**9-ball** (pick it with Game on the Play the computer and Two players menus; remembered): nine
+balls racked in a diamond, the 1 at the front and the 9 in the middle (`rackNine` in
+`src/core/physics.ts`). The cue ball must hit the lowest ball on the table first; any ball potted
+on a legal shot keeps you at the table, and the 9 down on a legal shot wins, even off the break or
+in a combination. Fouls (scratch, the wrong ball first, nothing hit, no cushion after the hit, a
+weak break) give ball in hand anywhere, and a 9 potted on a foul comes back to the foot spot. The
+scoreboard shows the balls still up, lowest first, with the one to hit ringed. The rules of every
+game are in `src/core/rules.ts` (`judge` picks the right ones from `RulesState.game`).
+
+**Challenges** (`src/core/challenges.ts`): fifteen set layouts, from a dead-straight pot to clearing
+seven solids round the black. Pot every ball (any shown dimmed must stay up) before the shots run
+out; fewer shots, more stars (par or fewer for three, one more for two). A plain miss only costs
+the shot; a scratch, a ball that must stay up going down, or (in the in-order ones) a ball down off
+the wrong first hit ends the try. Each opens when the one before has a star; the best stars are
+kept (`loadStars` in `src/app/store.ts`). The layouts are made from the pockets' mouths, and
+`tests/challenges.test.ts` checks each is fairly set up and that the hard computer can clear it in
+its shots. The panel by your picture counts the shots left; the results drop the stars in one by
+one, with Next challenge and Try again.
+
+**Practice**: a full rack on your own: break and clear the table. The cue ball can be played where
+it stops (a scratch puts it in hand) or moved before every shot (Cue ball, on the Practice menu).
+Z, or the arrow on the near rail, takes the last shot back (up to fifty). Clearing the table
+records how many shots it took.
+
+**Hints** (practice and challenges): H or the question mark on the near rail asks the hard computer
+for its best shot (`planShot` with `exact`, in the worker): the cue turns to its line, the spin is
+set, and a dashed gold mark on the power bar shows how hard to hit.
+
+**Replay**: R or the replay button on the near rail plays the last shot again exactly as it went
+(the physics is deterministic: the replay starts from a copy of the table as it was struck), with
+a rose frame round the picture and "Replay" on the turn pill; then the table is back as it is.
+Press it again to stop. It changes nothing: the rail, the potted balls and the score stay put.
+
+**Your stats** (main menu; `loadCareer` in `src/app/store.ts`): games won against the computer
+(8-ball and 9-ball, and against each player), balls potted and how many of your shots put one
+down, your best run in one visit, your longest pot (how far the ball rolled to the pocket), fouls,
+practice racks cleared and your fastest, and challenge stars. Only your own shots count.
 
 **Computer players**: Pip (easy), Nova (normal) and Orion (hard). They look at every legal ball and
 pocket, keep the shots with a clear path and a sensible cut, try the best ones on a copy of the

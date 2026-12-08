@@ -1,0 +1,162 @@
+import { newBall, type Ball } from "./physics";
+import { newRules } from "./rules";
+import type { Match } from "./match";
+import { POCKETS, R, W, H, type Vec } from "./table";
+
+/**
+ * Challenges: set layouts to clear in a few shots, for up to three stars. Pot every ball on the
+ * table (but any in `avoid`) before the shots run out; a scratch, or an avoided ball going down,
+ * ends the try. Fewer shots, more stars: `par` or fewer for three, one more for two.
+ *
+ * The layouts are made from the pockets' mouths, so a "straight in" really is dead straight.
+ * `tests/challenges.test.ts` checks each is on the cloth with no balls overlapping, and that the
+ * hard computer can clear each one in its shots.
+ */
+
+export interface Challenge {
+  name: string;
+  /** What to do, for the menu. */
+  text: string;
+  cue: Vec;
+  /** Ball number and where it sits. */
+  balls: { n: number; at: Vec }[];
+  /** Shots allowed. */
+  shots: number;
+  /** Clear it in this many for three stars. */
+  par: number;
+  /** Pot them lowest first, hitting the lowest first each shot. */
+  ordered?: boolean;
+  /** These must stay on the table. */
+  avoid?: number[];
+}
+
+const mouth = (id: number): Vec => POCKETS[id].mouth;
+/** The point `d` cm from `from`, going away from `to` (behind a ball, on its line to a pocket). */
+const back = (from: Vec, to: Vec, d: number): Vec => {
+  const l = Math.hypot(from.x - to.x, from.y - to.y) || 1;
+  return { x: from.x + ((from.x - to.x) / l) * d, y: from.y + ((from.y - to.y) / l) * d };
+};
+/** `t` of the way from a to b. */
+const lerp = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+/** Turn the point p about c by `deg` degrees. */
+const turn = (p: Vec, c: Vec, deg: number): Vec => {
+  const a = (deg * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+  const dx = p.x - c.x, dy = p.y - c.y;
+  return { x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos };
+};
+
+// Pockets: 0 top left, 1 top middle, 2 top right, 3 bottom right, 4 bottom middle, 5 bottom left.
+const b1 = lerp(mouth(2), { x: W / 2, y: H / 2 }, 0.32);
+const side = { x: W / 2 + 0.5, y: 22 };
+const cut = { x: 178, y: 30 };
+const longBall = lerp(mouth(3), { x: 0, y: 0 }, 0.12);
+const pair = [{ x: 40, y: 26 }, { x: 186, y: 88 }];
+const blackGuard = { x: 196, y: 24 };
+const trainTo = { x: W, y: H - 26 };
+const train = [lerp(mouth(5), trainTo, 0.1), lerp(mouth(5), trainTo, 0.22), lerp(mouth(5), trainTo, 0.34)];
+const combo = lerp(mouth(0), { x: W / 2, y: H / 2 }, 0.2);
+const rail = { x: 150, y: R + 0.1 };
+const drawBall = lerp(mouth(1), { x: W / 2, y: H }, 0.3);
+
+export const CHALLENGES: Challenge[] = [
+  {
+    name: "Straight in", text: "One ball, dead in line with the corner. Nice and firm.",
+    cue: back(b1, mouth(2), 40), balls: [{ n: 1, at: b1 }], shots: 3, par: 1,
+  },
+  {
+    name: "Middle pocket", text: "Send the 2 straight down into the middle pocket.",
+    cue: back(side, mouth(1), 45), balls: [{ n: 2, at: side }], shots: 3, par: 1,
+  },
+  {
+    name: "First cut", text: "The 3 isn't in line: hit it a little to one side to cut it into the corner.",
+    cue: turn(back(cut, mouth(2), 46), cut, 24), balls: [{ n: 3, at: cut }], shots: 3, par: 1,
+  },
+  {
+    name: "The long one", text: "All the way down the table into the far corner. Keep your line steady.",
+    cue: back(longBall, mouth(3), 120), balls: [{ n: 4, at: longBall }], shots: 4, par: 1,
+  },
+  {
+    name: "Two corners", text: "Two balls at opposite ends of the table. Clear them both.",
+    cue: { x: W / 2, y: H / 2 }, balls: [{ n: 5, at: pair[0] }, { n: 6, at: pair[1] }], shots: 5, par: 2,
+  },
+  {
+    name: "Mind the black", text: "Pot the 7, but the black sits right by it and must stay on the table.",
+    cue: back(b1, mouth(2), 36),
+    balls: [{ n: 7, at: b1 }, { n: 8, at: blackGuard }], shots: 4, par: 1, avoid: [8],
+  },
+  {
+    name: "Down the rail", text: "Three balls lined up toward the bottom left corner. Take them one by one.",
+    cue: back(train[2], mouth(5), 34), balls: train.map((at, i) => ({ n: 9 + i, at })), shots: 6, par: 3,
+  },
+  {
+    name: "Combination", text: "Hit the 12 into the 13 and the 13 drops. Then finish the 12.",
+    cue: back(back(combo, mouth(0), 2 * R + 0.3), mouth(0), 30),
+    balls: [{ n: 13, at: combo }, { n: 12, at: back(combo, mouth(0), 2 * R + 0.3) }], shots: 5, par: 2,
+  },
+  {
+    name: "One, two, three", text: "Pot them in order: the cue ball must hit the lowest ball first, every shot.",
+    cue: { x: 60, y: 56 },
+    balls: [{ n: 1, at: { x: 100, y: 30 } }, { n: 2, at: { x: 170, y: 80 } }, { n: 3, at: { x: 40, y: 90 } }],
+    shots: 6, par: 3, ordered: true,
+  },
+  {
+    name: "On the cushion", text: "The 14 is frozen to the cushion. Roll it along the rail into the corner.",
+    cue: { x: 112, y: 30 }, balls: [{ n: 14, at: rail }], shots: 4, par: 1,
+  },
+  {
+    name: "Middle and corner", text: "The 15 by the middle pocket, the 9 near the corner. Two shots if your position's good.",
+    cue: back(drawBall, mouth(1), 30),
+    balls: [{ n: 15, at: drawBall }, { n: 9, at: { x: 40, y: 82 } }], shots: 5, par: 2,
+  },
+  {
+    name: "Around the black", text: "Three balls round the black. Clear them, and the black stays up.",
+    cue: { x: 56, y: 56 },
+    balls: [
+      { n: 8, at: { x: 150, y: 56 } }, { n: 1, at: { x: 186, y: 26 } }, { n: 2, at: { x: 186, y: 86 } }, { n: 3, at: { x: 112, y: 92 } },
+    ],
+    shots: 7, par: 3, avoid: [8],
+  },
+  {
+    name: "Little cluster", text: "Four balls bunched in the middle. Split them up and clear the table.",
+    cue: { x: 56, y: 56 },
+    balls: [
+      { n: 4, at: { x: 150, y: 56 } }, { n: 5, at: { x: 150 + 2 * R * 0.87 + 0.1, y: 56 - R - 0.05 } },
+      { n: 6, at: { x: 150 + 2 * R * 0.87 + 0.1, y: 56 + R + 0.05 } }, { n: 7, at: { x: 150 + 4 * R * 0.87 + 0.2, y: 56 } },
+    ],
+    shots: 9, par: 5,
+  },
+  {
+    name: "Run of five", text: "The 1 to the 5, in order. Plan where the cue ball goes next.",
+    cue: { x: 50, y: 40 },
+    balls: [
+      { n: 1, at: { x: 90, y: 70 } }, { n: 2, at: { x: 160, y: 30 } }, { n: 3, at: { x: 196, y: 84 } },
+      { n: 4, at: { x: 120, y: 90 } }, { n: 5, at: { x: 30, y: 84 } },
+    ],
+    shots: 9, par: 5, ordered: true,
+  },
+  {
+    name: "Clear the solids", text: "All seven solids, with the black in the way. Clear them and leave the black.",
+    cue: { x: 40, y: 56 },
+    balls: [
+      { n: 8, at: { x: 112, y: 56 } },
+      { n: 1, at: { x: 80, y: 24 } }, { n: 2, at: { x: 150, y: 28 } }, { n: 3, at: { x: 196, y: 40 } },
+      { n: 4, at: { x: 186, y: 90 } }, { n: 5, at: { x: 140, y: 84 } }, { n: 6, at: { x: 86, y: 92 } }, { n: 7, at: { x: 26, y: 24 } },
+    ],
+    shots: 12, par: 7, avoid: [8],
+  },
+];
+
+/** Stars for clearing a challenge in `used` shots (0 when not cleared). */
+export const starsFor = (c: Challenge, cleared: boolean, used: number): number =>
+  !cleared ? 0 : used <= c.par ? 3 : used <= c.par + 1 ? 2 : 1;
+
+/** A challenge set up on the table, ready for its first shot. */
+export function challengeMatch(id: number): Match {
+  const c = CHALLENGES[id];
+  const rules = newRules(0, "challenge");
+  rules.shotsLeft = c.shots;
+  if (c.ordered) rules.ordered = true;
+  if (c.avoid) rules.avoid = [...c.avoid];
+  const balls: Ball[] = [newBall(0, c.cue.x, c.cue.y), ...c.balls.map(b => newBall(b.n, b.at.x, b.at.y))];
+  return { balls: balls.sort((a, b) => a.n - b.n), rules, shots: 0 };
+}

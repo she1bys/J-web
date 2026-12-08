@@ -1,5 +1,5 @@
 import { G, MU_ROLL, cloneBalls, powerFor, simulate, strike, traceShot, type Ball } from "./physics";
-import { judge, legalTargets, onBlack, summarize, type RulesState } from "./rules";
+import { judge, legalTargets, onBlack, solo, summarize, type RulesState } from "./rules";
 import { HEAD_X, H, POCKETS, R, W, onCloth, type Vec } from "./table";
 
 /**
@@ -115,11 +115,14 @@ function tryShot(state: RulesState, balls: Ball[], plan: Plan, position: boolean
   const before = cloneBalls(sim);
   strike(cue, plan.angle, plan.power, plan.spinX, plan.spinY);
   const events = simulate(sim, 14, SIM_DT);
-  const out = judge(state, before, summarize(events), plan.called);
+  const summary = summarize(events);
+  const out = judge(state, before, summary, plan.called);
+  // (on your own the table is always yours again: what counts is a ball going down)
+  const scored = solo(state) ? summary.pocketed.some(p => p.ball !== 0) : out.again;
   let value: number;
   if (out.state.winner !== null) value = out.state.winner === state.turn ? 100 : -100;
   else if (out.foul) value = -10;
-  else if (out.again) value = 5 + (position ? leaveScore(out.state, sim) * 4 : 0) + random() * 0.05;
+  else if (scored) value = 5 + (position ? leaveScore(out.state, sim) * 4 : 0) + random() * 0.05;
   else value = 0;
   return { plan, value };
 }
@@ -157,7 +160,8 @@ function placeCue(state: RulesState, balls: Ball[], random: () => number): Vec {
   return { x: HEAD_X / 2, y: H / 2 };
 }
 
-export function planShot(state: RulesState, balls: Ball[], level: Level, random: () => number = Math.random): Plan {
+/** @param exact no human wobble on the aim and power (for showing a player the shot) */
+export function planShot(state: RulesState, balls: Ball[], level: Level, random: () => number = Math.random, exact = false): Plan {
   const cfg = LEVELS[level];
   const place = state.ballInHand !== "none" ? placeCue(state, balls, random) : null;
   const cueAt = place ?? balls.find(b => b.n === 0)!.p;
@@ -197,6 +201,7 @@ export function planShot(state: RulesState, balls: Ball[], level: Level, random:
   const plan: Plan = pick
     ? { ...pick.plan }
     : { angle: random() * Math.PI * 2, power: 0.5, spinX: 0, spinY: 0, called: null, place };
+  if (exact) return plan;
   // Human-like wobble.
   const gauss = () => (random() + random() + random() - 1.5) / 1.5;
   plan.angle += gauss() * cfg.aimError;

@@ -1,13 +1,20 @@
 import type { Ball, SimEvent } from "./physics";
 
 /**
- * 8-ball rules. Two players; one takes the solids (1–7), the other the stripes (9–15), decided by
- * the first ball potted after the break. Pot all of yours, then the black into the pocket you
- * called. Fouls hand the cue ball to the other player, to place anywhere.
+ * The rules of each kind of game.
+ *
+ * - **8-ball**: two players; one takes the solids (1–7), the other the stripes (9–15), decided by
+ *   the first ball potted after the break. Pot all of yours, then the black into the pocket you
+ *   called. Fouls hand the cue ball to the other player, to place anywhere.
+ * - **9-ball**: balls 1–9; the cue ball must hit the lowest ball on the table first. Pot the 9 on
+ *   a legal shot (in any order, even off the break) to win. Fouls give ball in hand.
+ * - **Practice**: one player, a full rack, no opponent: clear the table at your own pace.
+ * - **Challenge**: one player, a set layout, a few shots to pot the target balls (`challenges.ts`).
  */
 
 export type Group = "solids" | "stripes";
 export type Seat = 0 | 1;
+export type Variant = "eight" | "nine" | "practice" | "challenge";
 
 export interface RulesState {
   turn: Seat;
@@ -17,7 +24,21 @@ export interface RulesState {
   /** Where the player to shoot may put the cue ball: nowhere (it stays), behind the head string, anywhere. */
   ballInHand: "none" | "kitchen" | "anywhere";
   winner: Seat | null;
+  /** The kind of game (absent in games saved before there were others: 8-ball). */
+  game?: Variant;
+  /** Solo games: the cue ball may be moved before every shot. */
+  freeCue?: boolean;
+  /** Challenges: the balls must go down lowest first (the cue ball hits the lowest first). */
+  ordered?: boolean;
+  /** Challenges: balls that must stay on the table. */
+  avoid?: number[];
+  /** Challenges: shots left. */
+  shotsLeft?: number;
 }
+
+export const variantOf = (s: RulesState): Variant => s.game ?? "eight";
+/** One player against the table, not two against each other. */
+export const solo = (s: RulesState): boolean => s.game === "practice" || s.game === "challenge";
 
 export interface ShotSummary {
   /** The first object ball the cue ball touched. */
@@ -41,6 +62,8 @@ export interface Outcome {
   assigned: Group | null;
   /** The black went down on the break and comes back to the foot spot. */
   respotBlack: boolean;
+  /** A ball that comes back to the foot spot (the black on the break, the 9 on a foul). */
+  respot: number | null;
 }
 
 /** "You win" but "Nova wins". */
@@ -50,8 +73,19 @@ export const groupOf = (n: number): Group | "black" | "cue" => (n === 0 ? "cue" 
 export const other = (s: Seat): Seat => (s === 0 ? 1 : 0);
 export const otherGroup = (g: Group): Group => (g === "solids" ? "stripes" : "solids");
 
-export function newRules(first: Seat = 0): RulesState {
-  return { turn: first, groups: [null, null], breakShot: true, ballInHand: "kitchen", winner: null };
+export function newRules(first: Seat = 0, game: Variant = "eight"): RulesState {
+  const r: RulesState = { turn: first, groups: [null, null], breakShot: true, ballInHand: "kitchen", winner: null };
+  if (game !== "eight") r.game = game;
+  if (game === "practice" || game === "challenge") r.turn = 0;
+  if (game === "challenge") { r.breakShot = false; r.ballInHand = "none"; }
+  return r;
+}
+
+/** The lowest numbered object ball on the table (the one to hit first in 9-ball). */
+export function lowest(balls: Ball[], skip: number[] = []): number | null {
+  let n: number | null = null;
+  for (const b of balls) if (b.n !== 0 && b.pocket === null && !skip.includes(b.n) && (n === null || b.n < n)) n = b.n;
+  return n;
 }
 
 /** Balls of a group still on the table. */
@@ -61,12 +95,23 @@ export function left(balls: Ball[], group: Group): number[] {
 
 /** Is this seat shooting at the black? */
 export function onBlack(state: RulesState, balls: Ball[], seat: Seat = state.turn): boolean {
+  if (variantOf(state) !== "eight") return false;
   const g = state.groups[seat];
   return g !== null && left(balls, g).length === 0;
 }
 
 /** Which balls the player may hit first. */
 export function legalTargets(state: RulesState, balls: Ball[]): number[] {
+  const game = variantOf(state);
+  if (game === "nine" || state.ordered) {
+    const n = lowest(balls, state.avoid);
+    return n === null ? [] : [n];
+  }
+  if (game === "practice" || game === "challenge") {
+    const live = balls.filter(b => b.pocket === null && b.n !== 0).map(b => b.n);
+    const ok = live.filter(n => !state.avoid?.includes(n));
+    return ok.length ? ok : live;
+  }
   const g = state.groups[state.turn];
   const live = balls.filter(b => b.pocket === null && b.n !== 0);
   if (g === null) return live.filter(b => b.n !== 8 || state.breakShot).map(b => b.n);
@@ -95,6 +140,9 @@ export function summarize(events: SimEvent[]): ShotSummary {
  * @param calledPocket the pocket called for the black (only matters on the black)
  */
 export function judge(state: RulesState, before: Ball[], s: ShotSummary, calledPocket: number | null, names: [string, string] = ["Player 1", "Player 2"]): Outcome {
+  const game = variantOf(state);
+  if (game === "nine") return judgeNine(state, before, s, names);
+  if (game === "practice" || game === "challenge") return judgeSolo(state, before, s);
   const me = state.turn, them = other(me);
   const wasOnBlack = onBlack(state, before, me);
   const myGroup = state.groups[me];
@@ -115,7 +163,11 @@ export function judge(state: RulesState, before: Ball[], s: ShotSummary, calledP
   if (!foul && !state.breakShot && objects.length === 0 && !s.railAfterHit) foul = "No ball reached a cushion";
 
   const next: RulesState = { ...state, groups: [...state.groups] as RulesState["groups"], breakShot: false, ballInHand: "none" };
-  const result = (o: Partial<Outcome>): Outcome => ({ state: next, foul, message: "", again: false, assigned: null, respotBlack: false, ...o });
+  const result = (o: Partial<Outcome>): Outcome => {
+    const out: Outcome = { state: next, foul, message: "", again: false, assigned: null, respotBlack: false, respot: null, ...o };
+    if (out.respotBlack) out.respot = 8;
+    return out;
+  };
 
   // The black.
   if (blackDown) {
@@ -166,4 +218,91 @@ export function judge(state: RulesState, before: Ball[], s: ShotSummary, calledP
   }
   next.turn = them;
   return result({ respotBlack: !!blackDown });
+}
+
+/** "Ball in hand for Nova", or "Your ball in hand". */
+const handFor = (name: string) => (name === "You" ? "Your ball in hand" : `Ball in hand for ${name}`);
+
+/** 9-ball: the lowest ball first; the 9 down on a legal shot wins. */
+function judgeNine(state: RulesState, before: Ball[], s: ShotSummary, names: [string, string]): Outcome {
+  const me = state.turn, them = other(me);
+  const low = lowest(before);
+  const objects = s.pocketed.filter(p => p.ball !== 0);
+  const nineDown = objects.some(p => p.ball === 9);
+
+  let foul: string | null = null;
+  if (s.scratched) foul = "Scratch";
+  else if (s.firstHit === null) foul = "No ball hit";
+  else if (s.firstHit !== low) foul = `Hit the ${low} first`;
+  else if (state.breakShot) {
+    if (objects.length === 0 && s.railBalls < 4) foul = "Weak break: four balls must reach a cushion";
+  } else if (objects.length === 0 && !s.railAfterHit) foul = "No ball reached a cushion";
+
+  const next: RulesState = { ...state, groups: [null, null], breakShot: false, ballInHand: "none" };
+  const result = (o: Partial<Outcome>): Outcome => ({ state: next, foul, message: "", again: false, assigned: null, respotBlack: false, respot: null, ...o });
+
+  if (nineDown && !foul) {
+    next.winner = me;
+    return result({ message: `${state.breakShot ? "The 9 on the break! " : ""}${verb(names[me], "win")}!` });
+  }
+  if (foul) {
+    next.turn = them;
+    next.ballInHand = "anywhere";
+    // the 9 potted on a foul comes back
+    return result({ message: `${foul}! ${handFor(names[them])}`, respot: nineDown ? 9 : null });
+  }
+  if (objects.length) return result({ again: true });
+  next.turn = them;
+  return result({});
+}
+
+/** Practice and challenges: one player, no opponent to hand the table to. */
+function judgeSolo(state: RulesState, before: Ball[], s: ShotSummary): Outcome {
+  const challenge = state.game === "challenge";
+  const objects = s.pocketed.filter(p => p.ball !== 0);
+  const low = state.ordered ? lowest(before, state.avoid) : null;
+  const avoided = objects.find(p => state.avoid?.includes(p.ball));
+
+  let foul: string | null = null;
+  if (s.scratched) foul = "Scratch";
+  else if (s.firstHit === null) foul = "No ball hit";
+  else if (low !== null && s.firstHit !== low) foul = `Hit the ${low} first`;
+  if (challenge && avoided) foul = `The ${avoided.ball === 8 ? "black" : avoided.ball} must stay up`;
+
+  const next: RulesState = { ...state, groups: [null, null], turn: 0, breakShot: false, ballInHand: state.freeCue ? "anywhere" : "none" };
+  if (challenge) next.shotsLeft = Math.max(0, (state.shotsLeft ?? 1) - 1);
+  const result = (o: Partial<Outcome>): Outcome => ({ state: next, foul, message: "", again: true, assigned: null, respotBlack: false, respot: null, ...o });
+  const after = before.map(b => ({ ...b, pocket: b.pocket ?? (s.pocketed.find(p => p.ball === b.n) ? -1 : null) }));
+  const targets = after.filter(b => b.n !== 0 && b.pocket === null && !state.avoid?.includes(b.n));
+
+  if (challenge) {
+    // A scratch, a ball that must stay up going down, or a ball down out of order ends the try;
+    // a plain miss only costs the shot.
+    const ends = s.scratched || !!avoided || (low !== null && s.firstHit !== low && objects.length > 0);
+    if (foul && ends) {
+      next.winner = 1;
+      return result({ again: false, message: `${foul}!` });
+    }
+    if (foul) {
+      if (next.shotsLeft === 0) { next.winner = 1; return result({ again: false, message: "Out of shots!" }); }
+      return result({ foul: null, message: `${foul === "No ball hit" ? "Missed" : foul}: that's a shot gone` });
+    }
+    if (targets.length === 0) {
+      next.winner = 0;
+      return result({ message: "Cleared!" });
+    }
+    if (next.shotsLeft === 0) {
+      next.winner = 1;
+      return result({ again: false, message: "Out of shots!" });
+    }
+    return result({});
+  }
+
+  // Practice: clear the table. A scratch puts the cue ball back in hand.
+  if (targets.length === 0 && !s.scratched) {
+    next.winner = 0;
+    return result({ message: "Table cleared!" });
+  }
+  if (s.scratched) next.ballInHand = "anywhere";
+  return result({ message: foul ? `${foul}!` : "" });
 }

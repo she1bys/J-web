@@ -2,7 +2,7 @@ import type { Level, Plan } from "../core/ai";
 import { planShot } from "../core/ai";
 import { canPlace, clampPlacement, finishShot, type Match } from "../core/match";
 import { STEP, anyMoving, shotGuide, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
-import { groupOf, legalTargets, onBlack, type Outcome, type Seat } from "../core/rules";
+import { groupOf, legalTargets, onBlack, type Outcome, type RulesState, type Seat } from "../core/rules";
 import { H, POCKETS, R, W, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTap, sfxTray, unlockAudio } from "../ui/audio";
 import { BallArt, RAIL, makeView, toScreen, type Cloth, type CueLook, type Guide, type View } from "./render";
@@ -34,7 +34,7 @@ export interface GameHooks {
 
 /** How far back the cue is drawn at full power (cm). */
 const PULL_CM = 26;
-export type Phase = "idle" | "aim" | "stroke" | "shooting" | "cpu" | "over";
+export type Phase = "idle" | "aim" | "stroke" | "shooting" | "cpu" | "over" | "replay";
 
 const TAU = Math.PI * 2;
 const wrap = (a: number) => ((a % TAU) + TAU) % TAU;
@@ -85,8 +85,18 @@ export class Game {
   private tray: { n: number; t: number }[] = [];
   /** The balls potted by the shot being played (or the last one), in the order they went in: the HUD shows them. */
   potted: number[] = [];
+  /** Who played the last shot. */
+  shooter: Seat = 0;
+  /** How far each ball potted by the last shot rolled to its pocket (cm), by number. */
+  potDistance = new Map<number, number>();
   private before: Ball[] = [];
+  /** The table before each shot of this game, newest last (for taking shots back in practice). */
+  private history: { balls: Ball[]; rules: RulesState; shots: number; aim: number; spin: { x: number; y: number } }[] = [];
   private events: SimEvent[] = [];
+  /** The last shot as it was struck, to show again (the physics plays it out the same way every time). */
+  private replaySrc: { balls: Ball[]; aim: number; power: number; spin: { x: number; y: number } } | null = null;
+  /** While a replay runs: the real table, put back when it's over. */
+  private replaying: { live: Ball[]; rot: Map<number, number[]>; aim: number; spin: { x: number; y: number }; endIn: number } | null = null;
   private seen = 0;
   private acc = 0;
   private last = performance.now();
@@ -97,6 +107,13 @@ export class Game {
   private shotFrom: { at: Vec; angle: number } | null = null;
   private cpuAnim: { plan: Plan; t: number; fromAim: number; fromPlace: Vec | null } | null = null;
   private cpuJob = 0;
+  /** Asking the computer for a hint (practice and challenges): the job, and the cue turning to its line. */
+  private hintJob = 0;
+  private hintAnim: { from: number; to: number; t: number; place: Vec | null; fromPlace: Vec } | null = null;
+  /** The power the hint suggests (0–1), shown on the power bar; null with no hint showing. */
+  hintPower: number | null = null;
+  /** Waiting for a hint. */
+  hinting = false;
   private worker: Worker | null = null;
   private charging = false;
   private chargeT = 0;
@@ -114,6 +131,7 @@ export class Game {
       this.worker = new Worker(new URL("../core/ai.worker.ts", import.meta.url), { type: "module" });
       this.worker.onmessage = (e: MessageEvent<{ id: number; plan: Plan }>) => {
         if (e.data.id === this.cpuJob) this.startCpuShot(e.data.plan);
+        else if (e.data.id === -this.hintJob) this.showHint(e.data.plan);
       };
     } catch {
       this.worker = null;
@@ -144,6 +162,9 @@ export class Game {
     this.interactive = interactive;
     this.drops = [];
     this.potted = [];
+    this.history = [];
+    this.replaySrc = null;
+    this.replaying = null;
     this.shotFrom = null;
     this.stroke = null;
     // a saved match comes back with its potted balls already in the rail
@@ -186,6 +207,7 @@ export class Game {
    */
   finishNow(): void {
     if (!this.match || !this.interactive) return;
+    if (this.replaying) this.endReplay();
     if (this.phase === "stroke" && this.stroke) this.hit(this.stroke.power, this.stroke.angle);
     if (this.phase === "shooting") {
       const balls = this.match.balls;
@@ -195,6 +217,8 @@ export class Game {
         if (e.kind !== "pocket") continue;
         if (e.ball !== 0 && !this.tray.some(x => x.n === e.ball)) this.tray.push({ n: e.ball, t: 99 });
         this.potted.push(e.ball);
+        const from = this.before.find(b => b.n === e.ball), pk = POCKETS[e.pocket];
+        if (from) this.potDistance.set(e.ball, Math.hypot(from.p.x - pk.x, from.p.y - pk.y));
       }
       this.phase = "idle";
       this.settlePending = true;
@@ -203,6 +227,121 @@ export class Game {
       clearTimeout(this.settleTimer);
       this.settle();
     }
+  }
+
+  /** Is there a shot to take back (and is it a moment when one can be)? */
+  get canUndo(): boolean {
+    return this.history.length > 0 && this.phase === "aim" && this.interactive;
+  }
+
+  /** Put the table back as it was before the last shot. */
+  undo(): boolean {
+    if (!this.canUndo) return false;
+    const h = this.history.pop()!;
+    this.replaySrc = null;
+    this.match.balls = cloneBalls(h.balls);
+    this.match.rules = { ...h.rules };
+    this.match.shots = h.shots;
+    this.table3d.setBalls(this.match.balls);
+    this.drops = [];
+    this.potted = [];
+    // the rail keeps the balls still down, in the order they went
+    this.tray = this.tray.filter(x => this.match.balls.find(b => b.n === x.n)?.pocket !== null).map(x => ({ n: x.n, t: Math.max(x.t, 99) }));
+    this.cancelCharge();
+    this.power = 0;
+    this.placing = null;
+    this.dragAim = null;
+    this.aim = h.aim;
+    this.spin = { ...h.spin };
+    this.hintPower = null;
+    this.dropHint();
+    this.phase = "aim";
+    this.hooks.update();
+    return true;
+  }
+
+  /** Ask the computer for the best shot from here; the cue turns to it and the power bar marks how hard. */
+  hint(): boolean {
+    if (this.phase !== "aim" || !this.humanTurn || !this.interactive || this.hinting || this.placing) return false;
+    const job = ++this.hintJob;
+    this.hinting = true;
+    if (this.worker) {
+      this.worker.postMessage({ id: -job, rules: this.match.rules, balls: cloneBalls(this.match.balls), level: "hard", exact: true });
+    } else {
+      window.setTimeout(() => job === this.hintJob && this.showHint(planShot(this.match.rules, this.match.balls, "hard", Math.random, true)), 30);
+    }
+    this.hooks.update();
+    return true;
+  }
+
+  private showHint(plan: Plan): void {
+    this.hinting = false;
+    if (this.phase !== "aim" || !this.humanTurn) { this.hooks.update(); return; }
+    this.hintAnim = { from: this.aim, to: plan.angle, t: 0, place: plan.place, fromPlace: { ...this.cueBall.p } };
+    this.spin = { x: plan.spinX, y: plan.spinY };
+    this.hintPower = plan.power;
+    if (plan.called !== null) { this.called = plan.called; this.calledByHand = true; }
+    this.hooks.update();
+  }
+
+  /** Forget the hint (the player has taken over). */
+  private dropHint(): void {
+    this.hintAnim = null;
+    if (this.hinting) { this.hinting = false; this.hintJob++; }
+  }
+
+  /** Is there a shot to watch again, and is now a moment to? */
+  get canReplay(): boolean {
+    return !!this.replaySrc && this.phase === "aim" && this.humanTurn && this.interactive && !this.placing && this.match.rules.winner === null;
+  }
+
+  get replayOn(): boolean {
+    return this.replaying !== null;
+  }
+
+  /** Play the last shot again, as it went (the table goes back to how it is now afterwards). */
+  replay(): boolean {
+    if (!this.canReplay) return false;
+    const src = this.replaySrc!;
+    this.cancelCharge();
+    this.power = 0;
+    this.dragAim = null;
+    this.replaying = {
+      live: this.match.balls, aim: this.aim, spin: { ...this.spin }, endIn: -1,
+      rot: new Map([...this.arts].map(([n, a]) => [n, [...a.rot]])),
+    };
+    this.match.balls = cloneBalls(src.balls);
+    this.table3d.setBalls(this.match.balls);
+    this.drops = [];
+    this.events = [];
+    this.seen = 0;
+    this.acc = 0;
+    this.aim = src.aim;
+    this.spin = { ...src.spin };
+    this.shotFrom = { at: { ...this.cueBall.p }, angle: src.aim };
+    strike(this.cueBall, src.aim, src.power, src.spin.x, src.spin.y);
+    sfxCue(src.power);
+    this.phase = "replay";
+    this.hooks.update();
+    return true;
+  }
+
+  /** Back to the table as it really is. */
+  endReplay(): void {
+    const r = this.replaying;
+    if (!r) return;
+    this.replaying = null;
+    this.match.balls = r.live;
+    this.table3d.setBalls(this.match.balls);
+    for (const [n, rot] of r.rot) { const a = this.arts.get(n); if (a) a.rot = rot; }
+    this.drops = [];
+    this.events = [];
+    this.seen = 0;
+    this.aim = r.aim;
+    this.spin = r.spin;
+    this.shotFrom = null;
+    this.phase = "aim";
+    this.hooks.update();
   }
 
   get turn(): Seat {
@@ -295,6 +434,8 @@ export class Game {
     this.spin = { x: 0, y: 0 };
     this.called = null;
     this.calledByHand = false;
+    this.hintPower = null;
+    this.dropHint();
     if (this.humanTurn) {
       this.phase = "aim";
       this.aimAtTarget();
@@ -316,6 +457,8 @@ export class Game {
     const from = Math.max(1.5, this.power * PULL_CM);
     // the line is fixed from here: nothing can turn it while the cue comes through
     this.dragAim = null;
+    this.dropHint();
+    if (this.hintPower !== null) { this.hintPower = null; }
     this.stroke = { t: 0, dur: strokeTime(power, from), from, power, angle: this.aim };
     this.phase = "stroke";
     this.hooks.update();
@@ -328,6 +471,11 @@ export class Game {
     this.lastShot = { aim: angle, power, spin: { ...this.spin } };
     sfxCue(power);
     this.before = cloneBalls(this.match.balls);
+    this.potDistance = new Map();
+    this.shooter = this.turn;
+    this.replaySrc = { balls: cloneBalls(this.match.balls), aim: angle, power, spin: { ...this.spin } };
+    this.history.push({ balls: cloneBalls(this.match.balls), rules: { ...this.match.rules }, shots: this.match.shots, aim: angle, spin: { ...this.spin } });
+    if (this.history.length > 50) this.history.shift();
     this.potted = [];
     this.events = [];
     this.seen = 0;
@@ -447,6 +595,7 @@ export class Game {
 
   turnAim(delta: number): void {
     if (this.phase !== "aim" || !this.humanTurn) return;
+    this.hintAnim = null;
     this.aim = wrap(this.aim + delta);
     this.autoCall();
   }
@@ -634,11 +783,23 @@ export class Game {
         this.power = cycle < 1 ? cycle : 2 - cycle;
       }
       if (this.phase === "cpu") this.animateCpu(dt);
+      if (this.hintAnim && this.phase === "aim") {
+        const a = this.hintAnim;
+        a.t = Math.min(1, a.t + dt / 0.6);
+        const k = ease(a.t);
+        if (a.place) this.cueBall.p = { x: a.fromPlace.x + (a.place.x - a.fromPlace.x) * k, y: a.fromPlace.y + (a.place.y - a.fromPlace.y) * k };
+        this.aim = wrap(a.from + shortest(a.from, a.to) * k);
+        if (a.t >= 1) this.hintAnim = null;
+      }
       if (this.phase === "stroke" && this.stroke) {
         this.stroke.t += dt;
         if (this.stroke.t >= this.stroke.dur) this.hit(this.stroke.power, this.stroke.angle);
       }
-      if (this.phase === "shooting") this.simulate(dt);
+      if (this.phase === "shooting" || this.phase === "replay") this.simulate(dt);
+      if (this.replaying && this.replaying.endIn >= 0) {
+        this.replaying.endIn -= dt;
+        if (this.replaying.endIn < 0) this.endReplay();
+      }
       for (const d of this.drops) d.t += dt;
       this.drops = this.drops.filter(d => d.t < DROP_TIME);
       for (const b of this.tray) {
@@ -674,6 +835,9 @@ export class Game {
         const ball = balls.find(b => b.n === e.ball)!;
         // Start the drop from where it went in, moving as it was.
         this.drops.push({ ball: { ...ball, p: { ...e.at }, v: { ...e.v } }, pocket: { x: pk.x, y: pk.y }, t: 0 });
+        if (this.replaying) continue; // (a replay changes nothing: the rail, the potted balls)
+        const from = this.before.find(b => b.n === ball.n);
+        if (from) this.potDistance.set(ball.n, Math.hypot(from.p.x - pk.x, from.p.y - pk.y));
         if (ball.n !== 0 && !this.tray.some(x => x.n === ball.n)) {
           // one at a time out from under the table, a moment apart
           const last = this.tray[this.tray.length - 1];
@@ -682,6 +846,11 @@ export class Game {
         this.potted.push(ball.n);
         this.hooks.update();
       }
+    }
+    if (this.replaying) {
+      // a moment to see where they stopped, then back to the table as it is
+      if (!anyMoving(balls) && this.replaying.endIn < 0) this.replaying.endIn = 0.9;
+      return;
     }
     if (!anyMoving(balls) && this.phase === "shooting") {
       this.phase = "idle";

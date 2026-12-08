@@ -2,7 +2,7 @@ import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@joanagame/shared";
 import type { Level } from "../core/ai";
 import { newMatch, type Match } from "../core/match";
-import { groupOf, other, type Outcome, type Seat } from "../core/rules";
+import { groupOf, lowest, other, solo, type Outcome, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { setSound, sfxBack, sfxChat, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
@@ -12,10 +12,11 @@ import { H, W } from "../core/table";
 import { RAIL } from "../game/render";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
+import { CHALLENGES, challengeMatch, starsFor } from "../core/challenges";
 import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
 import {
-  CLOTHS, CUES, addResult, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStats, saveMatch, saveSettings,
-  type Mode, type SavedMatch, type Settings,
+  CLOTHS, CUES, addResult, challengeOpen, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStars, loadStats, saveMatch, saveSettings, saveStars, loadCareer, updateCareer,
+  type Mode, type Rack, type SavedMatch, type Settings,
 } from "./store";
 
 const GAME_ID = "pocket-stars";
@@ -42,6 +43,9 @@ const HELP: [string, string][] = [
   ["Groups", "Pot a ball after the break to take that group: solids (1–7) or stripes (9–15)."],
   ["The black", "Clear your group, then tap a pocket to call it (it lights up gold) and sink the black there. The black early, or in the wrong pocket, loses."],
   ["Fouls", "Scratching, missing everything, hitting the other group first, or no ball reaching a cushion after the hit gives your opponent ball in hand."],
+  ["9-ball", "Nine balls. Always hit the lowest one on the table first (it's lit up at the top). Pot the 9 on a good shot to win, even straight off the break or in a combination."],
+  ["Challenges", "A set shot to clear in a few goes. Pot every ball (but any shown dimmed, which must stay up) before your shots run out. Fewer shots, more stars; a scratch ends the try."],
+  ["Practice", "A full rack on your own. Clear the table at your own pace, and press Z (or the arrow button) to take a shot back."],
 ];
 
 /** The whole game screen: the table canvas, the HUD around it, and the menus over it. */
@@ -68,6 +72,14 @@ export class App {
   /** Whose turn and what to do, in a pill on the near rail. */
   private readonly status = h("div", { class: "status", "aria-live": "polite" });
   private readonly cameraBtn = h("button", { class: "ui-square corner-btn", type: "button" });
+  /** Watch the last shot again. */
+  private readonly replayBtn = h("button", { class: "ui-square corner-btn replay-btn", type: "button", "aria-label": "Watch the last shot again (R)", title: "Replay (R)", hidden: true });
+  /** Practice and challenges: ask the computer for the shot. */
+  private readonly hintBtn = h("button", { class: "ui-square corner-btn hint-btn", type: "button", "aria-label": "Show me a shot (H)", title: "Hint (H)", hidden: true });
+  /** On the near rail, left of the middle pocket: hint, replay and take back. */
+  private readonly actions = h("div", { class: "hud-actions" });
+  /** Practice: take the last shot back. */
+  private readonly undoBtn = h("button", { class: "ui-square corner-btn undo-btn", type: "button", "aria-label": "Take the shot back (Z)", title: "Take the shot back (Z)", hidden: true });
   private readonly menuBtn = h("button", { class: "ui-square menu-btn", type: "button", "aria-label": "Pause", title: "Pause (Esc)" });
   /** Each player's chat button, at the outer end of their name bar (the computer's mutes it). */
   private readonly chatBtns: [HTMLButtonElement, HTMLButtonElement] = [
@@ -204,7 +216,7 @@ export class App {
     this.root.classList.toggle("narrow", narrow);
     this.root.classList.toggle("short", short);
     this.root.classList.toggle("rails", rails);
-    for (const el of [this.power, this.aimTools, this.menuBtn, this.corner, this.status, this.toast]) el.removeAttribute("style");
+    for (const el of [this.power, this.aimTools, this.menuBtn, this.corner, this.status, this.toast, this.actions]) el.removeAttribute("style");
     const st = this.hud.style;
     if (rails) {
       // the scoreboard in two rows over the table; the spin ball goes back on the rail by the roller
@@ -225,6 +237,8 @@ export class App {
       // the turn pill over the head rail, at the bottom
       const pillY = Math.round(b.y + b.h - rail / 2);
       for (const el of [this.status, this.toast]) el.setAttribute("style", `top:${pillY}px`);
+      // the action buttons on the far (top) rail
+      this.actions.setAttribute("style", `top:${Math.round(b.y + rail / 2)}px;left:50%;--b:${Math.round(clamp(rail - 6, 28, 40))}px`);
       return;
     }
     if (this.spinBtn.parentNode !== this.corner) this.corner.prepend(this.spinBtn);
@@ -252,6 +266,8 @@ export class App {
     // the turn pill on the near rail, right of the middle pocket
     const pillY = Math.round(b.y + b.h - rail / 2);
     for (const el of [this.status, this.toast]) el.setAttribute("style", `top:${pillY}px;left:${Math.round(b.x + b.w * 0.7)}px`);
+    // the action buttons on the same rail, left of the middle pocket
+    this.actions.setAttribute("style", `top:${pillY}px;left:${Math.round(b.x + b.w * 0.3)}px;--b:${Math.round(clamp(rail * 1.05, 28, 44))}px`);
   }
 
   // ————— HUD —————
@@ -262,6 +278,13 @@ export class App {
     this.cameraBtn.addEventListener("click", () => this.toggleCamera());
     this.paintCameraBtn();
     this.corner.append(this.cameraBtn);
+    this.actions.append(this.hintBtn, this.replayBtn, this.undoBtn);
+    this.hintBtn.append(icon("help"));
+    this.hintBtn.addEventListener("click", () => this.hint());
+    this.replayBtn.append(icon("replay"));
+    this.replayBtn.addEventListener("click", () => this.replay());
+    this.undoBtn.append(icon("undo"));
+    this.undoBtn.addEventListener("click", () => this.undo());
     this.pot.append(this.stake, this.potBox);
     for (const seat of [0, 1] as Seat[]) {
       this.faces[seat].append(this.faceSlots[seat], this.bubbles[seat]);
@@ -338,7 +361,7 @@ export class App {
     this.paintSpinBtn();
     this.aimTools.append(this.fine);
     this.corner.prepend(this.spinBtn);
-    this.hud.append(board, this.menuBtn, this.corner, this.power, this.aimTools, this.status, this.chatPanel);
+    this.hud.append(board, this.menuBtn, this.corner, this.power, this.aimTools, this.actions, this.status, this.chatPanel);
     // a tap anywhere else closes the chat panel
     window.addEventListener("pointerdown", e => {
       if (this.chatPanel.hidden) return;
@@ -351,6 +374,9 @@ export class App {
 
   private paintPower(): void {
     const p = this.game.power;
+    const hp = this.game.hintPower;
+    this.power.classList.toggle("has-hint", hp !== null);
+    if (hp !== null) this.power.style.setProperty("--hint", String(hp));
     this.power.style.setProperty("--p", String(p));
     const pct = `${Math.round(p * 100)}%`;
     if (this.powerPct.textContent !== pct) this.powerPct.textContent = pct;
@@ -377,10 +403,27 @@ export class App {
     const g = this.game;
     if (!g.match || this.hud.hidden) return;
     const rules = g.match.rules;
+    const game = rules.game ?? "eight";
     for (const seat of [0, 1] as Seat[]) {
       const group = rules.groups[seat];
       const chips = h("div", { class: "rack" });
-      if (group) {
+      if (game === "nine") {
+        // the balls still up, lowest first: the one to hit lit
+        chips.classList.add("nine");
+        const up = g.match.balls.filter(b => b.n !== 0 && b.pocket === null).map(b => b.n).sort((a, b) => a - b);
+        up.forEach((n, i) => chips.append(this.chip(n, false, false, i === 0)));
+      } else if (game === "challenge") {
+        // the balls to clear, each in its socket; the ones to leave up dimmed at the end
+        const avoid = rules.avoid ?? [];
+        const all = g.match.balls.filter(b => b.n !== 0).map(b => b.n).sort((a, b) => a - b);
+        const low = lowest(g.match.balls, avoid);
+        for (const n of all.filter(n => !avoid.includes(n))) chips.append(this.chip(n, !g.ballLeft(n), false, !!rules.ordered && n === low));
+        for (const n of avoid) chips.append(this.chip(n, !g.ballLeft(n), true));
+      } else if (game === "practice") {
+        chips.classList.add("open");
+        const up = g.match.balls.filter(b => b.n !== 0 && b.pocket === null).length;
+        chips.append(h("span", { class: "rack-note" }, rules.breakShot ? "Break" : `${up} left · ${g.match.shots} shot${g.match.shots === 1 ? "" : "s"}`));
+      } else if (group) {
         // each ball in its socket; a potted one leaves the socket empty
         for (const b of g.groupBalls(seat)) chips.append(this.chip(b.n, b.down));
         const all = g.groupBalls(seat).every(b => b.down);
@@ -400,15 +443,26 @@ export class App {
       }
     }
     this.paintChatBtns();
+    this.paintStake();
+    this.undoBtn.hidden = this.mode.kind !== "practice";
+    this.hintBtn.hidden = !solo(rules);
+    this.hintBtn.disabled = g.phase !== "aim" || g.hinting;
+    this.replayBtn.hidden = !g.canReplay && !g.replayOn;
+    this.replayBtn.classList.toggle("on", g.replayOn);
+    this.undoBtn.disabled = !g.canUndo;
     const name = this.names[rules.turn];
-    const you = this.mode.kind === "cpu" && rules.turn === 0;
+    const you = (this.mode.kind === "cpu" || solo(rules)) && rules.turn === 0;
     let text = "";
     if (rules.winner !== null) text = "";
+    else if (g.phase === "replay") text = "Replay";
     else if (g.phase === "cpu") text = `${name} is thinking…`;
     else if (g.phase === "aim") {
       const who = you ? "Your" : `${name}'s`;
       if (rules.breakShot) text = `${who} break`;
+      else if (g.hinting) text = "Finding a shot…";
+      else if (g.hintPower !== null) text = `Hint · ${Math.round(g.hintPower * 100)}% power`;
       else if (rules.ballInHand !== "none") text = `${who} shot · ball in hand`;
+      else if (game === "nine" || rules.ordered) text = `${who} shot · hit the ${lowest(g.match.balls, rules.avoid)} first`;
       else if (g.onBlack) text = g.calledByHand ? `${who} shot · pocket called` : `${who} shot · tap a pocket to call it`;
       else text = `${who} shot`;
     }
@@ -420,8 +474,8 @@ export class App {
     this.paintSpinBtn();
   }
 
-  private chip(n: number, down: boolean, locked = false): HTMLElement {
-    const socket = h("span", { class: `socket${down ? " empty" : ""}${locked ? " locked" : ""}`, title: down ? `${n}, potted` : String(n) });
+  private chip(n: number, down: boolean, locked = false, next = false): HTMLElement {
+    const socket = h("span", { class: `socket${down ? " empty" : ""}${locked ? " locked" : ""}${next ? " next" : ""}`, title: down ? `${n}, potted` : String(n) });
     if (!down) socket.append(h("img", { class: "chip", src: ballImage(n), alt: String(n), draggable: "false" }));
     return socket;
   }
@@ -467,8 +521,10 @@ export class App {
     this.bet = bet;
     this.mode = mode;
     this.names = names;
+    this.run = 0;
     this.paintStake();
-    const m = match ?? newMatch(this.firstBreak);
+    const m = match ?? this.freshMatch(mode);
+    this.root.classList.toggle("solo", mode.kind === "practice" || mode.kind === "challenge");
     this.menu.hide();
     this.closeSheet();
     this.closeChat();
@@ -485,27 +541,76 @@ export class App {
     this.clock.start(!match);
     this.note("Playing");
     if (!match) {
-      const who = this.mode.kind === "cpu" && this.firstBreak === 0 ? "You break" : `${names[this.firstBreak]} breaks`;
-      this.say(who);
+      if (mode.kind === "practice") this.say("Break when you're ready");
+      else if (mode.kind === "cpu" || mode.kind === "local") {
+        this.say(this.mode.kind === "cpu" && this.firstBreak === 0 ? "You break" : `${names[this.firstBreak]} breaks`);
+      }
     }
     this.store();
   }
 
+  /** A new rack for a kind of game. */
+  private freshMatch(mode: Mode): Match {
+    if (mode.kind === "practice") {
+      const m = newMatch(0, Math.random, "practice");
+      if (mode.freeCue) m.rules.freeCue = true;
+      return m;
+    }
+    if (mode.kind === "challenge") return challengeMatch(mode.id);
+    return newMatch(this.firstBreak, Math.random, mode.game ?? "eight");
+  }
+
+  /** Practice and challenges: the computer lines up its best shot for you. */
+  private hint(): void {
+    if (this.menu.open || !solo(this.game.match.rules)) return;
+    if (this.game.hint()) sfxTap();
+  }
+
+  /** Watch the last shot again; pressed again during it, stop. */
+  private replay(): void {
+    if (this.menu.open) return;
+    if (this.game.replayOn) { this.game.endReplay(); return; }
+    if (this.game.replay()) sfxTap();
+  }
+
+  /** Practice: take the last shot back. */
+  private undo(): void {
+    if (this.mode.kind !== "practice" || this.menu.open) return;
+    if (this.game.undo()) { sfxBack(); this.say("Shot taken back"); this.store(); }
+  }
+
   private resume(saved: SavedMatch): void {
     const match: Match = { balls: saved.balls, rules: saved.rules, shots: saved.shots };
-    const names: [string, string] = saved.mode.kind === "cpu" ? [this.myName(), saved.names[1]] : saved.names;
+    const names: [string, string] = saved.mode.kind === "cpu" || saved.mode.kind === "practice" ? [this.myName(), saved.names[1]] : saved.names;
     this.play(saved.mode, names, match, saved.bet ?? 0);
   }
 
   /** The pot between the pictures: the money on the game, or what kind of game it is. */
   private paintStake(): void {
+    const m = this.mode;
+    if (m.kind === "practice" || m.kind === "challenge") {
+      this.pot.classList.remove("money");
+      const left = this.game.match?.rules.shotsLeft ?? 0;
+      const key = m.kind === "practice" ? "practice" : `c${m.id}:${left}`;
+      if (this.stake.dataset.key === key) return;
+      this.stake.dataset.key = key;
+      if (m.kind === "practice") {
+        this.stake.replaceChildren(h("img", { src: ballImage(0), alt: "", draggable: "false" }), h("span", {}, "Practice"));
+        this.stake.title = "Practice on your own";
+      } else {
+        this.stake.replaceChildren(h("strong", { class: "shots-left" }, String(left)), h("span", {}, left === 1 ? "Shot left" : "Shots left"));
+        this.stake.title = `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
+      }
+      return;
+    }
+    delete this.stake.dataset.key;
     const bet = this.bet > 0;
     this.pot.classList.toggle("money", bet);
     if (bet) {
       this.stake.innerHTML = `<em>Prize</em>${moneyIcon(34)}<span>${money(this.bet * PAYOUT).slice(1)}</span>`;
       this.stake.title = `${money(this.bet)} bet: win to get ${money(this.bet * PAYOUT)}`;
     } else {
-      this.stake.replaceChildren(h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, this.mode.kind === "cpu" ? "Friendly" : "VS"));
+      this.stake.replaceChildren(h("img", { src: ballImage(m.game === "nine" ? 9 : 8), alt: "", draggable: "false" }), h("span", {}, this.mode.kind === "cpu" ? "Friendly" : "VS"));
       this.stake.title = this.mode.kind === "cpu" ? "Just for fun: no bet" : "";
     }
   }
@@ -518,7 +623,11 @@ export class App {
   }
 
   private title(): string {
-    return this.mode.kind === "cpu" ? `vs ${CPU_NAMES[this.mode.level]} (${LEVEL_NAMES[this.mode.level]})` : `${this.names[0]} vs ${this.names[1]}`;
+    const m = this.mode;
+    if (m.kind === "practice") return "Practice";
+    if (m.kind === "challenge") return `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
+    const game = m.game === "nine" ? "9-ball " : "";
+    return m.kind === "cpu" ? `${game}vs ${CPU_NAMES[m.level]} (${LEVEL_NAMES[m.level]})` : `${game}${this.names[0]} vs ${this.names[1]}`;
   }
 
   private note(detail: string): void {
@@ -529,11 +638,44 @@ export class App {
 
   private store(): void {
     const m = this.game.match;
-    if (m.rules.winner !== null) return;
+    if (m.rules.winner !== null || this.mode.kind === "challenge") return;
     saveMatch({ mode: this.mode, names: this.names, balls: m.balls, rules: m.rules, shots: m.shots, at: Date.now(), bet: this.bet });
   }
 
+  /** Balls you've potted in a row this visit to the table. */
+  private run = 0;
+
+  /** Keep your career record up to date: your shots, pots, runs and fouls. */
+  private track(out: Outcome): void {
+    const m = this.mode;
+    if (m.kind === "local" || this.game.shooter !== 0) { this.run = 0; return; }
+    const potted = out.foul ? [] : this.game.potted.filter(n => n !== 0);
+    const longest = Math.max(0, ...potted.map(n => this.game.potDistance.get(n) ?? 0));
+    const kept = out.again || out.state.winner === 0;
+    this.run = kept && potted.length ? this.run + potted.length : 0;
+    const run = this.run;
+    if (!kept) this.run = 0;
+    updateCareer(c => {
+      c.shots++;
+      if (out.foul) c.fouls++;
+      if (potted.length) { c.potted += potted.length; c.potShots++; }
+      c.bestRun = Math.max(c.bestRun, run);
+      c.longest = Math.max(c.longest, Math.round(longest));
+      if (out.state.winner !== null && m.kind === "cpu") {
+        const r = m.game === "nine" ? c.nine : c.eight;
+        r.played++;
+        if (out.state.winner === 0) r.won++;
+      }
+      if (out.state.winner === 0 && m.kind === "practice") {
+        c.cleared++;
+        c.fewest = c.fewest ? Math.min(c.fewest, this.game.match.shots) : this.game.match.shots;
+      }
+    });
+  }
+
   private shotDone(out: Outcome): void {
+    this.track(out);
+    if (this.mode.kind === "practice" || this.mode.kind === "challenge") { this.soloDone(out); return; }
     if (this.mode.kind === "cpu") {
       // the computer may say something about the shot
       const shooter: Seat = out.again ? out.state.turn : other(out.state.turn);
@@ -571,6 +713,48 @@ export class App {
     const title = this.mode.kind === "cpu" ? (winner === 0 ? "You win!" : `${this.names[1]} wins`) : `${this.names[winner]} wins!`;
     window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showBanner(title, won && (this.mode.kind !== "cpu" || winner === 0)); }, 500);
     window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showOver(out); }, 2300);
+  }
+
+  /** Practice and challenges: a shot on your own; the end of the rack or the challenge. */
+  private soloDone(out: Outcome): void {
+    const mode = this.mode;
+    if (out.state.winner === null) { this.store(); return; }
+    clearMatch();
+    this.clock.stop();
+    const game = this.game.match;
+    const shots = game.shots;
+    const later = (ms: number, f: () => void) => window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) f(); }, ms);
+    if (mode.kind === "practice") {
+      this.note(`Cleared the table in ${shots} shots`);
+      sfxResult(true);
+      later(500, () => this.showBanner("Table cleared!", true));
+      later(2300, () => this.showSoloOver({
+        kicker: "Practice", title: "Table cleared!", note: `In ${shots} shot${shots === 1 ? "" : "s"}`,
+        again: { label: "Rack again", run: () => this.play(mode, this.names) },
+      }));
+      return;
+    }
+    if (mode.kind !== "challenge") return;
+    const c = CHALLENGES[mode.id];
+    const cleared = out.state.winner === 0;
+    const stars = starsFor(c, cleared, shots);
+    const best = cleared ? saveStars(mode.id, stars) : (loadStars()[mode.id] ?? 0);
+    this.note(cleared ? `Challenge ${mode.id + 1}: ${"★".repeat(stars)}` : `Challenge ${mode.id + 1}: not yet`);
+    sfxResult(cleared);
+    const next = mode.id + 1 < CHALLENGES.length && challengeOpen(loadStars(), mode.id + 1) ? mode.id + 1 : null;
+    later(500, () => this.showBanner(cleared ? (stars === 3 ? "Perfect!" : "Cleared!") : out.message.replace(/!$/, "") || "Try again", cleared));
+    later(2300, () => this.showSoloOver({
+      kicker: `Challenge ${mode.id + 1}`, title: c.name, stars,
+      note: cleared
+        ? `Cleared in ${shots} shot${shots === 1 ? "" : "s"}${stars < 3 ? ` · ${c.par} for three stars` : ""}`
+        : out.message.replace(/!$/, ""),
+      reason: best > stars ? `Your best: ${"★".repeat(best)}` : "",
+      again: next !== null && cleared
+        ? { label: "Next challenge", run: () => this.play({ kind: "challenge", id: next }, this.names) }
+        : { label: "Try again", run: () => this.play(mode, this.names) },
+      other: next !== null && cleared ? { label: "Try again", run: () => this.play(mode, this.names) } : undefined,
+      back: () => this.showChallenges(mode.id),
+    }));
   }
 
   // ————— Menus —————
@@ -616,20 +800,123 @@ export class App {
     const saved = loadMatch();
     const items: MenuItem[] = [];
     if (saved) {
-      const who = saved.mode.kind === "cpu" ? `vs ${saved.names[1]}` : `${saved.names[0]} vs ${saved.names[1]}`;
+      const nine = (saved.mode.kind === "cpu" || saved.mode.kind === "local") && saved.mode.game === "nine" ? "9-ball " : "";
+      const who = saved.mode.kind === "practice" ? "Practice" : saved.mode.kind === "cpu" ? `${nine}vs ${saved.names[1]}` : `${nine}${saved.names[0]} vs ${saved.names[1]}`;
       const stake = saved.bet ? ` · ${money(saved.bet)} bet` : "";
       items.push({ label: "Continue", tag: `${who}${stake}`, desc: "Pick up your unfinished game where you left it.", run: () => { unlockAudio(); this.resume(saved); } });
     }
     items.push(
       { label: "Play the computer", desc: "Three opponents, from friendly Pip to sharp-shooting Orion.", run: () => this.showCpu() },
       { label: "Two players", desc: "Take turns on this device.", run: () => this.showLocal() },
+      { label: "Challenges", tag: this.starTag(), desc: "Set shots to clear in as few goes as you can, for up to three stars each.", run: () => this.showChallenges() },
+      { label: "Practice", desc: "A full rack on your own: no opponent, no pressure, and you can take shots back.", run: () => this.showPractice() },
+      { label: "Your stats", desc: "Your games, pots, best run and longest pot, all kept on this device.", run: () => this.showStats() },
       { label: "Table and cue", desc: "Pick a cloth colour and a cue.", run: () => this.showLook() },
-      { label: "How to play", desc: "Aiming, power, spin and the rules of 8-ball.", run: () => this.showHelp(() => this.showMenu("How to play")) },
+      { label: "How to play", desc: "Aiming, power, spin, and the rules of 8-ball and 9-ball.", run: () => this.showHelp(() => this.showMenu("How to play")) },
       this.soundRow(),
       this.graphicsRow(),
       { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
     );
-    this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "8-ball pool", head: "Main menu", badge: this.purse(), items, foot: this.credit(), selected: rowOf(items, focus) });
+    this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "Pool", head: "Main menu", badge: this.purse(), items, foot: this.credit(), selected: rowOf(items, focus) });
+  }
+
+  /** 8-ball or 9-ball, for a match. */
+  private rackRow(change: (r: Rack) => void): MenuItem {
+    return {
+      kind: "option", label: "Game", value: this.settings.rack,
+      options: [{ value: "eight", label: "8-ball" }, { value: "nine", label: "9-ball" }],
+      desc: v => (v === "nine"
+        ? "Nine balls: always hit the lowest one first. Pot the 9 on a good shot and you win, even early."
+        : "Solids and stripes: clear your group, then call a pocket for the black."),
+      change: v => { this.save({ rack: v as Rack }); change(v as Rack); },
+    };
+  }
+
+  /** Your challenge stars so far, for the menu. */
+  private starTag(): string {
+    const got = loadStars().reduce((a, b) => a + b, 0);
+    return `★ ${got}/${CHALLENGES.length * 3}`;
+  }
+
+  /** Your career: games won, balls potted, best run, longest pot, practice and challenges. */
+  private showStats(): void {
+    const c = loadCareer();
+    const levels = loadStats();
+    const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
+    const won = c.eight.won + c.nine.won, played = c.eight.played + c.nine.played;
+    const per = LEVELS.map(l => `${CPU_NAMES[l]} ${levels[l].won}/${levels[l].played}`).join(" · ");
+    const stars = loadStars();
+    const got = stars.reduce((a, b) => a + b, 0);
+    const done = stars.filter(n => n > 0).length;
+    const back = () => this.showMenu("Your stats");
+    const row = (label: string, tag: string, desc: string): MenuItem => ({ label, tag, desc, run: () => undefined });
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Your stats", back,
+      items: [
+        row("Games won", played ? `${won} of ${played}` : "None yet", played ? `Against the computer: ${pct(won, played)} won. ${per}. 8-ball ${c.eight.won}/${c.eight.played}, 9-ball ${c.nine.won}/${c.nine.played}.` : "Play the computer to start your record."),
+        row("Balls potted", String(c.potted), c.shots ? `Over ${c.shots} shot${c.shots === 1 ? "" : "s"}: ${pct(c.potShots, c.shots)} of your shots put a ball down.` : "Every ball you pot counts, in games, practice and challenges."),
+        row("Best run", c.bestRun ? `${c.bestRun} ball${c.bestRun === 1 ? "" : "s"}` : "–", "The most balls you've potted in one visit to the table, without missing."),
+        row("Longest pot", c.longest ? `${(c.longest / 100).toFixed(2)} m` : "–", "How far a ball you potted rolled to its pocket. The table is 2.24 m long."),
+        row("Fouls", String(c.fouls), c.shots ? `${pct(c.fouls, c.shots)} of your shots. Scratches, misses and wrong balls first.` : "Scratches, misses and hitting the wrong ball first."),
+        row("Practice", c.cleared ? `${c.cleared} cleared` : "–", c.cleared ? `Your fastest clearance: ${c.fewest} shots from the break.` : "Clear a whole rack in practice to set a time to beat."),
+        row("Challenges", `★ ${got}/${CHALLENGES.length * 3}`, `${done} of ${CHALLENGES.length} cleared.`),
+        { label: "Done", run: back },
+      ],
+    });
+  }
+
+  private showPractice(): void {
+    const saved = loadMatch();
+    const lose = saved?.bet ? ` Your unfinished game and its ${money(saved.bet)} bet will be lost.` : saved ? " Your unfinished game will be lost." : "";
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Practice",
+      back: () => this.showMenu("Practice"),
+      items: [
+        {
+          kind: "option", label: "Cue ball", value: this.settings.freeCue ? "free" : "lies",
+          options: [{ value: "lies", label: "Where it stops" }, { value: "free", label: "Move it any time" }],
+          desc: v => (v === "free" ? "Put the cue ball where you like before every shot: good for drilling one shot." : "Play it where it stops, like a real game. Scratch and it's in your hand."),
+          change: v => this.save({ freeCue: v === "free" }),
+        },
+        {
+          label: "Start practice", desc: `Break and clear the table. Z takes a shot back.${lose}`,
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "practice", freeCue: this.settings.freeCue }, [this.myName(), ""]); },
+        },
+      ],
+      selected: 1,
+    });
+  }
+
+  /** The challenges, each with the stars you've won; the next one opens when you clear the last. */
+  private showChallenges(focus?: number): void {
+    this.hideResults();
+    this.hud.hidden = true;
+    this.root.classList.remove("solo");
+    const stars = loadStars();
+    const items: MenuItem[] = CHALLENGES.map((c, i) => {
+      const open = challengeOpen(stars, i);
+      const got = stars[i] ?? 0;
+      return {
+        label: `${i + 1}. ${c.name}`,
+        tag: open ? "★".repeat(got) + "☆".repeat(3 - got) : "Locked",
+        desc: open
+          ? `${c.text} ${c.shots} shots; ${c.par === 1 ? "one" : c.par} for three stars.`
+          : "Clear the challenge before this one to open it.",
+        run: () => {
+          if (!open) { sfxBack(); return; }
+          unlockAudio();
+          this.play({ kind: "challenge", id: i }, [this.myName(), ""]);
+        },
+      };
+    });
+    const first = stars.findIndex((n, i) => n === 0 && challengeOpen(stars, i));
+    const at = focus ?? (first >= 0 ? first : Math.min(stars.length, CHALLENGES.length - 1));
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Challenges",
+      badge: document.createTextNode(this.starTag()),
+      back: () => this.showMenu("Challenges"),
+      items, selected: Math.max(0, at),
+    });
   }
 
   private showCpu(): void {
@@ -646,10 +933,11 @@ export class App {
     const saved = loadMatch();
     const lose = saved?.bet ? ` Your unfinished game and its ${money(saved.bet)} bet will be lost.` : saved ? " Your unfinished game will be lost." : "";
     this.menu.show({
-      kicker: PLATFORM.name, title: TITLE, subtitle: "8-ball pool", head: "Play the computer",
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Play the computer",
       badge: this.purse(have),
       back: () => this.showMenu("Play the computer"),
       items: [
+        this.rackRow(() => undefined),
         {
           kind: "option", label: "Opponent", value: level,
           options: LEVELS.map(l => ({ value: l, label: `${CPU_NAMES[l]} · ${LEVEL_NAMES[l]}` })),
@@ -667,10 +955,10 @@ export class App {
         },
         {
           label: "Start game", desc: `Good luck!${lose}`,
-          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "cpu", level }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "cpu", level, game: this.settings.rack }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
         },
       ],
-      selected: 2,
+      selected: 3,
     });
   }
 
@@ -678,24 +966,25 @@ export class App {
     const names: [string, string] = [this.myName() === "You" ? "Player 1" : this.myName(), "Player 2"];
     const clean = (s: string, d: string) => s.trim().slice(0, 16) || d;
     this.menu.show({
-      kicker: PLATFORM.name, title: TITLE, subtitle: "8-ball pool", head: "Two players",
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Two players",
       back: () => this.showMenu("Two players"),
       items: [
+        this.rackRow(() => undefined),
         { kind: "input", label: "Player 1", value: names[0], desc: "Breaks first.", change: v => { names[0] = v; } },
         { kind: "input", label: "Player 2", value: names[1], change: v => { names[1] = v; } },
         {
           label: "Start game", desc: "Take turns on this device.",
-          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local" }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local", game: this.settings.rack }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
         },
       ],
-      selected: 2,
+      selected: 3,
     });
   }
 
   /** Cloth and cue: the table behind the menu changes as you flick through them. */
   private showLook(): void {
     this.menu.show({
-      kicker: PLATFORM.name, title: TITLE, subtitle: "8-ball pool", head: "Table and cue",
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Table and cue",
       back: () => this.showMenu("Table and cue"),
       items: [
         {
@@ -738,14 +1027,23 @@ export class App {
         },
         this.graphicsRow(),
         { label: "How to play", run: () => this.showHelp(() => this.showPause("How to play")) },
-        {
-          label: "New rack",
+        ...(this.mode.kind === "practice" ? [{
+          label: "Take a shot back", desc: this.game.canUndo ? "Put the table back as it was before your last shot (Z)." : "No shot to take back yet.",
+          run: () => { if (this.game.canUndo) { this.menu.hide(); this.undo(); } },
+        }] : []),
+        ...(this.mode.kind === "challenge" ? [{
+          label: "Restart challenge", desc: "Set the balls up again and start over.",
+          run: () => { const m = this.mode; this.play(m, this.names); },
+        }] : [{
+          label: this.mode.kind === "practice" ? "Rack again" : "New rack",
           desc: this.bet > 0
             ? `Throw this game away and start again from the break. Your ${money(this.bet)} bet is lost.`
             : "Throw this game away and start again from the break.",
           run: () => this.confirmNewRack(),
-        },
-        { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => { this.game.finishNow(); this.showMenu(); } },
+        }]),
+        this.mode.kind === "challenge"
+          ? { label: "Back to challenges", desc: "Leave this try.", run: () => { const id = (this.mode as { id: number }).id; this.game.stop(); this.showChallenges(id); } }
+          : { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => { this.game.finishNow(); this.showMenu(); } },
     ];
     this.menu.show({
       kicker: TITLE, title: "Paused", head: "Pause menu", dim: true, back: resume,
@@ -760,11 +1058,12 @@ export class App {
     const again = bet > 0 && balance() >= bet ? bet : 0;
     const lose = this.mode.kind === "cpu"
       ? (bet > 0 ? `This game will be thrown away and your ${money(bet)} bet is gone.` : "This game will be thrown away.")
+      : this.mode.kind === "practice" ? "The balls go back in the rack for a fresh break."
       : `${this.names[0]} and ${this.names[1]}'s game will be thrown away.`;
     const next = bet > 0 ? (again ? ` The new rack takes another ${money(again)} bet from your ${money(balance())}.` : " You can't cover the same bet again, so the new rack has no bet.") : "";
     const back = () => this.showPause("New rack");
     this.menu.show({
-      kicker: TITLE, title: "New rack?", head: "Start again", dim: true, back,
+      kicker: TITLE, title: this.mode.kind === "practice" ? "Rack again?" : "New rack?", head: "Start again", dim: true, back,
       badge: this.mode.kind === "cpu" ? this.purse() : undefined,
       items: [
         { label: bet > 0 ? `Yes, lose ${money(bet)}` : "Yes, start again", desc: lose + next, run: () => { clearMatch(); this.play(this.mode, this.names, undefined, again); } },
@@ -991,8 +1290,12 @@ export class App {
         card(1)),
       h("div", { class: "res-actions" }, ...buttons));
     this.results.hidden = false;
-    playAgain.focus({ preventScroll: true });
-    // Enter plays again, Escape goes to the main menu, the arrows move between the buttons
+    this.resultKeys(buttons, playAgain);
+  }
+
+  /** Enter takes the main button, Escape the first (back), the arrows move between them. */
+  private resultKeys(buttons: HTMLElement[], main: HTMLElement): void {
+    main.focus({ preventScroll: true });
     this.resultsKeys = e => {
       if (this.results.hidden) return;
       const i = buttons.indexOf(document.activeElement as HTMLElement);
@@ -1001,12 +1304,39 @@ export class App {
         const n = (Math.max(0, i) + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length;
         buttons[n].focus();
         sfxMove();
-      } else if (e.key === "Enter" || e.key === " ") (i >= 0 ? buttons[i] : playAgain).click();
+      } else if (e.key === "Enter" || e.key === " ") (i >= 0 ? buttons[i] : main).click();
       else return;
       e.preventDefault();
       e.stopImmediatePropagation();
     };
     window.addEventListener("keydown", this.resultsKeys, { capture: true });
+  }
+
+  /** The end of practice or a challenge: what you did, the stars, what next. */
+  private showSoloOver(o: {
+    kicker: string; title: string; stars?: number; note: string; reason?: string;
+    again: { label: string; run: () => void }; other?: { label: string; run: () => void }; back?: () => void;
+  }): void {
+    this.hud.hidden = true;
+    const go = (f: () => void) => () => { sfxTap(); this.hideResults(); f(); };
+    const main = h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(o.again.run) }, o.again.label);
+    const buttons: HTMLElement[] = [
+      h("button", { class: "ui-square res-back", type: "button", "aria-label": "Back", title: "Back (Esc)", onclick: go(o.back ?? (() => this.showMenu())) }, icon("back", 26)),
+      main,
+    ];
+    if (o.other) buttons.push(h("button", { class: "ui-btn res-change", type: "button", onclick: go(o.other.run) }, o.other.label));
+    const stars = o.stars === undefined ? "" : h("div", { class: "res-stars", "aria-label": `${o.stars} of 3 stars` },
+      ...[0, 1, 2].map(i => h("span", { class: `res-star${i < o.stars! ? " on" : ""}`, style: `--i:${i}` }, icon("star", 64))));
+    this.results.replaceChildren(
+      h("div", { class: "res-solo" },
+        h("div", { class: "res-kicker" }, o.kicker),
+        h("div", { class: "res-title" }, o.title),
+        stars,
+        h("div", { class: "res-note" }, o.note),
+        o.reason ? h("div", { class: "res-reason" }, o.reason) : ""),
+      h("div", { class: "res-actions" }, ...buttons));
+    this.results.hidden = false;
+    this.resultKeys(buttons, main);
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {
@@ -1022,6 +1352,9 @@ export class App {
     if (!this.sheet.hidden) return;
     if (down && (e.key === "t" || e.key === "T") && !this.hud.hidden) { this.openChat(this.mode.kind === "local" ? this.game.turn : 0); return; }
     if (down && (e.key === "s" || e.key === "S")) { this.showSpin(); return; }
+    if (down && (e.key === "z" || e.key === "Z") && !this.hud.hidden) { this.undo(); return; }
+    if (down && (e.key === "h" || e.key === "H") && !this.hud.hidden) { this.hint(); return; }
+    if (down && (e.key === "r" || e.key === "R") && !this.hud.hidden && !e.ctrlKey && !e.metaKey) { this.replay(); return; }
     if (down && (e.key === "c" || e.key === "C") && !this.hud.hidden) { this.toggleCamera(); return; }
     if (this.game.key(e, down)) {
       e.preventDefault();
