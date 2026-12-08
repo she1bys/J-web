@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { G, newBall } from "../src/core/physics";
 import { POCKETS, R, W } from "../src/core/table";
-import { CUP_DEPTH, HOLE_R, dropStep, funnelR, startDrop } from "../src/game/three/pocketDrop";
+import { CUP_DEPTH, CUP_TOP, HOLE_R, REST_Y, dropStep, funnelR, startDrop } from "../src/game/three/pocketDrop";
 import { DROP_TIME } from "../src/game/three/table3d";
 
 // Balls going into a pocket, in 3D: they carry on as they went in, roll over the lip, fall under
@@ -35,7 +35,7 @@ describe("a ball going down a pocket", () => {
       }
       expect(highest).toBeLessThanOrEqual(R + 1e-6); // never jumps up onto the rail
       expect(gone).toBeLessThan(0.35); // out of sight quickly, well inside the drop's time
-      expect(f.p.y).toBeCloseTo(-CUP_DEPTH - R, 3); // resting at the bottom
+      expect(f.p.y).toBeCloseTo(REST_Y, 3); // resting at the bottom
     });
   }
 
@@ -48,9 +48,9 @@ describe("a ball going down a pocket", () => {
     for (let t = 0; t <= 0.6; t += 0.001) {
       dropStep(f, t);
       if (leave < 0 && f.p.y < R - 0.05) leave = t;
-      if (land < 0 && f.p.y <= -CUP_DEPTH - R + 1e-6) land = t;
+      if (land < 0 && f.p.y <= REST_Y + 1e-6) land = t;
     }
-    const free = Math.sqrt((2 * (R + CUP_DEPTH + R)) / G);
+    const free = Math.sqrt((2 * (R - REST_Y)) / G);
     expect(land - leave).toBeGreaterThan(free * 0.8);
     expect(land - leave).toBeLessThan(free * 1.6);
   });
@@ -66,7 +66,12 @@ describe("a ball going down a pocket", () => {
       if (under === Infinity && f.p.y < -R) under = t;
     }
     expect(under).toBeLessThan(DROP_TIME - 0.15);
-    expect(f.p.y).toBeCloseTo(-CUP_DEPTH - R, 3);
+    expect(f.p.y).toBeCloseTo(REST_Y, 3);
+  });
+
+  it("comes to rest wholly under the cup's floor, out of sight", () => {
+    // the top of the ball below the floor the cups are drawn with (table3d)
+    expect(REST_Y + R).toBeLessThan(CUP_TOP - CUP_DEPTH);
   });
 
   it("is steered down the funnel: it ends in the throat's middle", () => {

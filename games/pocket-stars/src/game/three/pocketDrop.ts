@@ -4,6 +4,13 @@ import { H, R, W, type Vec } from "../../core/table";
 
 /** How deep the dark cups under the pockets are (cm below the cloth). Falling balls rest out of sight at the bottom. */
 export const CUP_DEPTH = 8;
+/** The cups hang this far below the cloth (their lip tucks under the edge of the model's hole). */
+export const CUP_TOP = -0.4;
+/**
+ * Where a fallen ball's centre comes to rest: wholly under the cup's floor, so the floor hides it
+ * and nothing of it is left to vanish when the drop is over.
+ */
+export const REST_Y = CUP_TOP - CUP_DEPTH - R - 0.5;
 
 // A small 3D simulation of its own, for the picture only (the game has already counted the ball
 // in): gravity, the round lip of the hole, the pocket's wall and the ball's spin.
@@ -120,7 +127,7 @@ export function dropStep(f: Fall, t: number): void {
       f.q.premultiply(tmpQ);
     }
     // deep enough: it rests out of sight
-    if (p.y < -CUP_DEPTH - R) { p.y = -CUP_DEPTH - R; v.set(0, 0, 0); f.spin.set(0, 0, 0); }
+    if (p.y < REST_Y) { p.y = REST_Y; v.set(0, 0, 0); f.spin.set(0, 0, 0); }
   }
 }
 

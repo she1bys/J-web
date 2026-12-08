@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import type { Ball } from "../../core/physics";
-import { CUP_DEPTH, HOLE_R, THROAT_R, dropStep, startDrop, type Fall } from "./pocketDrop";
+import { CUP_DEPTH, CUP_TOP, HOLE_R, THROAT_R, dropStep, startDrop, type Fall } from "./pocketDrop";
 import { Ribbon, circle } from "./ribbon";
 import { lightBeam } from "./lightBeam";
 import { LAMPS, buildLamps } from "./lamps";
@@ -130,9 +130,9 @@ function pocketCups(): THREE.Group {
   const floorMat = new THREE.MeshBasicMaterial({ color: "#000000" });
   for (const p of HOLES) {
     const w = new THREE.Mesh(wall, wallMat);
-    w.position.set(p.x, -0.4 - CUP_DEPTH / 2, p.y);
+    w.position.set(p.x, CUP_TOP - CUP_DEPTH / 2, p.y);
     const f = new THREE.Mesh(floor, floorMat);
-    f.position.set(p.x, -0.4 - CUP_DEPTH, p.y);
+    f.position.set(p.x, CUP_TOP - CUP_DEPTH, p.y);
     g.add(w, f);
   }
   return g;
