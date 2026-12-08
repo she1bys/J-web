@@ -319,5 +319,8 @@ function judgeSolo(state: RulesState, before: Ball[], s: ShotSummary): Outcome {
     return result({ message: "Table cleared!" });
   }
   if (s.scratched) next.ballInHand = "anywhere";
+  // the last ball down with the cue ball: it comes back up, or there'd be nothing left to play
+  const last = objects[objects.length - 1];
+  if (targets.length === 0 && last) return result({ message: "Scratch! The last ball comes back up", respot: last.ball });
   return result({ message: foul ? `${foul}!` : "" });
 }

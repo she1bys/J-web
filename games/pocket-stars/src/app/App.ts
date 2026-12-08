@@ -8,6 +8,7 @@ import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { callout, type Callout } from "../core/callouts";
 import { countShot, newStats, potRate, statsOf, type MatchStats } from "../core/matchStats";
+import { clockText, countTimedShot, newTimeAttack, runClock, type TimeAttack } from "../core/timeAttack";
 import { LEVEL_PRIZE, XP, addXp, levelOf, loadXp, titleOf } from "./xp";
 import { buzzFoul, buzzWin, canBuzz, setHaptics } from "../ui/haptics";
 import { ACHIEVEMENTS, award, loadAwards } from "./achievements";
@@ -121,6 +122,10 @@ export class App {
   private clockKey = "";
   private clockLast = 0;
   private clockTicked = 0;
+  /** Practice, time attack: the clock and the count. */
+  private ta: TimeAttack | null = null;
+  private taLast = 0;
+  private taTicked = 0;
   private bubbleTimers: [number, number] = [0, 0];
   /** The quick chat panel: faces and lines to send. */
   private readonly chatPanel = h("div", { class: "chat-panel", hidden: true, role: "dialog", "aria-label": "Quick chat" });
@@ -193,6 +198,7 @@ export class App {
       // a menu over a game (pause, its submenus, a confirmation) stops the game, the computer too
       this.game.paused = this.menu.open && !this.hud.hidden;
       this.clockTick();
+      this.taTick();
       if (!this.hud.hidden) { this.paintPower(); this.coachTick(); }
       else if (this.coachSeen) this.coach.hide();
       this.root.classList.toggle("slowmo", this.game.slowing);
@@ -508,13 +514,13 @@ export class App {
     }
     this.paintChatBtns();
     this.paintStake();
-    this.undoBtn.hidden = this.mode.kind !== "practice";
+    this.undoBtn.hidden = this.mode.kind !== "practice" || !!this.ta;
     this.hintBtn.hidden = !solo(rules);
     this.hintBtn.disabled = g.phase !== "aim" || g.hinting;
     this.replayBtn.hidden = !g.canReplay && !g.replayOn;
     this.replayBtn.classList.toggle("on", g.replayOn);
     this.undoBtn.disabled = !g.canUndo;
-    this.moveBtn.hidden = this.mode.kind !== "practice";
+    this.moveBtn.hidden = this.mode.kind !== "practice" || !!this.ta;
     this.moveBtn.disabled = !g.arranging && !g.canArrange;
     this.moveBtn.classList.toggle("on", g.arranging);
     this.paintArrange();
@@ -562,6 +568,81 @@ export class App {
   }
 
   /** A message, for a moment, in the turn pill's place. */
+  // ————— Time attack —————
+
+  /** Run the clock (from the break, not while paused); the last seconds tick; at zero, the result. */
+  private taTick(): void {
+    const now = performance.now();
+    const dt = Math.min(0.1, Math.max(0, (now - this.taLast) / 1000));
+    this.taLast = now;
+    const t = this.ta, g = this.game;
+    if (!t || t.over || this.hud.hidden || g.paused) return;
+    if (!t.started && (g.phase === "stroke" || g.phase === "shooting")) t.started = true;
+    if (runClock(t, dt)) {
+      sfxResult(false);
+      if (g.phase !== "aim") this.say("Time! This shot still counts");
+    }
+    if (t.left <= 5 && t.left > 0 && Math.ceil(t.left) !== this.taTicked) {
+      this.taTicked = Math.ceil(t.left);
+      sfxMove();
+    }
+    this.root.classList.toggle("hurry", t.started && t.left <= 10);
+    this.paintStake();
+    // time's up with the balls still: that's it
+    if (t.left <= 0 && g.phase === "aim") this.taOver();
+  }
+
+  /** A time attack shot played: count it; a scratch costs time; a cleared table is racked again. */
+  private taShot(out: Outcome): void {
+    const t = this.ta!;
+    const scratched = out.foul === "Scratch";
+    const cleared = out.state.winner === 0;
+    const cost = countTimedShot(t, this.game.potted.filter(n => n !== 0).length, scratched, cleared);
+    this.paintStake();
+    if (t.left <= 0) { if (cleared || this.game.phase === "aim") this.taOver(); return; }
+    if (cost) this.say(`Scratch: −${cost} seconds`);
+    if (!cleared) return;
+    sfxCoins();
+    this.gainXp(XP.cleared);
+    this.showBanner("Rack cleared!", true);
+    const game = this.game.match;
+    window.setTimeout(() => {
+      if (this.game.match !== game || this.hud.hidden || !this.ta || this.ta.over) return;
+      this.game.start(this.freshMatch(this.mode), this.seats());
+      this.updateHud();
+      this.say("New rack: break!");
+    }, 1400);
+  }
+
+  /** The clock's run out: the count, the best, and again. */
+  private taOver(): void {
+    const t = this.ta!;
+    t.over = true;
+    this.root.classList.remove("hurry");
+    this.game.interactive = false;
+    this.clock.stop();
+    const mode = this.mode;
+    const was = loadCareer().timeBest;
+    updateCareer(c => { c.timeBest = Math.max(c.timeBest, t.potted); });
+    const best = t.potted > was && t.potted > 0;
+    if (t.potted >= 20) this.awards(["time20"]);
+    this.note(`Time attack: ${t.potted} potted`);
+    sfxResult(best);
+    const balls = `${t.potted} ball${t.potted === 1 ? "" : "s"}`;
+    const extra = [t.racks ? `${t.racks} rack${t.racks === 1 ? "" : "s"} cleared` : "", t.scratches ? `${t.scratches} scratch${t.scratches === 1 ? "" : "es"}` : ""].filter(Boolean).join(" · ");
+    window.setTimeout(() => this.showBanner(best ? "New best!" : "Time!", best), 300);
+    window.setTimeout(() => {
+      if (this.ta !== t) return;
+      this.showSoloOver({
+        kicker: "Time attack", title: balls,
+        note: best ? (was ? `New best: up from ${was}` : "Your first score to beat") : `Your best: ${was}`,
+        reason: extra || undefined,
+        again: { label: "Go again", run: () => this.play(mode, this.names) },
+        share: t.potted > 0 ? `I potted ${balls} in three minutes in Pocket Stars. Beat that!` : undefined,
+      });
+    }, 2100);
+  }
+
   // ————— The shot clock —————
 
   /** Seconds a shot in this game (0: no clock). */
@@ -699,6 +780,9 @@ export class App {
     this.names = names;
     this.run = 0;
     this.stats = more.stats ?? newStats();
+    this.ta = mode.kind === "practice" && mode.timed && !match ? newTimeAttack() : null;
+    this.taTicked = 0;
+    this.root.classList.remove("hurry");
     if (!more.nextRack) this.xpGame = 0;
     this.frames = more.frames ? [more.frames[0], more.frames[1]] : [0, 0];
     this.paintStake();
@@ -721,7 +805,7 @@ export class App {
     this.clock.start(!match);
     this.note("Playing");
     if (!match) {
-      if (mode.kind === "practice") this.say("Break when you're ready");
+      if (mode.kind === "practice") this.say(this.ta ? "The clock starts with your break" : "Break when you're ready");
       else if (mode.kind === "cpu" || mode.kind === "local") {
         this.say(this.mode.kind === "cpu" && this.firstBreak === 0 ? "You break" : `${names[this.firstBreak]} breaks`);
       }
@@ -733,7 +817,7 @@ export class App {
   private freshMatch(mode: Mode): Match {
     if (mode.kind === "practice") {
       const m = newMatch(0, Math.random, "practice");
-      if (mode.freeCue) m.rules.freeCue = true;
+      if (mode.freeCue && !mode.timed) m.rules.freeCue = true;
       return m;
     }
     if (mode.kind === "challenge") return challengeMatch(this.challengeOf(mode));
@@ -760,7 +844,7 @@ export class App {
 
   /** Practice: the free table on or off. */
   private arrange(on = !this.game.arranging): void {
-    if (this.mode.kind !== "practice" || this.menu.open) return;
+    if (this.mode.kind !== "practice" || this.menu.open || this.ta) return;
     if (!this.game.setArranging(on)) return;
     sfxTap();
     // (upright, the bar stands where that would show, and says as much)
@@ -794,7 +878,7 @@ export class App {
 
   /** Practice: take the last shot back. */
   private undo(): void {
-    if (this.mode.kind !== "practice" || this.menu.open) return;
+    if (this.mode.kind !== "practice" || this.menu.open || this.ta) return;
     if (this.game.undo()) { sfxBack(); this.say("Shot taken back"); this.store(); }
   }
 
@@ -812,10 +896,15 @@ export class App {
     if (m.kind === "practice" || m.kind === "challenge") {
       this.pot.classList.remove("money");
       const left = this.game.match?.rules.shotsLeft ?? 0;
-      const key = m.kind === "practice" ? "practice" : `c${m.id}:${left}`;
+      const ta = this.ta;
+      const time = ta ? clockText(ta.left) : "";
+      const key = ta ? `ta:${time}:${ta.potted}` : m.kind === "practice" ? "practice" : `c${m.id}:${left}`;
       if (this.stake.dataset.key === key) return;
       this.stake.dataset.key = key;
-      if (m.kind === "practice") {
+      if (ta) {
+        this.stake.replaceChildren(h("strong", { class: "shots-left ta-clock" }, time), h("span", {}, `${ta.potted} potted`));
+        this.stake.title = "Time attack: pot all you can before the clock runs out";
+      } else if (m.kind === "practice") {
         this.stake.replaceChildren(h("img", { src: ballImage(0), alt: "", draggable: "false" }), h("span", {}, "Practice"));
         this.stake.title = "Practice on your own";
       } else {
@@ -871,7 +960,8 @@ export class App {
 
   private store(): void {
     const m = this.game.match;
-    if (m.rules.winner !== null || this.mode.kind === "challenge") return;
+    // (a time attack isn't kept: it's over in three minutes)
+    if (m.rules.winner !== null || this.mode.kind === "challenge" || this.ta) return;
     saveMatch({ mode: this.mode, names: this.names, balls: m.balls, rules: m.rules, shots: m.shots, at: Date.now(), bet: this.bet, stats: this.stats, frames: this.frames });
   }
 
@@ -981,6 +1071,7 @@ export class App {
     this.track(out, c);
     // a great shot gets a shout (not one that ends the game: the win has its own)
     if (c && out.state.winner === null) this.showCallout(c.text, c.level);
+    if (this.ta) { this.taShot(out); return; }
     if (this.mode.kind === "practice" || this.mode.kind === "challenge") { this.soloDone(out); return; }
     if (this.mode.kind === "cpu") {
       // the computer may say something about the shot
@@ -1301,6 +1392,7 @@ export class App {
         row("Best run", c.bestRun ? `${c.bestRun} ball${c.bestRun === 1 ? "" : "s"}` : "–", "The most balls you've potted in one visit to the table, without missing."),
         row("Longest pot", c.longest ? `${(c.longest / 100).toFixed(2)} m` : "–", "How far a ball you potted rolled to its pocket. The table is 2.24 m long."),
         row("Fouls", String(c.fouls), c.shots ? `${pct(c.fouls, c.shots)} of your shots. Scratches, misses and wrong balls first.` : "Scratches, misses and hitting the wrong ball first."),
+        row("Time attack", c.timeBest ? `${c.timeBest} balls` : "–", c.timeBest ? `The most you've potted in three minutes.` : "Pot all you can in three minutes, from Practice."),
         row("Practice", c.cleared ? `${c.cleared} cleared` : "–", c.cleared ? `Your fastest clearance: ${c.fewest} shots from the break.` : "Clear a whole rack in practice to set a time to beat."),
         row("Challenges", `★ ${got}/${CHALLENGES.length * 3}`, `${done} of ${CHALLENGES.length} cleared.`),
         row("Daily challenge", dailyStreak() ? `${dailyStreak()} in a row` : `${Object.values(loadDaily()).filter(n => n > 0).length} cleared`,
@@ -1336,6 +1428,7 @@ export class App {
   private showPractice(): void {
     const saved = loadMatch();
     const lose = saved?.bet ? ` Your unfinished game and its ${money(saved.bet)} bet will be lost.` : saved ? " Your unfinished game will be lost." : "";
+    const best = loadCareer().timeBest;
     this.menu.show({
       kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Practice",
       back: () => this.showMenu("Practice"),
@@ -1349,6 +1442,11 @@ export class App {
         {
           label: "Start practice", desc: `Break and clear the table. Z takes a shot back.${lose}`,
           run: () => { unlockAudio(); clearMatch(); this.play({ kind: "practice", freeCue: this.settings.freeCue }, [this.myName(), ""]); },
+        },
+        {
+          label: "Time attack", tag: best ? `Best ${best}` : "",
+          desc: `Three minutes to pot all you can, from your break. Clear the table and it's racked again; a scratch costs ten seconds.${lose}`,
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "practice", timed: true }, [this.myName(), ""]); },
         },
       ],
       selected: 1,
@@ -1564,7 +1662,7 @@ export class App {
         },
         this.graphicsRow(),
         { label: "How to play", run: () => this.showHelp(() => this.showPause("How to play")) },
-        ...(this.mode.kind === "practice" ? [{
+        ...(this.mode.kind === "practice" && !this.ta ? [{
           label: "Take a shot back", desc: this.game.canUndo ? "Put the table back as it was before your last shot (Z)." : "No shot to take back yet.",
           run: () => { if (this.game.canUndo) { this.menu.hide(); this.undo(); } },
         }] : []),
@@ -1572,7 +1670,7 @@ export class App {
           label: "Restart challenge", desc: "Set the balls up again and start over.",
           run: () => { const m = this.mode; this.play(m, this.names); },
         }] : [{
-          label: this.mode.kind === "practice" ? "Rack again" : "New rack",
+          label: this.ta ? "Start again" : this.mode.kind === "practice" ? "Rack again" : "New rack",
           desc: this.bet > 0
             ? `Throw this game away and start again from the break. Your ${money(this.bet)} bet is lost.`
             : "Throw this game away and start again from the break.",

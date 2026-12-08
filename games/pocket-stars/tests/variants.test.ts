@@ -93,6 +93,13 @@ describe("practice", () => {
     expect(o.state.winner).toBe(0);
   });
 
+  it("the last ball down with the cue ball comes back up, so there's still a table to clear", () => {
+    const o = judge(playing("practice"), table(5), shot({ firstHit: 5, scratched: true, pocketed: [{ ball: 5, pocket: 1 }, { ball: 0, pocket: 2 }] }), null);
+    expect(o.state.winner).toBeNull();
+    expect(o.respot).toBe(5);
+    expect(o.state.ballInHand).toBe("anywhere");
+  });
+
   it("with the cue ball free it can always be moved", () => {
     const o = judge(playing("practice", { freeCue: true }), table(1, 2), shot({}), null);
     expect(o.state.ballInHand).toBe("anywhere");

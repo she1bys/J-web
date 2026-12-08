@@ -69,6 +69,17 @@ it stops (a scratch puts it in hand) or moved before every shot (Cue ball, on th
 Z, or the arrow on the near rail, takes the last shot back (up to fifty). Clearing the table
 records how many shots it took.
 
+**Time attack** (practice): three minutes to pot as many balls as you can
+(`src/core/timeAttack.ts`). The clock, in the middle of the scoreboard with the count under it,
+starts with the break and stops while the game is paused; the last ten seconds go red, pulse and
+tick. A cleared table is racked again for a fresh break, and a scratch costs ten seconds. When the
+time's up a shot still rolling plays out and its balls count. The best count is kept (Your stats,
+and a tag on the menu), 20 in one go wins "Against the clock", and the result can be shared. There's
+no taking shots back or moving balls in it, and it isn't saved to come back to.
+
+A scratch that sinks the last ball with it brings that ball back up on the foot spot, so a rack
+never ends with nothing on the table and nothing won.
+
 **Free table** (practice): M or the four-way arrow on the near rail frees the table. Then a ball
 dragged, any ball and the cue ball too, goes where it's let go (`canMove` in `src/core/match.ts`:
 on the cloth, clear of the others; a spot that isn't snaps back to the last one that was). A bar

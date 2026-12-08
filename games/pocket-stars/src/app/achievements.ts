@@ -22,6 +22,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "golden", name: "Golden break", text: "Pot the 9 on your break in 9-ball." },
   { id: "cleared", name: "All cleared", text: "Clear a whole rack in practice." },
   { id: "fast", name: "Speed clearance", text: "Clear a practice rack in 20 shots or fewer." },
+  { id: "time20", name: "Against the clock", text: "Pot 20 balls in a time attack." },
   { id: "week", name: "Every day", text: "Clear the daily challenge seven days in a row." },
   { id: "stars15", name: "Rising star", text: "Win 15 challenge stars." },
   { id: "stars45", name: "Superstar", text: "Win 45 challenge stars." },

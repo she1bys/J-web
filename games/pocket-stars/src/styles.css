@@ -655,3 +655,9 @@ button, input { font: inherit; color: inherit; }
 .arrange-done { flex: none; min-height: 0; height: var(--b, 30px); padding: 0 14px; font-size: 13px; }
 .rails .arrange-label { font-size: 11px; }
 .rails .arrange-bar:has(.arrange-balls) .arrange-label { display: none; }
+
+/* time attack: the clock in the middle of the scoreboard; the last ten seconds go red and pulse */
+.stake strong.ta-clock { font-size: calc(var(--av) * 0.34); letter-spacing: 0.02em; }
+.hurry .stake strong.ta-clock { color: #ff7a6b; animation: hurry 1s ease-in-out infinite; }
+@keyframes hurry { 50% { transform: scale(1.12); text-shadow: 0 0 12px rgba(255,90,70,.7); } }
+@media (prefers-reduced-motion: reduce) { .hurry .stake strong.ta-clock { animation: none; } }
