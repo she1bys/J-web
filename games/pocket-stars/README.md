@@ -96,6 +96,12 @@ many shots as there are balls plus three; one shot a ball is three stars. Stars 
 (`loadDaily`), each new one pays $10, and clearing it on consecutive days builds a streak, shown
 on the menu and in Your stats; seven in a row wins the Every day badge.
 
+**The winning ball in slow motion** (`winningMoment` in `src/game/Game.ts`): as the cue strikes,
+the shot is played ahead on a copy of the table (the physics is deterministic, so the copy goes
+exactly as the shot will) and judged. If it wins the game (the black, the 9, the last ball of a
+rack or a challenge), time slows to about a quarter round the moment that ball drops, black bars
+close in top and bottom, and then it all comes back up to speed.
+
 **Callouts** (`src/core/callouts.ts`): a great legal pot is called across the table with a bright
 flourish: a double, triple or more, a combination (the ball was sent in by another ball), a bank
 (it came off a cushion on its way in), a kick (the cue ball went off a cushion before it reached a

@@ -172,6 +172,7 @@ export class App {
       this.game.paused = this.menu.open && !this.hud.hidden;
       if (!this.hud.hidden) { this.paintPower(); this.coachTick(); }
       else if (this.coachSeen) this.coach.hide();
+      this.root.classList.toggle("slowmo", this.game.slowing);
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);

@@ -2,7 +2,7 @@ import type { Level, Plan } from "../core/ai";
 import { planShot } from "../core/ai";
 import { canPlace, clampPlacement, finishShot, type Match } from "../core/match";
 import { STEP, anyMoving, shotGuide, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
-import { groupOf, legalTargets, onBlack, type Outcome, type RulesState, type Seat } from "../core/rules";
+import { groupOf, judge, legalTargets, onBlack, solo, summarize, type Outcome, type RulesState, type Seat } from "../core/rules";
 import { H, POCKETS, R, W, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTap, sfxTray, unlockAudio } from "../ui/audio";
 import { BallArt, RAIL, makeView, toScreen, type Cloth, type CueLook, type Guide, type View } from "./render";
@@ -112,6 +112,14 @@ export class Game {
   private hintAnim: { from: number; to: number; t: number; place: Vec | null; fromPlace: Vec } | null = null;
   /** The power the hint suggests (0–1), shown on the power bar; null with no hint showing. */
   hintPower: number | null = null;
+  /**
+   * A shot that wins the game: when (seconds into it) the deciding ball drops, so time can slow
+   * round that moment. Found as the cue strikes, by playing the shot ahead on a copy of the table.
+   */
+  private slow: { at: number } | null = null;
+  /** Seconds into the shot so far, and how fast the shot is running now (1: full speed). */
+  private simT = 0;
+  private timeScale = 1;
   /** Waiting for a hint. */
   hinting = false;
   private worker: Worker | null = null;
@@ -487,9 +495,50 @@ export class Game {
     this.acc = 0;
     this.shotFrom = { at: { ...this.cueBall.p }, angle: this.aim };
     strike(this.cueBall, this.aim, power, this.spin.x, this.spin.y);
+    this.simT = 0;
+    const at = this.interactive ? this.winningMoment() : null;
+    this.slow = at === null ? null : { at };
     this.power = 0;
     this.phase = "shooting";
     this.hooks.update();
+  }
+
+  /**
+   * If the shot just struck wins the game, when its last ball drops (seconds in). The physics is
+   * deterministic, so the copy plays out exactly as the shot itself will.
+   */
+  private winningMoment(): number | null {
+    const balls = cloneBalls(this.match.balls);
+    const events: SimEvent[] = [];
+    let last = -1;
+    for (let n = 0; n < 60000 && anyMoving(balls); n++) {
+      const k = events.length;
+      step(balls, STEP, events);
+      for (let i = k; i < events.length; i++) {
+        const e = events[i];
+        if (e.kind === "pocket" && e.ball !== 0) last = n;
+      }
+    }
+    if (last < 0) return null;
+    const out = judge(this.match.rules, this.before, summarize(events), this.called, this.seats.names);
+    const won = solo(this.match.rules) ? out.state.winner === 0 : out.state.winner === this.turn;
+    return won ? (last + 1) * STEP : null;
+  }
+
+  /** How fast the shot runs this far into it: slowing into the winning ball's drop and back out. */
+  private speedAt(t: number): number {
+    if (!this.slow) return 1;
+    const d = t - this.slow.at, low = 0.28;
+    const mix = (a: number, b: number, k: number) => a + (b - a) * Math.max(0, Math.min(1, k));
+    if (d < -1.0 || d > 0.6) return 1;
+    if (d < -0.65) return mix(1, low, (d + 1.0) / 0.35);
+    if (d < 0.3) return low;
+    return mix(low, 1, (d - 0.3) / 0.3);
+  }
+
+  /** The winning ball is on its way: the shot is running slow. */
+  get slowing(): boolean {
+    return this.phase === "shooting" && this.timeScale < 0.95;
   }
 
   private settle(): void {
@@ -805,7 +854,9 @@ export class Game {
         this.replaying.endIn -= dt;
         if (this.replaying.endIn < 0) this.endReplay();
       }
-      for (const d of this.drops) d.t += dt;
+      // (a ball dropping in slow motion drops slowly too)
+      if (this.phase !== "shooting") this.timeScale = 1;
+      for (const d of this.drops) d.t += dt * this.timeScale;
       this.drops = this.drops.filter(d => d.t < DROP_TIME);
       for (const b of this.tray) {
         const before = b.t;
@@ -822,10 +873,13 @@ export class Game {
   }
 
   private simulate(dt: number): void {
+    this.timeScale = this.replaying ? 1 : this.speedAt(this.simT);
+    dt *= this.timeScale;
     this.acc += dt;
     const balls = this.match.balls;
     while (this.acc >= STEP) {
       this.acc -= STEP;
+      this.simT += STEP;
       step(balls, STEP, this.events);
     }
     for (const b of balls) if (b.pocket === null) this.arts.get(b.n)?.roll(b, dt);
