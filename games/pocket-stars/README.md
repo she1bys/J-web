@@ -53,7 +53,14 @@ with the camera button under it. The table is centred and as big as it fits; the
 is in the left margin, and in the right one the return rail comes out of the table with the tall
 fine-aim roller just past it. Whose turn it is shows in a pill on the near rail, right of the
 middle pocket, and messages show for a moment in its place. Sizes follow the screen (`--av`, the
-pictures' size). On a phone held upright the scoreboard takes two rows (pictures and pot, then
+pictures' size). Each player has a colour (you cyan, the opponent coral: `--c0`, `--c1`): it
+lights their name bar and picture frame when it's their shot, and the turn pill's edge and dot
+(the dot pulses while the computer thinks). The pot says "Prize" over the winnings. The power bar
+is a dark well under its percentage, with marks at each quarter and a small arrow nudging down
+until you pull; pulled, the header turns cyan and a bright edge marks the power. The fine-aim
+wheel is shaded into its ends with arrows top and bottom, and both light a cyan frame while held.
+The square buttons have a fine frame and give a little when pressed. At the start of a game the
+scoreboard drops in and the side tools slide in from the edges. On a phone held upright the scoreboard takes two rows (pictures and pot, then
 names and racks), the table takes the whole width, and the power bar and the aiming tools sit on
 its long rails between the side pockets and the bottom corners, so they cover no cloth. The player's view on a tall screen draws the lower part
 of a taller picture (`playerLens` in `three/table3d.ts`), so the table, not the room above it,

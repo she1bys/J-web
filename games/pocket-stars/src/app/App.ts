@@ -270,7 +270,9 @@ export class App {
     const board = h("div", { class: "scoreboard" }, this.chatBtns[0], this.sides[0], this.faces[0], this.pot, this.faces[1], this.sides[1], this.chatBtns[1]);
 
     // Power: pull the handle down, let go to shoot.
-    const track = h("div", { class: "power-track" }, h("div", { class: "power-fill" }), this.powerCue);
+    // (marks at every quarter, and a nudging arrow at the bottom while it's waiting to be pulled)
+    const ticks = h("div", { class: "power-ticks", "aria-hidden": "true" }, h("i"), h("i"), h("i"));
+    const track = h("div", { class: "power-track" }, h("div", { class: "power-fill" }), ticks, this.powerCue, h("span", { class: "power-hint", "aria-hidden": "true" }));
     this.power.append(this.powerPct, track, h("span", { class: "power-label" }, "Pull"));
     let startY = 0, active = false;
     const setFromY = (y: number) => {
@@ -301,7 +303,8 @@ export class App {
     track.addEventListener("pointercancel", () => release(false));
 
     // Fine aim: a ridged roller.
-    this.fine.append(this.roller);
+    // (shaded at the ends so it reads as a wheel, with arrows to say which way it turns)
+    this.fine.append(this.roller, h("span", { class: "fine-shade", "aria-hidden": "true" }));
     let fineY = 0, fineOn = false, turn = 0;
     const paintRoller = () => {
       const k = Math.min(3, Math.max(1.5, window.devicePixelRatio || 1));
@@ -315,6 +318,7 @@ export class App {
       fineOn = true;
       fineY = e.clientY;
       this.fine.setPointerCapture(e.pointerId);
+      this.fine.classList.add("held");
     });
     this.fine.addEventListener("pointermove", e => {
       if (!fineOn) return;
@@ -326,8 +330,9 @@ export class App {
       turn -= dy / ((this.fine.clientHeight || 220) / 2);
       paintRoller();
     });
-    this.fine.addEventListener("pointerup", () => (fineOn = false));
-    this.fine.addEventListener("pointercancel", () => (fineOn = false));
+    const fineOff = () => { fineOn = false; this.fine.classList.remove("held"); };
+    this.fine.addEventListener("pointerup", fineOff);
+    this.fine.addEventListener("pointercancel", fineOff);
 
     this.spinBtn.addEventListener("click", () => this.showSpin());
     this.paintSpinBtn();
@@ -411,6 +416,9 @@ export class App {
       else text = `${who} shot`;
     }
     this.status.textContent = text;
+    // the pill takes the colour of the player to shoot, and pulses while the computer thinks
+    this.status.dataset.seat = String(rules.turn);
+    this.status.classList.toggle("thinking", g.phase === "cpu");
     this.paintPotted();
     const mine = g.phase === "aim" && g.humanTurn;
     this.hud.classList.toggle("their-turn", !mine);
@@ -474,6 +482,10 @@ export class App {
     this.hideBubble(1);
     this.hideResults();
     this.hud.hidden = false;
+    // the HUD comes in: the scoreboard drops down, the tools slide in from the sides
+    this.hud.classList.remove("enter");
+    void this.hud.offsetWidth;
+    this.hud.classList.add("enter");
     this.game.start(m, this.seats());
     this.updateHud();
     this.clock.start(!match);
@@ -496,7 +508,7 @@ export class App {
     const bet = this.bet > 0;
     this.pot.classList.toggle("money", bet);
     if (bet) {
-      this.stake.innerHTML = `${moneyIcon(34)}<span>${money(this.bet * PAYOUT).slice(1)}</span>`;
+      this.stake.innerHTML = `<em>Prize</em>${moneyIcon(34)}<span>${money(this.bet * PAYOUT).slice(1)}</span>`;
       this.stake.title = `${money(this.bet)} bet: win to get ${money(this.bet * PAYOUT)}`;
     } else {
       this.stake.replaceChildren(h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, this.mode.kind === "cpu" ? "Friendly" : "VS"));

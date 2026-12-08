@@ -8,6 +8,9 @@
   --ui-scrim: rgba(3, 4, 7, 0.74);
   --line: #f2f2f2;
   --muted: var(--ui-muted);
+  /* each player's colour: their name bar, picture frame and the turn pill when it's their shot */
+  --c0: #4cc9f0;
+  --c1: #ff8a5c;
   color-scheme: dark;
 }
 
@@ -32,6 +35,8 @@ button, input { font: inherit; color: inherit; }
   position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: calc(var(--av) * 0.1);
 }
+.pside, .face { --seat: var(--c0); }
+.pside.right, .face.right { --seat: var(--c1); }
 .pside { width: calc(var(--av) * 2.5); display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--av) * 0.08); min-width: 0; }
 .pside.right { align-items: flex-start; }
 .pname {
@@ -41,7 +46,11 @@ button, input { font: inherit; color: inherit; }
 }
 .pside.right .pname { justify-content: flex-start; background: linear-gradient(to right, rgba(255,255,255,.07), rgba(255,255,255,.02)), var(--panel); }
 .pname span { font: 700 calc(var(--av) * 0.21)/1 var(--ui-display); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pside.active .pname { color: #fff; border-bottom-color: var(--ui-accent); }
+.pside.active .pname {
+  color: #fff; border-bottom-color: var(--seat);
+  background: linear-gradient(to left, color-mix(in srgb, var(--seat) 26%, transparent), rgba(255,255,255,.02) 85%), var(--panel);
+}
+.pside.right.active .pname { background: linear-gradient(to right, color-mix(in srgb, var(--seat) 26%, transparent), rgba(255,255,255,.02) 85%), var(--panel); }
 .rack { display: flex; gap: calc(var(--av) * 0.035); align-items: center; height: calc(var(--av) * 0.34); }
 .rack.open { padding: 0 2px; }
 .rack-note { font: 600 calc(var(--av) * 0.16)/1 var(--ui-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
@@ -60,7 +69,7 @@ button, input { font: inherit; color: inherit; }
   transition: border-color .25s var(--ui-ease), box-shadow .25s var(--ui-ease), opacity .25s var(--ui-ease);
 }
 .face:not(.active) .avatar { opacity: 0.72; }
-.face.active .avatar { border-color: var(--ui-accent); box-shadow: 0 0 0 2px rgba(76,201,240,.25), 0 0 22px rgba(76,201,240,.45); }
+.face.active .avatar { border-color: var(--seat); box-shadow: 0 0 0 2px color-mix(in srgb, var(--seat) 28%, transparent), 0 0 22px color-mix(in srgb, var(--seat) 50%, transparent); }
 .avatar svg, .avatar img { display: block; width: 100%; height: 100%; }
 /* the pot: the winnings at stake, or a friendly game */
 .pot {
@@ -71,6 +80,9 @@ button, input { font: inherit; color: inherit; }
 .stake { display: flex; flex-direction: column; align-items: center; gap: calc(var(--av) * 0.06); }
 .stake svg, .stake img { width: auto; height: calc(var(--av) * 0.44); display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
 .stake span { font: 800 calc(var(--av) * 0.21)/1 var(--ui-display); letter-spacing: 0.04em; text-transform: uppercase; color: #fff; font-variant-numeric: tabular-nums; }
+.stake em { font: 700 calc(var(--av) * 0.13)/1 var(--ui-display); font-style: normal; letter-spacing: 0.22em; text-transform: uppercase; color: #3fdd8a; margin-right: -0.22em; }
+.pot.money .stake { gap: calc(var(--av) * 0.04); }
+.pot.money .stake svg { height: calc(var(--av) * 0.34); }
 .pot:not(.money) .stake span { color: var(--muted); font-size: calc(var(--av) * 0.17); letter-spacing: 0.12em; }
 /* the balls this shot has potted, under the pot, out of the layout */
 .pot-box {
@@ -133,6 +145,10 @@ button, input { font: inherit; color: inherit; }
 /* the corners: pause on the left, the spin ball and the camera on the right, level with the pictures */
 .menu-btn, .hud-corner { position: absolute; --b: 48px; top: calc(max(8px, env(safe-area-inset-top)) + (var(--av) - var(--b)) / 2); }
 .menu-btn { width: var(--b); height: var(--b); }
+/* a frame round the square buttons, and they give a little when pressed */
+.hud .ui-square, .chat-btn { box-shadow: inset 0 0 0 1px rgba(255,255,255,.09); transition: background .1s linear, color .1s linear, transform .12s var(--ui-ease); }
+.hud .ui-square:active, .chat-btn:active { transform: scale(.92); }
+.spin-btn:active { transform: scale(.94); }
 .hud-corner { display: flex; flex-direction: column; align-items: center; gap: 12px; width: var(--b); }
 .corner-btn { width: calc(var(--b) * 0.82); height: calc(var(--b) * 0.82); }
 .spin-btn {
@@ -143,11 +159,29 @@ button, input { font: inherit; color: inherit; }
 .spin-pic { width: 100%; height: 100%; display: block; }
 
 /* the power bar: tall, in the left margin, beside the table (placed by App.layout) */
-.power { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 6px; width: var(--w, 46px); }
-.power-track {
-  position: relative; flex: 1; min-height: 0; width: 100%; border: 2px solid rgba(255,255,255,.85);
-  overflow: hidden; background: var(--panel); cursor: ns-resize; touch-action: none;
+.power { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 0; width: var(--w, 46px); }
+/* a dark well, the percentage as its header */
+.power-track, .fine {
+  position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; cursor: ns-resize; touch-action: none;
+  background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,0) 45%), var(--panel);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), inset 0 12px 20px rgba(0,0,0,.55);
+  transition: box-shadow .15s var(--ui-ease);
 }
+.power.held .power-track, .fine.held { box-shadow: inset 0 0 0 2px var(--ui-accent), inset 0 12px 20px rgba(0,0,0,.55); }
+/* marks at a quarter, half and three quarters */
+.power-ticks { position: absolute; inset: 0; pointer-events: none; }
+.power-ticks i { position: absolute; right: 0; width: 22%; height: 2px; background: rgba(255,255,255,.22); }
+.power-ticks i:nth-child(1) { top: 25%; }
+.power-ticks i:nth-child(2) { top: 50%; width: 34%; }
+.power-ticks i:nth-child(3) { top: 75%; }
+/* pull me: a small arrow nudging downwards while the bar waits */
+.power-hint {
+  position: absolute; left: 50%; bottom: 14px; width: 12px; height: 12px; pointer-events: none;
+  border-right: 3px solid rgba(255,255,255,.8); border-bottom: 3px solid rgba(255,255,255,.8); filter: drop-shadow(0 1px 2px rgba(0,0,0,.8));
+  transform: translateX(-50%) rotate(45deg); animation: pull-hint 1.6s var(--ui-ease) infinite;
+}
+@keyframes pull-hint { 0%, 100% { translate: 0 -6px; opacity: 0; } 40% { opacity: 1; } 70% { translate: 0 4px; opacity: 0; } }
+.power.pulled .power-hint, .hud.their-turn .power-hint { display: none; }
 /* the 3D cue, tip up: it slides down as the bar is pulled */
 .power-cue {
   position: absolute; left: 50%; top: 4%; width: 52%; height: 100%; transform: translate(-50%, calc(var(--p, 0) * 46%)); pointer-events: none;
@@ -158,18 +192,33 @@ button, input { font: inherit; color: inherit; }
   position: absolute; left: 0; right: 0; top: 0; height: calc(var(--p, 0) * 100%);
   background: linear-gradient(to bottom, rgba(63,221,138,.55), rgba(255,206,84,.6) 60%, rgba(255,77,99,.7));
   background-size: 100% calc(100% / max(var(--p, 0), 0.01)); pointer-events: none;
+  /* a bright edge where the power is now */
+  box-shadow: 0 2px 0 rgba(255,255,255,.9), 0 4px 12px rgba(255,255,255,.25);
 }
+.power:not(.pulled) .power-fill { box-shadow: none; }
 .power-pct {
-  width: 100%; padding: 4px 0; text-align: center; background: var(--panel); color: var(--muted);
+  width: 100%; padding: 5px 0 4px; text-align: center; background: var(--panel); color: var(--muted); border-bottom: 2px solid rgba(255,255,255,.12);
+  transition: background .12s linear, color .12s linear;
   font: 800 calc(var(--w, 46px) * 0.34)/1 var(--ui-display); letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
 }
-.power.pulled .power-pct { background: #fff; color: #0a0b0f; }
+.power.pulled .power-pct { background: var(--ui-accent); color: #0a0b0f; border-bottom-color: var(--ui-accent); }
 .power-label { display: none; }
 
 /* the fine-aim roller: tall, just past the return rail */
 .aim-tools { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 8px; width: var(--w, 36px); }
-.fine { position: relative; flex: 1; min-height: 0; width: 100%; border: 2px solid rgba(255,255,255,.85); overflow: hidden; cursor: ns-resize; touch-action: none; background: var(--panel); }
 .fine-roller { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the wheel turns away into shadow at both ends; arrows top and bottom */
+.fine-shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(4,5,8,.85), rgba(4,5,8,0) 20%, rgba(4,5,8,0) 80%, rgba(4,5,8,.85)),
+    linear-gradient(90deg, rgba(0,0,0,.4), rgba(0,0,0,0) 30%, rgba(255,255,255,.06) 50%, rgba(0,0,0,0) 70%, rgba(0,0,0,.4));
+}
+.fine-shade::before, .fine-shade::after {
+  content: ""; position: absolute; left: 50%; width: 9px; height: 9px; border-left: 2px solid rgba(255,255,255,.7); border-top: 2px solid rgba(255,255,255,.7);
+}
+.fine-shade::before { top: 10px; transform: translateX(-50%) rotate(45deg); }
+.fine-shade::after { bottom: 10px; transform: translateX(-50%) rotate(225deg); }
 .hud.their-turn .power, .hud.their-turn .aim-tools, .hud.their-turn .spin-btn { opacity: 0.3; pointer-events: none; }
 
 /* whose turn, and messages for a moment in its place: a pill on the near rail */
@@ -178,9 +227,29 @@ button, input { font: inherit; color: inherit; }
   padding: 7px 16px; background: var(--panel); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.45);
   font: 700 16px/1 var(--ui-display); letter-spacing: 0.06em; text-transform: uppercase; text-align: center; color: #fff;
 }
+.status { border-bottom: 2px solid var(--c0); }
+.status[data-seat="1"] { border-bottom-color: var(--c1); }
+/* a dot in the shooter's colour; it pulses while the computer thinks */
+.status::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; vertical-align: 0.08em;
+  background: var(--c0); box-shadow: 0 0 8px var(--c0);
+}
+.status[data-seat="1"]::before { background: var(--c1); box-shadow: 0 0 8px var(--c1); }
+.status.thinking::before { animation: think 0.9s ease-in-out infinite alternate; }
+@keyframes think { to { opacity: .25; transform: scale(.7); } }
 .status:empty { display: none; }
 .toast { opacity: 0; pointer-events: none; z-index: 5; border-bottom: 2px solid var(--ui-accent); transition: opacity .25s var(--ui-ease); }
-.toast.show { opacity: 1; }
+.toast { translate: 0 8px; transition: opacity .25s var(--ui-ease), translate .3s var(--ui-ease); }
+.toast.show { opacity: 1; translate: 0 0; }
+
+/* the HUD coming in at the start of a game */
+.hud.enter .scoreboard { animation: hud-drop .55s var(--ui-ease) both; }
+.hud.enter .menu-btn, .hud.enter .power { animation: hud-left .55s .12s var(--ui-ease) both; }
+.hud.enter .hud-corner, .hud.enter .aim-tools { animation: hud-right .55s .12s var(--ui-ease) both; }
+.hud.enter .status { animation: fade .4s .35s var(--ui-ease) both; }
+@keyframes hud-drop { from { translate: 0 -28px; opacity: 0; } }
+@keyframes hud-left { from { translate: -28px 0; opacity: 0; } }
+@keyframes hud-right { from { translate: 28px 0; opacity: 0; } }
 .toasting .status { opacity: 0; }
 .short .status, .short .toast { font-size: 13px; padding: 6px 12px; }
 
@@ -205,7 +274,7 @@ button, input { font: inherit; color: inherit; }
 .rails .socket { width: calc(var(--av) * 0.33); height: calc(var(--av) * 0.33); }
 .rails .menu-btn { left: 8px; --b: 42px; }
 .rails .hud-corner { right: 8px; --b: 42px; }
-.rails .power, .rails .aim-tools { gap: 6px; }
+.rails .aim-tools { gap: 6px; }
 .rails .power-pct { font-size: 13px; padding: 3px 0; }
 .rails .power-cue { width: 18px; }
 .rails .spin-btn { width: var(--w); height: var(--w); }

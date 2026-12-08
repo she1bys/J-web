@@ -48,6 +48,11 @@
   "news": [
     {
       "date": "2026-12-08",
+      "title": "A smarter-looking HUD",
+      "text": "You and your opponent now each have a colour that lights up on your turn. The power bar has marks for each quarter and shows you to pull it down, the aim wheel looks like a real wheel, the pot shows the prize, and the controls slide in when a game starts."
+    },
+    {
+      "date": "2026-12-08",
       "title": "Sharper on phones",
       "text": "The table is now drawn at your screen's full resolution, every pixel of a phone's screen instead of two thirds of them, so balls, numbers, the cloth and the aiming lines are crisp. A Battery saver option is in the Graphics setting."
     },
