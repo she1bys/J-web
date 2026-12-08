@@ -83,4 +83,45 @@ describe("a ball going down a pocket", () => {
       expect(Math.hypot(f.p.x - hole.x, f.p.z - hole.y)).toBeLessThanOrEqual(funnelR(-CUP_DEPTH) - R + 0.3);
     }
   });
+
+  it("goes on exactly as it went in: no sudden turn or push", () => {
+    const b = newBall(1, 4, R);
+    b.v = { x: -38, y: 0 };
+    const f = startDrop(b, corner, new THREE.Quaternion());
+    expect(f.v.x).toBe(-38);
+    expect(f.v.y).toBe(0);
+    expect(f.v.z).toBe(0);
+  });
+
+  it("is gathered in smoothly: along the rail, its line turns a little each frame", () => {
+    const b = newBall(1, 3.2, 3.8);
+    b.v = { x: -38, y: 0 };
+    const f = startDrop(b, corner, new THREE.Quaternion());
+    let prev = Math.atan2(f.v.z, f.v.x), gone = Infinity;
+    for (let i = 1; i <= 36; i++) {
+      dropStep(f, i / 60);
+      if (f.p.y >= R - 1e-6) {
+        const a = Math.atan2(f.v.z, f.v.x);
+        const turn = Math.abs(Math.atan2(Math.sin(a - prev), Math.cos(a - prev)));
+        expect(turn).toBeLessThan(0.2); // never a kink
+        prev = a;
+      }
+      if (f.p.y < -R && gone === Infinity) gone = i / 60;
+    }
+    expect(gone).toBeLessThan(DROP_TIME - 0.15);
+  });
+
+  it("a ball all but stopped at the mouth is drawn in gently and gone in time", () => {
+    const b = newBall(1, corner.x + 7, corner.y + 4);
+    b.v = { x: -1, y: 0 };
+    const f = startDrop(b, corner, new THREE.Quaternion());
+    let last = 1, gone = Infinity;
+    for (let i = 1; i <= 36; i++) {
+      dropStep(f, i / 60);
+      const sp = Math.hypot(f.v.x, f.v.z);
+      if (f.p.y >= R - 1e-6) { expect(sp - last).toBeLessThan(6); last = sp; } // no jump in speed
+      if (f.p.y < -R && gone === Infinity) gone = i / 60;
+    }
+    expect(gone).toBeLessThan(DROP_TIME - 0.1);
+  });
 });

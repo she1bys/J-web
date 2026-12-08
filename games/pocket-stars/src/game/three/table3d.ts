@@ -163,6 +163,8 @@ function lampPool(mat: THREE.Material, edge: number): void {
 
 /** A ball's "going down a pocket" switch (see ballMaterial). */
 const sinkOf = (m: THREE.Mesh): { value: number } => (m.material as THREE.Material).userData.sink as { value: number };
+/** The hole that ball is going down: x, z and radius (see ballMaterial). */
+const holeOf = (m: THREE.Mesh): { value: THREE.Vector3 } => (m.material as THREE.Material).userData.hole as { value: THREE.Vector3 };
 
 const rollAxis = new THREE.Vector3();
 // a ball's number faces three's +X when it is not turned (hud3d.ts); a quarter turn brings it up
@@ -938,12 +940,13 @@ export class Table3D {
       if (!f) {
         f = startDrop(d.ball, this.model ? this.netFor(d.pocket) : d.pocket, m.quaternion);
         this.falling.set(d.ball.n, f);
+        holeOf(m).value.set(f.hole.x, f.hole.y, HOLE_R);
       }
       dropStep(f, d.t);
       m.position.copy(f.p);
       m.quaternion.copy(f.q);
-      // It stays solid all the way: the pocket's shaft takes the light from it as it sinks (the
-      // ball's shader darkens whatever is below the cloth), the hole's edge hides it as it goes
+      // It stays solid all the way: below the cloth it is lit only through the hole, so the rim's
+      // shadow comes across it as it sinks (the ball's shader), the hole's edge hides it as it goes
       // under, and it ends below the cup's floor, out of sight, well before the drop is over.
       sinkOf(m).value = 1;
       shown.add(d.ball.n);

@@ -24,6 +24,16 @@ export const HOLE_R = 5.3;
 export const THROAT_R = 4.1;
 /** The funnel's radius at height y (cm; 0 the cloth, −CUP_DEPTH the bottom). */
 export const funnelR = (y: number): number => HOLE_R + (THROAT_R - HOLE_R) * THREE.MathUtils.clamp(-y / CUP_DEPTH, 0, 1);
+/** The radius the cloth is rounded to at the edge of a hole (cm). */
+export const EDGE_R = 0.9;
+/** The fastest a ball goes into the pocket (cm/s): a hard pot. */
+const MAX_IN = 320;
+/**
+ * The pocket's mouth gathers a ball in as it rolls the last few centimetres (in the game it is
+ * already in): its line turns toward the hole's middle at up to TURN radians a second, and one
+ * creeping in is drawn on, over the dip of the mouth, up to CREEP cm/s at PULL cm/s².
+ */
+const TURN = 9, CREEP = 30, PULL = 260;
 /** How high the back of the pocket (the rail's facing) stands above the cloth. */
 const BACK_TOP = 4.5;
 
@@ -36,27 +46,16 @@ export interface Fall {
 const tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3();
 
 export function startDrop(ball: Ball, hole: Vec, q: THREE.Quaternion): Fall {
-  // as it went in, but at least at a gentle roll, and on a line that finds the hole (the game's
-  // pockets catch a little wide of the model's holes)
+  // Carrying on exactly as it went in: no sudden turn or push. The pocket's mouth gathers it in
+  // from here (dropStep). A ball that has all but stopped is set rolling, very gently, at the hole.
   let vx = ball.v.x, vz = ball.v.y;
-  let speed = Math.hypot(vx, vz);
-  const tx = hole.x - ball.p.x, tz = hole.y - ball.p.y;
-  const dist = Math.hypot(tx, tz) || 1;
-  const ux = tx / dist, uz = tz / dist;
-  if (speed < 1) { vx = ux; vz = uz; speed = 1; }
-  let dx = vx / speed, dz = vz / speed;
-  // how far the line passes from the hole's middle; past a third of the hole, it bends in
-  const along = tx * dx + tz * dz;
-  const miss = Math.abs(tx * dz - tz * dx);
-  if (along <= 0 || miss > HOLE_R * 0.35) {
-    const k = along <= 0 ? 1 : Math.min(1, (miss - HOLE_R * 0.35) / HOLE_R);
-    dx += (ux - dx) * k; dz += (uz - dz) * k;
-    const l = Math.hypot(dx, dz) || 1;
-    dx /= l; dz /= l;
-  }
-  // (a slow ball creeps to the edge and tips over it; a fast one is checked at the back)
-  speed = THREE.MathUtils.clamp(speed, 32, 320);
-  const v = new THREE.Vector3(dx * speed, 0, dz * speed);
+  const speed = Math.hypot(vx, vz);
+  if (speed < 0.5) {
+    const tx = hole.x - ball.p.x, tz = hole.y - ball.p.y;
+    const l = Math.hypot(tx, tz) || 1;
+    vx = (tx / l) * 0.5; vz = (tz / l) * 0.5;
+  } else if (speed > MAX_IN) { vx *= MAX_IN / speed; vz *= MAX_IN / speed; }
+  const v = new THREE.Vector3(vx, 0, vz);
   // the back of the pocket faces away from the nearest point of the cloth
   const cx = THREE.MathUtils.clamp(hole.x, 0, W), cy = THREE.MathUtils.clamp(hole.y, 0, H);
   const ol = Math.hypot(hole.x - cx, hole.y - cy) || 1;
@@ -69,6 +68,23 @@ export function startDrop(ball: Ball, hole: Vec, q: THREE.Quaternion): Fall {
   };
 }
 
+/** The pull of the pocket's mouth on a ball still on the flat of the cloth (see TURN). */
+function gather(f: Fall, d: number, dt: number): void {
+  const v = f.v;
+  const ux = (f.hole.x - f.p.x) / d, uz = (f.hole.y - f.p.z) / d;
+  let sp = Math.hypot(v.x, v.z);
+  if (sp < 1e-6) { v.x = ux * 1e-3; v.z = uz * 1e-3; sp = 1e-3; }
+  // turn the line toward the hole's middle, at most TURN·dt this step
+  const dx = v.x / sp, dz = v.z / sp;
+  const off = Math.atan2(dx * uz - dz * ux, dx * ux + dz * uz);
+  const a = THREE.MathUtils.clamp(off, -TURN * dt, TURN * dt);
+  const c = Math.cos(a), s = Math.sin(a);
+  const nx = dx * c - dz * s, nz = dx * s + dz * c;
+  // and a ball creeping in is drawn on, gently
+  if (sp < CREEP) sp = Math.min(CREEP, sp + PULL * dt);
+  v.x = nx * sp; v.z = nz * sp;
+}
+
 /** Run a falling ball on to time `t` (s since it went in). */
 export function dropStep(f: Fall, t: number): void {
   const H_STEP = 1 / 600;
@@ -79,26 +95,31 @@ export function dropStep(f: Fall, t: number): void {
     const ox = p.x - f.hole.x, oz = p.z - f.hole.y;
     const d = Math.hypot(ox, oz);
     const below = p.y < R - 1e-4;
-    if (d > HOLE_R && !below) {
-      // still on the cloth: rolling, held up by it
+    if (d >= HOLE_R + EDGE_R && !below) {
+      // still on the flat of the cloth: rolling, held up by it
       p.y = R; v.y = 0;
+      gather(f, d, dt);
       const sp = Math.hypot(v.x, v.z);
       if (sp > 0) { const k = Math.max(0, sp - 0.012 * G * dt) / sp; v.x *= k; v.z *= k; }
       f.spin.set(v.z, 0, -v.x).divideScalar(R);
     } else v.y -= G * dt;
     p.addScaledVector(v, dt);
-    // the lip: a circle round the hole at cloth height; the ball rolls over it and is pushed off it
+    // The edge of the hole is rounded (the cloth is drawn down over it): the ball rolls over that
+    // curve, its centre swinging down round it, until it falls away into the pocket.
     {
       const qx = p.x - f.hole.x, qz = p.z - f.hole.y;
       const qd = Math.hypot(qx, qz) || 1e-6;
-      const rx = f.hole.x + (qx / qd) * HOLE_R, rz = f.hole.y + (qz / qd) * HOLE_R;
-      tmpV.set(p.x - rx, p.y, p.z - rz);
+      // the nearest point of the curve's core: a ring EDGE_R outside the hole, EDGE_R down
+      const rx = f.hole.x + (qx / qd) * (HOLE_R + EDGE_R), rz = f.hole.y + (qz / qd) * (HOLE_R + EDGE_R);
+      tmpV.set(p.x - rx, p.y + EDGE_R, p.z - rz);
       const dl = tmpV.length();
-      if (dl < R && dl > 1e-6) {
+      if (dl < R + EDGE_R && dl > 1e-6 && qd < HOLE_R + EDGE_R) {
         tmpV.divideScalar(dl);
-        p.addScaledVector(tmpV, R - dl);
+        p.addScaledVector(tmpV, R + EDGE_R - dl);
         const vn = v.dot(tmpV);
-        if (vn < 0) v.addScaledVector(tmpV, -vn * 1.25); // a soft knock: most of the push goes
+        if (vn < 0) v.addScaledVector(tmpV, -vn); // held on the curve, no bounce: it's cloth
+        // still rolling, now about the point where it touches the edge
+        f.spin.crossVectors(tmpV, v).divideScalar(R);
       }
     }
     // The shaft's wall: below the cloth all round, and above it at the back, where the rail's

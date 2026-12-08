@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { R } from "../../core/table";
 import { colorOf } from "../render";
+import { LAMPS } from "./lamps";
 
 /**
  * The 3D pieces shared by the table scene and the HUD's pictures: the balls (each one's colours,
@@ -163,17 +164,25 @@ export function ballMaterial(n: number, face?: Face): THREE.MeshPhysicalMaterial
     specularIntensity: 0,
     envMapIntensity: 0,
   });
-  // 1 while the ball is going down a pocket (set by table3d): see the end of the shading below
+  // While the ball is going down a pocket (set by table3d): sink 1, and the hole it is going down
+  // (x, z, radius). See the end of the shading below.
   const sink = { value: 0 };
+  const hole = { value: new THREE.Vector3(0, 0, 1) };
   mat.userData.sink = sink;
+  mat.userData.hole = hole;
   mat.onBeforeCompile = shader => {
     shader.uniforms.uBallLight = { value: BALL_LIGHT };
     shader.uniforms.uSink = sink;
+    shader.uniforms.uHole = hole;
+    shader.uniforms.uLamps = { value: LAMPS };
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying float vSinkY;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvSinkY = (modelMatrix * vec4(transformed, 1.0)).y;");
+      .replace("#include <common>", "#include <common>\nvarying vec3 vSinkW;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvSinkW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uBallLight;\nuniform float uSink;\nvarying float vSinkY;")
+      .replace(
+        "#include <common>",
+        `#include <common>\nuniform vec3 uBallLight;\nuniform float uSink;\nuniform vec3 uHole;\nuniform vec3 uLamps[${LAMPS.length}];\nvarying vec3 vSinkW;`,
+      )
       .replace(
         "#include <opaque_fragment>",
         `{
@@ -190,17 +199,36 @@ export function ballMaterial(n: number, face?: Face): THREE.MeshPhysicalMaterial
           outgoingLight *= mix(EDGE, 1.0, smoothstep(0.0, 0.55, dot(N, V)));
           // the lamp's hint
           float sp = pow(max(dot(N, normalize(L + V)), 0.0), SHARP);
-          // (the material's colour is turned down as a ball sinks into a pocket: the highlight goes too)
           // polished phenolic: a small, crisp reflection of the lamp, a broad faint sheen
           // round it, and the warm room caught very faintly at the rim
           float sheen = pow(max(dot(N, normalize(L + V)), 0.0), 22.0);
           float rim = pow(1.0 - max(dot(N, V), 0.0), 4.0);
           vec3 lampHint = vec3(1.0, 0.95, 0.86) * (smoothstep(0.35, 0.75, sp) * SHINE + sheen * 0.045);
           outgoingLight += (lampHint + vec3(1.0, 0.8, 0.55) * rim * 0.06) * diffuse.g;
-          // Going down a pocket: below the cloth (y 0) the shaft shuts out the lamps' light, so
-          // the ball darkens from the bottom up as it sinks, a little more each centimetre, until
-          // it is lost in the dark; whatever is still above the cloth stays lit.
-          if (uSink > 0.5) outgoingLight *= exp(-max(0.0, -vSinkY) * 0.42);
+          // Going down a pocket. Below the cloth a point of the ball sees a lamp only through the
+          // hole: where its line to the lamp crosses the cloth's level inside the hole it is lit,
+          // outside it the rim shades it, with a soft edge (the shades are broad) that blurs the
+          // deeper it is. So as the ball sinks the rim's shadow comes across it from the lamps'
+          // side, and the lit cap shrinks to nothing. What reaches it otherwise is the little
+          // light let in by the opening (less the deeper it is), warmed by the leather.
+          float depth = -vSinkW.y;
+          if (uSink > 0.5 && depth > 0.0) {
+            vec2 at0 = vSinkW.xz - uHole.xy;
+            float soft = 0.35 + depth * 0.3;
+            float sees = 0.0;
+            for (int i = 0; i < ${LAMPS.length}; i++) {
+              vec3 toLamp = uLamps[i] - vSinkW;
+              float r = length(at0 + toLamp.xz * (depth / toLamp.y));
+              sees += 1.0 - smoothstep(uHole.z - soft, uHole.z + soft * 0.5, r);
+            }
+            sees /= float(${LAMPS.length});
+            float open = uHole.z * uHole.z / (uHole.z * uHole.z + depth * depth);
+            open *= open;
+            vec3 base = outgoingLight;
+            vec3 shaded = base * (0.82 * sees + 0.12 * open) + base * vec3(0.55, 0.36, 0.22) * 0.08 * open;
+            // (eased in over the first centimetre: the edge is rounded, there is no line at the cloth)
+            outgoingLight = mix(base, shaded, smoothstep(0.0, 1.0, depth));
+          }
         }
         #include <opaque_fragment>`,
       );
