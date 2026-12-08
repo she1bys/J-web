@@ -123,7 +123,7 @@ over a hole (one can still rest on the lip, as on a real table).
   speeding up all the way). Cloth, ball and cushion values are measured ones (rolling resistance
   0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the
   speeds and that more pull always means a faster, longer shot.
-- **Aiming lines.** Thick white lines with a black outline (`three/ribbon.ts`, sized in screen
+- **Aiming lines.** Thin white lines (under 2 px) with a fine black outline (`three/ribbon.ts`, sized in screen
   pixels), as in a top-down pool game: from the cue ball to a ring where it will touch, then two
   short straight lines (`shotGuide` in `src/core/physics.ts`). The object ball's runs along the
   line of centres, longer the fuller the hit; the cue ball's runs along the tangent, longer the

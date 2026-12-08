@@ -184,7 +184,7 @@ export class Table3D {
   /** The lamps hanging over the table (seen only from a player's eye). */
   private lampFixtures: THREE.Group | null = null;
   private readonly aids = new THREE.Group();
-  /** The aiming aids: thick white lines with a black outline (ribbon.ts). */
+  /** The aiming aids: thin white lines with a black outline (ribbon.ts). */
   private readonly aimLine = new Ribbon();
   private readonly objLine = new Ribbon();
   private readonly cueLine = new Ribbon();
@@ -1034,7 +1034,7 @@ export class Table3D {
       const dx = Math.cos(g.angle), dy = Math.sin(g.angle);
       this.aimLine.draw([{ x: g.from.x + dx * R, y: g.from.y + dy * R }, { x: g.contact.x - dx * R, y: g.contact.y - dy * R }], px);
       this.ghostRing.setColor(g.legal ? "#ffffff" : "#ff4d63");
-      this.ghostRing.draw(circle(g.contact, R - 1.8 * px, 48), px, 2.6, 1.4);
+      this.ghostRing.draw(circle(g.contact, R - 1.4 * px, 48), px, 1.8, 1);
       this.ghostX.visible = !g.legal;
       this.ghostX.position.set(g.contact.x, 0.3, g.contact.y);
       // then short straight lines: where the object ball goes, and where the cue ball glances off

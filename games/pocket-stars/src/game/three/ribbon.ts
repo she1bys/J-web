@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Vec } from "../../core/table";
 
 /**
- * A thick line on the cloth with a black outline, for the aiming aids: a white ribbon over a wider
+ * A thin line on the cloth with a black outline, for the aiming aids: a white ribbon over a wider
  * black one, with round joins and ends, along any path (straight, curved or turning off a
  * cushion). Widths are in screen pixels, so it looks the same on a phone and a big screen.
  */
@@ -83,7 +83,7 @@ export class Ribbon {
    * Show it along the points. `cmPerPx`: centimetres per screen pixel; `core` and `edge` the white
    * line's width and the outline's thickness, in pixels.
    */
-  draw(points: Vec[], cmPerPx: number, core = 3.4, edge = 1.6): void {
+  draw(points: Vec[], cmPerPx: number, core = 1.8, edge = 1): void {
     if (points.length < 2) { this.group.visible = false; return; }
     this.core.set(points, (core / 2) * cmPerPx);
     this.outline.set(points, (core / 2 + edge) * cmPerPx);
