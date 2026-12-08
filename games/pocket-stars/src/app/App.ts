@@ -95,6 +95,8 @@ export class App {
     window.addEventListener("resize", () => this.layout());
     // The power bar follows the computer's cue and the Space key too.
     const tick = () => {
+      // a menu over a game (pause, its submenus, a confirmation) stops the game, the computer too
+      this.game.paused = this.menu.open && !this.hud.hidden;
       if (!this.hud.hidden) this.paintPower();
       requestAnimationFrame(tick);
     };
@@ -175,12 +177,12 @@ export class App {
     const rail = RAIL * k;
     const clothTop = b.y + rail, clothBottom = b.y + b.h - rail;
     const y0 = (clothTop + clothBottom) / 2 + 12 * k, y1 = clothBottom - 13 * k;
-    const wide = Math.round(Math.max(26, Math.min(40, rail - 6)));
+    const wide = Math.round(Math.max(26, Math.min(38, rail - 9)));
     const put = (el: HTMLElement, cx: number) =>
       el.setAttribute("style", `left:${Math.round(cx - wide / 2)}px;top:${Math.round(y0)}px;height:${Math.round(y1 - y0)}px;--w:${wide}px`);
     // over the wood and the cushion, not the bed of the cloth
-    put(this.power, b.x + rail * 0.46);
-    put(this.aimTools, b.x + b.w - rail * 0.46);
+    put(this.power, b.x + rail * 0.4);
+    put(this.aimTools, b.x + b.w - rail * 0.4);
   }
 
   // ————— HUD —————

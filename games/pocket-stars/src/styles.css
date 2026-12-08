@@ -150,6 +150,8 @@ button, input { font: inherit; color: inherit; }
 .rails .power-cue { width: 18px; margin-left: -9px; }
 .rails .fine { width: var(--w); height: auto; flex: 1; min-height: 0; }
 .rails .spin-btn { width: var(--w); height: var(--w); }
+/* messages over the turn line, above the table (in the player's view the far end is just below) */
+.rails .toast { top: calc(max(10px, env(safe-area-inset-top)) + 50px); background: var(--panel); font-size: 15px; padding: 8px 14px; border-bottom-width: 2px; max-width: calc(100vw - 32px); }
 
 /* the game behind a menu steps back */
 .hud { transition: opacity .2s var(--ui-ease); }

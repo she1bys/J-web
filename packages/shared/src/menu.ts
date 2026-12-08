@@ -88,6 +88,8 @@ export class Menu {
 
   constructor(private readonly sounds: MenuSounds = {}) {
     this.el.hidden = true;
+    // text wraps differently at another width
+    window.addEventListener("resize", () => { if (this.open) this.fitDesc(); });
     this.el.setAttribute("role", "dialog");
     window.addEventListener("keydown", this.onKey, { capture: true });
   }
@@ -155,6 +157,35 @@ export class Menu {
     this.select(this.usable(first) ? first : this.next(first, 1), false);
     this.updateCount = () => { count.textContent = this.rows.length > 1 ? `${this.at + 1}/${this.rows.length}` : ""; };
     this.updateCount();
+    this.fitDesc();
+  }
+
+  /**
+   * Keep the description box as tall as its longest text, so the panel never changes height as
+   * the selection moves (a centred panel would jump, and the row under the pointer with it).
+   */
+  private fitDesc(): void {
+    const page = this.page;
+    if (!page) return;
+    const texts: string[] = [];
+    for (const it of page.items) {
+      if (it.kind === "option") {
+        for (const o of it.options) texts.push((typeof it.desc === "function" ? it.desc(o.value) : it.desc) ?? "");
+      } else texts.push(it.desc ?? "");
+    }
+    const d = this.desc;
+    d.style.boxSizing = "border-box";
+    d.style.minHeight = "";
+    d.classList.remove("ui-desc-blank");
+    let tallest = 0;
+    for (const t of texts) {
+      if (!t) continue;
+      d.textContent = t;
+      tallest = Math.max(tallest, d.offsetHeight);
+    }
+    if (tallest > 0) d.style.minHeight = `${tallest}px`;
+    else d.classList.add("ui-desc-blank");
+    this.describe();
   }
 
   hide(): void {

@@ -19,7 +19,7 @@ and cue swatches). The only flat things left are the menu's text, buttons and ic
 | Shoot | Pull the power bar down and let go, or hold `Space` and let go | Pull the power bar down and let go |
 | Spin | `S`, or the white ball at the top right | Tap the white ball |
 | Ball in hand | Drag the cue ball | Drag the cue ball |
-| Call the pocket (on the black) | Click a pocket: it turns gold and the turn line says "pocket called" | Tap a pocket |
+| Call the pocket (on the black) | Click a pocket: it turns gold and the turn line says "pocket called" (until then the pocket the aim suggests has a brighter white ring) | Tap a pocket |
 | Camera: from above, or the player's view | `C`, or the camera button by the menu button | The camera button |
 | Pause | `Esc` | The menu button |
 
@@ -52,9 +52,13 @@ of a taller picture (`playerLens` in `three/table3d.ts`), so the table, not the 
 fills the screen; with a cushion close behind the cue ball the camera steps in and looks down over
 the rail. In the player's view the aiming lines are drawn over the balls, so a ball close in front
 can't hide them. During the break the head string is drawn, with the area behind it lit faintly.
-Messages show high up, clear of the cue ball. The controls and menus are solid enough that the
+Messages show high up, clear of the cue ball (on a phone upright, over the turn line, above the
+table). Pausing stops everything: the balls, the cue and the computer's turn wait until you go back
+to the game (`paused` on the game, set while a menu is over it). The controls and menus are solid enough that the
 cue and the table don't show through, and the game fades back behind a menu; on a short window a
-long menu drops its big title and tightens its rows. Esc in a submenu comes back to the row you
+long menu drops its big title and tightens its rows. A menu's description box keeps the height of
+its longest text (`fitDesc` in `packages/shared/src/menu.ts`), so the panel never moves as the
+selection does, and a click lands on the row you pointed at. Esc in a submenu comes back to the row you
 left from.
 
 Unfinished games are kept on the device ("Continue" on the menu, or "Jump back in" in the

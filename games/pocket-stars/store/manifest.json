@@ -47,6 +47,11 @@
   ],
   "news": [
     {
+      "date": "2026-12-08",
+      "title": "Pause means pause",
+      "text": "The computer no longer plays its turn while the game is paused, and menus no longer shift under the mouse, so a click always picks the row you pointed at. On a phone held upright, messages show above the table instead of over the balls."
+    },
+    {
       "date": "2026-12-07",
       "title": "A bigger table on phones, and safer New rack",
       "text": "On a phone held upright the table now fills the width, with the power bar and aiming tools on its rails, and the player's view fills the screen with the table. New rack asks before it throws a game (and its bet) away. Tap a ball to aim straight at it, even one in a pocket's jaws; aiming is finer with the arrows, wheel and roller; soft shots go a little further; the called pocket glows gold; and the break shows the line to stay behind."

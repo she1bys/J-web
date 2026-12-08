@@ -945,10 +945,11 @@ export class Table3D {
       const ring = this.rings[i];
       ring.visible = !!s.pocketCall;
       if (!s.pocketCall) continue;
-      // the called pocket in bright gold, the rest faint
+      // the called pocket in bright gold; the one the aim suggests (not called yet) brighter
+      // white; the rest faint
       const on = s.pocketCall.called === i;
       const mat = ring.material as THREE.MeshBasicMaterial;
-      mat.color.set(on ? "#ffd23f" : "#ffffff");
+      mat.color.set(on && s.pocketCall.sure ? "#ffd23f" : "#ffffff");
       const sure = on && s.pocketCall.sure;
       mat.opacity = sure ? 1 : on ? 0.7 : 0.32;
       ring.scale.setScalar(sure ? 1.08 + Math.sin(s.time * 5) * 0.06 : 1);

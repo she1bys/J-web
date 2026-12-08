@@ -68,6 +68,9 @@ export class Game {
   get cameraMode(): CameraMode { return this.table3d.cameraMode; }
   set cameraMode(m: CameraMode) { this.table3d.cameraMode = m; }
 
+  /** Set while the pause menu is over the game: time stands still. */
+  paused = false;
+
   /** Shows the cue and guide (off on the menu's demo table). */
   interactive = false;
 
@@ -295,7 +298,7 @@ export class Game {
       if (job !== this.cpuJob) return;
       // Think for at least a moment, like a person would.
       const wait = Math.max(0, 650 - (performance.now() - started));
-      window.setTimeout(() => job === this.cpuJob && this.startCpuShot(plan), wait);
+      window.setTimeout(() => this.whenRunning(() => job === this.cpuJob && this.startCpuShot(plan)), wait);
     };
     if (this.worker) {
       this.pendingGo = go;
@@ -306,6 +309,18 @@ export class Game {
   }
 
   private pendingGo: ((plan: Plan) => void) | null = null;
+
+  /** Run `f` now, or once the game is unpaused. */
+  private whenRunning(f: () => void): void {
+    if (!this.paused) { f(); return; }
+    const job = this.cpuJob;
+    const wait = () => {
+      if (job !== this.cpuJob) return; // the game was left or restarted meanwhile
+      if (this.paused) requestAnimationFrame(wait);
+      else f();
+    };
+    requestAnimationFrame(wait);
+  }
 
   private startCpuShot(plan: Plan): void {
     // From the worker: route through the minimum thinking time first.
@@ -532,7 +547,8 @@ export class Game {
   // ————— Frame —————
 
   private frame(now: number): void {
-    const dt = Math.min(0.05, (now - this.last) / 1000);
+    // paused, nothing moves: the balls, the cue, the computer's turn, the clock
+    const dt = this.paused ? 0 : Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.time += dt;
     if (this.match) {
@@ -593,7 +609,7 @@ export class Game {
     }
     if (!anyMoving(balls) && this.phase === "shooting") {
       this.phase = "idle";
-      this.settleTimer = window.setTimeout(() => this.settle(), 260);
+      this.settleTimer = window.setTimeout(() => this.whenRunning(() => this.settle()), 260);
     }
   }
 
