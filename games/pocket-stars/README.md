@@ -118,6 +118,10 @@ flourish: a double, triple or more, a combination (the ball was sent in by anoth
 (it came off a cushion on its way in), a kick (the cue ball went off a cushion before it reached a
 ball), or a long pot (a metre and a half or more to the pocket).
 
+**Vibration** (`src/ui/haptics.ts`): on phones that can, a light tap as you strike (firmer the
+harder the shot), a bump as a ball drops, a double knock on your foul and a long buzz on a win.
+Vibration, beside Sound in the menus, turns it off; elsewhere the row isn't shown.
+
 **Your level** (`src/app/xp.ts`): XP for each ball you pot (10), each game against the computer
 (20, plus 60, 120 or 220 for beating Pip, Nova or Orion, times the racks in a race), a cleared
 practice rack (80), each new challenge star (30), the daily challenge (50) and each new badge

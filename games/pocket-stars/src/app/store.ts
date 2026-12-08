@@ -66,9 +66,11 @@ export interface Settings {
   coached: boolean;
   /** The last match length picked: racks to win. */
   race: number;
+  /** Buzz on phones that can. */
+  haptics: boolean;
 }
 
-const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp", rack: "eight", freeCue: false, coached: false, race: 1 };
+const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp", rack: "eight", freeCue: false, coached: false, race: 1, haptics: true };
 
 export function loadSettings(): Settings {
   const s = readJSON<Partial<Settings>>(key("settings"), {});

@@ -5,6 +5,7 @@ import { STEP, anyMoving, shotGuide, strokeTime, cloneBalls, step, strike, trace
 import { groupOf, judge, legalTargets, onBlack, solo, summarize, type Outcome, type RulesState, type Seat } from "../core/rules";
 import { H, POCKETS, R, W, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTap, sfxTray, unlockAudio } from "../ui/audio";
+import { buzzPot, buzzStrike } from "../ui/haptics";
 import { BallArt, RAIL, makeView, toScreen, type Cloth, type CueLook, type Guide, type View } from "./render";
 import type { CameraMode, CameraShot } from "./three/camera";
 import { DROP_TIME, Table3D } from "./three/table3d";
@@ -483,6 +484,7 @@ export class Game {
     this.aim = angle;
     this.lastShot = { aim: angle, power, spin: { ...this.spin } };
     sfxCue(power);
+    if (this.humanTurn) buzzStrike(power);
     this.before = cloneBalls(this.match.balls);
     this.potDistance = new Map();
     this.shooter = this.turn;
@@ -891,6 +893,7 @@ export class Game {
         const pk = POCKETS[e.pocket];
         // heard from its side of the table
         sfxPocket(e.speed, (pk.x / W - 0.5) * 0.8);
+        if (!this.replaying) buzzPot();
         const ball = balls.find(b => b.n === e.ball)!;
         // Start the drop from where it went in, moving as it was.
         this.drops.push({ ball: { ...ball, p: { ...e.at }, v: { ...e.v } }, pocket: { x: pk.x, y: pk.y }, t: 0 });

@@ -9,6 +9,7 @@ import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/th
 import { callout, type Callout } from "../core/callouts";
 import { countShot, newStats, potRate, statsOf, type MatchStats } from "../core/matchStats";
 import { LEVEL_PRIZE, XP, addXp, levelOf, loadXp, titleOf } from "./xp";
+import { buzzFoul, buzzWin, canBuzz, setHaptics } from "../ui/haptics";
 import { ACHIEVEMENTS, award, loadAwards } from "./achievements";
 import { setSound, sfxCallout, sfxBack, sfxChat, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { EMOJIS, PHRASES, cpuReplies, cpuSays, type ChatEvent, type ChatMessage } from "./chat";
@@ -157,6 +158,7 @@ export class App {
       saveSettings(this.settings);
     }
     setSound(this.settings.sound);
+    setHaptics(this.settings.haptics);
     this.game = new Game({
       update: () => this.updateHud(),
       say: text => this.say(text),
@@ -213,6 +215,7 @@ export class App {
     this.settings = { ...this.settings, ...patch };
     saveSettings(this.settings);
     setSound(this.settings.sound);
+    setHaptics(this.settings.haptics);
     this.game.guideLong = this.settings.guide === "long";
     this.game.cameraMode = this.settings.camera;
     this.game.graphics = this.settings.graphics;
@@ -838,6 +841,11 @@ export class App {
   private shotDone(out: Outcome): void {
     const c = out.foul ? null : callout(this.game.shotEvents, this.game.potDistance);
     const shooter = this.game.shooter;
+    // a buzz for your own foul, and for a game won (by you, or by either player at a shared table)
+    const human = this.mode.kind === "local" || shooter === 0;
+    const w = out.state.winner;
+    if (w !== null ? this.mode.kind === "local" || w === 0 : false) buzzWin();
+    else if (out.foul && human) buzzFoul();
     countShot(this.stats, shooter, this.game.potted.filter(n => n !== 0).length, !!out.foul, out.again && out.state.turn === shooter);
     this.track(out, c);
     // a great shot gets a shout (not one that ends the game: the win has its own)
@@ -1001,6 +1009,17 @@ export class App {
     };
   }
 
+  /** Vibration, where the phone has it (nothing to show elsewhere). */
+  private hapticsRows(): MenuItem[] {
+    if (!canBuzz()) return [];
+    return [{
+      kind: "option", label: "Vibration", value: this.settings.haptics ? "on" : "off",
+      options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }],
+      desc: "A buzz in your hand as you strike, as a ball drops, on a foul and on a win.",
+      change: v => this.save({ haptics: v === "on" }),
+    }];
+  }
+
   private graphicsRow(): MenuItem {
     return {
       kind: "option", label: "Graphics", value: this.settings.graphics,
@@ -1049,6 +1068,7 @@ export class App {
       { label: "Table and cue", desc: "Pick a cloth colour and a cue, and buy new ones with your winnings.", run: () => this.showLook() },
       { label: "How to play", desc: "Aiming, power, spin, and the rules of 8-ball and 9-ball.", run: () => this.showHelp(() => this.showMenu("How to play")) },
       this.soundRow(),
+      ...this.hapticsRows(),
       this.graphicsRow(),
       { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
     );
@@ -1376,6 +1396,8 @@ export class App {
     const items: MenuItem[] = [
         { label: "Resume", run: resume },
         this.soundRow(),
+      ...this.hapticsRows(),
+        ...this.hapticsRows(),
         {
           kind: "option", label: "Camera", value: this.settings.camera,
           options: [{ value: "top", label: "From above" }, { value: "player", label: "Player" }],
