@@ -1,6 +1,6 @@
 {
-  "name": "Joana's Games",
-  "short_name": "Joana's Games",
+  "name": "J Web",
+  "short_name": "J Web",
   "description": "Play games together, right in your browser.",
   "start_url": "./",
   "scope": "./",

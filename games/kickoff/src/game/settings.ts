@@ -20,11 +20,11 @@ export type Settings = {
     deadzone: number;
     dodgeDeadzone: number;
     vibration: boolean;
-    // driver assists (game/assist.ts, Joana's Games): they only steer the player's own inputs
+    // driver assists (game/assist.ts, J Web): they only steer the player's own inputs
     landingAssist: boolean;
     smoothSteer: boolean;
     autoRecover: boolean;
-    // controller sticks (Joana's Games): steer and aim with the right stick (and look with the left); push up for nose up
+    // controller sticks (J Web): steer and aim with the right stick (and look with the left); push up for nose up
     swapSticks: boolean;
     invertPitch: boolean;
   };

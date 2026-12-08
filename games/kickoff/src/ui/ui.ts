@@ -329,8 +329,8 @@ export class Ui implements Subsystem {
             btn('controls', 'Controls', () => this.open('controls')),
             btn('howto', 'How to play', () => { this.afterTutorial = null; this.startTutorial(); }),
             btn('credits', 'Credits', () => this.open('credits')),
-            // Joana's Games: back to the launcher this copy lives in (/games/kickoff/ → /)
-            btn('home', "Joana's Games", () => location.assign(new URL('../../', location.href).href)),
+            // J Web: back to the launcher this copy lives in (/games/kickoff/ → /)
+            btn('home', "J Web", () => location.assign(new URL('../../', location.href).href)),
           ],
         };
       case 'match':
@@ -454,7 +454,7 @@ export class Ui implements Subsystem {
       this.bindsChanged();
     } });
     if (dev === 'pad') {
-      // a ready-made layout, which stick does what, and which way is nose up (Joana's Games)
+      // a ready-made layout, which stick does what, and which way is nose up (J Web)
       const s = this.game.settings;
       const names = [...PAD_LAYOUTS.map((l) => l.name), 'Custom'];
       items.push({ kind: 'choice', id: 'layout', label: 'Button layout', options: names,

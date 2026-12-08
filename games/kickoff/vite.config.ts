@@ -31,7 +31,7 @@ const has = (f: string): boolean => existsSync(fileURLToPath(new URL(`./public/p
 const panda = has('panda.glb') && has('panda.json');
 
 export default defineConfig({
-  // Relative asset paths: served from games/kickoff/ inside the Joana's Games site.
+  // Relative asset paths: served from games/kickoff/ inside the J Web site.
   base: './',
   // One .env.local at the repository root serves every app.
   envDir: '../..',

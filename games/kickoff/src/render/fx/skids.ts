@@ -1,4 +1,4 @@
-// Tyre marks on the turf (Joana's Games): where a wheel slides across the floor it leaves a dark, soft-edged stripe of
+// Tyre marks on the turf (J Web): where a wheel slides across the floor it leaves a dark, soft-edged stripe of
 // flattened grass that fades over several seconds. One pooled mesh of quads, written as a ring (the oldest piece is
 // reused first), so nothing is created during play. Render axes, metres (y up).
 

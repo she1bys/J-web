@@ -1,7 +1,7 @@
 # Pocket Stars
 
 8-ball pool in the browser, on a 3D table in a deep blue room. Play one of three computer players or
-pass the device to a friend. It runs inside Joana's Games at `/games/pocket-stars/`.
+pass the device to a friend. It runs inside J Web at `/games/pocket-stars/`.
 
 The physics, rules, computer players and menus are original and made in code. The table model and
 the table sounds come from other people, used under their licences and credited below.

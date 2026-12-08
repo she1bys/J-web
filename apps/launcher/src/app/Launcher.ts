@@ -118,7 +118,7 @@ export class Launcher {
   private frame(): HTMLElement {
     this.topbar.append(
       h("a", { class: "brand", href: link(""), "aria-label": `${PLATFORM.name} home`, "data-sfx": "nav" }, logoMark(40),
-        h("span", { class: "brand-name" }, "Joana's ", h("b", null, "Games"))),
+        h("span", { class: "brand-name" }, "J ", h("b", null, "Web"))),
       this.pills,
       h("div", { class: "top-right" }, this.soundBtn, this.chipSlot));
     this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")));

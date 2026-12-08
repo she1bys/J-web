@@ -5,7 +5,7 @@
   "description": [
     "KICKOFF is rocket-car football. Drive up the walls and across the roof, jump, double jump, dodge and fly on boost to knock a giant ball into the other team's goal.",
     "Play 1v1, 2v2 or 3v3 against computer players on three levels, from Rookie to All-Star, in a stadium on the edge of a city, with a crowd, replays after every goal, overtime and an MVP. Or take a car into free play and practise on your own.",
-    "Made by Patch (patch.gg/games/blendi/kickoff) and shared under the MIT licence; this copy runs here on Joana's Games. Online play works only on Patch."
+    "Made by Patch (patch.gg/games/blendi/kickoff) and shared under the MIT licence; this copy runs here on J Web. Online play works only on Patch."
   ],
   "path": "games/kickoff/",
   "devUrl": "http://127.0.0.1:5580/",
@@ -65,7 +65,7 @@
     {
       "date": "2026-12-05",
       "title": "KICKOFF arrives",
-      "text": "Rocket-car football from Patch, now on Joana's Games: full matches against the computer and free play."
+      "text": "Rocket-car football from Patch, now on J Web: full matches against the computer and free play."
     }
   ]
 }

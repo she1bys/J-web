@@ -1,6 +1,6 @@
-# Joana's Games
+# J Web
 
-**Play together, right in your browser.** Joana's Games is a small game platform: open the launcher,
+**Play together, right in your browser.** J Web is a small game platform: open the launcher,
 make one free account, and play every game with it. Your name, your look, your saves and your play
 time follow you from game to game and from device to device.
 

@@ -1,6 +1,6 @@
 import { addPlayTime } from "@joanagame/shared";
 
-/** The Joana's Games launcher this game lives in (two folders up: /games/gracia/ → /). */
+/** The J Web launcher this game lives in (two folders up: /games/gracia/ → /). */
 export const launcherUrl = (): string => (import.meta.env.DEV ? "http://localhost:5173/" : new URL("../../", location.href).href);
 
 /** Counts time spent actually playing (not paused, not in another tab) for the player's profile. */

@@ -69,7 +69,7 @@ export const defaultBinds = (): Binds => ({
   },
 });
 
-// Ready-made controller layouts (Joana's Games), offered above the button list. Each starts from the default and
+// Ready-made controller layouts (J Web), offered above the button list. Each starts from the default and
 // moves a few actions; anything not named stays where the default puts it.
 export type PadLayout = { name: string; pad: Partial<Record<BindAction, number[]>> };
 export const PAD_LAYOUTS: PadLayout[] = [

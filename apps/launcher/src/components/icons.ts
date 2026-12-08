@@ -54,7 +54,7 @@ export function icon(name: keyof typeof PATHS | string, size = 20): DocumentFrag
   );
 }
 
-/** The Joana's Games mark: a white pixel J in an outlined square. */
+/** The J Web mark: a white pixel J in an outlined square. */
 export function logoMark(size = 32): DocumentFragment {
   return trusted(
     `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" fill="#ff2f7d"/><path shape-rendering="crispEdges" transform="translate(3 2.5)" fill="#0a0a0c" d="M2 0h4v4H6v2H5v1H1V6H0V4h2v2h2V1H2z"/></svg>`,

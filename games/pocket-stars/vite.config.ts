@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import { serviceWorker } from "@joanagame/shared/vite";
 
 export default defineConfig({
-  // Relative asset paths: served from games/pocket-stars/ inside the Joana's Games site.
+  // Relative asset paths: served from games/pocket-stars/ inside the J Web site.
   base: "./",
   // One .env.local at the repository root serves every app.
   envDir: "../..",

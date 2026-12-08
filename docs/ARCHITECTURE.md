@@ -1,4 +1,4 @@
-# How Joana's Games is put together
+# How J Web is put together
 
 ```
  joanagame.com/                     ← apps/launcher       (the main menu)
