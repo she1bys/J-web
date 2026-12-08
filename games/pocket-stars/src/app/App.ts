@@ -176,6 +176,7 @@ export class App {
       shotDone: out => this.shotDone(out),
     });
     this.game.guideLong = this.settings.guide === "long";
+    this.game.guideBasic = this.settings.guide === "basic";
     this.game.cameraMode = this.settings.camera;
     this.game.graphics = this.settings.graphics;
     this.applyLook();
@@ -230,6 +231,7 @@ export class App {
     setSound(this.settings.sound);
     setHaptics(this.settings.haptics);
     this.game.guideLong = this.settings.guide === "long";
+    this.game.guideBasic = this.settings.guide === "basic";
     this.game.cameraMode = this.settings.camera;
     this.game.graphics = this.settings.graphics;
     this.paintCameraBtn();
@@ -1504,8 +1506,8 @@ export class App {
         },
         {
           kind: "option", label: "Aiming lines", value: this.settings.guide,
-          options: [{ value: "long", label: "Long" }, { value: "short", label: "Short" }],
-          desc: "How far the lines show where the balls will go.",
+          options: [{ value: "long", label: "Long" }, { value: "short", label: "Short" }, { value: "basic", label: "Basic" }],
+          desc: v => (v === "basic" ? "Only the line to the ball you'll hit: where it goes after is up to you." : "How far the lines show where the balls will go."),
           change: v => this.save({ guide: v as Settings["guide"] }),
         },
         this.graphicsRow(),

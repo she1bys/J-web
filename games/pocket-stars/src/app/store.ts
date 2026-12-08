@@ -75,7 +75,7 @@ export const CUES: Cue[] = [
   { id: "superstar", name: "Superstar", shaft: "#f3e4c4", butt: "#f2efe8", band: "#ffd36b", stars: 45 },
 ];
 
-export type Guide = "long" | "short";
+export type Guide = "long" | "short" | "basic";
 /** The camera: straight down over the table, or a player's eye behind the cue ball. */
 export type Camera = "top" | "player";
 

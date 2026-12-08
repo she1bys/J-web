@@ -271,7 +271,8 @@ over a hole (one can still rest on the lip, as on a real table).
   line of centres, longer the fuller the hit; the cue ball's runs along the tangent, longer the
   thinner the hit, and there is none on a full hit. Aimed at a cushion first, a short line shows
   the bounce (none into a pocket's mouth). Each stops at the first ball or cushion in its way;
-  nothing bends.
+  nothing bends. The Aiming lines setting (pause menu) makes the two after-lines long or short, or,
+  on Basic, leaves them off: only the line to the ring, for players who'd rather judge the rest.
 - **Gravity.** Standard gravity, 9.80665 m/s² (`G` in `src/core/physics.ts`), for the cloth's
   friction and for balls falling into pockets.
 - **Pockets.** A potted ball isn't animated along a fixed path: `three/pocketDrop.ts` carries on

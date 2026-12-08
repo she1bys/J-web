@@ -66,6 +66,8 @@ export class Game {
   /** Whether the player picked the pocket for the black (rather than the guess from the aim). */
   calledByHand = false;
   guideLong = true;
+  /** Only the line to the ball: not where the balls go after (a harder game). */
+  guideBasic = false;
   /** The camera: straight down over the table, or a player's eye behind the cue ball. */
   get cameraMode(): CameraMode { return this.table3d.cameraMode; }
   set cameraMode(m: CameraMode) { this.table3d.cameraMode = m; }
@@ -950,7 +952,7 @@ export class Game {
     if (aiming && human && !this.placing) {
       const g = shotGuide(this.match.balls, this.cueBall.p, this.aim, this.guideLong ? 40 : 18, this.guideLong ? 30 : 13);
       const legal = g.hit === null || legalTargets(rules, this.match.balls).includes(g.hit.n);
-      guide = { from: this.cueBall.p, contact: g.contact, target: g.hit, legal, angle: this.aim, objLine: g.obj, cueLine: g.cue };
+      guide = { from: this.cueBall.p, contact: g.contact, target: g.hit, legal, angle: this.aim, objLine: this.guideBasic ? null : g.obj, cueLine: this.guideBasic ? null : g.cue };
     }
     const showCall = aiming && this.onBlack && (human || this.called !== null);
     const showHand = aiming && rules.ballInHand !== "none" && (this.humanTurn || !!this.cpuAnim?.fromPlace);
