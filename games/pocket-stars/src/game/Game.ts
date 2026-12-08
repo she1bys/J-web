@@ -668,8 +668,9 @@ export class Game {
       if (e.kind === "hit") sfxClack(e.speed);
       else if (e.kind === "rail") sfxCushion(e.speed);
       else {
-        sfxPocket(e.speed);
         const pk = POCKETS[e.pocket];
+        // heard from its side of the table
+        sfxPocket(e.speed, (pk.x / W - 0.5) * 0.8);
         const ball = balls.find(b => b.n === e.ball)!;
         // Start the drop from where it went in, moving as it was.
         this.drops.push({ ball: { ...ball, p: { ...e.at }, v: { ...e.v } }, pocket: { x: pk.x, y: pk.y }, t: 0 });

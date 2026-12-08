@@ -1,9 +1,11 @@
 /**
  * Sounds. The table sounds are real recordings of pool balls, a cue, a cushion and a pocket
- * (public-domain recordings from Freesound, credited in the README), cut into one sprite,
- * `public/sounds/pool-2.mp3`. Each hit picks one of several takes and plays it louder, brighter and a
- * touch higher the harder it is. Until the sprite has loaded (or if it can't), the same sounds are
- * made on the spot with WebAudio, and the menu sounds always are.
+ * (public-domain recordings from Freesound, credited in the README), cut into two sprites,
+ * `public/sounds/pool-2.mp3` and `public/sounds/pool-extra-1.mp3`. The cue has real soft, medium
+ * and hard strokes, and the pocket several drops: each hit picks a take of its strength and plays
+ * it over a wide range, from a hushed, dull touch to a loud, bright crack. Until the sprites have
+ * loaded (or if they can't), the same sounds are made on the spot with WebAudio, and the menu
+ * sounds always are.
  */
 
 let ctx: AudioContext | null = null;
@@ -26,8 +28,15 @@ export function unlockAudio(): void {
   if (!AC) return;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = 0.7;
+  master.gain.value = MASTER;
+  // Only a safety limiter on the loudest moments (a break): a soft shot must stay soft and a hard
+  // one loud, so nothing below that is squeezed together.
   const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -4;
+  comp.knee.value = 3;
+  comp.ratio.value = 12;
+  comp.attack.value = 0.002;
+  comp.release.value = 0.15;
   master.connect(comp).connect(ctx.destination);
   noise = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
   const d = noise.getChannelData(0);
@@ -36,17 +45,33 @@ export function unlockAudio(): void {
   loadSprite(ctx);
 }
 
+/** The overall level: a full-power stroke peaks a little under full scale. */
+const MASTER = 0.62;
+/** The clicks and the cushion were lifted by the old squeezing of every sound: kept as loud. */
+const CLACK_LIFT = 10 ** (4.5 / 20), CUSHION_LIFT = 10 ** (3 / 20);
+
 /* ---------- recorded sounds ---------- */
 
-/** Where each take sits in the sprite: [start, length] in seconds (see the README). */
-const TAKES: Record<string, [number, number][]> = {
-  clack: Array.from({ length: 13 }, (_, i) => [0.12 + i * 0.32, 0.2]),
-  cue: Array.from({ length: 4 }, (_, i) => [4.28 + i * 0.42, 0.3]),
-  cushion: [[5.96, 0.22]],
-  pocket: [[6.3, 0.54]],
+/** The sprites, in order: TAKES' first number says which. */
+const SPRITES = ["sounds/pool-2.mp3", "sounds/pool-extra-1.mp3"];
+/** Where each take sits: [sprite, start, length] in seconds (see the README). */
+const TAKES: Record<string, [number, number, number][]> = {
+  clack: Array.from({ length: 13 }, (_, i) => [0, 0.12 + i * 0.32, 0.2]),
+  cushion: [[0, 5.96, 0.22]],
+  // the cue on the cue ball, struck softly, firmly and hard (one cue, one table, one microphone)
+  cueSoft: Array.from({ length: 6 }, (_, i) => [1, 0.12 + i * 0.42, 0.3]),
+  cueMid: Array.from({ length: 6 }, (_, i) => [1, 2.64 + i * 0.42, 0.3]),
+  cueHard: [
+    ...Array.from({ length: 6 }, (_, i): [number, number, number] => [1, 5.16 + i * 0.42, 0.3]),
+    ...Array.from({ length: 4 }, (_, i): [number, number, number] => [0, 4.28 + i * 0.42, 0.3]),
+  ],
+  // a ball dropping into a pocket: a thunk and a bounce or two, three different drops
+  pocket: [[0, 6.3, 0.54], [1, 7.68, 0.7], [1, 8.5, 0.42]],
+  // one that only just tips in: a single dull thud
+  pocketSoft: [[1, 9.04, 0.32]],
 };
 
-let sprite: AudioBuffer | null = null;
+const sprites: (AudioBuffer | null)[] = SPRITES.map(() => null);
 /** A little of a small room, shared by every recording, so they sound like one table in one room. */
 let room: AudioNode | null = null;
 
@@ -72,35 +97,37 @@ function makeRoom(c: AudioContext, out: AudioNode): AudioNode {
 const lastTake: Record<string, number> = {};
 
 function loadSprite(c: AudioContext): void {
-  fetch(new URL("sounds/pool-2.mp3", document.baseURI).href)
-    .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-    // the callback form too, for older Safari
-    .then(data => new Promise<AudioBuffer>((ok, fail) => {
-      const p = c.decodeAudioData(data, ok, fail);
-      if (p && typeof p.then === "function") p.then(ok, fail);
-    }))
-    .then(buf => { sprite = buf; })
-    .catch(() => { /* keep the made-up sounds */ });
+  SPRITES.forEach((file, i) => {
+    fetch(new URL(file, document.baseURI).href)
+      .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      // the callback form too, for older Safari
+      .then(data => new Promise<AudioBuffer>((ok, fail) => {
+        const p = c.decodeAudioData(data, ok, fail);
+        if (p && typeof p.then === "function") p.then(ok, fail);
+      }))
+      .then(buf => { sprites[i] = buf; })
+      .catch(() => { /* keep the made-up sounds */ });
+  });
 }
 
 /**
  * Play one take of a recorded sound. `vol` 0..1+, `bright` 0..1 opens a low-pass filter (soft hits
  * are duller), `rate` shifts pitch, `pan` -1..1. False if the recordings aren't ready.
  */
-function sample(c: AudioContext, kind: string, vol: number, bright = 1, rate = 1, pan = 0, at = c.currentTime): boolean {
+function sample(c: AudioContext, kind: string, vol: number, bright = 1, rate = 1, pan = 0, at = c.currentTime, cutoff?: number): boolean {
   const takes = TAKES[kind];
-  if (!sprite || !takes || !master) return false;
+  if (!takes || !master || takes.some(t => !sprites[t[0]])) return false;
   // never the same take twice in a row
   let i = Math.floor(Math.random() * takes.length);
   if (takes.length > 1 && i === lastTake[kind]) i = (i + 1) % takes.length;
   lastTake[kind] = i;
-  const [start, length] = takes[i]!;
+  const [file, start, length] = takes[i]!;
   const src = c.createBufferSource();
-  src.buffer = sprite;
+  src.buffer = sprites[file]!;
   src.playbackRate.value = rate;
   const f = c.createBiquadFilter();
   f.type = "lowpass";
-  f.frequency.value = 1800 + 16000 * bright * bright;
+  f.frequency.value = cutoff ?? 1800 + 16000 * bright * bright;
   f.Q.value = 0.5;
   const g = c.createGain();
   g.gain.value = vol;
@@ -117,6 +144,18 @@ function sample(c: AudioContext, kind: string, vol: number, bright = 1, rate = 1
 }
 
 const vary = (amount: number) => 1 + (Math.random() * 2 - 1) * amount;
+/** Decibels to a gain. */
+const dB = (db: number) => 10 ** (db / 20);
+/**
+ * Which of a sound's strengths to use at `x` (0 soft … 1 hard), given where one gives way to the
+ * next: near a boundary either may come, so the change is never heard as a step.
+ */
+function tier(x: number, kinds: string[], bounds: number[]): string {
+  const jitter = (Math.random() * 2 - 1) * 0.07;
+  let i = 0;
+  while (i < bounds.length && x + jitter >= bounds[i]!) i++;
+  return kinds[i]!;
+}
 
 function ready(kind: string, gap: number): AudioContext | null {
   if (!enabled || !ctx || !master || ctx.state !== "running") return null;
@@ -181,7 +220,7 @@ export function sfxClack(speed: number): void {
   const c = ready("clack", 0.01);
   if (!c) return;
   const v = level(speed, 520) ** 0.75;
-  if (sample(c, "clack", 1.1 * v, 0.35 + 0.65 * v, vary(0.04) * (0.96 + v * 0.08), (Math.random() - 0.5) * 0.4)) return;
+  if (sample(c, "clack", 1.1 * v * CLACK_LIFT, 0.35 + 0.65 * v, vary(0.04) * (0.96 + v * 0.08), (Math.random() - 0.5) * 0.4)) return;
   const t = c.currentTime;
   const pan = (Math.random() - 0.5) * 0.5;
   const pitch = 0.94 + Math.random() * 0.12 + v * 0.06; // harder hits ring a touch higher
@@ -197,7 +236,7 @@ export function sfxCushion(speed: number): void {
   const c = ready("cushion", 0.025);
   if (!c) return;
   const v = level(speed, 450);
-  if (sample(c, "cushion", 1.1 * v, 0.5 + 0.5 * v, vary(0.06))) return;
+  if (sample(c, "cushion", 1.1 * v * CUSHION_LIFT, 0.5 + 0.5 * v, vary(0.06))) return;
   const t = c.currentTime;
   burst(c, t, 0.06, 520, 0.8, 0.75 * v, "lowpass");
   tone(c, t, 0.12, 125, 72, 0.5 * v);
@@ -205,19 +244,31 @@ export function sfxCushion(speed: number): void {
 }
 
 /**
- * A ball dropping into a pocket: the knock on the pocket's lip, a hollow thud as it falls, and
- * the rumble of it rolling away under the table.
+ * A ball dropping into a pocket, by how fast it went in (cm/s), from pocket `pan` (-1 left … 1
+ * right). A ball that only just tips in: a single dull, quiet thud, a moment late (it rolls over
+ * the edge first). A firm pot: a full thunk and a bounce or two. A hard one: louder and brighter,
+ * with the knock of the ball against the back of the pocket first, and at full pace a rattle.
  */
-export function sfxPocket(speed: number): void {
+export function sfxPocket(speed: number, pan = 0): void {
   const c = ready("pocket", 0.05);
   if (!c) return;
-  const v = 0.5 + 0.5 * level(speed, 300);
-  // the ball dropping into the pocket: a soft, low thunk and a bounce or two
-  if (sample(c, "pocket", 0.95 * v, 0.45 + 0.35 * v, vary(0.06))) return;
+  const s = Math.min(1, Math.max(0, speed / 320));
   const t = c.currentTime;
-  ring(c, t, 1900 + Math.random() * 200, 0.03, 0.18 * v);
-  burst(c, t + 0.05, 0.09, 420, 2.2, 0.75 * v);
-  tone(c, t + 0.05, 0.2, 140, 62, 0.7 * v);
+  const gain = dB(-24 * (1 - s) ** 1.4);
+  const late = 0.07 * (1 - s) ** 2;
+  const cutoff = 900 + 15000 * s ** 1.3;
+  const kind = s < 0.18 && Math.random() < 0.7 ? "pocketSoft" : "pocket";
+  if (sample(c, kind, 0.95 * gain, 1, vary(0.06) * (0.95 + 0.08 * s), pan, t + late, cutoff)) {
+    // the ball smacking the back of the pocket, just before it drops
+    if (s > 0.45) sample(c, "cushion", 0.55 * gain * Math.min(1, (s - 0.45) * 2.5), 1, vary(0.08) * 0.85, pan, t, 2400 + 5000 * s);
+    // going in at full pace, it rattles against the jaws on the way down
+    if (s > 0.72) sample(c, "clack", 0.16 * gain * (s - 0.72) * 3.6, 1, vary(0.1) * 0.62, pan, t + 0.03 + Math.random() * 0.04, 2600);
+    return;
+  }
+  const v = 0.35 + 0.65 * s;
+  ring(c, t, 1900 + Math.random() * 200, 0.03, 0.18 * v * s);
+  burst(c, t + 0.05 + late, 0.09, 420, 2.2, 0.75 * v);
+  tone(c, t + 0.05 + late, 0.2, 140, 62, 0.7 * v);
 }
 
 /**
@@ -229,19 +280,36 @@ export function sfxTray(roll: number, first: boolean): void {
   const c = ready("tray", 0.04);
   if (!c) return;
   const at = c.currentTime + roll;
-  if (sample(c, "clack", first ? 0.2 : 0.26, first ? 0.15 : 0.3, first ? 0.72 : vary(0.04) * 0.86, 0.15, at)) return;
+  if (sample(c, "clack", (first ? 0.2 : 0.26) * CLACK_LIFT, first ? 0.15 : 0.3, first ? 0.72 : vary(0.04) * 0.86, 0.15, at)) return;
   ring(c, at, first ? 1300 : 2600, 0.04, 0.08);
 }
 
-/** The cue's leather tip striking the cue ball: a soft, woody tock that brightens with power. */
+/**
+ * The cue's leather tip striking the cue ball, by the shot's power (0…1). Real strokes of three
+ * strengths: a feather touch is a quiet, muffled tick, a firm stroke a clear tock, a power shot a
+ * loud, bright crack with the weight of the cue behind it. Within each, the harder, the louder
+ * (over some 27 dB in all), the brighter and a touch higher.
+ */
 export function sfxCue(power: number): void {
   const c = ready("cue", 0.05);
   if (!c) return;
-  const v = 0.3 + 0.7 * power;
-  if (sample(c, "cue", 1.0 * v, 0.45 + 0.55 * power, vary(0.03) * (0.97 + power * 0.06))) return;
+  const p = Math.min(1, Math.max(0, power));
   const t = c.currentTime;
-  burst(c, t, 0.018, 1500 + power * 1600, 1.4, 0.9 * v);
-  ring(c, t, 820 + power * 260, 0.05, 0.3 * v);
+  const gain = dB(-27 * (1 - p) ** 1.5);
+  const cutoff = 1100 + 17000 * p ** 1.6;
+  const kind = tier(p, ["cueSoft", "cueMid", "cueHard"], [0.3, 0.64]);
+  if (sample(c, kind, gain, 1, vary(0.025) * (0.95 + p * 0.09), 0, t, cutoff)) {
+    if (p > 0.7) {
+      const k = (p - 0.7) / 0.3;
+      // a power shot: the snap of the tip, and the thump of the heavy cue going through
+      burst(c, t, 0.01, 5200, 0.8, 0.22 * k * gain, "highpass");
+      tone(c, t, 0.07, 150, 70, 0.3 * k * gain);
+    }
+    return;
+  }
+  const v = 0.15 + 0.85 * p;
+  burst(c, t, 0.018, 1500 + p * 1600, 1.4, 0.9 * v);
+  ring(c, t, 820 + p * 260, 0.05, 0.3 * v);
   tone(c, t, 0.06, 300, 160, 0.25 * v);
   ring(c, t + 0.002, 2700, 0.025, 0.14 * v);
 }

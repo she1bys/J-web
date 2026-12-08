@@ -238,12 +238,16 @@ over a hole (one can still rest on the lip, as on a real table).
 - **Power.** The power bar fills from cool to hot as it's pulled, with the shot's strength in per
   cent above it.
 - **Sound** (`src/ui/audio.ts`): the table sounds are real recordings (see "The sounds" below).
-  Each hit picks one of several takes (never the same one twice in a row) and plays it louder,
-  brighter (a low-pass filter opens up) and a touch higher the harder the hit, panned a little.
-  Ball clicks have 13 takes and the cue 4; the pocket is one clean drop (a soft low thunk and a
-  bounce or two) played a little higher or lower each time. A potted ball rolls down the ball
-  return near silently and gives a soft real knock as it reaches the line. A little of a small
-  room's echo (a short, soft reverb made in WebAudio) is shared by all of them, so recordings
+  Each hit picks one of several takes (never the same one twice in a row), panned a little, and
+  how hard it is decides a great deal: the cue has real soft, firm and hard strokes (6, 6 and 10
+  takes), chosen by the shot's power and played over some 27 dB, from a hushed, muffled tick to a
+  loud, bright crack with the thump of the cue behind it. A potted ball is one of four drops: one
+  that only just tips in gives a single dull, quiet thud a moment late (it rolls over the edge
+  first); a hard pot is loud and bright, with the knock against the back of the pocket first and
+  at full pace a rattle, and it is heard from that pocket's side of the table. Ball clicks have 13
+  takes. Only the very loudest moments are limited, so a soft shot stays soft. A potted ball rolls
+  down the ball return near silently and gives a soft real knock as it reaches the line. A little
+  of a small room's echo (a short, soft reverb made in WebAudio) is shared by all of them, so recordings
   made in different places sound like one table in one room. Until the recordings have loaded, or if they can't,
   every sound is made live with WebAudio instead. The menu sounds are soft mallet notes made live
   (a sine with a quiet bell overtone, a little hall reverb): a light tick moving between rows, a
@@ -256,16 +260,21 @@ Real recordings of pool balls, a cue, a cushion and a pocket, all from
 [Freesound](https://freesound.org) and all released under
 **CC0 1.0** (public domain, https://creativecommons.org/publicdomain/zero/1.0/). No credit is
 required, but here they are. Single clean hits were cut out of each (the first 2 ms before the
-hit, a short fade at the end), levelled to the same loudness, and put one after another into one
-file, `public/sounds/pool-2.mp3` (7 s, 98 KB; the name changes with each new set, so no old copy is kept); `TAKES` in `src/ui/audio.ts` says where each sits.
+hit, a short fade at the end), levelled to the same loudness, and put one after another into two
+files, `public/sounds/pool-2.mp3` (7 s, 98 KB) and `public/sounds/pool-extra-1.mp3` (9.5 s, 97 KB);
+the names change with each new set, so no old copy is kept. `TAKES` in `src/ui/audio.ts` says
+where each sits. The cue's soft, firm and hard strokes were sorted by how loud each was in the
+recording, keeping only clean single strokes with a full body.
 
 | Sound | Recording | By |
 | --- | --- | --- |
 | Ball clicks (12 takes) | "Billiard Ball percussive hits" (https://freesound.org/s/245397/) | Cymeon |
 | Ball click (1 take) | "billiard ball clack" (https://freesound.org/s/539854/) | Za-Games |
-| Cue on the cue ball (4 takes) | "Billiards cue stick hits ball" (https://freesound.org/s/675330/) | craigsmith |
+| Cue on the cue ball (22 takes: soft, firm, hard) | "Billiards cue stick hits ball" (https://freesound.org/s/675330/) | craigsmith |
 | Cushion | "pool-ball-bounce-off-rail" (https://freesound.org/s/42364/) | mccarthy@bedmas.com |
 | A ball dropping into a pocket | "Ball hit by white then sunk" (https://freesound.org/s/655346/), the drop only | jadevelloza |
+| A ball dropping into a pocket (2 takes) | "B_1 pool ball falling.wav" (https://freesound.org/s/441857/) | Yarmonics (Stuart Bowditch) |
+| A ball only just dropping in | "Pool_Table_Ball_Hit.WAV" (https://freesound.org/s/443067/), the sink only | AmberdeMeillon |
 
 They are not the sounds of any other pool game: no game's sounds were copied.
 
