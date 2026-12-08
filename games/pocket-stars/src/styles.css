@@ -663,3 +663,17 @@ button, input { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .hurry .stake strong.ta-clock { animation: none; } }
 .arrange-share { flex: none; width: var(--b, 30px); height: var(--b, 30px); }
 .arrange-share svg { width: 60%; height: 60%; }
+
+/* a highlight playing behind the menus: what it is, low over the table, and the way back */
+.showcase {
+  position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6;
+  display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 18px; row-gap: 4px;
+  padding: 12px 12px 12px 20px; background: var(--panel); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  animation: fade .3s var(--ui-ease);
+}
+.showcase[hidden] { display: none; }
+.showcase em { grid-column: 1; font: 700 12px/1 var(--ui-display); letter-spacing: 0.24em; text-transform: uppercase; color: var(--rose); font-style: normal; }
+.showcase strong { grid-column: 1; font: 900 26px/1 var(--ui-display); text-transform: uppercase; letter-spacing: 0.02em;
+  background: var(--rose-grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.showcase span { grid-column: 1; font: 600 13px/1.2 var(--ui-body, inherit); color: rgba(255,255,255,.7); white-space: nowrap; }
+.showcase-back { grid-column: 2; grid-row: 1 / span 3; }

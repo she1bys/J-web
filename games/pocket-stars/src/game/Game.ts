@@ -113,6 +113,8 @@ export class Game {
    * the ball being dragged: where it was, the last free spot it passed, and the table before.
    */
   arranging = false;
+  /** A highlight playing: what to do when it's over. */
+  private showcaseDone: (() => void) | null = null;
   private moving: { n: number; from: Vec; ok: boolean; lastOk: Vec; snap: Snapshot } | null = null;
   private dragAim: { lastAngle: number; downX: number; downY: number; lastX: number; moved: boolean } | null = null;
   /** Where and which way the last shot was played, for the player's camera to watch it from. */
@@ -190,6 +192,7 @@ export class Game {
     this.history = [];
     this.replaySrc = null;
     this.replaying = null;
+    this.showcaseDone = null;
     this.shotFrom = null;
     this.stroke = null;
     // a saved match comes back with its potted balls already in the rail
@@ -401,6 +404,32 @@ export class Game {
     return true;
   }
 
+  /** The last shot as it was struck (the table, and the stroke), or null before the first. */
+  get lastStrike(): { balls: Ball[]; aim: number; power: number; spin: { x: number; y: number } } | null {
+    const r = this.replaySrc;
+    return r ? { balls: cloneBalls(r.balls), aim: r.aim, power: r.power, spin: { ...r.spin } } : null;
+  }
+
+  /**
+   * Show a shot kept from before (a highlight) on the table behind the menus: the balls as they
+   * were, struck the same way; `done` once they've stopped and had a moment.
+   */
+  showcase(balls: Ball[], aim: number, power: number, spin: { x: number; y: number }, rules: RulesState, done: () => void): void {
+    this.start({ balls: cloneBalls(balls), rules, shots: 0 }, { names: ["", ""], cpu: [null, null] }, false);
+    this.replaySrc = { balls: cloneBalls(balls), aim, power, spin: { ...spin } };
+    this.showcaseDone = done;
+    this.phase = "aim";
+    this.interactive = true;
+    const ok = this.replay();
+    this.interactive = false;
+    if (!ok) { this.phase = "idle"; this.showcaseDone = null; done(); }
+  }
+
+  /** Stop a showcase now (the balls go back to how the shot started). */
+  endShowcase(): void {
+    if (this.showcaseDone) this.endReplay();
+  }
+
   /** Back to the table as it really is. */
   endReplay(): void {
     const r = this.replaying;
@@ -415,7 +444,10 @@ export class Game {
     this.aim = r.aim;
     this.spin = r.spin;
     this.shotFrom = null;
-    this.phase = "aim";
+    this.phase = this.interactive ? "aim" : "idle";
+    const done = this.showcaseDone;
+    this.showcaseDone = null;
+    if (done) { this.hooks.update(); done(); return; }
     this.hooks.update();
   }
 

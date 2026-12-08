@@ -3,6 +3,7 @@ import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@joanagame/shared";
 import type { Level } from "../core/ai";
 import { decodeLayout, encodeLayout } from "../core/layout";
+import { ballsOf, keepBalls, keepHighlight, loadHighlights, type Highlight } from "./highlights";
 import { newMatch, type Match } from "../core/match";
 import type { Ball } from "../core/physics";
 import { groupOf, lowest, newRules, other, solo, timeOut, type Outcome, type Seat } from "../core/rules";
@@ -164,6 +165,8 @@ export class App {
   private readonly shout = h("div", { class: "callout", "aria-live": "polite" });
   /** "You win!" across the table, as the game ends. */
   private readonly banner = h("div", { class: "win-banner", "aria-live": "assertive" });
+  /** Over a highlight playing: what it is, and the way back. */
+  private readonly showEl = h("div", { class: "showcase", hidden: true });
   /** The end of a game: the winner, the two players face to face, what was won. */
   private readonly results = h("div", { class: "results", hidden: true, role: "dialog", "aria-label": "Game over" });
   private resultsKeys: ((e: KeyboardEvent) => void) | null = null;
@@ -192,7 +195,7 @@ export class App {
     this.game.graphics = this.settings.graphics;
     this.applyLook();
     this.buildHud();
-    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.shout, this.banner, this.awardEl, this.coach.el, this.results, this.sheet, this.menu.el));
+    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.shout, this.banner, this.showEl, this.awardEl, this.coach.el, this.results, this.sheet, this.menu.el));
     this.layout();
     window.addEventListener("resize", () => this.layout());
     // The power bar follows the computer's cue and the Space key too.
@@ -1112,6 +1115,14 @@ export class App {
     if (w !== null ? this.mode.kind === "local" || w === 0 : false) buzzWin();
     else if (out.foul && human) buzzFoul();
     countShot(this.stats, shooter, this.game.potted.filter(n => n !== 0).length, !!out.foul, out.again && out.state.turn === shooter);
+    // a shot worth a shout, played here (not the computer's): one to keep
+    const struck = c && human ? this.game.lastStrike : null;
+    if (c && struck) {
+      keepHighlight({
+        text: c.text, level: c.level, at: Date.now(), who: this.names[shooter], where: this.title(),
+        balls: keepBalls(struck.balls), aim: struck.aim, power: struck.power, spin: [struck.spin.x, struck.spin.y],
+      });
+    }
     this.track(out, c);
     // a great shot gets a shout (not one that ends the game: the win has its own)
     if (c && out.state.winner === null) this.showCallout(c.text, c.level);
@@ -1443,11 +1454,52 @@ export class App {
           `${Object.values(loadDaily()).filter(n => n > 0).length} days cleared in all. Clear it today to keep your streak going.`),
         row("Cups won", String(c.cups), c.cupBest ? (c.cups ? "Pip, Nova and Orion, all beaten in a row." : `Your best run: the ${CUP[c.cupBest - 1].name.toLowerCase()}.`) : "Enter the tournament from the main menu."),
         {
+          label: "Highlights", tag: String(loadHighlights().length),
+          desc: "Your best shots, to watch again: doubles, combinations, banks, kicks and long pots.", run: () => this.showHighlights(),
+        },
+        {
           label: "Achievements", tag: `${Object.keys(loadAwards()).length} of ${ACHIEVEMENTS.length}`,
           desc: "Badges for great shots, runs and wins. See them all.", run: () => this.showAwards(),
         },
         { label: "Done", run: back },
       ],
+    });
+  }
+
+  /** The shots kept: pick one to watch it again on the table. */
+  private showHighlights(selected?: number): void {
+    const list = loadHighlights();
+    const back = () => {
+      // the demo rack back behind the menus
+      this.game.start(newMatch(0), { names: ["", ""], cpu: [null, null] }, false);
+      this.showStats();
+    };
+    const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Highlights", back, selected,
+      badge: document.createTextNode(String(list.length)),
+      items: [
+        ...(list.length ? list.map((hl, i) => ({
+          label: hl.text.replace(/!$/, ""), tag: "★".repeat(Math.max(1, Math.min(3, hl.level))),
+          desc: `${hl.who}, ${hl.where.replace(/^vs /, "against ")}, ${day(hl.at)}. Select to watch it again.`,
+          run: () => this.watch(hl, i),
+        })) : [{ label: "None yet", desc: "Pot a double, a combination, a bank, a kick or a long pot and it's kept here to watch again.", run: () => undefined }]),
+        { label: "Done", run: back },
+      ],
+    });
+  }
+
+  /** Play a highlight on the table, then back to the list. */
+  private watch(hl: Highlight, i: number): void {
+    this.menu.hide();
+    const back = h("button", { class: "ui-btn showcase-back", type: "button" }, "Back");
+    back.addEventListener("click", () => this.game.endShowcase());
+    this.showEl.replaceChildren(h("em", {}, "Highlight"), h("strong", {}, hl.text), h("span", {}, `${hl.who} · ${hl.where}`), back);
+    this.showEl.hidden = false;
+    const rules = { ...newRules(0, "practice"), breakShot: false };
+    this.game.showcase(ballsOf(hl), hl.aim, hl.power, { x: hl.spin[0], y: hl.spin[1] }, rules, () => {
+      this.showEl.hidden = true;
+      this.showHighlights(i);
     });
   }
 
@@ -2087,6 +2139,7 @@ export class App {
   private onKey(e: KeyboardEvent, down: boolean): void {
     if ((e.target as HTMLElement)?.tagName === "INPUT") return;
     if (this.menu.open) return; // the menu handles its own keys
+    if (down && !this.showEl.hidden && (e.key === "Escape" || e.key === "Backspace")) { this.game.endShowcase(); return; }
     if (down && e.key === "Escape") {
       if (!this.chatPanel.hidden) { this.closeChat(); return; }
       if (!this.sheet.hidden) { this.closeSheet(); return; }

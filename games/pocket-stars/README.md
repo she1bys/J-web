@@ -127,6 +127,14 @@ them.
 down, your best run in one visit, your longest pot (how far the ball rolled to the pocket), fouls,
 practice racks cleared and your fastest, and challenge stars. Only your own shots count.
 
+**Highlights** (Your stats; `src/app/highlights.ts`): every shot of yours that gets a shout (a
+double or more, a combination, a bank, a kick, a long pot) is kept to watch again, the best twelve:
+when the list is full the lowest shout goes, the oldest of those first. The physics plays a shot
+out the same way every time, so what's kept is the table as it was struck and the stroke (aim,
+power, spin), a few hundred bytes. Picking one plays it on the table behind the menus
+(`Game.showcase`, which runs it like a replay), with what it was, who played it and where, and a
+Back button (or Esc); then the list again.
+
 **The shop** (Table and cue): the five first cloths and four first cues are everyone's; five more
 cloths and six more cues are bought with winnings ($100 to $750) or won with challenge stars
 (Champion gold cloth and Champion cue at 30, the Superstar cue at 45). Flicking through them
