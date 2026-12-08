@@ -1,7 +1,7 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { PLATFORM, SUPABASE, accountsEnabled } from "./config";
 import { readJSON, removeKey, writeJSON } from "./storage";
-import type { CharacterLook } from "./avatar";
+import { DEFAULT_AVATAR, avatarPic, type Avatar } from "./avatar";
 import { cleanDisplayName, usernameProblem } from "./validation";
 
 /** A player's public profile (the `profiles` table). */
@@ -9,7 +9,7 @@ export interface Profile {
   id: string;
   username: string;
   display_name: string;
-  avatar: CharacterLook;
+  avatar: Avatar;
   created_at: string;
 }
 
@@ -30,7 +30,6 @@ export interface AccountState {
 }
 
 const PROFILE_KEY = `${PLATFORM.storagePrefix}.profile`;
-const DEFAULT_LOOK: CharacterLook = { skin: 0, hair: 0, outfit: 0, accent: 0 };
 
 let clientPromise: Promise<SupabaseClient | null> | null = null;
 
@@ -134,7 +133,7 @@ class AccountStore {
     if (!sb || !id) return null;
     const { data, error } = await sb.from("profiles").select("id, username, display_name, avatar, created_at").eq("id", id).maybeSingle();
     if (error || !data) return this.state.profile;
-    const profile = { ...data, avatar: { ...DEFAULT_LOOK, ...(data.avatar ?? {}) } } as Profile;
+    const profile = { ...data, avatar: { pic: avatarPic(data.avatar) } } as Profile;
     writeJSON(PROFILE_KEY, profile);
     this.set({ profile });
     return profile;
@@ -171,7 +170,7 @@ class AccountStore {
   }
 
   /** Make an account. Returns whether the player must confirm their email before signing in. */
-  async signUp(o: { email: string; password: string; username: string; displayName?: string; avatar?: CharacterLook; redirectTo: string }): Promise<{ confirmEmail: boolean }> {
+  async signUp(o: { email: string; password: string; username: string; displayName?: string; avatar?: Avatar; redirectTo: string }): Promise<{ confirmEmail: boolean }> {
     const problem = usernameProblem(o.username);
     if (problem) throw new Error(`Username: ${problem}`);
     if (!(await this.usernameAvailable(o.username))) throw new Error("That username is taken");
@@ -181,7 +180,7 @@ class AccountStore {
       password: o.password,
       options: {
         emailRedirectTo: o.redirectTo,
-        data: { username: o.username, display_name: cleanDisplayName(o.displayName || o.username), avatar: o.avatar ?? DEFAULT_LOOK },
+        data: { username: o.username, display_name: cleanDisplayName(o.displayName || o.username), avatar: o.avatar ?? DEFAULT_AVATAR },
       },
     });
     if (error) throw new Error(friendlyError(error));
@@ -215,7 +214,7 @@ class AccountStore {
     this.set({ recovering: false });
   }
 
-  async updateProfile(patch: { display_name?: string; avatar?: CharacterLook }): Promise<void> {
+  async updateProfile(patch: { display_name?: string; avatar?: Avatar }): Promise<void> {
     const sb = await this.client();
     const id = this.state.userId;
     if (!id) throw new Error("Sign in first");

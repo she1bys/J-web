@@ -1,5 +1,5 @@
 import { Menu, type MenuItem } from "@joanagame/shared/menu";
-import { PLATFORM, account, forgetActivity, myLook, recordActivity } from "@joanagame/shared";
+import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@joanagame/shared";
 import type { Level } from "../core/ai";
 import { newMatch, type Match } from "../core/match";
 import { groupOf, other, type Outcome, type Seat } from "../core/rules";
@@ -366,13 +366,10 @@ export class App {
     if (this.spinPic.parentNode !== this.spinBtn) this.spinBtn.replaceChildren(this.spinPic);
   }
 
-  /** A player's picture: your own character, or a 3D ball with a face for the computer and for a friend. */
+  /** A player's picture: your avatar, or a 3D ball with a face for the computer and for a friend. */
   private avatarFor(seat: Seat): Node {
     const img = (src: string) => h("img", { src, alt: "", draggable: "false" });
-    if (seat === 0) {
-      const look = myLook();
-      return look ? svg(playerAvatar(look)) : img(faceImage("friend"));
-    }
+    if (seat === 0) return playerAvatar(myAvatar());
     return img(this.mode.kind === "cpu" ? faceImage(this.mode.level) : faceImage("friend2"));
   }
 

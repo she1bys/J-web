@@ -23,7 +23,7 @@ import {
 import type { Game } from "../game/Game";
 import type { BuiltWorld } from "../game/world/generate";
 import { NetSession } from "../net/NetSession";
-import { PLATFORM, account, accountsEnabled, myLook, recordActivity, saveMyLook, type AccountState } from "@joanagame/shared";
+import { PLATFORM, account, accountsEnabled, avatarImgHtml, myAvatar, recordActivity, type AccountState } from "@joanagame/shared";
 import { CloudSync, GAME_ID, isInCloud } from "./cloud";
 import { PlayClock, launcherUrl } from "./platform";
 import { MAX_NAME, cleanName, isRoomCode, randomRoomCode, type NetCell, type NetWorld } from "../net/protocol";
@@ -170,17 +170,9 @@ export class App {
       this.acct = s;
       const p = s.status === "signed-in" ? s.profile : null;
       if (p) {
-        // Your account's name and look are used in every game.
+        // Your account's name is used in every game (and your avatar is shown in the menu).
         this.settings.playerName = p.display_name || p.username;
-        this.settings.appearance = { ...p.avatar };
         saveSettings(this.settings);
-      } else if (s.status === "guest" || s.status === "disabled") {
-        // Guests share the look they picked in the launcher ("Dress me up").
-        const look = myLook();
-        if (look && JSON.stringify(look) !== JSON.stringify(this.settings.appearance)) {
-          this.settings.appearance = { ...this.settings.appearance, ...look };
-          saveSettings(this.settings);
-        }
       }
       this.cloud.setUser(s.status === "signed-in" ? s.userId : s.status === "loading" ? this.acctUserBefore(before) : null);
       this.refreshMenu();
@@ -198,8 +190,8 @@ export class App {
     return this.acct.status === "signed-in";
   }
 
-  /** Save a change made in this game (name or look) to the account, a moment after the last change. */
-  private pushProfile(patch: { display_name?: string; avatar?: CharacterLook }): void {
+  /** Save a change of name made in this game to the account, a moment after the last change. */
+  private pushProfile(patch: { display_name?: string }): void {
     if (!this.signedIn) return;
     clearTimeout(this.profileTimer);
     this.profileTimer = window.setTimeout(() => void account.updateProfile(patch).catch(() => {}), 800);
@@ -212,15 +204,17 @@ export class App {
     if (top === "main" || top === "worlds" || top === "world") this.render(false, this.menu.focusedIndex());
   }
 
+  /** Who's playing: your avatar, and your account (or that you're a guest). */
   private accountLine(): string {
     const s = this.acct;
-    if (s.status === "disabled") return "";
+    const me = avatarImgHtml(myAvatar(), 44, "avatar-pic menu-avatar");
     if (s.status === "signed-in") {
       const who = escapeHtml(s.profile?.display_name || s.profile?.username || "your account");
       const sync = { off: "", syncing: " · saving…", synced: " · worlds saved", offline: " · offline", error: " · couldn't sync" }[this.cloud.status];
-      return `Signed in as ${who}${sync}`;
+      return `${me}<span>Signed in as ${who}${sync}</span>`;
     }
-    if (s.status === "guest") return `Playing as a guest<br><small>Sign in on ${PLATFORM.name} to keep worlds in the cloud</small>`;
+    if (s.status === "guest") return `${me}<span>Playing as a guest<br><small>Sign in on ${PLATFORM.name} to keep worlds in the cloud</small></span>`;
+    if (s.status === "disabled") return `${me}<span>Playing as a guest</span>`;
     return "";
   }
 
@@ -600,15 +594,13 @@ export class App {
           const shift = (d: number) => {
             a[key] = (((a[key] + d) % n) + n) % n;
             this.saveSettings();
-            if (this.signedIn) this.pushProfile({ avatar: { ...a } });
-            else void saveMyLook({ ...a }).catch(() => {});
           };
           return button(`${label}: ${list[((a[key] % n) + n) % n].name}`, () => shift(1), { onAdjust: shift });
         };
         return [
           title("Character"),
           text(lookPreviewSvg(a)),
-          text(`<small>Your look on ${PLATFORM.name}: the same in every game</small>`),
+          text(`<small>How you look in Gracia's worlds. Your avatar picture is chosen on ${PLATFORM.name}.</small>`),
           part("Skin", "skin", SKIN),
           part("Hair", "hair", HAIR),
           part("Outfit", "outfit", OUTFIT),

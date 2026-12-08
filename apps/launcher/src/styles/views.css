@@ -139,7 +139,7 @@
 .me-stage { position: relative; min-height: 420px; background: var(--solid); overflow: hidden; }
 .me-side { padding: 28px 30px; display: grid; gap: 14px; align-content: start; }
 .me-name h1 { font-size: 56px; }
-.swatch-row h3 { font: 700 13px/1 var(--display); letter-spacing: 0.14em; color: var(--muted); margin-bottom: 10px; }
+.avatar-row h3 { font: 700 13px/1 var(--display); letter-spacing: 0.14em; color: var(--muted); margin-bottom: 10px; }
 .me-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
 .saved { color: var(--good); font-weight: 700; font-size: 15px; }
 @media (max-width: 760px) { .me-card { grid-template-columns: 1fr; } .me-stage { min-height: 340px; } .me-side { padding: 22px; } }

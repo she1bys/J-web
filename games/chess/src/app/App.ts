@@ -1,11 +1,11 @@
-import { PLATFORM, account, forgetActivity, myLook, recordActivity } from "@joanagame/shared";
+import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@joanagame/shared";
 import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import type { Level } from "../core/ai";
 import { BISHOP, KNIGHT, QUEEN, ROOK, START_FEN, type Color, type Status } from "../core/chess";
 import { Game, type Mode } from "../game/Game";
 import { setSound, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { CPU_NAMES, CPU_PIECE, playerAvatar } from "../ui/avatars";
-import { h, icon, svg } from "../ui/dom";
+import { h, icon } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
 import {
   addResult, clearGame, loadGame, loadSettings, loadStats, saveGame, saveSettings,
@@ -162,14 +162,11 @@ export class App {
     return src ? h("img", { src, alt: "", draggable: "false" }) : h("span");
   }
 
-  /** A player's picture: your own character, a piece for the computer and for people without one. */
+  /** A player's picture: your avatar, a piece for the computer and for two people on one device. */
   private avatarFor(color: Color): Node {
     const g = this.game;
     if (g.mode.kind === "cpu") {
-      if (color === g.mode.you) {
-        const look = myLook();
-        return look ? svg(playerAvatar(look)) : this.pieceImg(6 * color);
-      }
+      if (color === g.mode.you) return playerAvatar(myAvatar());
       return this.pieceImg(CPU_PIECE[g.mode.level] * color);
     }
     return this.pieceImg(6 * color);

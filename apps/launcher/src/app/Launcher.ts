@@ -1,4 +1,4 @@
-import { PLATFORM, account, accountsEnabled, linkError, type AccountState } from "@joanagame/shared";
+import { AVATAR_EVENT, PLATFORM, account, accountsEnabled, linkError, myAvatar, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { avatar } from "../components/avatar";
 import { startGamepad } from "../components/gamepad";
@@ -94,6 +94,7 @@ export class Launcher {
       }
     });
 
+    window.addEventListener(AVATAR_EVENT, () => this.drawChip());
     account.subscribe(s => {
       this.acct = s;
       this.drawChip();
@@ -156,7 +157,7 @@ export class Launcher {
     const s = this.acct;
     if (s.status === "signed-in" || (s.status === "loading" && s.profile)) {
       this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Your profile", "data-sfx": "nav" },
-        avatar(s.profile?.avatar, "sm"),
+        avatar(myAvatar(), "sm"),
         h("span", { class: "who hide-phone" }, account.displayName)));
     } else if (s.status === "loading") {
       this.chipSlot.replaceChildren(h("span", { class: "skeleton", style: { width: "110px", height: "44px" } }));
@@ -166,7 +167,7 @@ export class Launcher {
         h("button", { class: "btn btn-sm btn-accent", type: "button", onclick: () => openAuth("signup") }, "Join"));
     } else {
       this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Playing as a guest", "data-sfx": "nav" },
-        avatar(null, "sm"), h("span", { class: "who hide-phone" }, "Guest")));
+        avatar(myAvatar(), "sm"), h("span", { class: "who hide-phone" }, "Guest")));
     }
   }
 

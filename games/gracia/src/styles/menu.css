@@ -122,3 +122,12 @@
   letter-spacing: 0.25em;
   font-weight: 700;
 }
+
+/* Your avatar beside who's playing, on the main menu */
+.menu-avatar {
+  width: 44px; height: 44px; flex: none; object-fit: cover;
+  border: 2px solid currentColor;
+}
+.menu-text:has(> .menu-avatar) {
+  display: flex; align-items: center; justify-content: center; gap: 12px; text-align: left;
+}

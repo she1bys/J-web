@@ -75,18 +75,11 @@
 .section-head .count { color: var(--muted); }
 
 /* ---------- Avatars ---------- */
-.avatar {
-  display: inline-grid; place-items: end center; flex: none;
-  border: 0; overflow: hidden; background: var(--fill-2);
-}
-.avatar svg { width: auto; image-rendering: pixelated; }
-.account-chip .avatar { border-width: 0; }
+.avatar { display: inline-block; flex: none; overflow: hidden; background: var(--fill-2); }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .avatar-sm { width: 38px; height: 38px; }
-.avatar-sm svg { height: 58px; margin-bottom: -20px; }
 .avatar-md { width: 56px; height: 56px; }
-.avatar-md svg { height: 86px; margin-bottom: -30px; }
-.avatar-lg { width: 128px; height: 160px; place-items: center; border-radius: 0; }
-.avatar-lg svg { height: 136px; }
+.avatar-lg { width: 160px; height: 160px; }
 
 /* ---------- Forms ---------- */
 .form { display: grid; gap: 14px; }
@@ -183,15 +176,18 @@
 .stat b { display: block; font: 800 40px/1 var(--display); letter-spacing: 0.02em; }
 .stat span { font: 700 13px/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
 
-/* ---------- Colour swatches ---------- */
-.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
-.swatch {
-  width: 40px; height: 40px; padding: 0;
-  border: 1px solid rgb(255 255 255 / 0.25);
-  transition: box-shadow var(--fast);
+/* ---------- Choosing an avatar ---------- */
+.avatar-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.avatar-option {
+  display: grid; justify-items: center; gap: 6px; padding: 6px 4px 8px; border: 1px solid rgb(255 255 255 / 0.14);
+  background: var(--fill-1, rgb(255 255 255 / 0.03)); color: var(--ink-2); cursor: pointer;
+  font: 700 12px/1 var(--display); letter-spacing: 0.1em; text-transform: uppercase;
+  transition: box-shadow var(--fast), transform var(--fast), color var(--fast);
 }
-.swatch:hover { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px rgb(255 255 255 / 0.5); }
-.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #fff; }
+.avatar-option img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; display: block; }
+.avatar-option:hover { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px rgb(255 255 255 / 0.5); transform: translateY(-2px); color: #fff; }
+.avatar-option[aria-checked="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #fff; color: #fff; }
+@media (max-width: 520px) { .avatar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- Screenshot viewer ---------- */
 .lightbox { width: min(1100px, calc(100vw - 24px)); background: var(--solid); }

@@ -1,8 +1,8 @@
-import { lookPreviewSvg, type CharacterLook } from "@joanagame/shared";
+import { avatarImg } from "@joanagame/shared";
 
-/** Head-and-shoulders of the player's character, cropped from the shared avatar picture. */
-export function playerAvatar(look: CharacterLook): string {
-  return lookPreviewSvg(look).replace('viewBox="0 0 16 32"', 'viewBox="1 -1 14 14"').replace('width="64" height="128"', 'width="40" height="40"');
+/** Your avatar picture: the one you chose in J Web, the same in every game. */
+export function playerAvatar(pic: number): HTMLImageElement {
+  return avatarImg(pic, 48);
 }
 
 export const CPU_NAMES = { easy: "Pip", normal: "Nova", hard: "Orion" } as const;

@@ -1,18 +1,15 @@
 import {
-  ACCENT, DISPLAY_NAME_MAX, HAIR, OUTFIT, SKIN, account, accountStats, accountsEnabled, cleanDisplayName, formatPlayTime, localStats,
-  myLook, saveMyLook, timeAgo, type CharacterLook, type GameStats, type Swatch,
+  AVATARS, DISPLAY_NAME_MAX, account, accountStats, accountsEnabled, avatarImg, avatarInfo, cleanDisplayName, formatPlayTime,
+  localStats, myAvatar, saveMyAvatar, timeAgo, type GameStats,
 } from "@joanagame/shared";
 import { GAMES, formatDate, gameById } from "../catalog/catalog";
 import { link } from "../app/router";
 import { openAuth } from "../components/authDialog";
-import { Buddy } from "../components/buddy";
 import { h } from "../components/dom";
 import { icon } from "../components/icons";
 import { toast } from "../components/toast";
 import { bg, empty, sectionHead, shortTime, type View } from "./parts";
 
-const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
-const DEFAULT: CharacterLook = { skin: 1, hair: 1, outfit: 5, accent: 0 };
 
 function gameStatsList(stats: Record<string, GameStats>): HTMLElement {
   const rows = Object.values(stats).filter(s => gameById(s.game)).sort((a, b) => b.play_seconds - a.play_seconds);
@@ -43,62 +40,56 @@ function statsCard(load: Promise<Record<string, GameStats>>, title: string): HTM
   return h("section", { class: "card card-pad" }, h("h2", { class: "card-title" }, icon("trophy", 20), title), tiles, list);
 }
 
-const PICK_LINES = ["Ooh, nice!", "Love it!", "So stylish!", "Is this me now?", "Fancy!", "Twirl!", "Looking sharp!"];
-
-/** Your character, big, with colour pickers beside it. Changes save by themselves. */
-function lookEditor(start: CharacterLook, title: string, subtitle: HTMLElement): HTMLElement {
-  const look = { ...start };
-  const buddy = new Buddy(look, { size: "lg", lines: () => ["Hi!", "Boop!", "Dress me up!", "Hehe!", "Do a spin? Poke me more!"] });
+/** Your avatar, big, with the ten to choose from beside it. A choice saves by itself. */
+function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
+  let pic = myAvatar();
+  const big = h("div", { class: "me-avatar" });
+  const caption = h("span", { class: "me-avatar-name" });
   const saved = h("span", { class: "saved", "aria-live": "polite" });
+  const grid = h("div", { class: "avatar-grid", role: "radiogroup", "aria-label": "Your avatar" });
   let timer = 0;
-  const save = () => {
+  const show = () => {
+    big.replaceChildren(avatarImg(pic, 240, "avatar-pic"));
+    caption.textContent = avatarInfo(pic).name;
+    for (const b of grid.children) b.setAttribute("aria-checked", String((b as HTMLElement).dataset.pic === String(pic)));
+  };
+  const choose = (next: number) => {
+    if (next === pic) return;
+    pic = next;
+    show();
+    big.classList.remove("pop");
+    void big.offsetWidth; // (restart the little pop)
+    big.classList.add("pop");
     clearTimeout(timer);
     saved.textContent = "Saving…";
     timer = window.setTimeout(async () => {
       try {
-        await saveMyLook({ ...look });
+        await saveMyAvatar(pic);
         saved.textContent = "Saved! It's the same in every game.";
       } catch (e) {
         saved.textContent = "";
         toast((e as Error).message, "bad");
       }
-    }, 600);
+    }, 400);
   };
-  const row = (label: string, key: keyof CharacterLook, list: Swatch[]) => {
-    const group = h("div", { class: "swatches", role: "radiogroup", "aria-label": label });
-    const draw = () => group.replaceChildren(...list.map((s, i) => h("button", {
-      type: "button", class: "swatch", role: "radio", "aria-checked": String(look[key] === i), "aria-label": s.name, title: s.name,
-      style: { background: hex(s.color) }, "data-sfx": "pick",
-      onclick: () => {
-        if (look[key] === i) return;
-        look[key] = i;
-        draw();
-        buddy.setLook(look);
-        if (Math.random() < 0.45) buddy.say(PICK_LINES[Math.floor(Math.random() * PICK_LINES.length)], 1500);
-        save();
-      },
-    })));
-    draw();
-    return h("div", { class: "swatch-row" }, h("h3", null, label), group);
-  };
+  grid.append(...AVATARS.map(a => h("button", {
+    type: "button", class: "avatar-option", role: "radio", "aria-label": a.name, title: a.name, "data-pic": String(a.id), "data-sfx": "pick",
+    onclick: () => choose(a.id),
+  }, avatarImg(a.id, 72), h("span", null, a.name))));
   const shuffle = h("button", {
     class: "btn btn-sm", type: "button", "data-sfx": "yay",
     onclick: () => {
-      look.skin = Math.floor(Math.random() * SKIN.length);
-      look.hair = Math.floor(Math.random() * HAIR.length);
-      look.outfit = Math.floor(Math.random() * OUTFIT.length);
-      look.accent = Math.floor(Math.random() * ACCENT.length);
-      editor.replaceWith(lookEditor(look, title, subtitle));
-      save();
+      const others = AVATARS.filter(a => a.id !== pic);
+      choose(others[Math.floor(Math.random() * others.length)]!.id);
     },
   }, icon("dice", 18), "Surprise me");
-  const editor = h("section", { class: "card me-card" },
-    h("div", { class: "me-stage" }, h("div", { class: "plinth" }, buddy.el)),
+  show();
+  return h("section", { class: "card me-card" },
+    h("div", { class: "me-stage" }, h("div", { class: "plinth" }, h("div", { class: "me-avatar-wrap" }, big, caption))),
     h("div", { class: "me-side" },
       h("div", { class: "me-name" }, h("h1", null, title), subtitle),
-      row("Skin", "skin", SKIN), row("Hair", "hair", HAIR), row("Outfit", "outfit", OUTFIT), row("Heart", "accent", ACCENT),
+      h("div", { class: "avatar-row" }, h("h3", null, "Your avatar"), grid),
       h("div", { class: "me-foot" }, shuffle, saved)));
-  return editor;
 }
 
 function nameEditor(current: string): HTMLElement {
@@ -132,9 +123,9 @@ export const ProfileView: View = ctx => {
   if (!p) {
     const canJoin = accountsEnabled();
     return h("div", { class: "page" },
-      lookEditor(myLook() ?? DEFAULT, "Guest", h("p", { class: "muted" }, "Your look and progress are kept on this device.")),
+      avatarPicker("Guest", h("p", { class: "muted" }, "Your avatar and progress are kept on this device.")),
       canJoin && h("section", { class: "card card-pad join-card" },
-        h("div", null, h("h2", null, "Keep everything, everywhere"), h("p", null, "A free account saves your worlds in the cloud and puts your name and look in every game.")),
+        h("div", null, h("h2", null, "Keep everything, everywhere"), h("p", null, "A free account saves your worlds in the cloud and puts your name and avatar in every game.")),
         h("div", { class: "join-actions" },
           h("button", { class: "btn btn-accent", type: "button", onclick: () => openAuth("signup") }, icon("heart", 18), "Make an account"),
           h("button", { class: "btn", type: "button", onclick: () => openAuth("signin") }, "Sign in"))),
@@ -142,7 +133,7 @@ export const ProfileView: View = ctx => {
     );
   }
   return h("div", { class: "page" },
-    lookEditor(p.avatar, p.display_name || p.username,
+    avatarPicker(p.display_name || p.username,
       h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`)),
     h("div", { class: "profile-grid" }, nameEditor(p.display_name), statsCard(accountStats(), "Your games")),
     h("section", { class: "section" }, sectionHead("Account"),

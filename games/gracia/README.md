@@ -65,7 +65,7 @@ games/gracia/
 │   ├── config/
 │   │   ├── game.ts            Title text and credits  ← rename the game here
 │   │   ├── settings.ts        Player settings and their defaults
-│   │   └── character.ts       Character colours (shared with the launcher, from packages/shared)
+│   │   └── character.ts       Your character's colours in Gracia's worlds
 │   ├── audio/                 Sound: engine (3D, reverb, limiter), sound designs, ambience
 │   ├── core/                  Small shared building blocks
 │   │   ├── MusicPlayer.ts     Plays your songs, shuffled
@@ -233,7 +233,7 @@ T or / commands · Q drop (Ctrl+Q whole stack) · V camera · Esc pause.
 ←/→ change slot · Y inventory · X drop · View/Back camera · d-pad ↑ fly · d-pad ↓ commands ·
 Start pause. In menus: d-pad or stick to move, A to choose, B to go back.
 
-**Character:** *Settings → Character* picks skin, hair, outfit and heart colours.
+**Character:** *Settings → Character* picks the skin, hair, outfit and heart colours of the figure you walk around as. Your picture in the menu is your J Web avatar, chosen on the launcher's Me page.
 
 **Phone / tablet (landscape):** left thumb anywhere for the joystick (push to the edge to sprint) ·
 drag on the right to look · hold MINE · tap USE to build or eat · JUMP (double-tap to fly in creative) ·
