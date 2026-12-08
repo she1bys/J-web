@@ -239,9 +239,9 @@ over a hole (one can still rest on the lip, as on a real table).
   cent above it.
 - **Sound** (`src/ui/audio.ts`): the table sounds are real recordings (see "The sounds" below).
   Each hit picks one of several takes (never the same one twice in a row), panned a little, and
-  how hard it is decides a great deal: the cue has real soft, firm and hard strokes (6, 6 and 10
-  takes), chosen by the shot's power and played over some 27 dB, from a hushed, muffled tick to a
-  loud, bright crack with the thump of the cue behind it. A potted ball is one of four drops: one
+  how hard it is decides a great deal: the cue is eight clean strokes of one cue, played over some
+  22 dB by the shot's power, from a quiet tick for a feather touch to a full, crisp crack, a
+  little softer at the top and a shade lower the gentler it is. A potted ball is one of four drops: one
   that only just tips in gives a single dull, quiet thud a moment late (it rolls over the edge
   first); a hard pot is loud and bright, with the knock against the back of the pocket first and
   at full pace a rattle, and it is heard from that pocket's side of the table. Ball clicks have 13
@@ -261,16 +261,16 @@ Real recordings of pool balls, a cue, a cushion and a pocket, all from
 **CC0 1.0** (public domain, https://creativecommons.org/publicdomain/zero/1.0/). No credit is
 required, but here they are. Single clean hits were cut out of each (the first 2 ms before the
 hit, a short fade at the end), levelled to the same loudness, and put one after another into two
-files, `public/sounds/pool-2.mp3` (7 s, 98 KB) and `public/sounds/pool-extra-1.mp3` (9.5 s, 97 KB);
+files, `public/sounds/pool-2.mp3` (7 s, 98 KB) and `public/sounds/pool-extra-2.mp3` (3.6 s, 35 KB);
 the names change with each new set, so no old copy is kept. `TAKES` in `src/ui/audio.ts` says
-where each sits. The cue's soft, firm and hard strokes were sorted by how loud each was in the
-recording, keeping only clean single strokes with a full body.
+where each sits. The cue's second set of strokes are clean single knocks (nothing else in them),
+their ring shortened and their level matched to the first set, so all eight sound like one cue.
 
 | Sound | Recording | By |
 | --- | --- | --- |
 | Ball clicks (12 takes) | "Billiard Ball percussive hits" (https://freesound.org/s/245397/) | Cymeon |
 | Ball click (1 take) | "billiard ball clack" (https://freesound.org/s/539854/) | Za-Games |
-| Cue on the cue ball (22 takes: soft, firm, hard) | "Billiards cue stick hits ball" (https://freesound.org/s/675330/) | craigsmith |
+| Cue on the cue ball (8 takes) | "Billiards cue stick hits ball" (https://freesound.org/s/675330/) | craigsmith |
 | Cushion | "pool-ball-bounce-off-rail" (https://freesound.org/s/42364/) | mccarthy@bedmas.com |
 | A ball dropping into a pocket | "Ball hit by white then sunk" (https://freesound.org/s/655346/), the drop only | jadevelloza |
 | A ball dropping into a pocket (2 takes) | "B_1 pool ball falling.wav" (https://freesound.org/s/441857/) | Yarmonics (Stuart Bowditch) |

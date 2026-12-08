@@ -1,9 +1,9 @@
 /**
  * Sounds. The table sounds are real recordings of pool balls, a cue, a cushion and a pocket
  * (public-domain recordings from Freesound, credited in the README), cut into two sprites,
- * `public/sounds/pool-2.mp3` and `public/sounds/pool-extra-1.mp3`. The cue has real soft, medium
- * and hard strokes, and the pocket several drops: each hit picks a take of its strength and plays
- * it over a wide range, from a hushed, dull touch to a loud, bright crack. Until the sprites have
+ * `public/sounds/pool-2.mp3` and `public/sounds/pool-extra-2.mp3`. Each hit picks one of several
+ * takes and plays it over a wide range by how hard it is: quiet and soft for a gentle touch, loud
+ * and crisp for a hard one. Until the sprites have
  * loaded (or if they can't), the same sounds are made on the spot with WebAudio, and the menu
  * sounds always are.
  */
@@ -47,28 +47,26 @@ export function unlockAudio(): void {
 
 /** The overall level: a full-power stroke peaks a little under full scale. */
 const MASTER = 0.62;
-/** The clicks and the cushion were lifted by the old squeezing of every sound: kept as loud. */
-const CLACK_LIFT = 10 ** (4.5 / 20), CUSHION_LIFT = 10 ** (3 / 20);
+/** The clicks, the cushion and the cue were lifted by the old squeezing of every sound: kept as loud. */
+const CLACK_LIFT = 10 ** (4.5 / 20), CUSHION_LIFT = 10 ** (3 / 20), CUE_LIFT = 10 ** (4 / 20);
 
 /* ---------- recorded sounds ---------- */
 
 /** The sprites, in order: TAKES' first number says which. */
-const SPRITES = ["sounds/pool-2.mp3", "sounds/pool-extra-1.mp3"];
+const SPRITES = ["sounds/pool-2.mp3", "sounds/pool-extra-2.mp3"];
 /** Where each take sits: [sprite, start, length] in seconds (see the README). */
 const TAKES: Record<string, [number, number, number][]> = {
   clack: Array.from({ length: 13 }, (_, i) => [0, 0.12 + i * 0.32, 0.2]),
   cushion: [[0, 5.96, 0.22]],
-  // the cue on the cue ball, struck softly, firmly and hard (one cue, one table, one microphone)
-  cueSoft: Array.from({ length: 6 }, (_, i) => [1, 0.12 + i * 0.42, 0.3]),
-  cueMid: Array.from({ length: 6 }, (_, i) => [1, 2.64 + i * 0.42, 0.3]),
-  cueHard: [
-    ...Array.from({ length: 6 }, (_, i): [number, number, number] => [1, 5.16 + i * 0.42, 0.3]),
+  // the cue on the cue ball: eight clean strokes from one cue (how hard is up to sfxCue)
+  cue: [
     ...Array.from({ length: 4 }, (_, i): [number, number, number] => [0, 4.28 + i * 0.42, 0.3]),
+    ...Array.from({ length: 4 }, (_, i): [number, number, number] => [1, 0.12 + i * 0.42, 0.3]),
   ],
   // a ball dropping into a pocket: a thunk and a bounce or two, three different drops
-  pocket: [[0, 6.3, 0.54], [1, 7.68, 0.7], [1, 8.5, 0.42]],
+  pocket: [[0, 6.3, 0.54], [1, 1.8, 0.7], [1, 2.62, 0.42]],
   // one that only just tips in: a single dull thud
-  pocketSoft: [[1, 9.04, 0.32]],
+  pocketSoft: [[1, 3.16, 0.32]],
 };
 
 const sprites: (AudioBuffer | null)[] = SPRITES.map(() => null);
@@ -146,16 +144,6 @@ function sample(c: AudioContext, kind: string, vol: number, bright = 1, rate = 1
 const vary = (amount: number) => 1 + (Math.random() * 2 - 1) * amount;
 /** Decibels to a gain. */
 const dB = (db: number) => 10 ** (db / 20);
-/**
- * Which of a sound's strengths to use at `x` (0 soft … 1 hard), given where one gives way to the
- * next: near a boundary either may come, so the change is never heard as a step.
- */
-function tier(x: number, kinds: string[], bounds: number[]): string {
-  const jitter = (Math.random() * 2 - 1) * 0.07;
-  let i = 0;
-  while (i < bounds.length && x + jitter >= bounds[i]!) i++;
-  return kinds[i]!;
-}
 
 function ready(kind: string, gap: number): AudioContext | null {
   if (!enabled || !ctx || !master || ctx.state !== "running") return null;
@@ -285,28 +273,18 @@ export function sfxTray(roll: number, first: boolean): void {
 }
 
 /**
- * The cue's leather tip striking the cue ball, by the shot's power (0…1). Real strokes of three
- * strengths: a feather touch is a quiet, muffled tick, a firm stroke a clear tock, a power shot a
- * loud, bright crack with the weight of the cue behind it. Within each, the harder, the louder
- * (over some 27 dB in all), the brighter and a touch higher.
+ * The cue's leather tip striking the cue ball, by the shot's power (0…1): the same clean tock
+ * every time, from a quiet tick for a feather touch to a full, crisp crack for a power shot (some
+ * 22 dB apart), a little softer at the top and a shade lower the gentler it is.
  */
 export function sfxCue(power: number): void {
   const c = ready("cue", 0.05);
   if (!c) return;
   const p = Math.min(1, Math.max(0, power));
+  const gain = CUE_LIFT * dB(-22 * (1 - p) ** 1.4);
+  const cutoff = 5000 + 13000 * p ** 1.2;
+  if (sample(c, "cue", gain, 1, vary(0.02) * (0.97 + p * 0.05), 0, c.currentTime, cutoff)) return;
   const t = c.currentTime;
-  const gain = dB(-27 * (1 - p) ** 1.5);
-  const cutoff = 1100 + 17000 * p ** 1.6;
-  const kind = tier(p, ["cueSoft", "cueMid", "cueHard"], [0.3, 0.64]);
-  if (sample(c, kind, gain, 1, vary(0.025) * (0.95 + p * 0.09), 0, t, cutoff)) {
-    if (p > 0.7) {
-      const k = (p - 0.7) / 0.3;
-      // a power shot: the snap of the tip, and the thump of the heavy cue going through
-      burst(c, t, 0.01, 5200, 0.8, 0.22 * k * gain, "highpass");
-      tone(c, t, 0.07, 150, 70, 0.3 * k * gain);
-    }
-    return;
-  }
   const v = 0.15 + 0.85 * p;
   burst(c, t, 0.018, 1500 + p * 1600, 1.4, 0.9 * v);
   ring(c, t, 820 + p * 260, 0.05, 0.3 * v);
