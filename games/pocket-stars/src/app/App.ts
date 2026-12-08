@@ -7,6 +7,7 @@ import { groupOf, lowest, other, solo, type Outcome, type Seat } from "../core/r
 import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { callout, type Callout } from "../core/callouts";
+import { countShot, newStats, potRate, statsOf, type MatchStats } from "../core/matchStats";
 import { ACHIEVEMENTS, award, loadAwards } from "./achievements";
 import { setSound, sfxCallout, sfxBack, sfxChat, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { EMOJIS, PHRASES, cpuReplies, cpuSays, type ChatEvent, type ChatMessage } from "./chat";
@@ -587,13 +588,14 @@ export class App {
    * Start a game (or carry on with `match`). For a new game against the computer, `bet` comes out
    * of the wallet here; a continued game keeps the bet it was started with.
    */
-  private play(mode: Mode, names: [string, string], match?: Match, bet = 0): void {
+  private play(mode: Mode, names: [string, string], match?: Match, bet = 0, stats?: MatchStats): void {
     if (mode.kind !== "cpu") bet = 0;
     if (!match && bet > 0 && !spend(bet)) bet = 0;
     this.bet = bet;
     this.mode = mode;
     this.names = names;
     this.run = 0;
+    this.stats = stats ?? newStats();
     this.paintStake();
     const m = match ?? this.freshMatch(mode);
     this.root.classList.toggle("solo", mode.kind === "practice" || mode.kind === "challenge");
@@ -660,7 +662,7 @@ export class App {
   private resume(saved: SavedMatch): void {
     const match: Match = { balls: saved.balls, rules: saved.rules, shots: saved.shots };
     const names: [string, string] = saved.mode.kind === "cpu" || saved.mode.kind === "practice" ? [this.myName(), saved.names[1]] : saved.names;
-    this.play(saved.mode, names, match, saved.bet ?? 0);
+    this.play(saved.mode, names, match, saved.bet ?? 0, statsOf(saved.stats));
   }
 
   /** The pot between the pictures: the money on the game, or what kind of game it is. */
@@ -719,11 +721,13 @@ export class App {
   private store(): void {
     const m = this.game.match;
     if (m.rules.winner !== null || this.mode.kind === "challenge") return;
-    saveMatch({ mode: this.mode, names: this.names, balls: m.balls, rules: m.rules, shots: m.shots, at: Date.now(), bet: this.bet });
+    saveMatch({ mode: this.mode, names: this.names, balls: m.balls, rules: m.rules, shots: m.shots, at: Date.now(), bet: this.bet, stats: this.stats });
   }
 
   /** Balls you've potted in a row this visit to the table. */
   private run = 0;
+  /** This game's numbers for each player, for the results. */
+  private stats: MatchStats = newStats();
 
   /** Keep your career record up to date: your shots, pots, runs and fouls. */
   private track(out: Outcome, shout: Callout | null): void {
@@ -794,6 +798,8 @@ export class App {
 
   private shotDone(out: Outcome): void {
     const c = out.foul ? null : callout(this.game.shotEvents, this.game.potDistance);
+    const shooter = this.game.shooter;
+    countShot(this.stats, shooter, this.game.potted.filter(n => n !== 0).length, !!out.foul, out.again && out.state.turn === shooter);
     this.track(out, c);
     // a great shot gets a shout (not one that ends the game: the win has its own)
     if (c && out.state.winner === null) this.showCallout(c.text, c.level);
@@ -1538,7 +1544,9 @@ export class App {
   private showOver(out: Outcome): void {
     const winner = out.state.winner!;
     const cpu = this.mode.kind === "cpu";
-    const reason = out.message.replace(/\s*\S+ wins?!?$/, "").replace(/\.$/, "");
+    // (the message ends with who won, which the screen shows anyway)
+    const name = this.names[winner].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const reason = out.message.replace(new RegExp(`\\s*(${name}|You) wins?!?$`), "").replace(/\.$/, "");
     const stats = cpu ? loadStats()[(this.mode as { level: Level }).level] : null;
     const bet = this.lastBet;
     const won = cpu && winner === 0;
@@ -1554,7 +1562,8 @@ export class App {
     const card = (seat: Seat) => h("div", { class: `res-card${seat === winner ? " won" : ""}${seat === 1 ? " right" : ""}` },
       h("div", { class: "res-label" }, seat === winner ? "Winner" : ""),
       h("div", { class: "res-face" }, this.avatarFor(seat)),
-      h("div", { class: "res-name" }, this.names[seat]));
+      h("div", { class: "res-name" }, this.names[seat]),
+      this.statsRow(seat));
     const potIn = bet > 0
       ? [svg(moneyIcon(44)), h("span", {}, money(won ? bet * PAYOUT : bet).slice(1))]
       : cup !== null && won ? [h("span", { class: "res-trophy" }, cup === 2 ? "🏆" : ""), h("span", {}, `+${money(this.cupPrize)}`)]
@@ -1584,6 +1593,14 @@ export class App {
       h("div", { class: "res-actions" }, ...buttons));
     this.results.hidden = false;
     this.resultKeys(buttons, playAgain);
+  }
+
+  /** A player's numbers for the game just played, under their name on the results. */
+  private statsRow(seat: Seat): HTMLElement {
+    const s = this.stats[seat];
+    const cell = (value: string, label: string) => h("div", {}, h("strong", {}, value), h("span", {}, label));
+    return h("div", { class: "res-stats", title: `${s.shots} shot${s.shots === 1 ? "" : "s"}, ${s.fouls} foul${s.fouls === 1 ? "" : "s"}` },
+      cell(String(s.potted), "Potted"), cell(String(s.best), "Best run"), cell(`${potRate(s)}%`, "Pot rate"));
   }
 
   /** Enter takes the main button, Escape the first (back), the arrows move between them. */

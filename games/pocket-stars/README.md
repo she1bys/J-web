@@ -77,6 +77,11 @@ set, and a dashed gold mark on the power bar shows how hard to hit.
 a rose frame round the picture and "Replay" on the turn pill; then the table is back as it is.
 Press it again to stop. It changes nothing: the rail, the potted balls and the score stay put.
 
+**The game in numbers** (`src/core/matchStats.ts`): the results screen shows, under each player,
+the balls they potted, their best run in one visit and their pot rate (the share of their shots
+that put a ball down without a foul). They are saved with an unfinished game, so Continue keeps
+them.
+
 **Your stats** (main menu; `loadCareer` in `src/app/store.ts`): games won against the computer
 (8-ball and 9-ball, and against each player), balls potted and how many of your shots put one
 down, your best run in one visit, your longest pot (how far the ball rolled to the pocket), fouls,

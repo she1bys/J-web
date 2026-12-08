@@ -119,6 +119,8 @@ export interface SavedMatch {
   at: number;
   /** Money already taken from the wallet for this game; a win pays back double. */
   bet?: number;
+  /** Each player's numbers so far (`src/core/matchStats.ts`). */
+  stats?: unknown;
 }
 
 export function loadMatch(): SavedMatch | null {
