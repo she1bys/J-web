@@ -104,6 +104,8 @@ export class App {
     window.addEventListener("keydown", e => this.onKey(e, true));
     window.addEventListener("keyup", e => this.onKey(e, false));
     window.addEventListener("pointerdown", () => unlockAudio(), { capture: true });
+    // closing the page mid-shot: the shot still counts, as it would have
+    window.addEventListener("pagehide", () => { if (!this.hud.hidden) this.game.finishNow(); });
     account.subscribe(() => {
       if (this.mode.kind === "cpu" && !this.hud.hidden) this.names[0] = this.myName();
     });
@@ -219,7 +221,9 @@ export class App {
       else this.game.setPower(0);
       this.paintPower();
     };
-    track.addEventListener("pointerup", () => release(true));
+    // (let go while a menu or the spin picker came up over the game: no shot)
+    track.addEventListener("pointerup", () => release(!this.menu.open && this.sheet.hidden === true));
+    track.addEventListener("lostpointercapture", () => release(false));
     track.addEventListener("pointercancel", () => release(false));
 
     // Fine aim: a ridged roller.
@@ -442,7 +446,8 @@ export class App {
     this.note(this.mode.kind === "cpu" ? (winner === 0 ? "You won" : `${this.names[1]} won`) : `${this.names[winner]} won`);
     sfxResult(won);
     this.firstBreak = other(this.firstBreak);
-    window.setTimeout(() => this.showOver(out), 900);
+    const game = this.game.match;
+    window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showOver(out); }, 900);
   }
 
   // ————— Menus —————
@@ -467,6 +472,7 @@ export class App {
   /** The main menu; `focus`: the row to start on (the one you came back from). */
   showMenu(focus?: string): void {
     this.hud.hidden = true;
+    this.toast.classList.remove("show");
     this.closeSheet();
     this.clock.stop();
     if (this.game.interactive) {
@@ -602,7 +608,7 @@ export class App {
             : "Throw this game away and start again from the break.",
           run: () => this.confirmNewRack(),
         },
-        { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => this.showMenu() },
+        { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => { this.game.finishNow(); this.showMenu(); } },
     ];
     this.menu.show({
       kicker: TITLE, title: "Paused", head: "Pause menu", dim: true, back: resume,
@@ -616,7 +622,7 @@ export class App {
     const bet = this.bet;
     const again = bet > 0 && balance() >= bet ? bet : 0;
     const lose = this.mode.kind === "cpu"
-      ? (bet > 0 ? `This game counts as lost and your ${money(bet)} bet is gone.` : "This game will be thrown away.")
+      ? (bet > 0 ? `This game will be thrown away and your ${money(bet)} bet is gone.` : "This game will be thrown away.")
       : `${this.names[0]} and ${this.names[1]}'s game will be thrown away.`;
     const next = bet > 0 ? (again ? ` The new rack takes another ${money(again)} bet from your ${money(balance())}.` : " You can't cover the same bet again, so the new rack has no bet.") : "";
     const back = () => this.showPause("New rack");
@@ -647,6 +653,7 @@ export class App {
   /** The spin picker: a big cue ball to touch where the cue should strike it. */
   private showSpin(): void {
     if (this.game.phase !== "aim" || !this.game.humanTurn || this.menu.open) return;
+    this.game.cancelCharge();
     sfxTap();
     const size = 220;
     const k = Math.min(2, window.devicePixelRatio || 1);

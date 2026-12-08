@@ -54,7 +54,10 @@ the rail. In the player's view the aiming lines are drawn over the balls, so a b
 can't hide them. During the break the head string is drawn, with the area behind it lit faintly.
 Messages show high up, clear of the cue ball (on a phone upright, over the turn line, above the
 table). Pausing stops everything: the balls, the cue and the computer's turn wait until you go back
-to the game (`paused` on the game, set while a menu is over it). The controls and menus are solid enough that the
+to the game (`paused` on the game, set while a menu is over it). Quitting (or closing the page) in
+the middle of a shot plays it out at once and judges it (`finishNow`), so the saved game is where
+the balls really stopped and a shot can't be taken back. A Space-held shot is dropped when a menu
+comes up or the window loses focus, and letting go of the power bar under a menu plays nothing. The controls and menus are solid enough that the
 cue and the table don't show through, and the game fades back behind a menu; on a short window a
 long menu drops its big title and tightens its rows. A menu's description box keeps the height of
 its longest text (`fitDesc` in `packages/shared/src/menu.ts`), so the panel never moves as the
@@ -83,7 +86,10 @@ drawn table in `three/table3d.ts` stays as the fallback while it loads. Under ea
 dark cup (`pocketCups`): black at the bottom, deep brown at the lip, unlit, so the pockets read as
 deep round holes. Checked by drawing the physics over a render: the game's cushion lines lie on
 the model's cushion noses and jaws, so balls bounce exactly where the cushions are drawn, and its
-pockets on the model's holes (about 10.5 cm across).
+pockets on the model's holes (about 10.5 cm across). The catching circles of the corner pockets
+sit a little deeper than the holes as drawn, so each pocket also knows where its visible hole is
+(`hole` in `core/table.ts`): a ball whose centre comes over it tips in, so none can stop hanging
+over a hole (one can still rest on the lip, as on a real table).
 
 ### Feel
 

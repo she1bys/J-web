@@ -1,4 +1,4 @@
-import { CUSHIONS, POCKETS, R, W, H, closestOnSegment, type Vec } from "./table";
+import { CUSHIONS, HOLE_TIP, POCKETS, R, W, H, closestOnSegment, type Vec } from "./table";
 
 /**
  * Ball physics, top down. Each ball slides, then rolls:
@@ -211,7 +211,9 @@ function checkPockets(b: Ball, events: SimEvent[]): void {
   let best = -1, bestD = Infinity;
   for (const p of POCKETS) {
     const d = Math.hypot(b.p.x - p.x, b.p.y - p.y);
-    if (d < p.r) { best = p.id; bestD = d; break; }
+    // (the visible hole sits a little in from the catching circle: a ball over it tips in too,
+    // so none comes to rest hanging over the hole)
+    if (d < p.r || Math.hypot(b.p.x - p.hole.x, b.p.y - p.hole.y) < HOLE_TIP) { best = p.id; bestD = -1; break; }
     if (d < bestD) { bestD = d; best = p.id; }
   }
   const pocket = POCKETS[best];

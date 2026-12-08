@@ -179,3 +179,17 @@ describe("the shot guide", () => {
     expect(corner.cue).toBeNull();
   });
 });
+
+describe("pockets", () => {
+  it("a ball creeping to a stop over a corner's visible hole tips in", () => {
+    // where balls used to come to rest, hanging over the hole
+    for (const at of [{ x: 222.82, y: 109.56 }, { x: 219.82, y: 0.1 }, { x: -0.5, y: 3.51 }]) {
+      const b = newBall(1, at.x, at.y);
+      b.v = { x: 3, y: 0 };
+      b.s = { x: 3, y: 0 };
+      const ev = step([b]);
+      expect(b.pocket).not.toBeNull();
+      expect(ev.some(e => e.kind === "pocket")).toBe(true);
+    }
+  });
+});

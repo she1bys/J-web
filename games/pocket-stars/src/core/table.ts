@@ -22,7 +22,17 @@ export const FOOT: Vec = { x: (W * 3) / 4, y: H / 2 };
 /** A straight piece of cushion; balls bounce off its line and round off its ends. */
 export interface Segment { a: Vec; b: Vec; /** unit normal pointing into the table */ n: Vec }
 
-export interface Pocket { id: number; x: number; y: number; /** a ball whose centre gets this close drops */ r: number; /** where the mouth opens, for aiming */ mouth: Vec; corner: boolean }
+export interface Pocket {
+  id: number; x: number; y: number;
+  /** a ball whose centre gets this close drops */ r: number;
+  /** where the mouth opens, for aiming */ mouth: Vec;
+  corner: boolean;
+  /** The middle of the hole as the table shows it: a ball whose centre is over it tips in. */
+  hole: Vec;
+}
+
+/** How near the middle of a pocket's visible hole a ball's centre must come for it to tip in. */
+export const HOLE_TIP = 5.3;
 
 /** How far the cushions stop short of a corner, along each rail. */
 const CORNER_GAP = 9.6;
@@ -63,12 +73,12 @@ function buildCushions(): Segment[] {
 export const CUSHIONS: Segment[] = buildCushions();
 
 export const POCKETS: Pocket[] = [
-  { id: 0, x: -2.4, y: -2.4, r: 5.9, mouth: { x: 2.2, y: 2.2 }, corner: true },
-  { id: 1, x: W / 2, y: -3.8, r: 5.2, mouth: { x: W / 2, y: 1.2 }, corner: false },
-  { id: 2, x: W + 2.4, y: -2.4, r: 5.9, mouth: { x: W - 2.2, y: 2.2 }, corner: true },
-  { id: 3, x: W + 2.4, y: H + 2.4, r: 5.9, mouth: { x: W - 2.2, y: H - 2.2 }, corner: true },
-  { id: 4, x: W / 2, y: H + 3.8, r: 5.2, mouth: { x: W / 2, y: H - 1.2 }, corner: false },
-  { id: 5, x: -2.4, y: H + 2.4, r: 5.9, mouth: { x: 2.2, y: H - 2.2 }, corner: true },
+  { id: 0, x: -2.4, y: -2.4, r: 5.9, mouth: { x: 2.2, y: 2.2 }, corner: true, hole: { x: -0.4, y: -0.4 } },
+  { id: 1, x: W / 2, y: -3.8, r: 5.2, mouth: { x: W / 2, y: 1.2 }, corner: false, hole: { x: W / 2, y: -4.4 } },
+  { id: 2, x: W + 2.4, y: -2.4, r: 5.9, mouth: { x: W - 2.2, y: 2.2 }, corner: true, hole: { x: W + 0.4, y: -0.4 } },
+  { id: 3, x: W + 2.4, y: H + 2.4, r: 5.9, mouth: { x: W - 2.2, y: H - 2.2 }, corner: true, hole: { x: W + 0.4, y: H + 0.4 } },
+  { id: 4, x: W / 2, y: H + 3.8, r: 5.2, mouth: { x: W / 2, y: H - 1.2 }, corner: false, hole: { x: W / 2, y: H + 4.4 } },
+  { id: 5, x: -2.4, y: H + 2.4, r: 5.9, mouth: { x: 2.2, y: H - 2.2 }, corner: true, hole: { x: -0.4, y: H + 0.4 } },
 ];
 
 /** The diamonds on the rails, as fractions along each side (for drawing). */

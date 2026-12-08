@@ -48,6 +48,11 @@
   "news": [
     {
       "date": "2026-12-08",
+      "title": "Fixes",
+      "text": "A ball can no longer stop hanging over a corner pocket's hole: it drops. Quitting in the middle of a shot now saves where the balls really stop, holding Space and opening the menu no longer leaves the cue charging on its own, and letting go of the power bar under a menu no longer plays a shot."
+    },
+    {
+      "date": "2026-12-08",
       "title": "Lamps, felt and a finer cue",
       "text": "Two green-glass lamps now hang over the table, with soft cones of warm light and two pools on the cloth. The cloth has real woven relief that catches the light, each ball sits in a soft dark shadow, and the balls have a polished shine in the player's view. The cue is built like a real one: maple shaft, inlaid forearm, linen wrap. Menus have soft, simple chimes."
     },

@@ -100,6 +100,8 @@ export class Game {
   private charging = false;
   private chargeT = 0;
   private settleTimer = 0;
+  /** The balls have stopped and the shot is waiting to be judged. */
+  private settlePending = false;
 
   constructor(private readonly hooks: GameHooks) {
     this.canvas.className = "table-canvas";
@@ -113,6 +115,8 @@ export class Game {
     }
     this.bindInput();
     window.addEventListener("resize", () => this.resize());
+    // nor one let go in another window
+    window.addEventListener("blur", () => this.cancelCharge());
     requestAnimationFrame(t => this.frame(t));
   }
 
@@ -149,6 +153,10 @@ export class Game {
     this.cpuAnim = null;
     this.cpuJob++;
     clearTimeout(this.settleTimer);
+    this.settlePending = false;
+    this.charging = false;
+    this.placing = null;
+    this.dragAim = null;
     this.pointAtRack();
     this.resize();
     if (!interactive) this.phase = "idle";
@@ -162,6 +170,34 @@ export class Game {
     this.interactive = false;
     this.phase = "idle";
     clearTimeout(this.settleTimer);
+    this.settlePending = false;
+    this.charging = false;
+  }
+
+  /**
+   * Play the shot in progress to its end at once and judge it (the cue coming through, the balls
+   * rolling, the wait before the next turn), silently. Leaving mid-shot then saves where the balls
+   * really stop, so quitting can't take a shot back.
+   */
+  finishNow(): void {
+    if (!this.match || !this.interactive) return;
+    if (this.phase === "stroke" && this.stroke) this.hit(this.stroke.power, this.stroke.angle);
+    if (this.phase === "shooting") {
+      const balls = this.match.balls;
+      for (let i = 0; i < 120000 && anyMoving(balls); i++) step(balls, STEP, this.events);
+      for (; this.seen < this.events.length; this.seen++) {
+        const e = this.events[this.seen];
+        if (e.kind !== "pocket") continue;
+        if (e.ball !== 0 && !this.tray.some(x => x.n === e.ball)) this.tray.push({ n: e.ball, t: 99 });
+        this.potted.push(e.ball);
+      }
+      this.phase = "idle";
+      this.settlePending = true;
+    }
+    if (this.settlePending) {
+      clearTimeout(this.settleTimer);
+      this.settle();
+    }
   }
 
   get turn(): Seat {
@@ -281,6 +317,7 @@ export class Game {
   }
 
   private settle(): void {
+    this.settlePending = false;
     const out = finishShot(this.match, this.before, this.events, this.called, this.seats.names);
     if (out.message) this.hooks.say(out.message);
     this.hooks.shotDone(out);
@@ -539,6 +576,13 @@ export class Game {
     return false;
   }
 
+  /** Let go of a Space-held shot without playing it. */
+  cancelCharge(): void {
+    if (!this.charging) return;
+    this.charging = false;
+    if (this.phase === "aim") this.power = 0;
+  }
+
   /** The power control: 0 while resting, rising as it's pulled. */
   setPower(p: number): void {
     if (this.phase !== "aim" || !this.humanTurn) return;
@@ -553,6 +597,8 @@ export class Game {
     this.last = now;
     this.time += dt;
     if (this.match) {
+      // (a key let go while a menu was up never reaches us)
+      if (this.charging && (this.paused || this.phase !== "aim")) this.cancelCharge();
       if (this.charging) {
         this.chargeT += dt;
         // Up and back down, so you can wait for the power you want.
@@ -610,7 +656,8 @@ export class Game {
     }
     if (!anyMoving(balls) && this.phase === "shooting") {
       this.phase = "idle";
-      this.settleTimer = window.setTimeout(() => this.whenRunning(() => this.settle()), 260);
+      this.settlePending = true;
+      this.settleTimer = window.setTimeout(() => this.whenRunning(() => this.settlePending && this.settle()), 260);
     }
   }
 
