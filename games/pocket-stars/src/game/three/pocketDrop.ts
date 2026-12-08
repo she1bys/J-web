@@ -74,10 +74,12 @@ function gather(f: Fall, d: number, dt: number): void {
   const ux = (f.hole.x - f.p.x) / d, uz = (f.hole.y - f.p.z) / d;
   let sp = Math.hypot(v.x, v.z);
   if (sp < 1e-6) { v.x = ux * 1e-3; v.z = uz * 1e-3; sp = 1e-3; }
-  // turn the line toward the hole's middle, at most TURN·dt this step
+  // turn the line toward the hole's middle, at most TURN·dt this step; a fast ball turns
+  // faster, on a curve tight enough to bring it over the lip (wider, it would circle the hole)
   const dx = v.x / sp, dz = v.z / sp;
   const off = Math.atan2(dx * uz - dz * ux, dx * ux + dz * uz);
-  const a = THREE.MathUtils.clamp(off, -TURN * dt, TURN * dt);
+  const turn = Math.max(TURN, (2 * sp) / (d + HOLE_R + EDGE_R)) * dt;
+  const a = THREE.MathUtils.clamp(off, -turn, turn);
   const c = Math.cos(a), s = Math.sin(a);
   const nx = dx * c - dz * s, nz = dx * s + dz * c;
   // and a ball creeping in is drawn on, gently
@@ -120,6 +122,22 @@ export function dropStep(f: Fall, t: number): void {
         if (vn < 0) v.addScaledVector(tmpV, -vn); // held on the curve, no bounce: it's cloth
         // still rolling, now about the point where it touches the edge
         f.spin.crossVectors(tmpV, v).divideScalar(R);
+      }
+    }
+    // The jaws and the pocket's facing, all round the hole: a ball that has tipped over the lip
+    // never climbs back out onto the cloth. Heading out again (a hard one skimming across the
+    // mouth), it knocks against them, loses its speed and drops.
+    if (p.y >= 0 && p.y < R - 1e-3) {
+      const qx = p.x - f.hole.x, qz = p.z - f.hole.y;
+      const qd = Math.hypot(qx, qz);
+      if (qd > 1e-6 && qd < HOLE_R + EDGE_R && qd > funnelR(0) - R) {
+        const wx = qx / qd, wz = qz / qd;
+        const vn = v.x * wx + v.z * wz;
+        if (vn > 0) {
+          v.x -= wx * vn * 1.35; v.z -= wz * vn * 1.35;
+          v.x *= 0.8; v.z *= 0.8;
+          f.spin.multiplyScalar(0.6);
+        }
       }
     }
     // The shaft's wall: below the cloth all round, and above it at the back, where the rail's

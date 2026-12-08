@@ -124,4 +124,31 @@ describe("a ball going down a pocket", () => {
     }
     expect(gone).toBeLessThan(DROP_TIME - 0.1);
   });
+  // Hard pots that once climbed back out over the far lip and circled the pocket on the rail
+  // (from simulated full-power shots: where the game counted them in, and how fast).
+  const skims: [string, number, number, number, number, number][] = [
+    ["side, skimming across the mouth", 109.4, 111.3, 453, 54, 4],
+    ["side, skimming the other way", 114.8, 0.4, -606, -104, 1],
+    ["corner, crossing the hole off its middle", 219.3, 1.2, 354, 151, 2],
+    ["corner, hard down the end rail", 3.2, 3.4, 133, -415, 0],
+    ["corner, caught at the far edge of its catch", 2.2, 107.9, -350, -91, 5],
+  ];
+  for (const [name, x, y, vx, vy, pk] of skims) {
+    it(`a hard pot never comes back out: ${name}`, () => {
+      const hole = { x: POCKETS[pk].x, y: POCKETS[pk].y };
+      const b = newBall(1, x, y);
+      b.v = { x: vx, y: vy };
+      const f = startDrop(b, hole, new THREE.Quaternion());
+      const d0 = Math.hypot(x - hole.x, y - hole.y);
+      let far = 0, gone = Infinity;
+      for (let t = 0; t <= DROP_TIME; t += 0.005) {
+        dropStep(f, t);
+        far = Math.max(far, Math.hypot(f.p.x - hole.x, f.p.z - hole.y));
+        if (f.p.y < -R && gone === Infinity) gone = t;
+      }
+      expect(far).toBeLessThanOrEqual(d0 + 0.5); // no further from the hole than where it went in
+      expect(gone).toBeLessThan(0.4);
+      expect(f.p.y).toBeCloseTo(REST_Y, 3);
+    });
+  }
 });
