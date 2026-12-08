@@ -36,6 +36,22 @@ export function freeSpot(balls: Ball[], from: Vec, ignore: number, dir: Vec = { 
   return { ...from };
 }
 
+/** Free table (practice): may ball `n` be put down here? Anywhere on the cloth clear of the others. */
+export function canMove(m: Match, n: number, p: Vec): boolean {
+  return onCloth(p) && isFree(m.balls, p, n);
+}
+
+/** Free table: put a potted ball back on the table, on the foot spot or the nearest free place to it. */
+export function bringBack(m: Match, n: number): boolean {
+  const ball = m.balls.find(b => b.n === n);
+  if (!ball || ball.pocket === null) return false;
+  ball.pocket = null;
+  ball.v = { x: 0, y: 0 }; ball.s = { x: 0, y: 0 }; ball.e = 0;
+  ball.p = freeSpot(m.balls, FOOT, n);
+  m.rules = { ...m.rules, arranged: true };
+  return true;
+}
+
 /** Clamp a wished-for cue ball spot into the allowed area. */
 export function clampPlacement(m: Match, p: Vec): Vec {
   const maxX = m.rules.ballInHand === "kitchen" ? HEAD_X : W - R;

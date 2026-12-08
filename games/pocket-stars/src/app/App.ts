@@ -101,6 +101,10 @@ export class App {
   private readonly actions = h("div", { class: "hud-actions" });
   /** Practice: take the last shot back. */
   private readonly undoBtn = h("button", { class: "ui-square corner-btn undo-btn", type: "button", "aria-label": "Take the shot back (Z)", title: "Take the shot back (Z)", hidden: true });
+  /** Practice: free table, any ball moved by hand. */
+  private readonly moveBtn = h("button", { class: "ui-square corner-btn move-btn", type: "button", "aria-label": "Move the balls (M)", title: "Free table: move the balls (M)", hidden: true });
+  /** While the table's free: the balls potted (tap one to put it back) and Done. */
+  private readonly arrangeBar = h("div", { class: "arrange-bar", hidden: true });
   private readonly menuBtn = h("button", { class: "ui-square menu-btn", type: "button", "aria-label": "Pause", title: "Pause (Esc)" });
   /** Each player's chat button, at the outer end of their name bar (the computer's mutes it). */
   private readonly chatBtns: [HTMLButtonElement, HTMLButtonElement] = [
@@ -270,7 +274,7 @@ export class App {
     this.root.classList.toggle("narrow", narrow);
     this.root.classList.toggle("short", short);
     this.root.classList.toggle("rails", rails);
-    for (const el of [this.power, this.aimTools, this.menuBtn, this.corner, this.status, this.toast, this.actions]) el.removeAttribute("style");
+    for (const el of [this.power, this.aimTools, this.menuBtn, this.corner, this.status, this.toast, this.actions, this.arrangeBar]) el.removeAttribute("style");
     const st = this.hud.style;
     if (rails) {
       // the scoreboard in two rows over the table; the spin ball goes back on the rail by the roller
@@ -291,6 +295,8 @@ export class App {
       // the turn pill over the head rail, at the bottom
       const pillY = Math.round(b.y + b.h - rail / 2);
       for (const el of [this.status, this.toast]) el.setAttribute("style", `top:${pillY}px`);
+      // the free table's bar over the status pill (which it stands in for)
+      this.arrangeBar.setAttribute("style", `top:${pillY}px;left:50%;--b:${Math.round(clamp(rail - 8, 24, 34))}px`);
       // the action buttons on the far (top) rail
       this.actions.setAttribute("style", `top:${Math.round(b.y + rail / 2)}px;left:50%;--b:${Math.round(clamp(rail - 6, 28, 40))}px`);
       return;
@@ -320,6 +326,8 @@ export class App {
     // the turn pill on the near rail, right of the middle pocket
     const pillY = Math.round(b.y + b.h - rail / 2);
     for (const el of [this.status, this.toast]) el.setAttribute("style", `top:${pillY}px;left:${Math.round(b.x + b.w * 0.7)}px`);
+    // the free table's bar along the far rail
+    this.arrangeBar.setAttribute("style", `top:${Math.round(b.y + rail / 2)}px;left:${Math.round(b.x + b.w / 2)}px;--b:${Math.round(clamp(rail - 8, 24, 36))}px`);
     // the action buttons on the same rail, left of the middle pocket
     this.actions.setAttribute("style", `top:${pillY}px;left:${Math.round(b.x + b.w * 0.3)}px;--b:${Math.round(clamp(rail * 1.05, 28, 44))}px`);
   }
@@ -332,7 +340,9 @@ export class App {
     this.cameraBtn.addEventListener("click", () => this.toggleCamera());
     this.paintCameraBtn();
     this.corner.append(this.cameraBtn);
-    this.actions.append(this.hintBtn, this.replayBtn, this.undoBtn);
+    this.actions.append(this.hintBtn, this.replayBtn, this.moveBtn, this.undoBtn);
+    this.moveBtn.append(icon("move"));
+    this.moveBtn.addEventListener("click", () => this.arrange());
     this.hintBtn.append(icon("help"));
     this.hintBtn.addEventListener("click", () => this.hint());
     this.replayBtn.append(icon("replay"));
@@ -415,7 +425,7 @@ export class App {
     this.paintSpinBtn();
     this.aimTools.append(this.fine);
     this.corner.prepend(this.spinBtn);
-    this.hud.append(board, this.menuBtn, this.corner, this.power, this.aimTools, this.actions, this.status, this.chatPanel);
+    this.hud.append(board, this.menuBtn, this.corner, this.power, this.aimTools, this.actions, this.arrangeBar, this.status, this.chatPanel);
     // a tap anywhere else closes the chat panel
     window.addEventListener("pointerdown", e => {
       if (this.chatPanel.hidden) return;
@@ -504,6 +514,10 @@ export class App {
     this.replayBtn.hidden = !g.canReplay && !g.replayOn;
     this.replayBtn.classList.toggle("on", g.replayOn);
     this.undoBtn.disabled = !g.canUndo;
+    this.moveBtn.hidden = this.mode.kind !== "practice";
+    this.moveBtn.disabled = !g.arranging && !g.canArrange;
+    this.moveBtn.classList.toggle("on", g.arranging);
+    this.paintArrange();
     const name = this.names[rules.turn];
     const you = (this.mode.kind === "cpu" || solo(rules)) && rules.turn === 0;
     let text = "";
@@ -512,7 +526,8 @@ export class App {
     else if (g.phase === "cpu") text = `${name} is thinking…`;
     else if (g.phase === "aim") {
       const who = you ? "Your" : `${name}'s`;
-      if (rules.breakShot) text = `${who} break`;
+      if (g.arranging) text = "";
+      else if (rules.breakShot) text = `${who} break`;
       else if (g.hinting) text = "Finding a shot…";
       else if (g.hintPower !== null) text = `Hint · ${Math.round(g.hintPower * 100)}% power`;
       else if (rules.ballInHand !== "none") text = `${who} shot · ball in hand`;
@@ -743,6 +758,40 @@ export class App {
     return mode.daily ? dailyChallenge(mode.daily) : CHALLENGES[mode.id];
   }
 
+  /** Practice: the free table on or off. */
+  private arrange(on = !this.game.arranging): void {
+    if (this.mode.kind !== "practice" || this.menu.open) return;
+    if (!this.game.setArranging(on)) return;
+    sfxTap();
+    // (upright, the bar stands where that would show, and says as much)
+    if (on && !this.root.classList.contains("rails")) this.say("Drag any ball where you want it");
+  }
+
+  /** The free table's bar: what's been potted, to put back, and Done. */
+  private paintArrange(): void {
+    const g = this.game;
+    const bar = this.arrangeBar;
+    bar.hidden = !g.arranging;
+    if (!g.arranging) { delete bar.dataset.key; return; }
+    const down = g.match.balls.filter(b => b.n !== 0 && b.pocket !== null).map(b => b.n).sort((a, b) => a - b);
+    const key = down.join(",");
+    if (bar.dataset.key === key) return;
+    bar.dataset.key = key;
+    const chips = down.map(n => {
+      const b = h("button", { class: "arrange-ball", type: "button", "aria-label": `Put the ${n} back`, title: `Put the ${n} back` },
+        h("img", { src: ballImage(n), alt: "", draggable: "false" }));
+      b.addEventListener("click", () => { if (this.game.returnBall(n)) sfxTap(); });
+      return b;
+    });
+    const done = h("button", { class: "ui-btn arrange-done", type: "button" }, "Done");
+    done.addEventListener("click", () => this.arrange(false));
+    bar.replaceChildren(
+      h("span", { class: "arrange-label" }, down.length ? "Tap a ball to put it back" : "Drag any ball"),
+      ...(down.length ? [h("div", { class: "arrange-balls" }, ...chips)] : []),
+      done,
+    );
+  }
+
   /** Practice: take the last shot back. */
   private undo(): void {
     if (this.mode.kind !== "practice" || this.menu.open) return;
@@ -860,7 +909,7 @@ export class App {
         r.played++;
         if (out.state.winner === 0) r.won++;
       }
-      if (out.state.winner === 0 && m.kind === "practice") {
+      if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged) {
         c.cleared++;
         c.fewest = c.fewest ? Math.min(c.fewest, this.game.match.shots) : this.game.match.shots;
       }
@@ -879,7 +928,7 @@ export class App {
       won.push(`beat-${m.level}`);
       if (out.message.startsWith("The 9 on the break")) won.push("golden");
     }
-    if (out.state.winner === 0 && m.kind === "practice") {
+    if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged) {
       won.push("cleared");
       if (this.game.match.shots <= 20) won.push("fast");
     }
@@ -1032,12 +1081,15 @@ export class App {
     const shots = game.shots;
     const later = (ms: number, f: () => void) => window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) f(); }, ms);
     if (mode.kind === "practice") {
-      this.note(`Cleared the table in ${shots} shots`);
+      // (balls moved by hand: well played, but it's not a clearance to put in the book)
+      const free = !!out.state.arranged;
+      this.note(`Cleared the table in ${shots} shots${free ? " (free table)" : ""}`);
       sfxResult(true);
-      this.gainXp(XP.cleared);
+      if (!free) this.gainXp(XP.cleared);
       later(500, () => this.showBanner("Table cleared!", true));
       later(2300, () => this.showSoloOver({
-        kicker: "Practice", title: "Table cleared!", note: `In ${shots} shot${shots === 1 ? "" : "s"}`,
+        kicker: free ? "Practice · free table" : "Practice", title: "Table cleared!",
+        note: free ? `In ${shots} shot${shots === 1 ? "" : "s"} · balls moved by hand, so no record` : `In ${shots} shot${shots === 1 ? "" : "s"}`,
         again: { label: "Rack again", run: () => this.play(mode, this.names) },
       }));
       return;
@@ -1901,6 +1953,7 @@ export class App {
     if (down && (e.key === "t" || e.key === "T") && !this.hud.hidden) { this.openChat(this.mode.kind === "local" ? this.game.turn : 0); return; }
     if (down && (e.key === "s" || e.key === "S")) { this.showSpin(); return; }
     if (down && (e.key === "z" || e.key === "Z") && !this.hud.hidden) { this.undo(); return; }
+    if (down && (e.key === "m" || e.key === "M") && !this.hud.hidden) { this.arrange(); return; }
     if (down && (e.key === "h" || e.key === "H") && !this.hud.hidden) { this.hint(); return; }
     if (down && (e.key === "r" || e.key === "R") && !this.hud.hidden && !e.ctrlKey && !e.metaKey) { this.replay(); return; }
     if (down && (e.key === "c" || e.key === "C") && !this.hud.hidden) { this.toggleCamera(); return; }

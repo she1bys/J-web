@@ -69,6 +69,14 @@ it stops (a scratch puts it in hand) or moved before every shot (Cue ball, on th
 Z, or the arrow on the near rail, takes the last shot back (up to fifty). Clearing the table
 records how many shots it took.
 
+**Free table** (practice): M or the four-way arrow on the near rail frees the table. Then a ball
+dragged, any ball and the cue ball too, goes where it's let go (`canMove` in `src/core/match.ts`:
+on the cloth, clear of the others; a spot that isn't snaps back to the last one that was). A bar
+on the far rail (on the near one, upright) shows the balls potted: tap one and it's back on the
+foot spot, or as near it as there's room (`bringBack`). Done, or simply playing a shot, ends it.
+Each move is taken back with Z like a shot. A table changed by hand is marked (`arranged` in the
+rules state), and clearing it then sets no record and wins no clearance badges or XP.
+
 **Hints** (practice and challenges): H or the question mark on the near rail asks the hard computer
 for its best shot (`planShot` with `exact`, in the worker): the cue turns to its line, the spin is
 set, and a dashed gold mark on the power bar shows how hard to hit.

@@ -1,6 +1,6 @@
 import type { Level, Plan } from "../core/ai";
 import { planShot } from "../core/ai";
-import { canPlace, clampPlacement, finishShot, type Match } from "../core/match";
+import { bringBack, canMove, canPlace, clampPlacement, finishShot, type Match } from "../core/match";
 import { STEP, anyMoving, shotGuide, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
 import { groupOf, judge, legalTargets, onBlack, solo, summarize, type Outcome, type RulesState, type Seat } from "../core/rules";
 import { H, POCKETS, R, W, type Vec } from "../core/table";
@@ -48,6 +48,9 @@ const shortest = (from: number, to: number) => {
 
 interface Drop { ball: Ball; pocket: Vec; t: number }
 
+/** The table at a moment: what taking a shot (or a move) back returns to. */
+interface Snapshot { balls: Ball[]; rules: RulesState; shots: number; aim: number; spin: { x: number; y: number } }
+
 export class Game {
   private readonly table3d = new Table3D();
   readonly canvas = this.table3d.renderer.domElement;
@@ -94,7 +97,7 @@ export class Game {
   potDistance = new Map<number, number>();
   private before: Ball[] = [];
   /** The table before each shot of this game, newest last (for taking shots back in practice). */
-  private history: { balls: Ball[]; rules: RulesState; shots: number; aim: number; spin: { x: number; y: number } }[] = [];
+  private history: Snapshot[] = [];
   private events: SimEvent[] = [];
   /** The last shot as it was struck, to show again (the physics plays it out the same way every time). */
   private replaySrc: { balls: Ball[]; aim: number; power: number; spin: { x: number; y: number } } | null = null;
@@ -105,6 +108,12 @@ export class Game {
   private last = performance.now();
   private time = 0;
   private placing: { ok: boolean; lastOk: Vec } | null = null;
+  /**
+   * Free table (practice): dragging a ball moves it, any ball, rather than aiming. `moving` is
+   * the ball being dragged: where it was, the last free spot it passed, and the table before.
+   */
+  arranging = false;
+  private moving: { n: number; from: Vec; ok: boolean; lastOk: Vec; snap: Snapshot } | null = null;
   private dragAim: { lastAngle: number; downX: number; downY: number; lastX: number; moved: boolean } | null = null;
   /** Where and which way the last shot was played, for the player's camera to watch it from. */
   private shotFrom: { at: Vec; angle: number } | null = null;
@@ -198,6 +207,8 @@ export class Game {
     this.settlePending = false;
     this.charging = false;
     this.placing = null;
+    this.moving = null;
+    this.arranging = false;
     this.dragAim = null;
     this.pointAtRack();
     this.resize();
@@ -250,6 +261,48 @@ export class Game {
     return this.events;
   }
 
+  /** The table as it is now, to come back to. */
+  private snapshot(aim = this.aim): Snapshot {
+    return { balls: cloneBalls(this.match.balls), rules: { ...this.match.rules }, shots: this.match.shots, aim, spin: { ...this.spin } };
+  }
+
+  private remember(s: Snapshot): void {
+    this.history.push(s);
+    if (this.history.length > 50) this.history.shift();
+  }
+
+  /** Can the balls be moved by hand now (practice, between shots)? */
+  get canArrange(): boolean {
+    return !!this.match && this.match.rules.game === "practice" && this.phase === "aim" && this.interactive;
+  }
+
+  /** Free table on or off: while on, a ball dragged goes where it's put. */
+  setArranging(on: boolean): boolean {
+    if (on && !this.canArrange) return false;
+    this.endDrag();
+    this.arranging = on;
+    if (on) {
+      this.cancelCharge();
+      this.power = 0;
+      this.hintPower = null;
+      this.dropHint();
+    }
+    this.hooks.update();
+    return true;
+  }
+
+  /** Free table: a potted ball back on the table (on the foot spot, or as near it as there's room). */
+  returnBall(n: number): boolean {
+    if (!this.arranging || !this.canArrange) return false;
+    const snap = this.snapshot();
+    if (!bringBack(this.match, n)) return false;
+    this.remember(snap);
+    this.tray = this.tray.filter(x => x.n !== n);
+    this.autoCall();
+    this.hooks.update();
+    return true;
+  }
+
   /** Is there a shot to take back (and is it a moment when one can be)? */
   get canUndo(): boolean {
     return this.history.length > 0 && this.phase === "aim" && this.interactive;
@@ -271,6 +324,7 @@ export class Game {
     this.cancelCharge();
     this.power = 0;
     this.placing = null;
+    this.moving = null;
     this.dragAim = null;
     this.aim = h.aim;
     this.spin = { ...h.spin };
@@ -487,7 +541,8 @@ export class Game {
   shoot(power: number): void {
     if (this.phase !== "aim" && this.phase !== "cpu") return;
     if (this.phase === "aim" && !this.humanTurn) return;
-    if (this.placing) return;
+    if (this.placing || this.moving) return;
+    this.arranging = false;
     if (this.onBlack && this.called === null) this.autoCall();
     unlockAudio();
     const from = Math.max(1.5, this.power * PULL_CM);
@@ -511,8 +566,7 @@ export class Game {
     this.potDistance = new Map();
     this.shooter = this.turn;
     this.replaySrc = { balls: cloneBalls(this.match.balls), aim: angle, power, spin: { ...this.spin } };
-    this.history.push({ balls: cloneBalls(this.match.balls), rules: { ...this.match.rules }, shots: this.match.shots, aim: angle, spin: { ...this.spin } });
-    if (this.history.length > 50) this.history.shift();
+    this.remember(this.snapshot(angle));
     this.potted = [];
     this.events = [];
     this.seen = 0;
@@ -701,6 +755,14 @@ export class Game {
       const cue = this.cueBall.p;
       const touchSlop = e.pointerType === "touch" ? 3 : 1;
       try { c.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }
+      if (this.arranging) {
+        const b = this.ballAt(p, true, touchSlop);
+        if (b) {
+          this.dropHint();
+          this.moving = { n: b.n, from: { ...b.p }, ok: true, lastOk: { ...b.p }, snap: this.snapshot() };
+          return;
+        }
+      }
       if (this.match.rules.ballInHand !== "none" && Math.hypot(p.x - cue.x, p.y - cue.y) < R * 2.4 + touchSlop) {
         this.placing = { ok: true, lastOk: { ...cue } };
         return;
@@ -718,9 +780,20 @@ export class Game {
       this.dragAim = { lastAngle: Math.atan2(p.y - cue.y, p.x - cue.x), downX: e.offsetX, downY: e.offsetY, lastX: e.offsetX, moved: false };
     });
     c.addEventListener("pointermove", e => {
-      if (!this.placing && !this.dragAim) return;
+      if (!this.placing && !this.dragAim && !this.moving) return;
       // the button came up without a pointerup reaching us (it happens): stop dragging
       if (e.pointerType === "mouse" && e.buttons === 0) { this.endDrag(); return; }
+      if (this.moving) {
+        const mv = this.moving;
+        const lift = this.pick(e.offsetX, e.offsetY - (e.pointerType === "touch" ? 28 : 0));
+        if (!lift) return;
+        const ball = this.match.balls.find(b => b.n === mv.n)!;
+        const at = { x: Math.min(W - R, Math.max(R, lift.x)), y: Math.min(H - R, Math.max(R, lift.y)) };
+        ball.p = at;
+        mv.ok = canMove(this.match, mv.n, at);
+        if (mv.ok) mv.lastOk = { ...at };
+        return;
+      }
       if (this.placing) {
         // Lift the ball a little above the finger so it can be seen.
         const lift = this.pick(e.offsetX, e.offsetY - (e.pointerType === "touch" ? 28 : 0));
@@ -778,6 +851,19 @@ export class Game {
 
   /** Let go of the cue ball being placed, or stop turning the aim. */
   private endDrag(): void {
+    if (this.moving) {
+      const mv = this.moving;
+      const ball = this.match.balls.find(b => b.n === mv.n)!;
+      if (!mv.ok) ball.p = { ...mv.lastOk };
+      this.moving = null;
+      if (Math.hypot(ball.p.x - mv.from.x, ball.p.y - mv.from.y) > 0.01) {
+        this.remember(mv.snap);
+        this.match.rules = { ...this.match.rules, arranged: true };
+        sfxTap();
+      }
+      this.autoCall();
+      this.hooks.update();
+    }
     if (this.placing) {
       if (!this.placing.ok) this.cueBall.p = { ...this.placing.lastOk };
       this.placing = null;
@@ -787,11 +873,11 @@ export class Game {
     this.dragAim = null;
   }
 
-  /** The object ball under a table point, if any (a little generous, for fingers). */
-  private ballAt(p: Vec): Ball | undefined {
-    let best: Ball | undefined, bd = R * 1.5;
+  /** The object ball (or any ball, with `cue`) under a table point, if any (a little generous, for fingers). */
+  private ballAt(p: Vec, cue = false, slop = 0): Ball | undefined {
+    let best: Ball | undefined, bd = R * 1.5 + slop;
     for (const b of this.match.balls) {
-      if (b.n === 0 || b.pocket !== null) continue;
+      if ((b.n === 0 && !cue) || b.pocket !== null) continue;
       const d = Math.hypot(b.p.x - p.x, b.p.y - p.y);
       if (d < bd) { bd = d; best = b; }
     }
@@ -949,14 +1035,15 @@ export class Game {
     const aiming = this.interactive && (this.phase === "aim" || this.phase === "cpu" || stroking);
     const human = this.humanTurn && this.phase === "aim";
     let guide: Guide | null = null;
-    if (aiming && human && !this.placing) {
+    if (aiming && human && !this.placing && !this.moving) {
       const g = shotGuide(this.match.balls, this.cueBall.p, this.aim, this.guideLong ? 40 : 18, this.guideLong ? 30 : 13);
       const legal = g.hit === null || legalTargets(rules, this.match.balls).includes(g.hit.n);
       guide = { from: this.cueBall.p, contact: g.contact, target: g.hit, legal, angle: this.aim, objLine: this.guideBasic ? null : g.obj, cueLine: this.guideBasic ? null : g.cue };
     }
     const showCall = aiming && this.onBlack && (human || this.called !== null);
     const showHand = aiming && rules.ballInHand !== "none" && (this.humanTurn || !!this.cpuAnim?.fromPlace);
-    const showCue = aiming && !this.placing && !(this.phase === "cpu" && !this.cpuAnim);
+    const showCue = aiming && !this.placing && !this.moving && !(this.phase === "cpu" && !this.cpuAnim);
+    const mv = this.moving ? this.match.balls.find(b => b.n === this.moving!.n) : undefined;
     this.table3d.render({
       balls: this.match.balls,
       arts: this.arts,
@@ -967,7 +1054,7 @@ export class Game {
       guide,
       kitchen: aiming && human && rules.ballInHand === "kitchen",
       pocketCall: showCall ? { called: this.called, sure: this.calledByHand || !human } : null,
-      hand: showHand ? { at: this.cueBall.p, ok: this.placing ? this.placing.ok : true } : null,
+      hand: mv ? { at: mv.p, ok: this.moving!.ok } : showHand ? { at: this.cueBall.p, ok: this.placing ? this.placing.ok : true } : null,
       time: this.time,
       shot: this.cameraShot(),
     });
@@ -976,7 +1063,7 @@ export class Game {
   /** What the player's camera follows: the shot being lined up, the one being played, or nothing (the menu's demo). */
   private cameraShot(): CameraShot | null {
     if (!this.interactive || !this.match) return null;
-    if (this.placing) return { stage: "hold" };
+    if (this.placing || this.moving) return { stage: "hold" };
     if (this.phase === "aim" || this.phase === "cpu" || this.phase === "stroke") return { stage: "aim", at: this.cueBall.p, angle: this.aim };
     if (this.shotFrom) return { stage: "watch", at: this.shotFrom.at, angle: this.shotFrom.angle };
     return { stage: "aim", at: this.cueBall.p, angle: this.aim };

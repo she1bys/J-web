@@ -34,6 +34,8 @@ export interface RulesState {
   avoid?: number[];
   /** Challenges: shots left. */
   shotsLeft?: number;
+  /** Practice: balls were moved by hand (a clearance then sets no record). */
+  arranged?: boolean;
 }
 
 export const variantOf = (s: RulesState): Variant => s.game ?? "eight";
