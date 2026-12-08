@@ -438,6 +438,21 @@ export class Game {
 
   // ————— Turns —————
 
+  /**
+   * The turn is lost without a shot (the shot clock ran out): the rules have their say, and the
+   * table goes to whoever is next.
+   */
+  forfeitTurn(out: Outcome): void {
+    if (this.phase !== "aim" || !this.humanTurn) return;
+    this.cancelCharge();
+    this.dragAim = null;
+    this.placing = null;
+    this.match.rules = out.state;
+    if (out.message) this.hooks.say(out.message);
+    this.nextTurn();
+    this.hooks.update();
+  }
+
   private nextTurn(): void {
     if (this.match.rules.winner !== null) {
       this.phase = "over";

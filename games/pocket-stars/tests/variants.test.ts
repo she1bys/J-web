@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newMatch, finishShot } from "../src/core/match";
 import { planShot } from "../src/core/ai";
 import { cloneBalls, newBall, rackNine, simulate, strike, type Ball } from "../src/core/physics";
-import { judge, legalTargets, newRules, onBlack, type RulesState, type ShotSummary } from "../src/core/rules";
+import { judge, legalTargets, newRules, onBlack, timeOut, type RulesState, type ShotSummary } from "../src/core/rules";
 import { FOOT, R } from "../src/core/table";
 
 const shot = (o: Partial<ShotSummary>): ShotSummary => ({ firstHit: 1, pocketed: [], railAfterHit: true, railBalls: 1, scratched: false, ...o });
@@ -173,4 +173,21 @@ describe("whole games", () => {
     expect(m.rules.winner).toBe(0);
     expect(m.balls.every(b => b.n === 0 || b.pocket !== null)).toBe(true);
   }, 120000);
+});
+
+describe("the shot clock", () => {
+  it("out of time: a foul, ball in hand anywhere for the other player", () => {
+    const s = { ...newRules(0), breakShot: false, ballInHand: "none" as const };
+    const out = timeOut(s, ["Ann", "Bo"]);
+    expect(out.foul).toBe("Out of time");
+    expect(out.state.turn).toBe(1);
+    expect(out.state.ballInHand).toBe("anywhere");
+    expect(out.message).toBe("Out of time! Ball in hand for Bo");
+  });
+  it("on the break, the other player breaks from behind the line", () => {
+    const out = timeOut(newRules(0, "nine"));
+    expect(out.state.breakShot).toBe(true);
+    expect(out.state.ballInHand).toBe("kitchen");
+    expect(out.state.game).toBe("nine");
+  });
 });

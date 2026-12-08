@@ -68,9 +68,11 @@ export interface Settings {
   race: number;
   /** Buzz on phones that can. */
   haptics: boolean;
+  /** The last shot clock picked, in seconds (0: none). */
+  shotClock: number;
 }
 
-const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp", rack: "eight", freeCue: false, coached: false, race: 1, haptics: true };
+const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp", rack: "eight", freeCue: false, coached: false, race: 1, haptics: true, shotClock: 0 };
 
 export function loadSettings(): Settings {
   const s = readJSON<Partial<Settings>>(key("settings"), {});
@@ -109,8 +111,8 @@ export type Rack = "eight" | "nine";
  * on your own, or a challenge (by its number in `core/challenges.ts`).
  */
 export type Mode =
-  | { kind: "cpu"; level: Level; game?: Rack; /** In the cup: the round (0 first, 2 the final). */ cup?: number; /** Racks to win the match (1: a single game). */ race?: number }
-  | { kind: "local"; game?: Rack; race?: number }
+  | { kind: "cpu"; level: Level; game?: Rack; /** In the cup: the round (0 first, 2 the final). */ cup?: number; /** Racks to win the match (1: a single game). */ race?: number; /** Seconds a shot (0: no clock). */ clock?: number }
+  | { kind: "local"; game?: Rack; race?: number; clock?: number }
   | { kind: "practice"; freeCue?: boolean }
   | { kind: "challenge"; id: number; /** The daily challenge's day ("2026-12-08"); id is -1. */ daily?: string };
 

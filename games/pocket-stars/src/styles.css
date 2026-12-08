@@ -628,3 +628,11 @@ button, input { font: inherit; color: inherit; }
 .narrow .res-xp span, .narrow .res-xp em { font-size: 11px; letter-spacing: .06em; }
 .rails .res-xp { grid-column: 1 / -1; width: min(280px, 100%); justify-self: center; }
 @media (prefers-reduced-motion: reduce) { .res-bar i { animation: none; } }
+/* the shot clock: a bar draining under the picture of the player to shoot, red for the last five */
+.clock-bar { position: absolute; left: 0; right: 0; bottom: -8px; height: 5px; background: rgba(255,255,255,.12); overflow: hidden; pointer-events: none; }
+.clock-bar[hidden] { display: none; }
+.clock-bar i { display: block; height: 100%; background: var(--rose); transform-origin: 0 50%; transform: scaleX(var(--k, 1)); }
+.clock-bar.low i { background: #ff5a4e; box-shadow: 0 0 8px rgba(255,90,78,.8); }
+.clock-bar.low { animation: clock-low .5s ease-in-out infinite alternate; }
+@keyframes clock-low { to { background: rgba(255,90,78,.3); } }
+@media (prefers-reduced-motion: reduce) { .clock-bar.low { animation: none; } }

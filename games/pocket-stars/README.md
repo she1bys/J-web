@@ -77,6 +77,11 @@ set, and a dashed gold mark on the power bar shows how hard to hit.
 a rose frame round the picture and "Replay" on the turn pill; then the table is back as it is.
 Press it again to stop. It changes nothing: the rail, the potted balls and the score stay put.
 
+**Shot clock** (on the same menus): off, 30 or 15 seconds a shot. A bar drains under the picture
+of the player to shoot, turns red and ticks for the last five seconds, and stops while the game is
+paused. Running out is a foul (`timeOut` in `src/core/rules.ts`): ball in hand for the other
+player, or their break from behind the line if it was the break. The computer has no clock.
+
 **Races** (Match, on the Play the computer and Two players menus): one game, or a race to 2, 3
 or 5 racks. The racks won sit big in the middle of the scoreboard; the break goes back and forth;
 the next rack is set up and saved the moment one ends, so leaving between racks loses nothing.

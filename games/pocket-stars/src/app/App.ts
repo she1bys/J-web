@@ -3,7 +3,7 @@ import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@joanagame/shared";
 import type { Level } from "../core/ai";
 import { newMatch, type Match } from "../core/match";
-import { groupOf, lowest, other, solo, type Outcome, type Seat } from "../core/rules";
+import { groupOf, lowest, other, solo, timeOut, type Outcome, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { callout, type Callout } from "../core/callouts";
@@ -106,6 +106,12 @@ export class App {
     h("div", { class: "bubble", "aria-live": "polite" }), h("div", { class: "bubble right", "aria-live": "polite" }),
   ];
   private readonly faceSlots: [HTMLElement, HTMLElement] = [h("div", { class: "face-slot" }), h("div", { class: "face-slot" })];
+  /** The shot clock: a bar draining under the picture of the player to shoot. */
+  private readonly clockBars: [HTMLElement, HTMLElement] = [h("div", { class: "clock-bar", hidden: true }, h("i")), h("div", { class: "clock-bar", hidden: true }, h("i"))];
+  private clockLeft = 0;
+  private clockKey = "";
+  private clockLast = 0;
+  private clockTicked = 0;
   private bubbleTimers: [number, number] = [0, 0];
   /** The quick chat panel: faces and lines to send. */
   private readonly chatPanel = h("div", { class: "chat-panel", hidden: true, role: "dialog", "aria-label": "Quick chat" });
@@ -176,6 +182,7 @@ export class App {
     const tick = () => {
       // a menu over a game (pause, its submenus, a confirmation) stops the game, the computer too
       this.game.paused = this.menu.open && !this.hud.hidden;
+      this.clockTick();
       if (!this.hud.hidden) { this.paintPower(); this.coachTick(); }
       else if (this.coachSeen) this.coach.hide();
       this.root.classList.toggle("slowmo", this.game.slowing);
@@ -326,7 +333,7 @@ export class App {
     this.undoBtn.addEventListener("click", () => this.undo());
     this.pot.append(this.stake, this.potBox);
     for (const seat of [0, 1] as Seat[]) {
-      this.faces[seat].append(this.faceSlots[seat], this.bubbles[seat]);
+      this.faces[seat].append(this.faceSlots[seat], this.clockBars[seat], this.bubbles[seat]);
       this.chatBtns[seat].addEventListener("click", () => this.chatButton(seat));
     }
     const board = h("div", { class: "scoreboard" }, this.chatBtns[0], this.sides[0], this.faces[0], this.pot, this.faces[1], this.sides[1], this.chatBtns[1]);
@@ -532,6 +539,73 @@ export class App {
   }
 
   /** A message, for a moment, in the turn pill's place. */
+  // ————— The shot clock —————
+
+  /** Seconds a shot in this game (0: no clock). */
+  private clockOf(m: Mode = this.mode): number {
+    return m.kind === "cpu" || m.kind === "local" ? m.clock ?? 0 : 0;
+  }
+
+  /**
+   * Each frame: while a person is to shoot, their seconds run down (not while the game is paused);
+   * the last five tick; at nought the turn goes, as a foul.
+   */
+  private clockTick(): void {
+    const now = performance.now();
+    const dt = Math.min(0.1, Math.max(0, (now - this.clockLast) / 1000));
+    this.clockLast = now;
+    const limit = this.clockOf();
+    const g = this.game;
+    const live = limit > 0 && !this.hud.hidden && g.interactive && g.phase === "aim" && g.humanTurn && g.match.rules.winner === null;
+    if (!live) {
+      for (const b of this.clockBars) b.hidden = true;
+      if (g.phase !== "aim") this.clockKey = "";
+      return;
+    }
+    const key = `${g.match.shots}|${g.turn}`;
+    if (key !== this.clockKey) {
+      this.clockKey = key;
+      this.clockLeft = limit;
+      this.clockTicked = Math.ceil(limit);
+    }
+    if (!g.paused) this.clockLeft -= dt;
+    const left = Math.max(0, this.clockLeft);
+    const seat = g.turn;
+    this.clockBars[other(seat)].hidden = true;
+    const bar = this.clockBars[seat];
+    bar.hidden = false;
+    bar.style.setProperty("--k", (left / limit).toFixed(4));
+    bar.classList.toggle("low", left <= 5);
+    bar.title = `${Math.ceil(left)} s to shoot`;
+    if (left <= 5 && Math.ceil(left) < this.clockTicked) {
+      this.clockTicked = Math.ceil(left);
+      if (left > 0) sfxMove();
+    }
+    if (left > 0) return;
+    // out of time: a foul, and the table goes over
+    this.clockKey = "";
+    bar.hidden = true;
+    this.closeSheet();
+    const out = timeOut(g.match.rules, this.names);
+    this.stats[seat].fouls++;
+    this.stats[seat].run = 0;
+    if (seat === 0 && this.mode.kind === "cpu") this.run = 0;
+    buzzFoul();
+    sfxBack();
+    g.forfeitTurn(out);
+    this.store();
+  }
+
+  /** How long each shot may take. */
+  private clockRow(): MenuItem {
+    return {
+      kind: "option", label: "Shot clock", value: String(this.settings.shotClock),
+      options: [0, 30, 15].map(n => ({ value: String(n), label: n ? `${n} seconds` : "Off" })),
+      desc: v => (v === "0" ? "Take as long as you like over each shot." : `${v} seconds a shot. Run out and it's a foul: ball in hand for the other player.`),
+      change: v => this.save({ shotClock: Number(v) }),
+    };
+  }
+
   // ————— First-game tips —————
 
   /** A new game: the tips, if this player hasn't had them (or has asked for them again). */
@@ -1295,12 +1369,13 @@ export class App {
           change: v => { bet = Number(v); this.save({ bet }); },
         },
         this.raceRow(),
+        this.clockRow(),
         {
           label: "Start game", desc: `Good luck!${lose}`,
-          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "cpu", level, game: this.settings.rack, race: this.settings.race }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "cpu", level, game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
         },
       ],
-      selected: 4,
+      selected: 5,
     });
   }
 
@@ -1315,12 +1390,13 @@ export class App {
         { kind: "input", label: "Player 1", value: names[0], desc: "Breaks first.", change: v => { names[0] = v; } },
         { kind: "input", label: "Player 2", value: names[1], change: v => { names[1] = v; } },
         this.raceRow(),
+        this.clockRow(),
         {
           label: "Start game", desc: "Take turns on this device.",
-          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local", game: this.settings.rack, race: this.settings.race }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local", game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
         },
       ],
-      selected: 4,
+      selected: 5,
     });
   }
 

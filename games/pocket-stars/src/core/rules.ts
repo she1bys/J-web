@@ -139,6 +139,19 @@ export function summarize(events: SimEvent[]): ShotSummary {
  * @param before the balls as they were when the shot was taken
  * @param calledPocket the pocket called for the black (only matters on the black)
  */
+/**
+ * The shot clock ran out: a foul, and the other player comes to the table with the cue ball in
+ * hand (behind the head string if it was still the break, which they now take).
+ */
+export function timeOut(state: RulesState, names: [string, string] = ["Player 1", "Player 2"]): Outcome {
+  const them = other(state.turn);
+  const next: RulesState = { ...state, groups: [...state.groups] as RulesState["groups"], turn: them, ballInHand: state.breakShot ? "kitchen" : "anywhere" };
+  return {
+    state: next, foul: "Out of time", message: `Out of time! Ball in hand for ${names[them]}`,
+    again: false, assigned: null, respotBlack: false, respot: null,
+  };
+}
+
 export function judge(state: RulesState, before: Ball[], s: ShotSummary, calledPocket: number | null, names: [string, string] = ["Player 1", "Player 2"]): Outcome {
   const game = variantOf(state);
   if (game === "nine") return judgeNine(state, before, s, names);
