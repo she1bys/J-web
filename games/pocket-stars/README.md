@@ -106,6 +106,10 @@ tries each one on the table behind the menu, with its price or the stars it need
 takes the money (`addOwned` in `src/app/store.ts`), and leaving puts back anything not yours.
 Every new challenge star also pays $10 into the wallet, so an empty wallet can be filled again.
 
+**Sharing** (challenge and daily results): the square button after the others shares a line like
+"Pocket Stars · daily challenge, Tuesday's table: ★★★ in 4 shots" with a link, through the
+phone's share sheet, or copies it where there's none (the button turns to a tick).
+
 **Daily challenge** (top of Challenges; `dailyChallenge` in `src/core/challenges.ts`): a new layout
 every day, built from the date alone so everyone gets the same table: three to five balls, each a
 short way out from a pocket, and on some days the black as well, which must stay up. You get as

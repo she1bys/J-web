@@ -1075,6 +1075,9 @@ export class App {
         : { label: "Try again", run: () => this.play(mode, this.names) },
       other: next !== null && cleared ? { label: "Try again", run: () => this.play(mode, this.names) } : undefined,
       back: () => this.showChallenges(daily ? -1 : mode.id),
+      share: cleared
+        ? `Pocket Stars · ${daily ? `daily challenge, ${c.name}` : `challenge ${mode.id + 1}, ${c.name}`}: ${"★".repeat(stars)}${"☆".repeat(3 - stars)} in ${shots} shot${shots === 1 ? "" : "s"}${streak > 1 ? ` · ${streak} days in a row` : ""}`
+        : undefined,
     }));
   }
 
@@ -1844,6 +1847,8 @@ export class App {
   private showSoloOver(o: {
     kicker: string; title: string; stars?: number; note: string; reason?: string;
     again: { label: string; run: () => void }; other?: { label: string; run: () => void }; back?: () => void;
+    /** A line to share (the share sheet, or copied), for a result worth showing off. */
+    share?: string;
   }): void {
     this.hud.hidden = true;
     const go = (f: () => void) => () => { sfxTap(); this.hideResults(); f(); };
@@ -1853,6 +1858,18 @@ export class App {
       main,
     ];
     if (o.other) buttons.push(h("button", { class: "ui-btn res-change", type: "button", onclick: go(o.other.run) }, o.other.label));
+    if (o.share) {
+      const text = o.share;
+      const btn: HTMLButtonElement = h("button", { class: "ui-square res-share", type: "button", "aria-label": "Share", title: "Share" }, icon("share", 24));
+      btn.onclick = () => {
+        sfxTap();
+        const done = () => { btn.replaceChildren(icon("check", 24)); btn.title = "Copied: paste it anywhere"; btn.setAttribute("aria-label", btn.title); };
+        const url = location.origin + location.pathname;
+        if (typeof navigator.share === "function") navigator.share({ text, url }).catch(() => undefined);
+        else navigator.clipboard?.writeText(`${text}\n${url}`).then(done, () => undefined);
+      };
+      buttons.push(btn);
+    }
     const stars = o.stars === undefined ? "" : h("div", { class: "res-stars", "aria-label": `${o.stars} of 3 stars` },
       ...[0, 1, 2].map(i => h("span", { class: `res-star${i < o.stars! ? " on" : ""}`, style: `--i:${i}` }, icon("star", 64))));
     this.results.replaceChildren(
