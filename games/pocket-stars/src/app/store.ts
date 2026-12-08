@@ -106,7 +106,7 @@ export type Mode =
   | { kind: "cpu"; level: Level; game?: Rack; /** In the cup: the round (0 first, 2 the final). */ cup?: number }
   | { kind: "local"; game?: Rack }
   | { kind: "practice"; freeCue?: boolean }
-  | { kind: "challenge"; id: number };
+  | { kind: "challenge"; id: number; /** The daily challenge's day ("2026-12-08"); id is -1. */ daily?: string };
 
 export interface SavedMatch {
   mode: Mode;
@@ -209,4 +209,27 @@ export function updateCareer(f: (c: Career) => void): Career {
   f(c);
   writeJSON(key("career"), c);
   return c;
+}
+
+/** The daily challenge: the best stars won on each day. */
+export function loadDaily(): { [day: string]: number } {
+  const d = readJSON<{ [day: string]: number }>(key("daily"), {});
+  return d && typeof d === "object" ? d : {};
+}
+
+export function saveDaily(day: string, stars: number): number {
+  const d = loadDaily();
+  d[day] = Math.max(d[day] ?? 0, stars);
+  writeJSON(key("daily"), d);
+  return d[day];
+}
+
+/** Days in a row with the daily challenge cleared, up to today (or yesterday, if today's is still to do). */
+export function dailyStreak(today: Date = new Date(), days = loadDaily()): number {
+  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (!(days[key(d)] > 0)) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (days[key(d)] > 0) { n++; d.setDate(d.getDate() - 1); }
+  return n;
 }

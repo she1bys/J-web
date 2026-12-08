@@ -151,12 +151,84 @@ export const starsFor = (c: Challenge, cleared: boolean, used: number): number =
   !cleared ? 0 : used <= c.par ? 3 : used <= c.par + 1 ? 2 : 1;
 
 /** A challenge set up on the table, ready for its first shot. */
-export function challengeMatch(id: number): Match {
-  const c = CHALLENGES[id];
+export function challengeMatch(id: number | Challenge): Match {
+  const c = typeof id === "number" ? CHALLENGES[id] : id;
   const rules = newRules(0, "challenge");
   rules.shotsLeft = c.shots;
   if (c.ordered) rules.ordered = true;
   if (c.avoid) rules.avoid = [...c.avoid];
   const balls: Ball[] = [newBall(0, c.cue.x, c.cue.y), ...c.balls.map(b => newBall(b.n, b.at.x, b.at.y))];
   return { balls: balls.sort((a, b) => a.n - b.n), rules, shots: 0 };
+}
+
+// ————— The daily challenge —————
+
+/** A day's key, e.g. "2026-12-08", in local time. */
+export const dayKey = (d: Date = new Date()): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** A small, good random number source from a seed (mulberry32). */
+function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const hashText = (s: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/**
+ * The day's challenge: the same for everyone on that day. Three to five balls, each a fair way
+ * out from a pocket (so there's a pot to be had), the cue ball somewhere clear, and on some days
+ * the black in among them, to be left up. Shots: one per ball and three to spare.
+ */
+export function dailyChallenge(day: string): Challenge {
+  const random = seededRandom(hashText(`pocket-stars:${day}`));
+  const count = 3 + Math.floor(random() * 3);
+  const black = random() < 0.4;
+  const pool = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15];
+  const nums: number[] = [];
+  while (nums.length < count) {
+    const n = pool.splice(Math.floor(random() * pool.length), 1)[0];
+    nums.push(n);
+  }
+  const balls: { n: number; at: Vec }[] = [];
+  const clear = (p: Vec, gap: number) =>
+    p.x > R + 2 && p.x < W - R - 2 && p.y > R + 2 && p.y < H - R - 2 && balls.every(b => Math.hypot(b.at.x - p.x, b.at.y - p.y) >= gap);
+  for (const n of nums) {
+    for (let tries = 0; tries < 200; tries++) {
+      const pk = POCKETS[Math.floor(random() * POCKETS.length)];
+      const toward = { x: W * (0.25 + random() * 0.5), y: H * (0.3 + random() * 0.4) };
+      const at = lerp(pk.mouth, toward, 0.15 + random() * 0.45);
+      if (clear(at, 4 * R)) { balls.push({ n, at }); break; }
+    }
+  }
+  if (black) {
+    for (let tries = 0; tries < 200; tries++) {
+      const at = { x: W * (0.2 + random() * 0.6), y: H * (0.25 + random() * 0.5) };
+      if (clear(at, 3 * R)) { balls.push({ n: 8, at }); break; }
+    }
+  }
+  let cue: Vec = { x: W / 4, y: H / 2 };
+  for (let tries = 0; tries < 400; tries++) {
+    const at = { x: W * (0.1 + random() * 0.8), y: H * (0.15 + random() * 0.7) };
+    if (clear(at, 7 * R)) { cue = at; break; }
+  }
+  const pots = balls.filter(b => b.n !== 8).length;
+  const date = new Date(`${day}T12:00:00`);
+  return {
+    name: `${DAYS[date.getDay()] ?? "Today"}'s table`,
+    text: `Today's layout: pot the ${pots} balls${black ? " and leave the black up" : ""}.`,
+    cue, balls, shots: pots + 3, par: pots, avoid: black ? [8] : undefined,
+  };
 }

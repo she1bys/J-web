@@ -30,7 +30,7 @@
 
 /* ————— the menu screen ————— */
 .ui-screen {
-  position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: center;
+  position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-start;
   padding: max(24px, env(safe-area-inset-top)) max(6vw, 20px) max(24px, env(safe-area-inset-bottom));
   overflow-y: auto; font-family: var(--ui-font); color: var(--ui-ink);
   background: linear-gradient(90deg, rgba(3, 4, 7, 0.86) 0%, rgba(3, 4, 7, 0.55) 46%, rgba(3, 4, 7, 0.08) 100%);
@@ -38,10 +38,11 @@
   -webkit-user-select: none; user-select: none;
 }
 .ui-screen.ui-dim { background: var(--ui-scrim); align-items: center; }
-.ui-screen.ui-dim .ui-panel { margin: 0 auto; }
+.ui-screen.ui-dim .ui-panel { margin: auto; }
 @keyframes ui-in { from { opacity: 0; } }
 
-.ui-panel { width: min(460px, 100%); display: flex; flex-direction: column; animation: ui-slide 0.28s var(--ui-ease); }
+/* auto margins centre the panel yet let a list taller than the screen scroll from its top */
+.ui-panel { margin-block: auto; width: min(460px, 100%); display: flex; flex-direction: column; animation: ui-slide 0.28s var(--ui-ease); }
 @keyframes ui-slide { from { opacity: 0; transform: translateX(-14px); } }
 
 .ui-kicker {
@@ -153,14 +154,15 @@
 .ui-square:disabled { opacity: 0.35; cursor: default; background: var(--ui-panel); color: #fff; }
 
 @media (max-width: 560px) {
-  .ui-screen { justify-content: flex-end; padding-left: 14px; padding-right: 14px; background: linear-gradient(0deg, rgba(3, 4, 7, 0.9) 0%, rgba(3, 4, 7, 0.6) 55%, rgba(3, 4, 7, 0.15) 100%); }
-  .ui-screen.ui-dim { justify-content: center; }
+  .ui-panel { margin-bottom: 0; }
+  .ui-screen { padding-left: 14px; padding-right: 14px; background: linear-gradient(0deg, rgba(3, 4, 7, 0.9) 0%, rgba(3, 4, 7, 0.6) 55%, rgba(3, 4, 7, 0.15) 100%); }
+  .ui-screen.ui-dim .ui-panel { margin: auto; }
   .ui-title { margin-bottom: 14px; }
   .ui-row { min-height: 48px; font-size: 18px; }
   .ui-hints { display: none; }
 }
 @media (max-height: 520px) {
-  .ui-screen { justify-content: flex-start; }
+  .ui-panel { margin-top: 0; }
   .ui-title { font-size: 44px; margin-bottom: 10px; }
   .ui-row { min-height: 42px; }
 }

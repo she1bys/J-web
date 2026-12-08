@@ -14,10 +14,10 @@ import { H, W } from "../core/table";
 import { RAIL } from "../game/render";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
-import { CHALLENGES, challengeMatch, starsFor } from "../core/challenges";
+import { CHALLENGES, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../core/challenges";
 import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
 import {
-  CLOTHS, CUES, addOwned, addResult, owns, challengeOpen, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStars, loadStats, saveMatch, saveSettings, saveStars, loadCareer, updateCareer,
+  CLOTHS, CUES, addOwned, addResult, owns, challengeOpen, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStars, loadStats, saveMatch, saveSettings, saveStars, loadCareer, updateCareer, dailyStreak, loadDaily, saveDaily,
   type Cloth, type Cue, type Mode, type Rack, type SavedMatch, type Settings,
 } from "./store";
 
@@ -575,7 +575,7 @@ export class App {
       if (mode.freeCue) m.rules.freeCue = true;
       return m;
     }
-    if (mode.kind === "challenge") return challengeMatch(mode.id);
+    if (mode.kind === "challenge") return challengeMatch(this.challengeOf(mode));
     return newMatch(this.firstBreak, Math.random, mode.game ?? "eight");
   }
 
@@ -590,6 +590,11 @@ export class App {
     if (this.menu.open) return;
     if (this.game.replayOn) { this.game.endReplay(); return; }
     if (this.game.replay()) sfxTap();
+  }
+
+  /** The layout a challenge mode plays: one of the set ones, or the day's. */
+  private challengeOf(mode: { id: number; daily?: string }): Challenge {
+    return mode.daily ? dailyChallenge(mode.daily) : CHALLENGES[mode.id];
   }
 
   /** Practice: take the last shot back. */
@@ -618,7 +623,7 @@ export class App {
         this.stake.title = "Practice on your own";
       } else {
         this.stake.replaceChildren(h("strong", { class: "shots-left" }, String(left)), h("span", {}, left === 1 ? "Shot left" : "Shots left"));
-        this.stake.title = `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
+        this.stake.title = this.title();
       }
       return;
     }
@@ -645,7 +650,7 @@ export class App {
   private title(): string {
     const m = this.mode;
     if (m.kind === "practice") return "Practice";
-    if (m.kind === "challenge") return `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
+    if (m.kind === "challenge") return m.daily ? `Daily challenge: ${this.challengeOf(m).name}` : `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
     const game = m.game === "nine" ? "9-ball " : "";
     if (m.kind === "cpu" && m.cup !== undefined) return `Cup ${CUP[m.cup].name.toLowerCase()} vs ${CPU_NAMES[m.level]}`;
     return m.kind === "cpu" ? `${game}vs ${CPU_NAMES[m.level]} (${LEVEL_NAMES[m.level]})` : `${game}${this.names[0]} vs ${this.names[1]}`;
@@ -814,31 +819,39 @@ export class App {
       return;
     }
     if (mode.kind !== "challenge") return;
-    const c = CHALLENGES[mode.id];
+    const c = this.challengeOf(mode);
+    const daily = mode.daily;
     const cleared = out.state.winner === 0;
     const stars = starsFor(c, cleared, shots);
-    const was = loadStars()[mode.id] ?? 0;
-    const best = cleared ? saveStars(mode.id, stars) : was;
+    const was = daily ? (loadDaily()[daily] ?? 0) : (loadStars()[mode.id] ?? 0);
+    const best = !cleared ? was : daily ? saveDaily(daily, stars) : saveStars(mode.id, stars);
+    if (!daily) {
+      const total = loadStars().reduce((a, b) => a + b, 0);
+      this.awards([...(total >= 15 ? ["stars15"] : []), ...(total >= CHALLENGES.length * 3 ? ["stars45"] : [])]);
+    } else if (cleared && dailyStreak() >= 7) this.awards(["week"]);
     // every new star pays $10 into the wallet
     const prize = Math.max(0, best - was) * STAR_PRIZE;
     if (prize) { earn(prize); window.setTimeout(() => sfxCoins(), 2600); }
-    const total = loadStars().reduce((a, b) => a + b, 0);
-    this.awards([...(total >= 15 ? ["stars15"] : []), ...(total >= CHALLENGES.length * 3 ? ["stars45"] : [])]);
-    this.note(cleared ? `Challenge ${mode.id + 1}: ${"★".repeat(stars)}` : `Challenge ${mode.id + 1}: not yet`);
+    const kicker = daily ? "Daily challenge" : `Challenge ${mode.id + 1}`;
+    this.note(cleared ? `${kicker}: ${"★".repeat(stars)}` : `${kicker}: not yet`);
     sfxResult(cleared);
-    const next = mode.id + 1 < CHALLENGES.length && challengeOpen(loadStars(), mode.id + 1) ? mode.id + 1 : null;
+    const next = !daily && mode.id + 1 < CHALLENGES.length && challengeOpen(loadStars(), mode.id + 1) ? mode.id + 1 : null;
+    const streak = daily && cleared ? dailyStreak() : 0;
     later(500, () => this.showBanner(cleared ? (stars === 3 ? "Perfect!" : "Cleared!") : out.message.replace(/!$/, "") || "Try again", cleared));
     later(2300, () => this.showSoloOver({
-      kicker: `Challenge ${mode.id + 1}`, title: c.name, stars,
+      kicker, title: c.name, stars,
       note: cleared
         ? `Cleared in ${shots} shot${shots === 1 ? "" : "s"}${stars < 3 ? ` · ${c.par} for three stars` : ""}`
         : out.message.replace(/!$/, ""),
-      reason: [prize ? `+${money(prize)} for new stars` : "", best > stars ? `Your best: ${"★".repeat(best)}` : ""].filter(Boolean).join(" · "),
+      reason: [
+        prize ? `+${money(prize)} for new stars` : "", best > stars ? `Your best: ${"★".repeat(best)}` : "",
+        streak > 1 ? `${streak} days in a row` : "",
+      ].filter(Boolean).join(" · "),
       again: next !== null && cleared
         ? { label: "Next challenge", run: () => this.play({ kind: "challenge", id: next }, this.names) }
         : { label: "Try again", run: () => this.play(mode, this.names) },
       other: next !== null && cleared ? { label: "Try again", run: () => this.play(mode, this.names) } : undefined,
-      back: () => this.showChallenges(mode.id),
+      back: () => this.showChallenges(daily ? -1 : mode.id),
     }));
   }
 
@@ -984,6 +997,8 @@ export class App {
         row("Fouls", String(c.fouls), c.shots ? `${pct(c.fouls, c.shots)} of your shots. Scratches, misses and wrong balls first.` : "Scratches, misses and hitting the wrong ball first."),
         row("Practice", c.cleared ? `${c.cleared} cleared` : "–", c.cleared ? `Your fastest clearance: ${c.fewest} shots from the break.` : "Clear a whole rack in practice to set a time to beat."),
         row("Challenges", `★ ${got}/${CHALLENGES.length * 3}`, `${done} of ${CHALLENGES.length} cleared.`),
+        row("Daily challenge", dailyStreak() ? `${dailyStreak()} in a row` : `${Object.values(loadDaily()).filter(n => n > 0).length} cleared`,
+          `${Object.values(loadDaily()).filter(n => n > 0).length} days cleared in all. Clear it today to keep your streak going.`),
         row("Cups won", String(c.cups), c.cupBest ? (c.cups ? "Pip, Nova and Orion, all beaten in a row." : `Your best run: the ${CUP[c.cupBest - 1].name.toLowerCase()}.`) : "Enter the tournament from the main menu."),
         {
           label: "Achievements", tag: `${Object.keys(loadAwards()).length} of ${ACHIEVEMENTS.length}`,
@@ -1056,8 +1071,18 @@ export class App {
         },
       };
     });
+    // today's, at the top
+    const day = dayKey();
+    const today = dailyChallenge(day);
+    const got = loadDaily()[day] ?? 0;
+    const streak = dailyStreak();
+    items.unshift({
+      label: `Today: ${today.name}`, tag: "★".repeat(got) + "☆".repeat(3 - got),
+      desc: `A new layout every day, the same for everyone. ${today.text.replace("Today's layout: p", "P")} ${today.shots} shots.${streak ? ` You're on ${streak} day${streak === 1 ? "" : "s"} in a row.` : ""}`,
+      run: () => { unlockAudio(); this.play({ kind: "challenge", id: -1, daily: day }, [this.myName(), ""]); },
+    });
     const first = stars.findIndex((n, i) => n === 0 && challengeOpen(stars, i));
-    const at = focus ?? (first >= 0 ? first : Math.min(stars.length, CHALLENGES.length - 1));
+    const at = focus === -1 ? 0 : focus !== undefined ? focus + 1 : got === 0 ? 0 : (first >= 0 ? first : Math.min(stars.length, CHALLENGES.length - 1)) + 1;
     this.menu.show({
       kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Challenges",
       badge: document.createTextNode(this.starTag()),
@@ -1229,7 +1254,7 @@ export class App {
           run: () => this.confirmNewRack(),
         }]),
         this.mode.kind === "challenge"
-          ? { label: "Back to challenges", desc: "Leave this try.", run: () => { const id = (this.mode as { id: number }).id; this.game.stop(); this.showChallenges(id); } }
+          ? { label: "Back to challenges", desc: "Leave this try.", run: () => { const m = this.mode as { id: number; daily?: string }; this.game.stop(); this.showChallenges(m.daily ? -1 : m.id); } }
           : { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => { this.game.finishNow(); this.showMenu(); } },
     ];
     this.menu.show({

@@ -83,14 +83,21 @@ tries each one on the table behind the menu, with its price or the stars it need
 takes the money (`addOwned` in `src/app/store.ts`), and leaving puts back anything not yours.
 Every new challenge star also pays $10 into the wallet, so an empty wallet can be filled again.
 
+**Daily challenge** (top of Challenges; `dailyChallenge` in `src/core/challenges.ts`): a new layout
+every day, built from the date alone so everyone gets the same table: three to five balls, each a
+short way out from a pocket, and on some days the black as well, which must stay up. You get as
+many shots as there are balls plus three; one shot a ball is three stars. Stars are kept per day
+(`loadDaily`), each new one pays $10, and clearing it on consecutive days builds a streak, shown
+on the menu and in Your stats; seven in a row wins the Every day badge.
+
 **Callouts** (`src/core/callouts.ts`): a great legal pot is called across the table with a bright
 flourish: a double, triple or more, a combination (the ball was sent in by another ball), a bank
 (it came off a cushion on its way in), a kick (the cue ball went off a cushion before it reached a
 ball), or a long pot (a metre and a half or more to the pocket).
 
-**Achievements** (`src/app/achievements.ts`): eighteen badges (first pot, a double, a bank, a
+**Achievements** (`src/app/achievements.ts`): nineteen badges (first pot, a double, a bank, a
 combination, a kick, a long pot, runs of five and eight, beating each computer player, winning the
-cup, the 9 on your break, clearing practice racks, challenge stars, $500 in the wallet). A new one slides down at
+cup, the 9 on your break, clearing practice racks, challenge stars, a week of daily challenges, $500 in the wallet). A new one slides down at
 the top with its name; Your stats lists them all, with the day each was won.
 
 **Computer players**: Pip (easy), Nova (normal) and Orion (hard). They look at every legal ball and
