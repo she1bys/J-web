@@ -121,8 +121,8 @@ model is drawn at its own size, the cushions and pockets to scale. The balls are
 bigger than real ones (70 mm across instead of 57, `R` in `src/core/table.ts`) so they read well on a
 screen; the pockets still take them easily. The
 drawn table in `three/table3d.ts` stays as the fallback while it loads. Under each pocket hole is a
-dark cup (`pocketCups`): black at the bottom, deep brown at the lip, unlit, so the pockets read as
-deep round holes. Checked by drawing the physics over a render: the game's cushion lines lie on
+dark funnel (`pocketCups`): the width of the hole at the lip, narrowing to a throat (`THROAT_R`)
+below, black at the bottom, deep brown at the lip and unlit, so the pockets read as deep round holes. Checked by drawing the physics over a render: the game's cushion lines lie on
 the model's cushion noses and jaws, so balls bounce exactly where the cushions are drawn, and its
 pockets on the model's holes (about 10.5 cm across). The catching circles of the corner pockets
 sit a little deeper than the holes as drawn, so each pocket also knows where its visible hole is
@@ -153,10 +153,14 @@ over a hole (one can still rest on the lip, as on a real table).
   friction and for balls falling into pockets.
 - **Pockets.** A potted ball isn't animated along a fixed path: `three/pocketDrop.ts` carries on
   from where and how fast it went in, in 3D, with gravity, the round lip of the hole, the back of
-  the pocket and the ball's spin. It rolls over the lip, drops, knocks against the back if it went
-  in hard and sinks into the dark, out of sight in about a fifth of a second
+  the pocket and the ball's spin. A slow ball creeps to the edge and tips over it; a fast one is
+  checked at the back of the pocket. It drops and is steered down the funnel to its throat. The ball
+  never fades or turns see-through. It stays solid and goes dark from the bottom up as it sinks below
+  the cloth (`uSink` in the ball shader darkens whatever lies under the table top), as a real ball
+  falls out of the lamp's light. Its shadow on the cloth fades as it drops
   (`tests/pocketDrop.test.ts`: it never jumps back up onto the rail, stays inside the pocket once
-  below the cloth, and falls about as fast as a dropped ball would).
+  below the cloth, falls about as fast as a dropped ball would, finishes down the funnel, and a ball
+  that only just trickles in is still gone before the drop ends).
 - **Light and balls.** A warm yellow lamp over the table, the room dark around it (a vignette over
   the picture, `.vignette` in `styles.css`). The balls are shaded like the balls in a top-down pool
   game (`ballMaterial` in `three/models.ts`): true colours, lit from the top left and darkening

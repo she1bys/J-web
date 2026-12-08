@@ -10,6 +10,13 @@ export const CUP_DEPTH = 8;
 
 /** The holes' radius in the model (cm, measured): the pocket below is a round shaft as wide. */
 export const HOLE_R = 5.3;
+/**
+ * Below the hole the pocket narrows like a funnel to a throat a little wider than a ball, so the
+ * ball is steered down the middle as it falls, and from above the dark funnel walls show round it.
+ */
+export const THROAT_R = 4.1;
+/** The funnel's radius at height y (cm; 0 the cloth, −CUP_DEPTH the bottom). */
+export const funnelR = (y: number): number => HOLE_R + (THROAT_R - HOLE_R) * THREE.MathUtils.clamp(-y / CUP_DEPTH, 0, 1);
 /** How high the back of the pocket (the rail's facing) stands above the cloth. */
 const BACK_TOP = 4.5;
 
@@ -40,7 +47,8 @@ export function startDrop(ball: Ball, hole: Vec, q: THREE.Quaternion): Fall {
     const l = Math.hypot(dx, dz) || 1;
     dx /= l; dz /= l;
   }
-  speed = THREE.MathUtils.clamp(speed, 70, 320);
+  // (a slow ball creeps to the edge and tips over it; a fast one is checked at the back)
+  speed = THREE.MathUtils.clamp(speed, 32, 320);
   const v = new THREE.Vector3(dx * speed, 0, dz * speed);
   // the back of the pocket faces away from the nearest point of the cloth
   const cx = THREE.MathUtils.clamp(hole.x, 0, W), cy = THREE.MathUtils.clamp(hole.y, 0, H);
@@ -91,7 +99,8 @@ export function dropStep(f: Fall, t: number): void {
     {
       const qx = p.x - f.hole.x, qz = p.z - f.hole.y;
       const qd = Math.hypot(qx, qz);
-      const lim = HOLE_R - R;
+      // the wall where the ball's lower half meets it: narrowing as it goes down
+      const lim = Math.max(0.25, funnelR(p.y - R * 0.6) - R);
       const back = qd > 1e-6 && (qx * f.out.x + qz * f.out.y) / qd > -0.15;
       if (qd > lim && (p.y < 0 || (back && p.y < BACK_TOP && qd < HOLE_R + R))) {
         const wx = qx / qd, wz = qz / qd;

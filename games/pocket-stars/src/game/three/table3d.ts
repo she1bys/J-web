@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import type { Ball } from "../../core/physics";
-import { CUP_DEPTH, dropStep, startDrop, type Fall } from "./pocketDrop";
+import { CUP_DEPTH, HOLE_R, THROAT_R, dropStep, startDrop, type Fall } from "./pocketDrop";
 import { Ribbon, circle } from "./ribbon";
 import { lightBeam } from "./lightBeam";
 import { LAMPS, buildLamps } from "./lamps";
@@ -113,11 +113,12 @@ function shadowMaterial(): THREE.MeshBasicMaterial {
  */
 function pocketCups(): THREE.Group {
   const g = new THREE.Group();
-  const wall = new THREE.CylinderGeometry(8.5, 6.5, CUP_DEPTH, 40, 4, true);
-  // shade the wall by height: lip a deep brown, falling to black
+  // a funnel: as wide as the hole at the top, narrowing to a throat a little wider than a ball
+  // (as the falling balls find it, pocketDrop.ts), dark leather at the lip falling to black
+  const wall = new THREE.CylinderGeometry(HOLE_R + 0.05, THROAT_R, CUP_DEPTH, 48, 6, true);
   const pos = wall.getAttribute("position");
   const col = new Float32Array(pos.count * 3);
-  const lip = new THREE.Color("#1c130c"), deep = new THREE.Color("#000000"), c = new THREE.Color();
+  const lip = new THREE.Color("#3a2618"), deep = new THREE.Color("#000000"), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const k = (pos.getY(i) + CUP_DEPTH / 2) / CUP_DEPTH; // 0 bottom … 1 lip
     c.copy(deep).lerp(lip, k * k);
@@ -125,7 +126,7 @@ function pocketCups(): THREE.Group {
   }
   wall.setAttribute("color", new THREE.BufferAttribute(col, 3));
   const wallMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
-  const floor = new THREE.CircleGeometry(6.5, 40).rotateX(-Math.PI / 2);
+  const floor = new THREE.CircleGeometry(THROAT_R + 0.05, 40).rotateX(-Math.PI / 2);
   const floorMat = new THREE.MeshBasicMaterial({ color: "#000000" });
   for (const p of HOLES) {
     const w = new THREE.Mesh(wall, wallMat);
@@ -159,6 +160,9 @@ function lampPool(mat: THREE.Material, edge: number): void {
   const key = mat.customProgramCacheKey.bind(mat);
   mat.customProgramCacheKey = () => key() + "lamp" + edge;
 }
+
+/** A ball's "going down a pocket" switch (see ballMaterial). */
+const sinkOf = (m: THREE.Mesh): { value: number } => (m.material as THREE.Material).userData.sink as { value: number };
 
 const rollAxis = new THREE.Vector3();
 // a ball's number faces three's +X when it is not turned (hud3d.ts); a quarter turn brings it up
@@ -938,28 +942,17 @@ export class Table3D {
       dropStep(f, d.t);
       m.position.copy(f.p);
       m.quaternion.copy(f.q);
-      // Out of the lamp's light as it goes down the hole: darker, and fading into the black of
-      // the pocket, gone by the time it is a couple of balls deep (and in any case just before
-      // the drop is over), so it never sits visible at the bottom and then vanishes.
-      const mat = m.material as THREE.MeshPhysicalMaterial;
-      const depth = R - f.p.y; // 0 while on the cloth
-      const fade = 1 - Math.max(THREE.MathUtils.smoothstep(depth, R * 0.5, R * 3.2), THREE.MathUtils.smoothstep(d.t, DROP_TIME - 0.2, DROP_TIME - 0.03));
-      mat.color.setScalar(0.05 + 0.95 * THREE.MathUtils.clamp(1 + f.p.y / 7, 0, 1));
-      if (!mat.transparent) { mat.transparent = true; mat.needsUpdate = true; }
-      mat.opacity = fade;
+      // It stays solid all the way: the pocket's shaft takes the light from it as it sinks (the
+      // ball's shader darkens whatever is below the cloth), the hole's edge hides it as it goes
+      // under, and it ends below the cup's floor, out of sight, well before the drop is over.
+      sinkOf(m).value = 1;
       shown.add(d.ball.n);
     }
     for (const [n] of this.falling) {
       if (live.has(n)) continue;
       this.falling.delete(n);
       const m = this.ballMeshes.get(n);
-      if (m) {
-        const mat = m.material as THREE.MeshPhysicalMaterial;
-        mat.color.setScalar(1);
-        mat.opacity = 1;
-        mat.transparent = false;
-        mat.needsUpdate = true;
-      }
+      if (m) sinkOf(m).value = 0;
     }
     // Balls in the return rail: out from under the table's side, rolling gently along it to
     // their place in the line (numbers up once they stop).
@@ -982,14 +975,15 @@ export class Table3D {
       // the shadow while the ball is on the cloth (or just going over the edge of a hole)
       const sh = this.ballShadows.get(n)!;
       const up = m.position.y / R;
-      const onCloth = m.visible && up > 0.55 && m.position.x > -RAIL && m.position.x < W + RAIL;
+      // (sinking, its shadow on the cloth round the hole fades by itself: the cloth is further away)
+      const onCloth = m.visible && up > -2 && m.position.x > -RAIL && m.position.x < W + RAIL;
       // with the model, the cloth draws the shadows itself (see dressModel)
       if (k < 16) {
         const v = this.ballSpheres.value[k++];
         if (onCloth && m.position.z > -RAIL && m.position.z < H + RAIL) v.set(m.position.x, m.position.y, m.position.z, R);
         else v.set(0, -1000, 0, 0);
       }
-      sh.visible = onCloth && !this.model;
+      sh.visible = onCloth && up > 0.55 && !this.model;
       if (sh.visible) {
         sh.position.set(m.position.x + R * 0.32, 0.05, m.position.z + R * 0.3);
         (sh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (up - 0.55) / 0.45);

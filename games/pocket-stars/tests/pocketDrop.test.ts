@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { G, newBall } from "../src/core/physics";
 import { POCKETS, R, W } from "../src/core/table";
-import { CUP_DEPTH, HOLE_R, dropStep, startDrop } from "../src/game/three/pocketDrop";
+import { CUP_DEPTH, HOLE_R, dropStep, funnelR, startDrop } from "../src/game/three/pocketDrop";
+import { DROP_TIME } from "../src/game/three/table3d";
 
 // Balls going into a pocket, in 3D: they carry on as they went in, roll over the lip, fall under
 // standard gravity and end up out of sight in the pocket, never back on the rail.
@@ -52,5 +53,29 @@ describe("a ball going down a pocket", () => {
     const free = Math.sqrt((2 * (R + CUP_DEPTH + R)) / G);
     expect(land - leave).toBeGreaterThan(free * 0.8);
     expect(land - leave).toBeLessThan(free * 1.6);
+  });
+
+  it("a ball that only just trickles in creeps over the edge and is gone before the drop ends", () => {
+    // at the far edge of the corner's catch, barely moving
+    const b = newBall(1, corner.x + 5.9 * Math.SQRT1_2, corner.y + 5.9 * Math.SQRT1_2);
+    b.v = { x: -2, y: -2 };
+    const f = startDrop(b, { x: -0.4, y: -0.4 }, new THREE.Quaternion());
+    let under = Infinity;
+    for (let t = 0; t <= DROP_TIME; t += 0.005) {
+      dropStep(f, t);
+      if (under === Infinity && f.p.y < -R) under = t;
+    }
+    expect(under).toBeLessThan(DROP_TIME - 0.15);
+    expect(f.p.y).toBeCloseTo(-CUP_DEPTH - R, 3);
+  });
+
+  it("is steered down the funnel: it ends in the throat's middle", () => {
+    for (const [, x, y, vx, vy, hole] of entries) {
+      const b = newBall(1, x, y);
+      b.v = { x: vx, y: vy };
+      const f = startDrop(b, hole, new THREE.Quaternion());
+      dropStep(f, 0.6);
+      expect(Math.hypot(f.p.x - hole.x, f.p.z - hole.y)).toBeLessThanOrEqual(funnelR(-CUP_DEPTH) - R + 0.3);
+    }
   });
 });

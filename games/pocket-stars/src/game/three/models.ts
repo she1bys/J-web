@@ -163,10 +163,17 @@ export function ballMaterial(n: number, face?: Face): THREE.MeshPhysicalMaterial
     specularIntensity: 0,
     envMapIntensity: 0,
   });
+  // 1 while the ball is going down a pocket (set by table3d): see the end of the shading below
+  const sink = { value: 0 };
+  mat.userData.sink = sink;
   mat.onBeforeCompile = shader => {
     shader.uniforms.uBallLight = { value: BALL_LIGHT };
+    shader.uniforms.uSink = sink;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vSinkY;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvSinkY = (modelMatrix * vec4(transformed, 1.0)).y;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uBallLight;")
+      .replace("#include <common>", "#include <common>\nuniform vec3 uBallLight;\nuniform float uSink;\nvarying float vSinkY;")
       .replace(
         "#include <opaque_fragment>",
         `{
@@ -190,6 +197,10 @@ export function ballMaterial(n: number, face?: Face): THREE.MeshPhysicalMaterial
           float rim = pow(1.0 - max(dot(N, V), 0.0), 4.0);
           vec3 lampHint = vec3(1.0, 0.95, 0.86) * (smoothstep(0.35, 0.75, sp) * SHINE + sheen * 0.045);
           outgoingLight += (lampHint + vec3(1.0, 0.8, 0.55) * rim * 0.06) * diffuse.g;
+          // Going down a pocket: below the cloth (y 0) the shaft shuts out the lamps' light, so
+          // the ball darkens from the bottom up as it sinks, a little more each centimetre, until
+          // it is lost in the dark; whatever is still above the cloth stays lit.
+          if (uSink > 0.5) outgoingLight *= exp(-max(0.0, -vSinkY) * 0.42);
         }
         #include <opaque_fragment>`,
       );
