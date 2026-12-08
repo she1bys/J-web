@@ -1,0 +1,42 @@
+import { PLATFORM, readJSON, writeJSON } from "@joanagame/shared";
+
+/** Badges for things done at the table. Kept on this device with when each was won. */
+
+export interface Achievement { id: string; name: string; text: string }
+
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: "first-pot", name: "First pot", text: "Pot a ball." },
+  { id: "double", name: "Two at once", text: "Pot two balls with one shot." },
+  { id: "bank", name: "Off the cushion", text: "Pot a bank shot: the ball comes off a cushion on its way in." },
+  { id: "combo", name: "Chain reaction", text: "Pot a ball with another ball (a combination)." },
+  { id: "kick", name: "The long way round", text: "Pot a ball after sending the cue ball off a cushion first." },
+  { id: "long", name: "Long range", text: "Pot a ball from a metre and a half away or more." },
+  { id: "run5", name: "On a roll", text: "Pot five balls in one visit to the table." },
+  { id: "run8", name: "Table run", text: "Pot eight balls in one visit to the table." },
+  { id: "beat-easy", name: "Beat Pip", text: "Win a game against Pip." },
+  { id: "beat-normal", name: "Beat Nova", text: "Win a game against Nova." },
+  { id: "beat-hard", name: "Beat Orion", text: "Win a game against Orion, the hardest of them." },
+  { id: "golden", name: "Golden break", text: "Pot the 9 on your break in 9-ball." },
+  { id: "cleared", name: "All cleared", text: "Clear a whole rack in practice." },
+  { id: "fast", name: "Speed clearance", text: "Clear a practice rack in 20 shots or fewer." },
+  { id: "stars15", name: "Rising star", text: "Win 15 challenge stars." },
+  { id: "stars45", name: "Superstar", text: "Win all 45 challenge stars." },
+  { id: "rich", name: "High roller", text: "Have $500 in your wallet." },
+];
+
+const key = `${PLATFORM.storagePrefix}.pocket-stars.awards`;
+
+/** What's been won, and when (ms since 1970). */
+export function loadAwards(): Record<string, number> {
+  const a = readJSON<Record<string, number>>(key, {});
+  return a && typeof a === "object" ? a : {};
+}
+
+/** Win a badge; true the first time. */
+export function award(id: string): boolean {
+  const a = loadAwards();
+  if (a[id] || !ACHIEVEMENTS.some(x => x.id === id)) return false;
+  a[id] = Date.now();
+  writeJSON(key, a);
+  return true;
+}

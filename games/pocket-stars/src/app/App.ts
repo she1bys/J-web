@@ -5,7 +5,9 @@ import { newMatch, type Match } from "../core/match";
 import { groupOf, lowest, other, solo, type Outcome, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
-import { setSound, sfxBack, sfxChat, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
+import { callout, type Callout } from "../core/callouts";
+import { ACHIEVEMENTS, award, loadAwards } from "./achievements";
+import { setSound, sfxCallout, sfxBack, sfxChat, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { EMOJIS, PHRASES, cpuReplies, cpuSays, type ChatEvent, type ChatMessage } from "./chat";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
 import { H, W } from "../core/table";
@@ -116,6 +118,12 @@ export class App {
   private readonly spinBtn = h("button", { class: "spin-btn", type: "button", "aria-label": "Cue ball spin" });
   private readonly spinPic = h("canvas", { class: "spin-pic", width: 92, height: 92 });
   private toastTimer = 0;
+  /** A badge just won, sliding in at the top; more wait their turn. */
+  private readonly awardEl = h("div", { class: "award", role: "status" });
+  private awardQueue: string[] = [];
+  private awardTimer = 0;
+  /** A great shot called across the table: "Bank shot!" */
+  private readonly shout = h("div", { class: "callout", "aria-live": "polite" });
   /** "You win!" across the table, as the game ends. */
   private readonly banner = h("div", { class: "win-banner", "aria-live": "assertive" });
   /** The end of a game: the winner, the two players face to face, what was won. */
@@ -134,7 +142,7 @@ export class App {
     this.game.graphics = this.settings.graphics;
     this.applyLook();
     this.buildHud();
-    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.banner, this.results, this.sheet, this.menu.el));
+    root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.shout, this.banner, this.awardEl, this.results, this.sheet, this.menu.el));
     this.layout();
     window.addEventListener("resize", () => this.layout());
     // The power bar follows the computer's cue and the Space key too.
@@ -646,7 +654,7 @@ export class App {
   private run = 0;
 
   /** Keep your career record up to date: your shots, pots, runs and fouls. */
-  private track(out: Outcome): void {
+  private track(out: Outcome, shout: Callout | null): void {
     const m = this.mode;
     if (m.kind === "local" || this.game.shooter !== 0) { this.run = 0; return; }
     const potted = out.foul ? [] : this.game.potted.filter(n => n !== 0);
@@ -671,10 +679,52 @@ export class App {
         c.fewest = c.fewest ? Math.min(c.fewest, this.game.match.shots) : this.game.match.shots;
       }
     });
+    // badges
+    const won: string[] = [];
+    if (potted.length) won.push("first-pot");
+    if (potted.length >= 2) won.push("double");
+    if (shout?.text === "Bank shot!") won.push("bank");
+    if (shout?.text === "Combination!") won.push("combo");
+    if (shout?.text === "Kick shot!") won.push("kick");
+    if (longest >= 150) won.push("long");
+    if (run >= 5) won.push("run5");
+    if (run >= 8) won.push("run8");
+    if (out.state.winner === 0 && m.kind === "cpu") {
+      won.push(`beat-${m.level}`);
+      if (out.message.startsWith("The 9 on the break")) won.push("golden");
+    }
+    if (out.state.winner === 0 && m.kind === "practice") {
+      won.push("cleared");
+      if (this.game.match.shots <= 20) won.push("fast");
+    }
+    this.awards(won);
+  }
+
+  /** Win any of these badges not won yet, and show each in turn. */
+  private awards(ids: string[]): void {
+    for (const id of ids) if (award(id)) this.awardQueue.push(id);
+    if (!this.awardTimer) this.nextAward();
+  }
+
+  private nextAward(): void {
+    const id = this.awardQueue.shift();
+    this.awardEl.classList.remove("show");
+    if (!id) { this.awardTimer = 0; return; }
+    const a = ACHIEVEMENTS.find(x => x.id === id)!;
+    this.awardEl.replaceChildren(
+      h("span", { class: "award-star" }, icon("star", 30)),
+      h("span", { class: "award-text" }, h("em", {}, "Achievement"), h("strong", {}, a.name)));
+    void this.awardEl.offsetWidth;
+    this.awardEl.classList.add("show");
+    sfxCallout(1);
+    this.awardTimer = window.setTimeout(() => this.nextAward(), 3200);
   }
 
   private shotDone(out: Outcome): void {
-    this.track(out);
+    const c = out.foul ? null : callout(this.game.shotEvents, this.game.potDistance);
+    this.track(out, c);
+    // a great shot gets a shout (not one that ends the game: the win has its own)
+    if (c && out.state.winner === null) this.showCallout(c.text, c.level);
     if (this.mode.kind === "practice" || this.mode.kind === "challenge") { this.soloDone(out); return; }
     if (this.mode.kind === "cpu") {
       // the computer may say something about the shot
@@ -703,6 +753,7 @@ export class App {
     if (this.mode.kind === "cpu" && winner === 0 && this.bet > 0) {
       earn(this.bet * PAYOUT);
       window.setTimeout(() => sfxCoins(), 750);
+      if (balance() >= 500) this.awards(["rich"]);
     }
     // (the pot keeps showing what was played for until the next game)
     this.bet = 0;
@@ -739,6 +790,8 @@ export class App {
     const cleared = out.state.winner === 0;
     const stars = starsFor(c, cleared, shots);
     const best = cleared ? saveStars(mode.id, stars) : (loadStars()[mode.id] ?? 0);
+    const total = loadStars().reduce((a, b) => a + b, 0);
+    this.awards([...(total >= 15 ? ["stars15"] : []), ...(total >= CHALLENGES.length * 3 ? ["stars45"] : [])]);
     this.note(cleared ? `Challenge ${mode.id + 1}: ${"★".repeat(stars)}` : `Challenge ${mode.id + 1}: not yet`);
     sfxResult(cleared);
     const next = mode.id + 1 < CHALLENGES.length && challengeOpen(loadStars(), mode.id + 1) ? mode.id + 1 : null;
@@ -860,6 +913,28 @@ export class App {
         row("Fouls", String(c.fouls), c.shots ? `${pct(c.fouls, c.shots)} of your shots. Scratches, misses and wrong balls first.` : "Scratches, misses and hitting the wrong ball first."),
         row("Practice", c.cleared ? `${c.cleared} cleared` : "–", c.cleared ? `Your fastest clearance: ${c.fewest} shots from the break.` : "Clear a whole rack in practice to set a time to beat."),
         row("Challenges", `★ ${got}/${CHALLENGES.length * 3}`, `${done} of ${CHALLENGES.length} cleared.`),
+        {
+          label: "Achievements", tag: `${Object.keys(loadAwards()).length} of ${ACHIEVEMENTS.length}`,
+          desc: "Badges for great shots, runs and wins. See them all.", run: () => this.showAwards(),
+        },
+        { label: "Done", run: back },
+      ],
+    });
+  }
+
+  /** Every badge: the ones won with the day, the rest with how to win them. */
+  private showAwards(): void {
+    const got = loadAwards();
+    const back = () => this.showStats();
+    const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Achievements", back,
+      badge: document.createTextNode(`${Object.keys(got).length}/${ACHIEVEMENTS.length}`),
+      items: [
+        ...ACHIEVEMENTS.map(a => ({
+          label: a.name, tag: got[a.id] ? "★" : "",
+          desc: got[a.id] ? `${a.text} Won ${day(got[a.id])}.` : a.text, run: () => undefined,
+        })),
         { label: "Done", run: back },
       ],
     });
@@ -1233,6 +1308,14 @@ export class App {
   private hideBubble(seat: Seat): void {
     clearTimeout(this.bubbleTimers[seat]);
     this.bubbles[seat].classList.remove("show");
+  }
+
+  private showCallout(text: string, level: number): void {
+    this.shout.textContent = text;
+    this.shout.className = `callout l${level}`;
+    void this.shout.offsetWidth; // restart the animation
+    this.shout.classList.add("show");
+    sfxCallout(level);
   }
 
   private showBanner(text: string, happy: boolean): void {

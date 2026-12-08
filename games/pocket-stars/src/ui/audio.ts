@@ -405,3 +405,12 @@ export function sfxResult(won: boolean): void {
     mallet(c, t + 0.22, 349.2, 1.3, 0.1, 0.1);
   }
 }
+
+/** A great shot: a bright rising flourish, longer the better the shot (1–3). */
+export function sfxCallout(level: number): void {
+  const c = ready("callout", 0.3);
+  if (!c) return;
+  const t = c.currentTime;
+  const notes = [784, 987.8, 1174.7, 1568].slice(0, 2 + Math.min(2, level));
+  notes.forEach((f, i) => mallet(c, t + i * 0.07, f, i === notes.length - 1 ? 0.9 : 0.4, 0.075, (i - notes.length / 2) * 0.12));
+}

@@ -229,6 +229,11 @@ export class Game {
     }
   }
 
+  /** What happened in the last shot (hits, cushions, pots), in order. */
+  get shotEvents(): readonly SimEvent[] {
+    return this.events;
+  }
+
   /** Is there a shot to take back (and is it a moment when one can be)? */
   get canUndo(): boolean {
     return this.history.length > 0 && this.phase === "aim" && this.interactive;

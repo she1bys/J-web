@@ -69,6 +69,16 @@ Press it again to stop. It changes nothing: the rail, the potted balls and the s
 down, your best run in one visit, your longest pot (how far the ball rolled to the pocket), fouls,
 practice racks cleared and your fastest, and challenge stars. Only your own shots count.
 
+**Callouts** (`src/core/callouts.ts`): a great legal pot is called across the table with a bright
+flourish: a double, triple or more, a combination (the ball was sent in by another ball), a bank
+(it came off a cushion on its way in), a kick (the cue ball went off a cushion before it reached a
+ball), or a long pot (a metre and a half or more to the pocket).
+
+**Achievements** (`src/app/achievements.ts`): seventeen badges (first pot, a double, a bank, a
+combination, a kick, a long pot, runs of five and eight, beating each computer player, the 9 on
+your break, clearing practice racks, challenge stars, $500 in the wallet). A new one slides down at
+the top with its name; Your stats lists them all, with the day each was won.
+
 **Computer players**: Pip (easy), Nova (normal) and Orion (hard). They look at every legal ball and
 pocket, keep the shots with a clear path and a sensible cut, try the best ones on a copy of the
 table, and play the one that pots a ball and leaves a good next shot. Easier levels look at fewer
