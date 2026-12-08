@@ -416,9 +416,6 @@ export class App {
       else text = `${who} shot`;
     }
     this.status.textContent = text;
-    // the pill takes the colour of the player to shoot, and pulses while the computer thinks
-    this.status.dataset.seat = String(rules.turn);
-    this.status.classList.toggle("thinking", g.phase === "cpu");
     this.paintPotted();
     const mine = g.phase === "aim" && g.humanTurn;
     this.hud.classList.toggle("their-turn", !mine);

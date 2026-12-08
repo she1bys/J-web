@@ -181,8 +181,6 @@ export class Table3D {
   private cueAlpha = 1;
   /** The soft beams of warm light falling on the table from each side (seen from a player's eye). */
   private readonly beams = new THREE.Group();
-  /** The lamps hanging over the table (seen only from a player's eye). */
-  private lampFixtures: THREE.Group | null = null;
   private readonly aids = new THREE.Group();
   /** The aiming aids: thin white lines with a black outline (ribbon.ts). */
   private readonly aimLine = new Ribbon();
@@ -349,12 +347,10 @@ export class Table3D {
         this.beams.add(lightBeam(land.clone().addScaledVector(dir, -460), land, w));
       }
     });
-    // and the lamps over the table, with their cones of light
+    // and the lamps over the table: their light only. The shades themselves (and their cones in the
+    // air) are never drawn, as hanging that low they'd come between any camera and the table.
     const lamps = buildLamps();
-    this.lampFixtures = lamps.fixtures;
-    this.lampFixtures.visible = false;
-    this.scene.add(lamps.fixtures, ...lamps.lights);
-    this.beams.add(...lamps.cones);
+    this.scene.add(...lamps.lights);
     this.beams.visible = false;
     this.scene.add(this.beams);
   }
@@ -842,11 +838,10 @@ export class Table3D {
   private dressRoom(): void {
     const top = this.onTop;
     this.scene.background = new THREE.Color(top ? "#0b1233" : "#050609");
-    this.scene.fog = top ? null : new THREE.Fog("#050609", 380, 1000);
+    this.scene.fog = top ? null : new THREE.Fog("#050609", 560, 1400);
     const rail = this.scene.getObjectByName("returnRail");
     if (rail) rail.visible = top;
     this.beams.visible = !top;
-    if (this.lampFixtures) this.lampFixtures.visible = !top;
     // From low down a ball can stand in front of the aiming lines: draw them over everything then.
     for (const g of [this.aimLine.group, this.objLine.group, this.cueLine.group, this.ghostRing.group, this.ghostX]) {
       g.traverse(o => {

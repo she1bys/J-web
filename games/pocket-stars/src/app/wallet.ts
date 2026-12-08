@@ -62,14 +62,14 @@ export function betChoices(have: number): number[] {
   return [0, ...BETS.filter(b => b <= have)];
 }
 
-/** The money mark: a bold gold dollar sign with a thick dark outline. */
+/** The money mark: a bold green dollar sign with a thick dark outline. */
 export function moneyIcon(size = 20): string {
   const s = "M17.2 9.6C16.4 7.3 14.4 6 12 6c-3 0-5.2 1.6-5.2 4.1 0 2.6 2.4 3.4 5.2 4.1 2.9.7 5.3 1.6 5.3 4.4 0 2.6-2.3 4.4-5.3 4.4-2.6 0-4.7-1.3-5.5-3.6";
   const bar = "M12 2.6v3.6M12 22.9v4.5";
   const path = `<path d="${s}"/><path d="${bar}"/>`;
   return `<svg class="money-icon" width="${Math.round(size * 0.75)}" height="${size}" viewBox="0 0 24 30" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">`
     + `<g stroke="#15171c" stroke-width="9.5">${path}</g>`
-    + `<g stroke="#e3bb62" stroke-width="5">${path}</g>`
-    + `<g stroke="#fff0c4" stroke-width="1.4" transform="translate(-0.9 -0.9)" opacity="0.7">${path}</g>`
+    + `<g stroke="#3fdd8a" stroke-width="5">${path}</g>`
+    + `<g stroke="#8ff0bb" stroke-width="1.4" transform="translate(-0.9 -0.9)" opacity="0.55">${path}</g>`
     + `</svg>`;
 }

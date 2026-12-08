@@ -5,8 +5,8 @@ import { lightBeam } from "./lightBeam";
 /**
  * The lamps over the table: two emerald glass shades on a brass bar, hanging low as over a club's
  * table, each glowing warm inside with a bright bulb, and a faint cone of light under it in the air.
- * Seen from a player's eye at the top of the picture; put away when the camera looks straight
- * down, as they'd hang between it and the table.
+ * The game uses only their light (table3d.ts): hanging this low, the fixtures would come between
+ * any camera and the table, so they are never added to the scene.
  *
  * World axes as in table3d.ts: X = table x, Z = table y, Y up, centimetres, cloth at y 0.
  */

@@ -54,31 +54,31 @@ is in the left margin, and in the right one the return rail comes out of the tab
 fine-aim roller just past it. Whose turn it is shows in a pill on the near rail, right of the
 middle pocket, and messages show for a moment in its place. Sizes follow the screen (`--av`, the
 pictures' size). Each player has a colour (you cyan, the opponent coral: `--c0`, `--c1`): it
-lights their name bar and picture frame when it's their shot, and the turn pill's edge and dot
-(the dot pulses while the computer thinks). The pot says "Prize" over the winnings. The power bar
+lights their name bar and picture frame when it's their shot. The pot says "Prize" over the winnings. The power bar
 is a dark well under its percentage, with marks at each quarter and a small arrow nudging down
 until you pull; pulled, the header turns cyan and a bright edge marks the power. The fine-aim
 wheel is shaded into its ends with arrows top and bottom, and both light a cyan frame while held.
 The square buttons have a fine frame and give a little when pressed. At the start of a game the
-scoreboard drops in and the side tools slide in from the edges.
-
-**The finish** (the last section of `src/styles.css`): one look for every screen. Panels are deep
-glass (`--glass`) with a fine edge and a faint highlight along the top, like the power bar.
-Champagne gold (`--gold`, `--gold-grad`, `--gold-rule`) marks what's prestigious: money (the
-dollar mark itself is gold, `moneyIcon` in `src/app/wallet.ts`), the pot (a gold-edged plaque, the
-prize in gold, a slow glint crossing it), the menus' headers (gold lettering over a gold rule), the
-chosen menu row (lit from the left with a gold bar and a small chevron, instead of a white block),
-the keys, the main buttons (solid gold with a passing glint; the others gold-edged) and the
-winner on the results screen. The title is a white-to-silver gradient with the subtitle in gold
-small capitals after a short rule. Each player's colour stays on whatever says whose turn it is.
-The menus share their layout with the other games (`packages/shared/ui/ui.css`); this finish is
-Pocket Stars' own. On a phone held upright the scoreboard takes two rows (pictures and pot, then
+scoreboard drops in and the side tools slide in from the edges. On a phone held upright the scoreboard takes two rows (pictures and pot, then
 names and racks), the table takes the whole width, and the power bar and the aiming tools sit on
 its long rails between the side pockets and the bottom corners, so they cover no cloth. The player's view on a tall screen draws the lower part
 of a taller picture (`playerLens` in `three/table3d.ts`), so the table, not the room above it,
 fills the screen; with a cushion close behind the cue ball the camera steps in and looks down over
 the rail. In the player's view the aiming lines are drawn over the balls, so a ball close in front
 can't hide them. During the break the head string is drawn, with the area behind it lit faintly.
+**The finish** (the last section of `src/styles.css`): one look for every screen. Panels are deep
+glass (`--glass`) with a fine edge and a faint highlight along the top, like the power bar.
+Rose gold (`--rose`, `--rose-grad`, `--rose-rule`) marks what's prestigious: the pot (a
+rose-gold-edged plaque, the prize in rose gold, a slow glint crossing it; the dollar mark itself
+stays green, `moneyIcon` in `src/app/wallet.ts`), the menus' headers (rose-gold lettering over a
+rose-gold rule), the chosen menu row (lit from the left with a rose-gold bar and a small chevron,
+instead of a white block), the keys, the main buttons (solid rose gold with a passing glint; the
+others rose-gold-edged), the chat, and the winner on the results screen and the "You win!"
+banner. The title is a white-to-silver gradient with the subtitle in rose-gold small capitals
+after a short rule. The turn pill and messages are plain glass with just their words. The menus
+share their layout with the other games (`packages/shared/ui/ui.css`); this finish is Pocket
+Stars' own.
+
 **The end of a game**: "You win!" swells across the table, then the results: both players face to
 face, "Winner" over the winner's picture, VS and the pot between them (what you won, or the bet
 you lost, or your record against that opponent), and buttons for the main menu (Esc), Play again
@@ -179,8 +179,11 @@ over a hole (one can still rest on the lip, as on a real table).
   above*: straight down, the plane through the balls lined up exactly with the 2D screen mapping.
   *Player*: someone standing at the table (`three/camera.ts`): behind the cue ball, eyes 40 cm
   above the cloth, looking down the shot and turning with the aim; when the ball is struck it
-  steps back and up to watch, then walks round to the cue ball for the next shot, every move
-  eased. Taps and drags hit the table through the 3D camera either way (`Table3D.pick`), so
+  rises to a view of the whole table, every pocket and ball in the picture and clear of the HUD
+  (`wholeTable`: the nearest distance that fits the rails' corners, slid along the table so it sits
+  centred even with a tall screen's offset lens), looking across from the long side behind the
+  shot on a wide screen and down the length on a tall one (`watchSide`), then walks round to the
+  cue ball for the next shot, every move eased (smootherstep, 0.9 s). Taps and drags hit the table through the 3D camera either way (`Table3D.pick`), so
   aiming at a ball, placing the cue ball and calling a pocket work the same; in the player's view
   a sideways drag turns the shot. The room fades into darkness, and the return rail is put away
   (the top bar shows the potted balls).
@@ -215,12 +218,11 @@ over a hole (one can still rest on the lip, as on a real table).
   menus switches to Battery saver (at most 2×). If a device can't keep up (frames slower than 25 a
   second for two seconds; a phone in low-power mode holds 30, so that never counts) the picture
   steps down a quarter, never below 1.5×, for the rest of the session (`FrameWatch`).
-- **Light.** Two lamps hang over the table (`three/lamps.ts`): green glass shades with brass rims,
-  a bar and rods to the ceiling, a warm bulb inside each. They light two warm pools on the cloth
-  that run together down the middle, and from a player's eye a soft cone of light falls from each
-  shade with dust drifting in it (`three/lightBeam.ts`), fading out at both ends so it never shows
-  an edge. Two softer, warm lights slant in from the long sides, fading with distance like real
-  lamps. From above, the shades are out of the picture and only their light is left.
+- **Light.** Two lamps over the table (`three/lamps.ts`) light two warm pools on the cloth that run
+  together down the middle. Only their light is used: their shades hang so low they'd come between
+  any camera and the table, so they are never drawn. From a player's eye two softer, warm beams
+  slant in from the long sides with dust drifting in them (`three/lightBeam.ts`), fading with
+  distance like real lamps.
 - **Wood.** Matte, oiled walnut: the model's texture with a fine grain laid along each board
   (along the long rails, across the short ones, in two sizes so it never repeats), warmed and
   given a little more depth; no lacquer shine.
