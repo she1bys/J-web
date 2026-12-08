@@ -78,8 +78,11 @@ export function ballImage(n: number): string {
 }
 
 /** The computer players (and a friend with no character): a ball with a face. */
-export function faceImage(who: "easy" | "normal" | "hard" | "friend" | "friend2"): string {
-  const [n, face]: [number, Face] = who === "easy" ? [1, "smile"] : who === "normal" ? [2, "flat"] : who === "hard" ? [8, "frown"] : who === "friend2" ? [6, "smile"] : [3, "smile"];
+export function faceImage(who: "easy" | "normal" | "wild" | "hard" | "expert" | "friend" | "friend2"): string {
+  const looks: Record<typeof who, [number, Face]> = {
+    easy: [1, "smile"], normal: [2, "flat"], wild: [5, "smile"], hard: [8, "frown"], expert: [4, "flat"], friend: [3, "smile"], friend2: [6, "smile"],
+  };
+  const [n, face] = looks[who];
   return still(`face${who}`, () => ballShot(n, Math.round(80 * dpr()), face));
 }
 

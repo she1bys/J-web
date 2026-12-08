@@ -40,3 +40,40 @@ describe("computer player", () => {
     expect(out.foul).toBeNull();
   });
 });
+
+describe("the ladder", () => {
+  // a few tables after the break: the cue ball and the object balls spread about
+  const tables = Array.from({ length: 10 }, (_, k) => {
+    const r = seeded(100 + k);
+    const balls = [newBall(0, W * (0.2 + r() * 0.6), H * (0.2 + r() * 0.6))];
+    for (const n of [1, 2, 3, 9, 10, 11, 8]) balls.push(newBall(n, W * (0.08 + r() * 0.84), H * (0.1 + r() * 0.8)));
+    return balls.filter((b, i) => balls.every((o, j) => j >= i || Math.hypot(o.p.x - b.p.x, o.p.y - b.p.y) > 7));
+  });
+  const state: RulesState = { ...newRules(0), breakShot: false, ballInHand: "none", groups: ["solids", "stripes"] };
+  const pots = (level: "hard" | "expert") => {
+    let n = 0;
+    tables.forEach((balls, k) => {
+      for (let t = 0; t < 3; t++) {
+        const plan = planShot(state, balls, level, seeded(500 + k * 7 + t));
+        const sim = cloneBalls(balls);
+        strike(sim[0], plan.angle, plan.power, plan.spinX, plan.spinY);
+        const out = judge(state, balls, summarize(simulate(sim)), plan.called);
+        if (out.again && !out.foul) n++;
+      }
+    });
+    return n;
+  };
+
+  it("Vega pots at least as often as Orion", () => {
+    expect(pots("expert")).toBeGreaterThanOrEqual(pots("hard"));
+  }, 120000);
+
+  it("Blaze hits far harder than the shot needs", () => {
+    let hit = 0, needed = 0;
+    tables.forEach((balls, k) => {
+      hit += planShot(state, balls, "wild", seeded(900 + k)).power;
+      needed += planShot(state, balls, "wild", seeded(900 + k), true).power;
+    });
+    expect(hit).toBeGreaterThan(needed * 1.3);
+  }, 120000);
+});

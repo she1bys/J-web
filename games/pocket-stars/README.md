@@ -143,12 +143,12 @@ badge and pays $25. Rookie, then Regular at 5, Hustler at 10, Shark at 15, Pro a
 30 and Legend at 40. The results screen shows your level, the XP the game brought and the bar
 filling; Your stats has the details.
 
-**Achievements** (`src/app/achievements.ts`): nineteen badges (first pot, a double, a bank, a
-combination, a kick, a long pot, runs of five and eight, beating each computer player, winning the
+**Achievements** (`src/app/achievements.ts`): twenty-one badges (first pot, a double, a bank, a
+combination, a kick, a long pot, runs of five and eight, beating each of the five computer players, winning the
 cup, the 9 on your break, clearing practice racks, challenge stars, a week of daily challenges, $500 in the wallet). A new one slides down at
 the top with its name; Your stats lists them all, with the day each was won.
 
-**Computer players**: Pip (easy), Nova (normal) and Orion (hard). They look at every legal ball and
+**Computer players**: Pip (easy), Nova (normal), Blaze (wild), Orion (hard) and Vega (expert). Blaze opens once you've beaten Nova, and Vega once you've beaten Orion; until then they show as locked. Blaze weighs pots about as well as Nova but hits them far too hard (`force` in `src/core/ai.ts`), so balls fly everywhere; Vega weighs more shots than Orion, aims almost perfectly and always plays for the next one. They look at every legal ball and
 pocket, keep the shots with a clear path and a sensible cut, try the best ones on a copy of the
 table, and play the one that pots a ball and leaves a good next shot. Easier levels look at fewer
 options and aim less precisely. They think in a Web Worker, so the table keeps moving.

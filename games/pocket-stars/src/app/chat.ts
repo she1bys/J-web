@@ -47,6 +47,22 @@ const VOICES: Record<Level, Record<ChatEvent, ChatMessage[]>> = {
     itWon: [{ text: "Great game!" }, { text: "Thanks!" }],
     youWon: [{ text: "Well played" }, { emoji: "👏" }],
   },
+  wild: {
+    youPottedLots: [{ emoji: "🔥" }, { text: "Wow!" }, { emoji: "😮" }],
+    youFouled: [{ emoji: "😂" }, { text: "Unlucky!" }],
+    itPotted: [{ emoji: "🔥" }, { emoji: "😎" }, { text: "Boom!" }],
+    itFouled: [{ emoji: "😂" }, { emoji: "🙈" }, { text: "Too hard?" }],
+    itWon: [{ emoji: "🔥" }, { text: "Great game!" }],
+    youWon: [{ text: "Rematch?" }, { emoji: "😤" }, { text: "Well played" }],
+  },
+  expert: {
+    youPottedLots: [{ text: "Nicely done" }, { emoji: "🤔" }],
+    youFouled: [{ emoji: "😉" }],
+    itPotted: [{ emoji: "😎" }],
+    itFouled: [{ emoji: "😬" }],
+    itWon: [{ text: "Good game" }, { emoji: "👍" }],
+    youWon: [{ text: "Impressive" }, { emoji: "👏" }, { text: "Well played" }],
+  },
   hard: {
     youPottedLots: [{ emoji: "🤔" }, { text: "Not bad" }],
     youFouled: [{ emoji: "😎" }],
@@ -58,7 +74,7 @@ const VOICES: Record<Level, Record<ChatEvent, ChatMessage[]>> = {
 };
 
 /** How likely each computer player is to say anything at all. */
-const CHATTY: Record<Level, number> = { easy: 0.6, normal: 0.4, hard: 0.3 };
+const CHATTY: Record<Level, number> = { easy: 0.6, normal: 0.4, wild: 0.7, hard: 0.3, expert: 0.2 };
 /** Some things are always worth a word. */
 const ALWAYS: ChatEvent[] = ["itWon", "youWon"];
 
@@ -71,7 +87,7 @@ export function cpuSays(level: Level, event: ChatEvent, random: () => number = M
 
 /** The computer's answer to something you sent, if any. */
 export function cpuReplies(level: Level, to: ChatMessage, random: () => number = Math.random): ChatMessage | null {
-  if (random() > (level === "hard" ? 0.45 : 0.7)) return null;
+  if (random() > (level === "hard" || level === "expert" ? 0.45 : 0.7)) return null;
   const pick = (m: ChatMessage[]) => m[Math.floor(random() * m.length)];
   switch (to.text) {
     case "Good luck!": return pick([{ text: "You too!" }, { text: "Thanks!" }, { emoji: "🍀" }]);

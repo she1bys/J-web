@@ -9,7 +9,7 @@ const key = `${PLATFORM.storagePrefix}.pocket-stars.xp`;
 /** What things are worth. */
 export const XP = {
   pot: 10,
-  win: { easy: 60, normal: 120, hard: 220 },
+  win: { easy: 60, normal: 120, wild: 170, hard: 220, expert: 340 },
   /** A game against the computer, won or lost. */
   played: 20,
   cleared: 80,

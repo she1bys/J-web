@@ -7,4 +7,4 @@ export function playerAvatar(pic: number): HTMLImageElement {
 
 // (The computer players and a friend get a 3D ball with a face: game/three/hud3d.ts.)
 
-export const CPU_NAMES = { easy: "Pip", normal: "Nova", hard: "Orion" } as const;
+export const CPU_NAMES = { easy: "Pip", normal: "Nova", wild: "Blaze", hard: "Orion", expert: "Vega" } as const;

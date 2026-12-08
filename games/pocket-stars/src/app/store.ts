@@ -181,7 +181,8 @@ export type Stats = { [L in Level]: Record };
 export function loadStats(): Stats {
   const blank = (): Record => ({ played: 0, won: 0 });
   const s = readJSON<Partial<Stats>>(key("stats"), {});
-  return { easy: { ...blank(), ...s.easy }, normal: { ...blank(), ...s.normal }, hard: { ...blank(), ...s.hard } };
+  const one = (r: Record | undefined): Record => ({ ...blank(), ...(r && typeof r === "object" ? r : {}) });
+  return { easy: one(s.easy), normal: one(s.normal), wild: one(s.wild), hard: one(s.hard), expert: one(s.expert) };
 }
 
 export function addResult(level: Level, won: boolean): Stats {

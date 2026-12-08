@@ -9,7 +9,7 @@ import { HEAD_X, H, POCKETS, R, W, onCloth, type Vec } from "./table";
  * aim less precisely.
  */
 
-export type Level = "easy" | "normal" | "hard";
+export type Level = "easy" | "normal" | "wild" | "hard" | "expert";
 
 export interface Plan {
   angle: number;
@@ -22,10 +22,18 @@ export interface Plan {
   place: Vec | null;
 }
 
-const LEVELS: Record<Level, { tries: number; aimError: number; powerError: number; position: boolean }> = {
+/**
+ * How each computer player plays: how many pots it weighs, how far its aim and its power wander,
+ * whether it plays for the next shot, and (`force`) how much harder than it should it hits.
+ */
+const LEVELS: Record<Level, { tries: number; aimError: number; powerError: number; position: boolean; force?: number }> = {
   easy: { tries: 4, aimError: 0.022, powerError: 0.18, position: false },
   normal: { tries: 8, aimError: 0.008, powerError: 0.08, position: true },
+  // Blaze sees the pots well enough, then hits them far too hard: balls everywhere
+  wild: { tries: 10, aimError: 0.0055, powerError: 0.1, position: false, force: 1.45 },
   hard: { tries: 14, aimError: 0.0025, powerError: 0.03, position: true },
+  // Vega weighs everything, misses almost nothing and always thinks a shot ahead
+  expert: { tries: 22, aimError: 0.0011, powerError: 0.018, position: true },
 };
 
 const SIM_DT = 1 / 800;
@@ -205,6 +213,6 @@ export function planShot(state: RulesState, balls: Ball[], level: Level, random:
   // Human-like wobble.
   const gauss = () => (random() + random() + random() - 1.5) / 1.5;
   plan.angle += gauss() * cfg.aimError;
-  plan.power = Math.min(1, Math.max(0.08, plan.power * (1 + gauss() * cfg.powerError)));
+  plan.power = Math.min(1, Math.max(0.08, plan.power * (cfg.force ?? 1) * (1 + gauss() * cfg.powerError)));
   return plan;
 }

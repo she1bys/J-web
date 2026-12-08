@@ -26,13 +26,18 @@ import {
 } from "./store";
 
 const GAME_ID = "pocket-stars";
-const LEVELS: Level[] = ["easy", "normal", "hard"];
-const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
+/** The computer players, weakest first: each after Nova opens once you've beaten the one before. */
+const LEVELS: Level[] = ["easy", "normal", "wild", "hard", "expert"];
+const LEVEL_NAMES: Record<Level, string> = { easy: "Easy", normal: "Normal", wild: "Wild", hard: "Hard", expert: "Expert" };
 const LEVEL_TEXT: Record<Level, string> = {
   easy: "Pip is learning: plenty of misses, and the odd lucky pot.",
   normal: "Nova pots the easy ones and plays safe when it can't.",
+  wild: "Blaze sees the pots, then hits everything far too hard. Expect chaos.",
   hard: "Orion sees every angle and rarely leaves you a shot.",
+  expert: "Vega weighs every shot, misses almost nothing and always plays for the next one.",
 };
+/** Who you must beat before meeting each player (none: open from the start). */
+const UNLOCK: Partial<Record<Level, Level>> = { wild: "normal", expert: "hard" };
 const TITLE = "Pocket Stars";
 /** The cup: who you meet in each round, what each round is called, what winning it pays. */
 const CUP: { level: Level; name: string; prize: number }[] = [
@@ -1335,9 +1340,11 @@ export class App {
     });
   }
 
-  private showCpu(): void {
+  private showCpu(focus = 5): void {
     const stats = loadStats();
     let level: Level = this.settings.level;
+    const lockedBy = (l: Level) => { const by = UNLOCK[l]; return by && stats[by].won === 0 ? by : null; };
+    const locked = lockedBy(level);
     const record = (l: Level) => {
       const r = stats[l];
       return r.played ? ` You've won ${r.won} of ${r.played}.` : "";
@@ -1356,9 +1363,12 @@ export class App {
         this.rackRow(() => undefined),
         {
           kind: "option", label: "Opponent", value: level,
-          options: LEVELS.map(l => ({ value: l, label: `${CPU_NAMES[l]} · ${LEVEL_NAMES[l]}` })),
-          desc: v => LEVEL_TEXT[v as Level] + record(v as Level),
-          change: v => { level = v as Level; this.save({ level }); },
+          options: LEVELS.map(l => ({ value: l, label: `${CPU_NAMES[l]} · ${lockedBy(l) ? "Locked" : LEVEL_NAMES[l]}` })),
+          desc: v => {
+            const by = lockedBy(v as Level);
+            return by ? `Beat ${CPU_NAMES[by]} to meet ${CPU_NAMES[v as Level]}. ${LEVEL_TEXT[v as Level]}` : LEVEL_TEXT[v as Level] + record(v as Level);
+          },
+          change: v => { level = v as Level; this.save({ level }); this.showCpu(1); },
         },
         {
           kind: "option", label: "Bet", value: String(bet),
@@ -1372,11 +1382,11 @@ export class App {
         this.raceRow(),
         this.clockRow(),
         {
-          label: "Start game", desc: `Good luck!${lose}`,
-          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "cpu", level, game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
+          label: "Start game", desc: locked ? `Beat ${CPU_NAMES[locked]} first to play ${CPU_NAMES[level]}.` : `Good luck!${lose}`, disabled: !!locked,
+          run: () => { if (locked) return; unlockAudio(); clearMatch(); this.play({ kind: "cpu", level, game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
         },
       ],
-      selected: 5,
+      selected: focus,
     });
   }
 
