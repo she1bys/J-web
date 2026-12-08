@@ -8,6 +8,7 @@ import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { callout, type Callout } from "../core/callouts";
 import { countShot, newStats, potRate, statsOf, type MatchStats } from "../core/matchStats";
+import { LEVEL_PRIZE, XP, addXp, levelOf, loadXp, titleOf } from "./xp";
 import { ACHIEVEMENTS, award, loadAwards } from "./achievements";
 import { setSound, sfxCallout, sfxBack, sfxChat, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { EMOJIS, PHRASES, cpuReplies, cpuSays, type ChatEvent, type ChatMessage } from "./chat";
@@ -132,7 +133,9 @@ export class App {
   private toastTimer = 0;
   /** A badge just won, sliding in at the top; more wait their turn. */
   private readonly awardEl = h("div", { class: "award", role: "status" });
-  private awardQueue: string[] = [];
+  private awardQueue: { kicker: string; name: string }[] = [];
+  /** XP won in this game (a whole race), for the results. */
+  private xpGame = 0;
   private awardTimer = 0;
   /** A great shot called across the table: "Bank shot!" */
   private readonly shout = h("div", { class: "callout", "aria-live": "polite" });
@@ -588,7 +591,7 @@ export class App {
    * Start a game (or carry on with `match`). For a new game against the computer, `bet` comes out
    * of the wallet here; a continued game keeps the bet it was started with.
    */
-  private play(mode: Mode, names: [string, string], match?: Match, bet = 0, more: { stats?: MatchStats; frames?: [number, number] } = {}): void {
+  private play(mode: Mode, names: [string, string], match?: Match, bet = 0, more: { stats?: MatchStats; frames?: [number, number]; nextRack?: boolean } = {}): void {
     if (mode.kind !== "cpu") bet = 0;
     if (!match && bet > 0 && !spend(bet)) bet = 0;
     this.bet = bet;
@@ -596,6 +599,7 @@ export class App {
     this.names = names;
     this.run = 0;
     this.stats = more.stats ?? newStats();
+    if (!more.nextRack) this.xpGame = 0;
     this.frames = more.frames ? [more.frames[0], more.frames[1]] : [0, 0];
     this.paintStake();
     const m = match ?? this.freshMatch(mode);
@@ -755,6 +759,7 @@ export class App {
     if (m.kind === "local" || this.game.shooter !== 0) { this.run = 0; return; }
     const potted = out.foul ? [] : this.game.potted.filter(n => n !== 0);
     const longest = Math.max(0, ...potted.map(n => this.game.potDistance.get(n) ?? 0));
+    this.gainXp(potted.length * XP.pot);
     const kept = out.again || out.state.winner === 0;
     this.run = kept && potted.length ? this.run + potted.length : 0;
     const run = this.run;
@@ -798,18 +803,32 @@ export class App {
 
   /** Win any of these badges not won yet, and show each in turn. */
   private awards(ids: string[]): void {
-    for (const id of ids) if (award(id)) this.awardQueue.push(id);
+    for (const id of ids) {
+      if (!award(id)) continue;
+      this.awardQueue.push({ kicker: "Achievement", name: ACHIEVEMENTS.find(x => x.id === id)!.name });
+      this.gainXp(XP.badge);
+    }
+    if (!this.awardTimer) this.nextAward();
+  }
+
+  /** XP for something done; a new level pops up like a badge and pays into the wallet. */
+  private gainXp(n: number): void {
+    if (n <= 0) return;
+    this.xpGame += n;
+    const { from, to } = addXp(n);
+    if (to <= from) return;
+    for (let l = from + 1; l <= to; l++) this.awardQueue.push({ kicker: `Level up · +${money(LEVEL_PRIZE)}`, name: `Level ${l} · ${titleOf(l)}` });
+    earn(LEVEL_PRIZE * (to - from));
     if (!this.awardTimer) this.nextAward();
   }
 
   private nextAward(): void {
-    const id = this.awardQueue.shift();
+    const a = this.awardQueue.shift();
     this.awardEl.classList.remove("show");
-    if (!id) { this.awardTimer = 0; return; }
-    const a = ACHIEVEMENTS.find(x => x.id === id)!;
+    if (!a) { this.awardTimer = 0; return; }
     this.awardEl.replaceChildren(
       h("span", { class: "award-star" }, icon("star", 30)),
-      h("span", { class: "award-text" }, h("em", {}, "Achievement"), h("strong", {}, a.name)));
+      h("span", { class: "award-text" }, h("em", {}, a.kicker), h("strong", {}, a.name)));
     void this.awardEl.offsetWidth;
     this.awardEl.classList.add("show");
     sfxCallout(1);
@@ -850,7 +869,10 @@ export class App {
     clearMatch();
     this.clock.stop();
     const won = this.mode.kind === "cpu" ? winner === 0 : true;
-    if (this.mode.kind === "cpu") addResult(this.mode.level, winner === 0);
+    if (this.mode.kind === "cpu") {
+      addResult(this.mode.level, winner === 0);
+      this.gainXp(XP.played + (winner === 0 ? XP.win[this.mode.level] * race : 0));
+    }
     // pay out straight away, so leaving during the fanfare can't lose it
     this.lastBet = this.bet;
     if (this.mode.kind === "cpu" && winner === 0 && this.bet > 0) {
@@ -905,7 +927,7 @@ export class App {
     const later = (ms: number, f: () => void) => window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) f(); }, ms);
     later(500, () => this.showBanner(`${who} the rack`, mine));
     later(2600, () => {
-      this.play(mode, names, next, this.bet, { stats: this.stats, frames: this.frames });
+      this.play(mode, names, next, this.bet, { stats: this.stats, frames: this.frames, nextRack: true });
       this.say(`${a}–${b} · ${mode.kind === "cpu" && this.firstBreak === 0 ? "You break" : `${names[this.firstBreak]} breaks`}`);
     });
   }
@@ -922,6 +944,7 @@ export class App {
     if (mode.kind === "practice") {
       this.note(`Cleared the table in ${shots} shots`);
       sfxResult(true);
+      this.gainXp(XP.cleared);
       later(500, () => this.showBanner("Table cleared!", true));
       later(2300, () => this.showSoloOver({
         kicker: "Practice", title: "Table cleared!", note: `In ${shots} shot${shots === 1 ? "" : "s"}`,
@@ -943,6 +966,7 @@ export class App {
     // every new star pays $10 into the wallet
     const prize = Math.max(0, best - was) * STAR_PRIZE;
     if (prize) { earn(prize); window.setTimeout(() => sfxCoins(), 2600); }
+    this.gainXp(Math.max(0, best - was) * XP.star + (daily && cleared && was === 0 ? XP.daily : 0));
     const kicker = daily ? "Daily challenge" : `Challenge ${mode.id + 1}`;
     this.note(cleared ? `${kicker}: ${"★".repeat(stars)}` : `${kicker}: not yet`);
     sfxResult(cleared);
@@ -1021,7 +1045,7 @@ export class App {
       { label: "Two players", desc: "Take turns on this device.", run: () => this.showLocal() },
       { label: "Challenges", tag: this.starTag(), desc: "Set shots to clear in as few goes as you can, for up to three stars each.", run: () => this.showChallenges() },
       { label: "Practice", desc: "A full rack on your own: no opponent, no pressure, and you can take shots back.", run: () => this.showPractice() },
-      { label: "Your stats", desc: "Your games, pots, best run and longest pot, all kept on this device.", run: () => this.showStats() },
+      { label: "Your stats", tag: `Level ${levelOf(loadXp()).level}`, desc: "Your level, games, pots, best run and longest pot, all kept on this device.", run: () => this.showStats() },
       { label: "Table and cue", desc: "Pick a cloth colour and a cue, and buy new ones with your winnings.", run: () => this.showLook() },
       { label: "How to play", desc: "Aiming, power, spin, and the rules of 8-ball and 9-ball.", run: () => this.showHelp(() => this.showMenu("How to play")) },
       this.soundRow(),
@@ -1111,6 +1135,10 @@ export class App {
     this.menu.show({
       kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Your stats", back,
       items: [
+        (() => {
+          const xp = loadXp(), l = levelOf(xp);
+          return row("Level", `${l.level} · ${titleOf(l.level)}`, `${l.need - l.into} XP to level ${l.level + 1} (${xp} in all). XP comes from pots, wins, cleared racks, challenge stars and badges; each new level pays ${money(LEVEL_PRIZE)}.`);
+        })(),
         row("Games won", played ? `${won} of ${played}` : "None yet", played ? `Against the computer: ${pct(won, played)} won. ${per}. 8-ball ${c.eight.won}/${c.eight.played}, 9-ball ${c.nine.won}/${c.nine.played}.` : "Play the computer to start your record."),
         row("Balls potted", String(c.potted), c.shots ? `Over ${c.shots} shot${c.shots === 1 ? "" : "s"}: ${pct(c.potShots, c.shots)} of your shots put a ball down.` : "Every ball you pot counts, in games, practice and challenges."),
         row("Best run", c.bestRun ? `${c.bestRun} ball${c.bestRun === 1 ? "" : "s"}` : "–", "The most balls you've potted in one visit to the table, without missing."),
@@ -1651,11 +1679,21 @@ export class App {
           this.raceOf() > 1 ? h("div", { class: "res-vs res-frames" }, `${this.frames[0]}–${this.frames[1]}`) : h("div", { class: "res-vs" }, "VS"),
           h("div", { class: `res-pot${bet > 0 || (cup !== null && won) ? (won ? " money" : " lost") : ""}` }, ...potIn),
           note ? h("div", { class: "res-note" }, note) : "",
-          reason ? h("div", { class: "res-reason" }, reason) : ""),
+          reason ? h("div", { class: "res-reason" }, reason) : "",
+          cpu ? this.xpRow() : ""),
         card(1)),
       h("div", { class: "res-actions" }, ...buttons));
     this.results.hidden = false;
     this.resultKeys(buttons, playAgain);
+  }
+
+  /** Your level, how far through it, and the XP this game brought. */
+  private xpRow(): HTMLElement {
+    const l = levelOf(loadXp());
+    return h("div", { class: "res-xp", title: `${l.into} of ${l.need} XP to level ${l.level + 1}` },
+      h("span", {}, `Level ${l.level}`),
+      h("em", {}, this.xpGame ? `+${this.xpGame} XP` : titleOf(l.level)),
+      h("div", { class: "res-bar" }, h("i", { style: `--k:${(l.into / l.need).toFixed(3)}` })));
   }
 
   /** A player's numbers for the game just played, under their name on the results. */
@@ -1706,7 +1744,8 @@ export class App {
         h("div", { class: "res-title" }, o.title),
         stars,
         h("div", { class: "res-note" }, o.note),
-        o.reason ? h("div", { class: "res-reason" }, o.reason) : ""),
+        o.reason ? h("div", { class: "res-reason" }, o.reason) : "",
+        this.xpRow()),
       h("div", { class: "res-actions" }, ...buttons));
     this.results.hidden = false;
     this.resultKeys(buttons, main);

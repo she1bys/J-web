@@ -118,6 +118,14 @@ flourish: a double, triple or more, a combination (the ball was sent in by anoth
 (it came off a cushion on its way in), a kick (the cue ball went off a cushion before it reached a
 ball), or a long pot (a metre and a half or more to the pocket).
 
+**Your level** (`src/app/xp.ts`): XP for each ball you pot (10), each game against the computer
+(20, plus 60, 120 or 220 for beating Pip, Nova or Orion, times the racks in a race), a cleared
+practice rack (80), each new challenge star (30), the daily challenge (50) and each new badge
+(100). Each level takes 50 more than the last (100 for the first); every new level pops up like a
+badge and pays $25. Rookie, then Regular at 5, Hustler at 10, Shark at 15, Pro at 20, Master at
+30 and Legend at 40. The results screen shows your level, the XP the game brought and the bar
+filling; Your stats has the details.
+
 **Achievements** (`src/app/achievements.ts`): nineteen badges (first pot, a double, a bank, a
 combination, a kick, a long pot, runs of five and eight, beating each computer player, winning the
 cup, the 9 on your break, clearing practice racks, challenge stars, a week of daily challenges, $500 in the wallet). A new one slides down at
