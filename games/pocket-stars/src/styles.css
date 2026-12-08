@@ -554,3 +554,5 @@ button, input { font: inherit; color: inherit; }
 .award-text { display: flex; flex-direction: column; gap: 3px; }
 .award-text em { font: 700 11px/1 var(--ui-display); font-style: normal; letter-spacing: 0.22em; text-transform: uppercase; color: #ffd36b; }
 .award-text strong { font: 800 19px/1 var(--ui-display); letter-spacing: 0.05em; text-transform: uppercase; color: #fff; }
+.res-trophy { font-size: clamp(40px, 8vh, 64px); line-height: 1; filter: drop-shadow(0 4px 10px rgba(255,200,90,.5)); }
+.res-trophy:empty { display: none; }

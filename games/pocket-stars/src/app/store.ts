@@ -103,7 +103,7 @@ export type Rack = "eight" | "nine";
  * on your own, or a challenge (by its number in `core/challenges.ts`).
  */
 export type Mode =
-  | { kind: "cpu"; level: Level; game?: Rack }
+  | { kind: "cpu"; level: Level; game?: Rack; /** In the cup: the round (0 first, 2 the final). */ cup?: number }
   | { kind: "local"; game?: Rack }
   | { kind: "practice"; freeCue?: boolean }
   | { kind: "challenge"; id: number };
@@ -180,11 +180,14 @@ export interface Career {
   /** Practice racks cleared, and the fewest shots it took. */
   cleared: number;
   fewest: number;
+  /** Cups won, and the furthest round reached (1–3). */
+  cups: number;
+  cupBest: number;
 }
 
 const blankCareer = (): Career => ({
   shots: 0, potted: 0, potShots: 0, fouls: 0, bestRun: 0, longest: 0,
-  eight: { played: 0, won: 0 }, nine: { played: 0, won: 0 }, cleared: 0, fewest: 0,
+  eight: { played: 0, won: 0 }, nine: { played: 0, won: 0 }, cleared: 0, fewest: 0, cups: 0, cupBest: 0,
 });
 
 export function loadCareer(): Career {
@@ -196,7 +199,7 @@ export function loadCareer(): Career {
   return {
     shots: num(c.shots, 0), potted: num(c.potted, 0), potShots: num(c.potShots, 0), fouls: num(c.fouls, 0),
     bestRun: num(c.bestRun, 0), longest: num(c.longest, 0), eight: rec(c.eight), nine: rec(c.nine),
-    cleared: num(c.cleared, 0), fewest: num(c.fewest, 0),
+    cleared: num(c.cleared, 0), fewest: num(c.fewest, 0), cups: num(c.cups, 0), cupBest: num(c.cupBest, 0),
   };
 }
 

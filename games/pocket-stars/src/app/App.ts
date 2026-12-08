@@ -30,6 +30,12 @@ const LEVEL_TEXT: Record<Level, string> = {
   hard: "Orion sees every angle and rarely leaves you a shot.",
 };
 const TITLE = "Pocket Stars";
+/** The cup: who you meet in each round, what each round is called, what winning it pays. */
+const CUP: { level: Level; name: string; prize: number }[] = [
+  { level: "easy", name: "Round one", prize: 20 },
+  { level: "normal", name: "Semifinal", prize: 40 },
+  { level: "hard", name: "Final", prize: 150 },
+];
 /** What each new challenge star pays into the wallet. */
 const STAR_PRIZE = 10;
 /** The index of the row with this label (for coming back to the row you left from). */
@@ -59,6 +65,8 @@ export class App {
   private mode: Mode = { kind: "cpu", level: "normal" };
   private names: [string, string] = ["You", "Nova"];
   private firstBreak: Seat = 0;
+  /** What the cup round just won paid. */
+  private cupPrize = 0;
   /** Money on this game (already out of the wallet). */
   private bet = 0;
   /** The bet on the game that just finished. */
@@ -621,7 +629,8 @@ export class App {
       this.stake.innerHTML = `<em>Prize</em>${moneyIcon(34)}<span>${money(this.bet * PAYOUT).slice(1)}</span>`;
       this.stake.title = `${money(this.bet)} bet: win to get ${money(this.bet * PAYOUT)}`;
     } else {
-      this.stake.replaceChildren(h("img", { src: ballImage(m.game === "nine" ? 9 : 8), alt: "", draggable: "false" }), h("span", {}, this.mode.kind === "cpu" ? "Friendly" : "VS"));
+      const cup = m.kind === "cpu" && m.cup !== undefined ? CUP[m.cup].name : null;
+      this.stake.replaceChildren(h("img", { src: ballImage(m.game === "nine" ? 9 : 8), alt: "", draggable: "false" }), h("span", {}, cup ?? (this.mode.kind === "cpu" ? "Friendly" : "VS")));
       this.stake.title = this.mode.kind === "cpu" ? "Just for fun: no bet" : "";
     }
   }
@@ -638,6 +647,7 @@ export class App {
     if (m.kind === "practice") return "Practice";
     if (m.kind === "challenge") return `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
     const game = m.game === "nine" ? "9-ball " : "";
+    if (m.kind === "cpu" && m.cup !== undefined) return `Cup ${CUP[m.cup].name.toLowerCase()} vs ${CPU_NAMES[m.level]}`;
     return m.kind === "cpu" ? `${game}vs ${CPU_NAMES[m.level]} (${LEVEL_NAMES[m.level]})` : `${game}${this.names[0]} vs ${this.names[1]}`;
   }
 
@@ -758,13 +768,28 @@ export class App {
       window.setTimeout(() => sfxCoins(), 750);
       if (balance() >= 500) this.awards(["rich"]);
     }
+    // the cup: prize money for the round, the trophy for the final
+    const m = this.mode;
+    this.cupPrize = 0;
+    if (m.kind === "cpu" && m.cup !== undefined) {
+      const round = m.cup;
+      updateCareer(c => { c.cupBest = Math.max(c.cupBest, round + 1); if (winner === 0 && round === 2) c.cups++; });
+      if (winner === 0) {
+        this.cupPrize = CUP[round].prize;
+        earn(this.cupPrize);
+        window.setTimeout(() => sfxCoins(), 750);
+        if (round === 2) this.awards(["cup"]);
+        if (balance() >= 500) this.awards(["rich"]);
+      }
+    }
     // (the pot keeps showing what was played for until the next game)
     this.bet = 0;
     this.note(this.mode.kind === "cpu" ? (winner === 0 ? "You won" : `${this.names[1]} won`) : `${this.names[winner]} won`);
     sfxResult(won);
     this.firstBreak = other(this.firstBreak);
     const game = this.game.match;
-    const title = this.mode.kind === "cpu" ? (winner === 0 ? "You win!" : `${this.names[1]} wins`) : `${this.names[winner]} wins!`;
+    const champ = m.kind === "cpu" && m.cup === 2 && winner === 0;
+    const title = champ ? "Champion!" : this.mode.kind === "cpu" ? (winner === 0 ? "You win!" : `${this.names[1]} wins`) : `${this.names[winner]} wins!`;
     window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showBanner(title, won && (this.mode.kind !== "cpu" || winner === 0)); }, 500);
     window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showOver(out); }, 2300);
   }
@@ -861,12 +886,14 @@ export class App {
     const items: MenuItem[] = [];
     if (saved) {
       const nine = (saved.mode.kind === "cpu" || saved.mode.kind === "local") && saved.mode.game === "nine" ? "9-ball " : "";
-      const who = saved.mode.kind === "practice" ? "Practice" : saved.mode.kind === "cpu" ? `${nine}vs ${saved.names[1]}` : `${nine}${saved.names[0]} vs ${saved.names[1]}`;
+      const cup = saved.mode.kind === "cpu" && saved.mode.cup !== undefined ? `Cup ${CUP[saved.mode.cup].name.toLowerCase()} ` : "";
+      const who = saved.mode.kind === "practice" ? "Practice" : saved.mode.kind === "cpu" ? `${cup || nine}vs ${saved.names[1]}` : `${nine}${saved.names[0]} vs ${saved.names[1]}`;
       const stake = saved.bet ? ` · ${money(saved.bet)} bet` : "";
       items.push({ label: "Continue", tag: `${who}${stake}`, desc: "Pick up your unfinished game where you left it.", run: () => { unlockAudio(); this.resume(saved); } });
     }
     items.push(
       { label: "Play the computer", desc: "Three opponents, from friendly Pip to sharp-shooting Orion.", run: () => this.showCpu() },
+      { label: "Tournament", tag: this.cupTag(), desc: "The Pocket Stars Cup: Pip, then Nova, then Orion in the final. Prize money every round.", run: () => this.showCup() },
       { label: "Two players", desc: "Take turns on this device.", run: () => this.showLocal() },
       { label: "Challenges", tag: this.starTag(), desc: "Set shots to clear in as few goes as you can, for up to three stars each.", run: () => this.showChallenges() },
       { label: "Practice", desc: "A full rack on your own: no opponent, no pressure, and you can take shots back.", run: () => this.showPractice() },
@@ -890,6 +917,43 @@ export class App {
         : "Solids and stripes: clear your group, then call a pocket for the black."),
       change: v => { this.save({ rack: v as Rack }); change(v as Rack); },
     };
+  }
+
+  /** Cups won, for the menu. */
+  private cupTag(): string {
+    const c = loadCareer();
+    return c.cups ? `🏆 ${c.cups}` : "";
+  }
+
+  /** The cup: three games in a row, each harder; lose one and you're out. */
+  private showCup(): void {
+    const saved = loadMatch();
+    const lose = saved?.bet ? ` Your unfinished game and its ${money(saved.bet)} bet will be lost.` : saved ? " Your unfinished game will be lost." : "";
+    const c = loadCareer();
+    const total = CUP.reduce((a, r) => a + r.prize, 0);
+    const best = c.cupBest ? ` Your best: ${c.cups ? `${c.cups} cup${c.cups === 1 ? "" : "s"} won` : `reached the ${CUP[Math.min(2, c.cupBest - 1)].name.toLowerCase()}`}.` : "";
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Tournament",
+      badge: this.purse(),
+      back: () => this.showMenu("Tournament"),
+      items: [
+        this.rackRow(() => undefined),
+        ...CUP.map((r, i) => ({
+          label: `${r.name}: ${CPU_NAMES[r.level]}`, tag: `+${money(r.prize)}`,
+          desc: `${LEVEL_TEXT[r.level]} Win to ${i < 2 ? "go through and " : ""}take ${money(r.prize)}.`, run: () => undefined,
+        })),
+        {
+          label: "Start the cup", desc: `Free to enter. Win all three for ${money(total)} and the trophy.${best}${lose}`,
+          run: () => { unlockAudio(); clearMatch(); this.playCup(0); },
+        },
+      ],
+      selected: 4,
+    });
+  }
+
+  private playCup(round: number): void {
+    const r = CUP[round];
+    this.play({ kind: "cpu", level: r.level, game: this.settings.rack, cup: round }, [this.myName(), CPU_NAMES[r.level]]);
   }
 
   /** Your challenge stars so far, for the menu. */
@@ -920,6 +984,7 @@ export class App {
         row("Fouls", String(c.fouls), c.shots ? `${pct(c.fouls, c.shots)} of your shots. Scratches, misses and wrong balls first.` : "Scratches, misses and hitting the wrong ball first."),
         row("Practice", c.cleared ? `${c.cleared} cleared` : "–", c.cleared ? `Your fastest clearance: ${c.fewest} shots from the break.` : "Clear a whole rack in practice to set a time to beat."),
         row("Challenges", `★ ${got}/${CHALLENGES.length * 3}`, `${done} of ${CHALLENGES.length} cleared.`),
+        row("Cups won", String(c.cups), c.cupBest ? (c.cups ? "Pip, Nova and Orion, all beaten in a row." : `Your best run: the ${CUP[c.cupBest - 1].name.toLowerCase()}.`) : "Enter the tournament from the main menu."),
         {
           label: "Achievements", tag: `${Object.keys(loadAwards()).length} of ${ACHIEVEMENTS.length}`,
           desc: "Badges for great shots, runs and wins. See them all.", run: () => this.showAwards(),
@@ -1390,7 +1455,12 @@ export class App {
     const bet = this.lastBet;
     const won = cpu && winner === 0;
     const record = stats ? `You've won ${stats.won} of ${stats.played} against ${this.names[1]}` : "";
-    const note = bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record;
+    const m = this.mode;
+    const cup = m.kind === "cpu" && m.cup !== undefined ? m.cup : null;
+    const cupNote = cup === null ? "" : won
+      ? (cup === 2 ? `Champion! You won the cup and ${money(this.cupPrize)}` : `Through to the ${CUP[cup + 1].name.toLowerCase()} · +${money(this.cupPrize)}`)
+      : `Out in the ${CUP[cup].name.toLowerCase()}`;
+    const note = cupNote || (bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record);
     const again = bet > 0 && balance() >= bet ? bet : 0;
     this.hud.hidden = true;
     const card = (seat: Seat) => h("div", { class: `res-card${seat === winner ? " won" : ""}${seat === 1 ? " right" : ""}` },
@@ -1399,22 +1469,27 @@ export class App {
       h("div", { class: "res-name" }, this.names[seat]));
     const potIn = bet > 0
       ? [svg(moneyIcon(44)), h("span", {}, money(won ? bet * PAYOUT : bet).slice(1))]
-      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cpu ? "Friendly" : "VS")];
+      : cup !== null && won ? [h("span", { class: "res-trophy" }, cup === 2 ? "🏆" : ""), h("span", {}, `+${money(this.cupPrize)}`)]
+      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cup !== null ? CUP[cup].name : cpu ? "Friendly" : "VS")];
     const go = (f: () => void) => () => { sfxTap(); this.hideResults(); f(); };
-    const playAgain = h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.play(this.mode, this.names, undefined, again)) },
-      again ? `Play again · ${money(again)}` : "Play again");
+    const next = cup === null ? null : won && cup < 2 ? cup + 1 : 0;
+    const playAgain = next !== null
+      ? h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.playCup(next)) },
+        won && cup! < 2 ? `${CUP[next].name} · vs ${CPU_NAMES[CUP[next].level]}` : "Play the cup again")
+      : h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.play(this.mode, this.names, undefined, again)) },
+        again ? `Play again · ${money(again)}` : "Play again");
     const buttons: HTMLElement[] = [
       h("button", { class: "ui-square res-back", type: "button", "aria-label": "Main menu", title: "Main menu (Esc)", onclick: go(() => this.showMenu()) }, icon("back", 26)),
       playAgain,
     ];
-    if (cpu) buttons.push(h("button", { class: "ui-btn res-change", type: "button", onclick: go(() => this.showCpu()) }, "Change opponent"));
+    if (cpu && cup === null) buttons.push(h("button", { class: "ui-btn res-change", type: "button", onclick: go(() => this.showCpu()) }, "Change opponent"));
     this.results.replaceChildren(
       bet > 0 ? h("div", { class: "res-wallet" }, this.purse()) : "",
       h("div", { class: "res-stage" },
         card(0),
         h("div", { class: "res-mid" },
           h("div", { class: "res-vs" }, "VS"),
-          h("div", { class: `res-pot${bet > 0 ? (won ? " money" : " lost") : ""}` }, ...potIn),
+          h("div", { class: `res-pot${bet > 0 || (cup !== null && won) ? (won ? " money" : " lost") : ""}` }, ...potIn),
           note ? h("div", { class: "res-note" }, note) : "",
           reason ? h("div", { class: "res-reason" }, reason) : ""),
         card(1)),

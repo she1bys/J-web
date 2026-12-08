@@ -31,6 +31,13 @@ group (or the black) first, or no ball reaching a cushion. Potting the black ear
 the wrong pocket loses. A break must pot a ball or send four to a cushion; the black potted on the
 break comes back to the foot spot.
 
+**Tournament: the Pocket Stars Cup** (`CUP` in `src/app/App.ts`): three games in a row, 8-ball or
+9-ball, free to enter: round one against Pip ($20), the semifinal against Nova ($40) and the final
+against Orion ($150). Lose one and you're out. The panel between the pictures names the round; the
+results say who's next (Enter plays on) or where you went out, and the final pays out with
+"Champion!", a trophy and the Cup winner badge. Your stats counts cups won and your best run, and
+the main menu shows the cups beside Tournament.
+
 **9-ball** (pick it with Game on the Play the computer and Two players menus; remembered): nine
 balls racked in a diamond, the 1 at the front and the 9 in the middle (`rackNine` in
 `src/core/physics.ts`). The cue ball must hit the lowest ball on the table first; any ball potted
@@ -81,9 +88,9 @@ flourish: a double, triple or more, a combination (the ball was sent in by anoth
 (it came off a cushion on its way in), a kick (the cue ball went off a cushion before it reached a
 ball), or a long pot (a metre and a half or more to the pocket).
 
-**Achievements** (`src/app/achievements.ts`): seventeen badges (first pot, a double, a bank, a
-combination, a kick, a long pot, runs of five and eight, beating each computer player, the 9 on
-your break, clearing practice racks, challenge stars, $500 in the wallet). A new one slides down at
+**Achievements** (`src/app/achievements.ts`): eighteen badges (first pot, a double, a bank, a
+combination, a kick, a long pot, runs of five and eight, beating each computer player, winning the
+cup, the 9 on your break, clearing practice racks, challenge stars, $500 in the wallet). A new one slides down at
 the top with its name; Your stats lists them all, with the day each was won.
 
 **Computer players**: Pip (easy), Nova (normal) and Orion (hard). They look at every legal ball and
