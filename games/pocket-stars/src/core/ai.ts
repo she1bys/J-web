@@ -56,6 +56,7 @@ export const LEVEL_TUNE: Record<Level, Tune> = {
 };
 
 const SIM_DT = 1 / 800;
+const SAFETY_DT = 1 / 500;
 const sub = (a: Vec, b: Vec): Vec => ({ x: a.x - b.x, y: a.y - b.y });
 const len = (a: Vec): number => Math.hypot(a.x, a.y);
 const norm = (a: Vec): Vec => { const l = len(a) || 1; return { x: a.x / l, y: a.y / l }; };
@@ -140,13 +141,13 @@ interface Tried { plan: Plan; value: number; scored?: boolean }
  * with `position`); a foul -10; a game won or lost ±100. With `safety`, a shot that pots nothing
  * is worth up to 1, less the better the shot it leaves the other player.
  */
-function tryShot(state: RulesState, balls: Ball[], plan: Plan, position: boolean, random: () => number, safety = false): Tried {
+function tryShot(state: RulesState, balls: Ball[], plan: Plan, position: boolean, random: () => number, safety = false, dt = SIM_DT): Tried {
   const sim = cloneBalls(balls);
   const cue = sim.find(b => b.n === 0)!;
   if (plan.place) cue.p = { ...plan.place };
   const before = cloneBalls(sim);
   strike(cue, plan.angle, plan.power, plan.spinX, plan.spinY);
-  const events = simulate(sim, 14, SIM_DT);
+  const events = simulate(sim, 14, dt);
   const summary = summarize(events);
   const out = judge(state, before, summary, plan.called);
   // (on your own the table is always yours again: what counts is a ball going down)
@@ -169,25 +170,44 @@ function forgiving(state: RulesState, balls: Ball[], plan: Plan, wobble: number,
   return made > 0;
 }
 
-/** Safeties: every legal ball, hit full or thin, soft to medium; scored by what they leave. */
+/**
+ * Safeties: the nearest legal balls (up to three), each hit full or thin, soft or medium, scored by
+ * what they leave; then the best of those tuned a little either way. About thirty tries at most,
+ * so a safety costs the computer no more thought than a pot does.
+ */
 function safeties(state: RulesState, balls: Ball[], cueAt: Vec, place: Vec | null, called: number | null, random: () => number): Tried[] {
   const out: Tried[] = [];
-  for (const n of legalTargets(state, balls)) {
-    const t = balls.find(b => b.n === n);
-    if (!t || t.pocket !== null) continue;
+  const play = (n: number, base: number, edge: number, k: number, power: number) => {
+    const plan: Plan = { angle: base + k * edge, power, spinX: 0, spinY: 0, called, place, kind: "safety", target: n };
+    if (traceShot(balls, cueAt, plan.angle).hit?.n !== n) return null;
+    // (soft shots, judged by where the balls end up: a coarser step does)
+    const t = tryShot(state, balls, plan, false, random, true, SAFETY_DT);
+    // (one that happens to pot a ball is a pot)
+    if (t.scored) t.plan.kind = "pot";
+    out.push(t);
+    return t;
+  };
+  const near = legalTargets(state, balls)
+    .map(n => balls.find(b => b.n === n)!)
+    .filter(t => t && t.pocket === null)
+    .map(t => ({ t, d: Math.hypot(t.p.x - cueAt.x, t.p.y - cueAt.y) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3);
+  let best: { n: number; base: number; edge: number; k: number; power: number; value: number } | null = null;
+  for (const { t, d } of near) {
     const base = Math.atan2(t.p.y - cueAt.y, t.p.x - cueAt.x);
     // (up to a thin edge either side: 2R off centre at this distance)
-    const edge = Math.asin(Math.min(1, (2 * R * 0.9) / Math.max(2 * R, Math.hypot(t.p.x - cueAt.x, t.p.y - cueAt.y))));
-    for (const k of [0, -0.4, 0.4, -0.8, 0.8]) {
-      for (const power of [0.22, 0.34, 0.5]) {
-        const plan: Plan = { angle: base + k * edge, power, spinX: 0, spinY: 0, called, place, kind: "safety", target: n };
-        if (traceShot(balls, cueAt, plan.angle).hit?.n !== n) continue;
-        const t = tryShot(state, balls, plan, false, random, true);
-        // (one that happens to pot a ball is a pot)
-        if (t.scored) t.plan.kind = "pot";
-        out.push(t);
+    const edge = Math.asin(Math.min(1, (2 * R * 0.9) / Math.max(2 * R, d)));
+    for (const k of [0, -0.45, 0.45, -0.85, 0.85]) {
+      for (const power of [0.25, 0.48]) {
+        const r = play(t.n, base, edge, k, power);
+        if (r && (!best || r.value > best.value)) best = { n: t.n, base, edge, k, power, value: r.value };
       }
     }
+  }
+  if (best) {
+    const b = best;
+    for (const [dk, dp] of [[-0.2, 1], [0.2, 1], [0, 0.75], [0, 1.3]]) play(b.n, b.base, b.edge, Math.max(-0.9, Math.min(0.9, b.k + dk)), b.power * dp);
   }
   return out;
 }
@@ -261,7 +281,8 @@ export function planShot(state: RulesState, balls: Ball[], level: Level | Tune, 
   if (safety > 0 && !solo(state)) {
     const best = [...tried].sort((a, b) => b.value - a.value)[0];
     const none = !best || best.value <= 0;
-    const shaky = !none && safety >= 2 && best.value < 100 && !forgiving(state, balls, best.plan, Math.max(0.002, cfg.aimError * 1.6), random);
+    // (only a pot hard enough to be in doubt is checked)
+    const shaky = !none && safety >= 2 && best.value < 100 && (hardOf.get(best.plan) ?? 0) >= 0.45 && !forgiving(state, balls, best.plan, Math.max(0.002, cfg.aimError * 1.6), random);
     if (none || shaky) {
       const safe = safeties(state, balls, cueAt, place, blackShot ? 0 : null, random).sort((a, b) => b.value - a.value)[0];
       // (with nothing on, the least bad safety that doesn't foul; a shaky pot is given up only
