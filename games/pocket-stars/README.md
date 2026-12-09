@@ -509,7 +509,11 @@ over a hole (one can still rest on the lip, as on a real table).
   off an object ball), the cue is taken away at once. As the tip strikes, a little blue chalk
   puffs off it, spreading and settling as it fades (more and further on a firm shot), and the
   first contact of a hard shot, a break above all, glows for a moment where the balls meet
-  (`three/effects.ts`; neither with reduced motion). Cloth, ball and cushion values are measured ones (rolling resistance
+  (`three/effects.ts`; neither with reduced motion). A ball in hand is picked up: while you drag
+  it (or the computer slides it into place, or you move a ball on a free table) it is held 2.5 cm
+  off the cloth, a touch bigger from above, its shadow falling further off and spreading; let go,
+  it drops and bounces once or twice on the cloth before it settles (`liftOf` in `table3d.ts`;
+  not with reduced motion). Cloth, ball and cushion values are measured ones (rolling resistance
   0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the
   speeds and that more pull always means a faster, longer shot.
 - **Aiming lines.** Thin white lines (under 2 px) with a fine black outline (`three/ribbon.ts`, sized in screen

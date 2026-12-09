@@ -19,6 +19,9 @@ import { previewPaths, type PreviewPath } from "../core/preview";
  * it through the hooks below and takes the player's input from it.
  */
 
+/** Seconds the computer takes to slide its ball in hand into place. */
+const CPU_PLACE = 0.45;
+
 export interface Seats {
   names: [string, string];
   /** Which seats the computer plays, and how well. */
@@ -784,7 +787,7 @@ export class Game {
     const a = this.cpuAnim;
     if (!a) return;
     a.t += dt;
-    const place = a.fromPlace ? 0.45 : 0;
+    const place = a.fromPlace ? CPU_PLACE : 0;
     const turn = 0.75;
     const draw = 0.55;
     if (a.fromPlace && a.plan.place) {
@@ -1191,6 +1194,8 @@ export class Game {
       trails: this.replaying ? [...this.trails].filter(([, t]) => t.length > 1).map(([n, points]) => ({ n, points: this.trailFull.has(n) ? points : tail(points, 36) }))
         : aiming && human && this.preview && !this.placing && !this.moving ? this.previewNow() : null,
       target: rules.target ? { at: rules.target, r: rules.target.r, in: this.phase !== "aim" && this.phase !== "stroke" && inTarget(rules.target, this.cueBall) } : null,
+      held: this.moving ? this.moving.n : this.placing ? 0
+        : this.cpuAnim?.fromPlace && this.cpuAnim.plan.place && this.cpuAnim.t < CPU_PLACE ? 0 : null,
       hand: mv ? { at: mv.p, ok: this.moving!.ok } : showHand ? { at: this.cueBall.p, ok: this.placing ? this.placing.ok : true } : null,
       time: this.time,
       shot: this.cameraShot(),

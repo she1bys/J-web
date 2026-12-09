@@ -26,6 +26,9 @@ import { FrameGate } from "./frameGate";
  * the scale and place the 2D view (render.ts) gives: taps and the HUD line up with it as before.
  */
 
+/** How high a ball in hand is held off the cloth (cm). */
+const LIFT = 2.5;
+
 export interface Cloth { cloth: string; dark: string }
 
 export interface Scene3DState {
@@ -34,6 +37,8 @@ export interface Scene3DState {
   drops: { ball: Ball; pocket: Vec; t: number }[];
   /** Potted balls in the return rail, oldest first; t is the time since each went in (s). */
   tray: { n: number; t: number }[];
+  /** The ball in the player's (or the computer's) hand just now: lifted off the cloth. */
+  held?: number | null;
   /** `pull` below 0: the tip past where the ball was (the follow-through); `alpha`: fading out. */
   cue: { at: Vec; angle: number; pull: number; spin: { x: number; y: number }; alpha?: number } | null;
   guide: Guide | null;
@@ -217,6 +222,8 @@ export class Table3D {
   private size = { w: 1, h: 1 };
   /** Which camera: straight down over the table, or a player's eye behind the cue ball. */
   cameraMode: CameraMode = "top";
+  /** Balls held up off the cloth, or falling back onto it: height (cm) and speed up (cm/s). */
+  private readonly lifts = new Map<number, { y: number; v: number }>();
   /** The chalk off the tip and the flash of a hard first contact. */
   private readonly effects = new Effects();
   /** Reduced motion: markers on the cloth hold still, and the player's camera cuts rather than glides. */
@@ -968,6 +975,30 @@ export class Table3D {
 
   private readonly tmpV = new THREE.Vector3();
 
+  /**
+   * How high ball `n` is held off the cloth (cm): eased up while `held`; let go, it falls and
+   * bounces a time or two on the cloth before it settles. Never with reduced motion.
+   */
+  private liftOf(n: number, held: boolean, dt: number): number {
+    let l = this.lifts.get(n);
+    if (held && !this.calm) {
+      l ??= { y: 0, v: 0 };
+      l.y += (LIFT - l.y) * (1 - Math.exp(-dt * 14));
+      l.v = 0;
+      this.lifts.set(n, l);
+      return l.y;
+    }
+    if (!l) return 0;
+    l.v -= 980 * dt;
+    l.y += l.v * dt;
+    if (l.y <= 0) {
+      l.y = 0;
+      l.v = -l.v * 0.45;
+      if (l.v < 12) { this.lifts.delete(n); return 0; }
+    }
+    return l.y;
+  }
+
   /** Chalk off the tip as the cue strikes the cue ball at `at` along `angle` (none when calm). */
   puff(at: Vec, angle: number, power: number, spin: { x: number; y: number }): void {
     if (this.calm) return;
@@ -1013,7 +1044,10 @@ export class Table3D {
       if (b.pocket !== null) continue;
       const m = this.ballMeshes.get(b.n);
       if (!m) continue;
-      m.position.set(b.p.x, R, b.p.y);
+      const lift = this.liftOf(b.n, s.held === b.n, dt);
+      m.position.set(b.p.x, R + lift, b.p.y);
+      // (held up, it comes a little towards a camera looking down)
+      m.scale.setScalar(1 + (lift / LIFT) * 0.07);
       const art = s.arts.get(b.n);
       if (art) orientBall(m, art.rot);
       shown.add(b.n);
@@ -1072,13 +1106,18 @@ export class Table3D {
       // with the model, the cloth draws the shadows itself (see dressModel)
       if (k < 16) {
         const v = this.ballSpheres.value[k++];
-        if (onCloth && m.position.z > -RAIL && m.position.z < H + RAIL) v.set(m.position.x, m.position.y, m.position.z, R);
+        // held up off the cloth, its shadow falls further off and spreads (as if it were on the cloth, so it stays dark enough to read)
+        const held = Math.max(0, m.position.y - R);
+        if (onCloth && m.position.z > -RAIL && m.position.z < H + RAIL) v.set(m.position.x + held * 0.55, R, m.position.z + held * 0.5, R * (1 + held * 0.09));
         else v.set(0, -1000, 0, 0);
       }
       sh.visible = onCloth && up > 0.55 && !this.model;
       if (sh.visible) {
-        sh.position.set(m.position.x + R * 0.32, 0.05, m.position.z + R * 0.3);
-        (sh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (up - 0.55) / 0.45);
+        // a ball held up casts a wider, fainter shadow
+        const off = Math.max(0, up - 1);
+        sh.position.set(m.position.x + R * (0.32 + off * 0.3), 0.05, m.position.z + R * (0.3 + off * 0.3));
+        sh.scale.setScalar(1 + off * 0.35);
+        (sh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (up - 0.55) / 0.45) * (1 - Math.min(0.5, off * 0.45));
       }
     }
 
@@ -1171,7 +1210,7 @@ export class Table3D {
       this.handMat.color.set(s.hand.ok ? "#ffffff" : "#ff6b81");
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
-    const animated = this.effects.active || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+    const animated = this.effects.active || this.lifts.size > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     this.renderer.render(this.scene, this.camera);
