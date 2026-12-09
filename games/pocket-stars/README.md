@@ -105,6 +105,15 @@ it stops (a scratch puts it in hand) or moved before every shot (Cue ball, on th
 Z, or the arrow on the near rail, takes the last shot back (up to fifty). Clearing the table
 records how many shots it took.
 
+**Cut trainer** (Practice; `src/core/cuts.ts`, `src/ui/cutChart.ts`): twenty set cuts, four in each
+band of angle (0–15°, 15–30°, 30–45°, 45–60°, 60–75°), shuffled. Each puts the 1 and the cue ball on
+the table with the pocket to use lit gold (only that one), the status line naming the cut; the ball
+must go in that pocket. `cutLayout` builds a layout from the pocket out: the 1 within reach of the
+pocket's mouth, the ghost ball behind it, and the cue ball back along a line turned by the cut, all
+on the cloth (the tests check every band can be made by aiming at the ghost ball). After twenty, the
+results chart how many went in at each band this session, with a mark for your rate over every
+session (kept on this device; the stats page shows it too). No hints and no shots back.
+
 **3-ball** (Practice, or Two players; `src/core/threeBall.ts`, `showThree` in `src/app/App.ts`):
 a quick game scored like golf. Three balls are racked in a small triangle on the foot spot; you
 break from behind the line and clear them in as few strokes as you can. Every shot is a stroke, and

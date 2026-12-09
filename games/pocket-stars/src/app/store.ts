@@ -1,4 +1,5 @@
 import type { ThreeBall } from "../core/threeBall";
+import { CUT_BANDS, blankCuts, type CutRecord } from "../core/cuts";
 import { PLATFORM, readJSON, removeKey, writeJSON } from "@joanagame/shared";
 import type { Level } from "../core/ai";
 import type { Graphics } from "../game/quality";
@@ -159,7 +160,7 @@ export const rackName = (r: Rack | undefined): string => (r === "nine" ? "9-ball
 export type Mode =
   | { kind: "cpu"; level: Level; game?: Rack; /** In the cup: the round (0 first, 2 the final). */ cup?: number; /** The cup is the Masters. */ masters?: boolean; /** Racks to win the match (1: a single game). */ race?: number; /** Seconds a shot (0: no clock). */ clock?: number }
   | { kind: "local"; game?: Rack; race?: number; clock?: number; /** In a party cup: its state, and the match being played. */ party?: Party & { match: number }; /** Watching the computer play itself: each seat's player. */ watch?: [Level, Level] }
-  | { kind: "practice"; freeCue?: boolean; /** Time attack: three minutes to pot all you can. */ timed?: boolean; /** 3-ball: the players and their scores, and whose rack this is. */ three?: ThreeBall & { player: number } }
+  | { kind: "practice"; freeCue?: boolean; /** Time attack: three minutes to pot all you can. */ timed?: boolean; /** 3-ball: the players and their scores, and whose rack this is. */ three?: ThreeBall & { player: number }; /** The cut trainer. */ cuts?: boolean }
   | { kind: "challenge"; id: number; /** The daily challenge's day ("2026-12-08"); id is -1. */ daily?: string };
 
 export interface SavedMatch {
@@ -257,6 +258,16 @@ const blankCareer = (): Career => ({
   shots: 0, potted: 0, potShots: 0, fouls: 0, bestRun: 0, longest: 0,
   eight: { played: 0, won: 0 }, nine: { played: 0, won: 0 }, ten: { played: 0, won: 0 }, cleared: 0, fewest: 0, timeBest: 0, threeBest: 0, cups: 0, cupBest: 0, masters: 0, mastersBest: 0,
 });
+
+/** The cut trainer's record over every session: tries and pots in each band of angle. */
+export function loadCutRecord(): CutRecord {
+  const r = readJSON<unknown>(key("cuts"), null);
+  const ok = Array.isArray(r) && r.length === CUT_BANDS.length &&
+    r.every(x => x && typeof x.tries === "number" && typeof x.made === "number" && x.made >= 0 && x.made <= x.tries);
+  return ok ? (r as CutRecord) : blankCuts();
+}
+
+export const saveCutRecord = (r: CutRecord): void => void writeJSON(key("cuts"), r);
 
 export function loadCareer(): Career {
   const c = readJSON<Partial<Career>>(key("career"), {});

@@ -36,7 +36,8 @@ export interface Scene3DState {
   guide: Guide | null;
   kitchen: boolean;
   /** The pockets to call the black into; `sure` once the pocket has been picked (not just guessed from the aim). */
-  pocketCall: { called: number | null; sure: boolean } | null;
+  /** Pockets lit for a call; `only`: just the called one shows. */
+  pocketCall: { called: number | null; sure: boolean; only?: boolean } | null;
   hand: { at: Vec; ok: boolean } | null;
   /** A replay: the path each ball has rolled. */
   trails: { n: number; points: Vec[] }[] | null;
@@ -1112,7 +1113,7 @@ export class Table3D {
     }
     for (let i = 0; i < this.rings.length; i++) {
       const ring = this.rings[i];
-      ring.visible = !!s.pocketCall;
+      ring.visible = !!s.pocketCall && (!s.pocketCall.only || s.pocketCall.called === i);
       if (!s.pocketCall) continue;
       // the called pocket in bright gold; the one the aim suggests (not called yet) brighter
       // white; the rest faint

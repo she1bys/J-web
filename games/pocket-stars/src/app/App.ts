@@ -6,7 +6,7 @@ import { decodeLayout, encodeLayout } from "../core/layout";
 import { PARTY_ROUNDS, champion, decide, newParty, nextMatch, pairing, type Party } from "../core/party";
 import { ballsOf, keepBalls, keepHighlight, loadHighlights, type Highlight } from "./highlights";
 import { newMatch, type Match } from "../core/match";
-import type { Ball } from "../core/physics";
+import { newBall, type Ball } from "../core/physics";
 import { groupOf, lowest, newRules, other, solo, timeOut, type Outcome, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
@@ -25,13 +25,15 @@ import { RAIL } from "../game/render";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
 import { FORM_KEEP, addForm, loadForm, rateOf, streakText } from "./form";
+import { CUT_SHOTS, bandName, addCuts, blankCuts, countCut, cutLayout, cutSession, type CutLayout, type CutRecord } from "../core/cuts";
+import { cutChart } from "../ui/cutChart";
 import { THREE_PLAYERS, leaders, newThreeBall, rackThree, score, standings, strokesOf, upNext, type ThreeBall } from "../core/threeBall";
 import { formChart } from "../ui/formChart";
 import { CHALLENGES, DRILLS, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../core/challenges";
 import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
 import {
   CLOTHS, CUES, ROOMS, roomOf, addOwned, addResult, owns, challengeOpen, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStars, loadStats, saveMatch, saveSettings, saveStars, loadCareer, updateCareer, dailyStreak, loadDaily, saveDaily,
-  type Cloth, type Cue, type RoomItem, type Mode, type Rack, type SavedMatch, rackName, type Settings,
+  type Cloth, type Cue, type RoomItem, type Mode, type Rack, type SavedMatch, rackName, loadCutRecord, saveCutRecord, type Settings,
 } from "./store";
 
 const GAME_ID = "pocket-stars";
@@ -558,7 +560,7 @@ export class App {
     this.paintChatBtns();
     this.paintStake();
     this.undoBtn.hidden = this.mode.kind !== "practice" || this.scored;
-    this.hintBtn.hidden = !solo(rules) || !!this.three;
+    this.hintBtn.hidden = !solo(rules) || !!this.three || !!this.cuts;
     this.hintBtn.disabled = g.phase !== "aim" || g.hinting;
     this.replayBtn.hidden = !g.canReplay && !g.replayOn;
     this.replayBtn.classList.toggle("on", g.replayOn);
@@ -579,6 +581,7 @@ export class App {
       else if (rules.breakShot) text = `${who} break`;
       else if (g.hinting) text = "Finding a shot…";
       else if (g.hintPower !== null) text = `Hint · ${Math.round(g.hintPower * 100)}% power`;
+      else if (this.cuts?.layout) text = `A ${this.cuts.layout.cut}° cut · the 1 in the lit pocket`;
       else if (rules.ballInHand !== "none") text = `${who} shot · ball in hand`;
       else if (game === "nine" || (game === "ten" && !g.onBlack) || rules.ordered) text = `${who} shot · hit the ${lowest(g.match.balls, rules.avoid)} first`;
       else if (g.onBlack) text = g.calledByHand ? `${who} shot · pocket called` : `${who} shot · tap a pocket to call it`;
@@ -825,6 +828,8 @@ export class App {
     this.run = 0;
     this.stats = more.stats ?? newStats();
     this.ta = mode.kind === "practice" && mode.timed && !match ? newTimeAttack() : null;
+    this.cuts = mode.kind === "practice" && mode.cuts ? { bands: cutSession(), i: 0, rec: blankCuts(), layout: null } : null;
+    this.game.fixedPocket = null;
     // watching: the aiming tools aren't yours to use, and it starts at normal speed
     const watch = mode.kind === "local" && !!mode.watch;
     this.root.classList.toggle("watching", watch);
@@ -853,12 +858,14 @@ export class App {
     void this.hud.offsetWidth;
     this.hud.classList.add("enter");
     this.game.start(m, this.seats());
+    if (this.cuts?.layout) this.game.fixedPocket = this.cuts.layout.pocket;
     this.updateHud();
     this.startCoach(!match);
     this.clock.start(!match);
     this.note("Playing");
     if (!match) {
-      if (mode.kind === "practice" && mode.three) this.say(mode.three.players.length > 1 ? `${names[0]} breaks` : "Break when you're ready");
+      if (this.cuts) this.say("Pot the 1 in the lit pocket");
+      else if (mode.kind === "practice" && mode.three) this.say(mode.three.players.length > 1 ? `${names[0]} breaks` : "Break when you're ready");
       else if (mode.kind === "practice") this.say(this.ta ? "The clock starts with your break" : "Break when you're ready");
       else if (mode.kind === "cpu" || mode.kind === "local") {
         this.say(this.mode.kind === "cpu" && this.firstBreak === 0 ? "You break" : `${names[this.firstBreak]} breaks`);
@@ -870,6 +877,7 @@ export class App {
   /** A new rack for a kind of game. */
   private freshMatch(mode: Mode): Match {
     if (mode.kind === "practice" && mode.three) return { balls: rackThree(), rules: newRules(0, "practice"), shots: 0 };
+    if (mode.kind === "practice" && mode.cuts) return this.cutMatch();
     if (mode.kind === "practice") {
       const m = newMatch(0, Math.random, "practice");
       if (mode.freeCue && !mode.timed) m.rules.freeCue = true;
@@ -881,7 +889,7 @@ export class App {
 
   /** Practice and challenges: the computer lines up its best shot for you. */
   private hint(): void {
-    if (this.menu.open || !solo(this.game.match.rules) || this.three) return;
+    if (this.menu.open || !solo(this.game.match.rules) || this.three || this.cuts) return;
     if (this.game.hint()) sfxTap();
   }
 
@@ -988,12 +996,16 @@ export class App {
       const ta = this.ta;
       const time = ta ? clockText(ta.left) : "";
       const strokes = strokesOf(this.stats[0].shots, this.stats[0].fouls);
-      const key = ta ? `ta:${time}:${ta.potted}` : m.kind === "practice" ? (m.three ? `three:${strokes}` : "practice") : `c${m.id}:${left}`;
+      const cuts = this.cuts;
+      const key = ta ? `ta:${time}:${ta.potted}` : cuts ? `cuts:${cuts.i}` : m.kind === "practice" ? (m.three ? `three:${strokes}` : "practice") : `c${m.id}:${left}`;
       if (this.stake.dataset.key === key) return;
       this.stake.dataset.key = key;
       if (ta) {
         this.stake.replaceChildren(h("strong", { class: "shots-left ta-clock" }, time), h("span", {}, `${ta.potted} potted`));
         this.stake.title = "Time attack: pot all you can before the clock runs out";
+      } else if (cuts) {
+        this.stake.replaceChildren(h("strong", { class: "shots-left" }, `${Math.min(cuts.i + 1, CUT_SHOTS)}`), h("span", {}, `of ${CUT_SHOTS}`));
+        this.stake.title = "Cut trainer: twenty cuts, from dead straight to thin";
       } else if (m.kind === "practice" && m.three) {
         this.stake.replaceChildren(h("strong", { class: "shots-left" }, String(strokes)), h("span", {}, strokes === 1 ? "Stroke" : "Strokes"));
         this.stake.title = "3-ball: every shot is a stroke, and a foul costs one more";
@@ -1039,6 +1051,7 @@ export class App {
 
   private title(): string {
     const m = this.mode;
+    if (m.kind === "practice" && m.cuts) return "Cut trainer";
     if (m.kind === "practice") return m.three ? `3-ball: ${m.three.players[m.three.player]}` : "Practice";
     if (m.kind === "challenge") return m.daily ? `Daily challenge: ${this.challengeOf(m).name}` : `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
     const game = m.game === "nine" || m.game === "ten" ? `${rackName(m.game)} ` : "";
@@ -1094,7 +1107,7 @@ export class App {
         r.played++;
         if (out.state.winner === 0) r.won++;
       }
-      if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three) {
+      if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three && !m.cuts) {
         c.cleared++;
         c.fewest = c.fewest ? Math.min(c.fewest, this.game.match.shots) : this.game.match.shots;
       }
@@ -1113,7 +1126,7 @@ export class App {
       won.push(`beat-${m.level}`);
       if (out.message.startsWith("The 9 on the break")) won.push("golden");
     }
-    if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three) {
+    if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three && !m.cuts) {
       won.push("cleared");
       if (this.game.match.shots <= 20) won.push("fast");
     }
@@ -1175,6 +1188,7 @@ export class App {
     // a great shot gets a shout (not one that ends the game: the win has its own)
     if (c && out.state.winner === null) this.showCallout(c.text, c.level);
     if (this.ta) { this.taShot(out); return; }
+    if (this.cuts) { this.cutShot(); return; }
     if (this.mode.kind === "practice" || this.mode.kind === "challenge") { this.soloDone(out); return; }
     if (this.mode.kind === "cpu") {
       // the computer may say something about the shot
@@ -1545,6 +1559,12 @@ export class App {
         row("Longest pot", c.longest ? `${(c.longest / 100).toFixed(2)} m` : "–", "How far a ball you potted rolled to its pocket. The table is 2.24 m long."),
         row("Fouls", String(c.fouls), c.shots ? `${pct(c.fouls, c.shots)} of your shots. Scratches, misses and wrong balls first.` : "Scratches, misses and hitting the wrong ball first."),
         row("Time attack", c.timeBest ? `${c.timeBest} balls` : "–", c.timeBest ? `The most you've potted in three minutes.` : "Pot all you can in three minutes, from Practice."),
+        (() => {
+          const r = loadCutRecord(), tries = r.reduce((a, x) => a + x.tries, 0), made = r.reduce((a, x) => a + x.made, 0);
+          const by = r.map((x, i) => (x.tries ? `${bandName(i)} ${Math.round((x.made / x.tries) * 100)}%` : "")).filter(Boolean).join(", ");
+          return row("Cut trainer", tries ? `${Math.round((made / tries) * 100)}%` : "–", tries ? `${made} of ${tries} cuts potted: ${by}.` : "Twenty set cuts, from Practice: see which angles you make.");
+        })(),
+        row("3-ball", c.threeBest ? `Best ${c.threeBest}` : "–", c.threeBest ? "Your fewest strokes to clear three balls on your own." : "Clear three balls in as few strokes as you can, from Practice."),
         row("Practice", c.cleared ? `${c.cleared} cleared` : "–", c.cleared ? `Your fastest clearance: ${c.fewest} shots from the break.` : "Clear a whole rack in practice to set a time to beat."),
         row("Challenges", `★ ${got}/${CHALLENGES.length * 3}`, `${done} of ${CHALLENGES.length} cleared.`),
         row("Daily challenge", dailyStreak() ? `${dailyStreak()} in a row` : `${Object.values(loadDaily()).filter(n => n > 0).length} cleared`,
@@ -1663,6 +1683,11 @@ export class App {
         {
           label: "Start practice", desc: `Break and clear the table. Z takes a shot back.${lose}`,
           run: () => { unlockAudio(); clearMatch(); this.play({ kind: "practice", freeCue: this.settings.freeCue }, [this.myName(), ""]); },
+        },
+        {
+          label: "Cut trainer", tag: (() => { const r = loadCutRecord(), t = r.reduce((a, x) => a + x.tries, 0); return t ? `${Math.round((r.reduce((a, x) => a + x.made, 0) / t) * 100)}%` : ""; })(),
+          desc: "Twenty set cuts, from dead straight to thin, each into a lit pocket. See which angles you make, and which you miss.",
+          run: () => { unlockAudio(); clearMatch(); this.play({ kind: "practice", cuts: true }, [this.myName(), ""]); },
         },
         {
           label: "3-ball", tag: loadCareer().threeBest ? `Best ${loadCareer().threeBest}` : "",
@@ -1801,6 +1826,59 @@ export class App {
     });
   }
 
+  /** The cut trainer: the session's bands, the shot it's on, the pots so far, and the layout up. */
+  private cuts: { bands: number[]; i: number; rec: CutRecord; layout: CutLayout | null } | null = null;
+
+  /** The cut trainer's next layout, as a match: the cue ball and the 1, nothing to break. */
+  private cutMatch(): Match {
+    const c = this.cuts!;
+    const l = cutLayout(c.bands[c.i]);
+    c.layout = l;
+    const balls = [newBall(0, l.cue.x, l.cue.y), newBall(1, l.obj.x, l.obj.y)];
+    return { balls, rules: { ...newRules(0, "practice"), breakShot: false, ballInHand: "none" }, shots: 0 };
+  }
+
+  /** A cut played: in the lit pocket or not, then the next one, or the results after twenty. */
+  private cutShot(): void {
+    const c = this.cuts!, l = c.layout!;
+    const where = this.game.match.balls.find(b => b.n === 1)?.pocket ?? null;
+    const made = where === l.pocket;
+    c.rec = countCut(c.rec, l.band, made);
+    c.i++;
+    this.game.fixedPocket = null;
+    if (made) sfxCoins();
+    this.say(made ? "In!" : where !== null ? "In, but not the pocket lit" : "Missed");
+    const game = this.game.match;
+    window.setTimeout(() => {
+      if (this.game.match !== game || this.hud.hidden || this.cuts !== c) return;
+      if (c.i >= CUT_SHOTS) { this.cutsOver(); return; }
+      this.game.start(this.cutMatch(), this.seats());
+      this.game.fixedPocket = c.layout!.pocket;
+      this.updateHud();
+    }, 1100);
+  }
+
+  /** Twenty cuts: how they went by angle, this time and over every session. */
+  private cutsOver(): void {
+    const c = this.cuts!;
+    const all = addCuts(loadCutRecord(), c.rec);
+    saveCutRecord(all);
+    const made = c.rec.reduce((a, r) => a + r.made, 0);
+    const allTries = all.reduce((a, r) => a + r.tries, 0), allMade = all.reduce((a, r) => a + r.made, 0);
+    this.game.interactive = false;
+    this.clock.stop();
+    this.note(`Cut trainer: ${made} of ${CUT_SHOTS}`);
+    sfxResult(made >= CUT_SHOTS / 2);
+    const mode = this.mode;
+    this.showSoloOver({
+      kicker: "Cut trainer", title: `${made} of ${CUT_SHOTS}`,
+      note: `Every session: ${allMade} of ${allTries} (${Math.round((allMade / allTries) * 100)}%)`,
+      extra: cutChart(c.rec, all),
+      again: { label: "Go again", run: () => this.play(mode, this.names) },
+      back: () => this.showPractice(),
+    });
+  }
+
   /** 3-ball: the game in progress (null in anything else). */
   private get three(): (ThreeBall & { player: number }) | null {
     return this.mode.kind === "practice" ? this.mode.three ?? null : null;
@@ -1808,7 +1886,7 @@ export class App {
 
   /** A game played for a score (time attack, 3-ball): no shots back, no moving balls, not kept. */
   private get scored(): boolean {
-    return !!this.ta || !!this.three;
+    return !!this.ta || !!this.three || !!this.cuts;
   }
 
   /** 3-ball: how many play and who, then the first rack. */
@@ -2076,7 +2154,7 @@ export class App {
           label: "Share this table", desc: "A link that sets these balls up just so, for a friend to try (or you, later). Move them first with M.",
           run: () => { this.menu.hide(); this.shareTable(); },
         }] : []),
-        ...(this.three ? [] : this.mode.kind === "challenge" ? [{
+        ...(this.three || this.cuts ? [] : this.mode.kind === "challenge" ? [{
           label: "Restart challenge", desc: "Set the balls up again and start over.",
           run: () => { const m = this.mode; this.play(m, this.names); },
         }] : [{
@@ -2420,7 +2498,7 @@ export class App {
 
   /** The end of practice or a challenge: what you did, the stars, what next. */
   private showSoloOver(o: {
-    kicker: string; title: string; stars?: number; note: string; reason?: string;
+    kicker: string; title: string; stars?: number; note: string; reason?: string; /** A chart or the like, under the note. */ extra?: HTMLElement;
     again: { label: string; run: () => void }; other?: { label: string; run: () => void }; back?: () => void;
     /** A line to share (the share sheet, or copied), for a result worth showing off. */
     share?: string;
@@ -2453,6 +2531,7 @@ export class App {
         h("div", { class: "res-title" }, o.title),
         stars,
         h("div", { class: "res-note" }, o.note),
+        o.extra ?? "",
         o.reason ? h("div", { class: "res-reason" }, o.reason) : "",
         this.xpRow()),
       h("div", { class: "res-actions" }, ...buttons));

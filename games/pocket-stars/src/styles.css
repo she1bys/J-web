@@ -706,3 +706,11 @@ button, input { font: inherit; color: inherit; }
 .form-tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 7px 9px; background: rgba(6,7,11,.97); box-shadow: 0 8px 22px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.08); white-space: nowrap; pointer-events: none; z-index: 2; }
 .form-tip strong { display: block; font: 800 12px/1.2 var(--ui-display); color: #fff; }
 .form-tip span { display: block; margin-top: 3px; font: 500 11px/1.2 var(--ui-font); color: var(--muted); }
+
+/* Cut trainer results */
+.cut-chart { width: min(420px, 100%); margin: 10px auto 4px; padding: 10px 12px 6px; background: linear-gradient(180deg, rgba(14,16,23,.9), rgba(7,8,12,.9)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.cut-chart svg { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; }
+.cut-chart path.cut-now { fill: #e07a5f; }
+.cut-chart line.cut-all { stroke: #f2f3f7; stroke-width: 2; stroke-linecap: round; }
+.form-legend i.cut-now { background: #e07a5f; }
+.form-legend i.cut-all { background: #f2f3f7; height: 2px; border-radius: 1px; }

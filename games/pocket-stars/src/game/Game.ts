@@ -73,6 +73,8 @@ export class Game {
   spin = { x: 0, y: 0 };
   /** The pocket called for the black. */
   called: number | null = null;
+  /** The cut trainer: the one pocket the ball's to go in, lit while aiming. */
+  fixedPocket: number | null = null;
   /** Whether the player picked the pocket for the black (rather than the guess from the aim). */
   calledByHand = false;
   guideLong = true;
@@ -1115,7 +1117,8 @@ export class Game {
       cue: showCue ? { at: this.cueBall.p, angle: this.aim, pull: this.cuePull(), spin: this.spin } : null,
       guide,
       kitchen: aiming && human && rules.ballInHand === "kitchen",
-      pocketCall: showCall ? { called: this.called, sure: this.calledByHand || !human } : null,
+      pocketCall: aiming && this.fixedPocket !== null ? { called: this.fixedPocket, sure: true, only: true }
+        : showCall ? { called: this.called, sure: this.calledByHand || !human } : null,
       // (lit only once the shot's under way: the cue ball may start in it)
       trails: this.replaying ? [...this.trails].filter(([, t]) => t.length > 1).map(([n, points]) => ({ n, points: this.trailFull.has(n) ? points : tail(points, 36) })) : null,
       target: rules.target ? { at: rules.target, r: rules.target.r, in: this.phase !== "aim" && this.phase !== "stroke" && inTarget(rules.target, this.cueBall) } : null,
