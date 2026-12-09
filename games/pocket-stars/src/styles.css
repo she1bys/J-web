@@ -286,7 +286,7 @@ button, input { font: inherit; color: inherit; }
 .rails .spin-btn { width: var(--w); height: var(--w); }
 .rails .status, .rails .toast { font-size: 13px; padding: 6px 12px; }
 
-@media (prefers-reduced-motion: reduce) { .pot-ball, .socket.empty { animation: none; } }
+.calm .pot-ball, .calm .socket.empty { animation: none; }
 
 /* the game behind a menu steps back */
 .hud { transition: opacity .2s var(--ui-ease); }
@@ -376,7 +376,7 @@ button, input { font: inherit; color: inherit; }
 .rails .res-mid { display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px 16px; max-width: none; }
 .rails .res-note, .rails .res-reason { grid-column: 1 / -1; }
 .rails .res-pot { flex-direction: row; padding: 10px 16px; }
-@media (prefers-reduced-motion: reduce) { .win-banner.show { opacity: 1; transform: translate(-50%, -50%); } .bubble.show { opacity: 1; transform: translate(-50%, 0); } }
+.calm .bubble.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ————— the spin picker ————— */
 .sheet-layer { position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; padding: 16px; background: var(--ui-scrim); animation: fade .2s var(--ui-ease); }
@@ -387,9 +387,12 @@ button, input { font: inherit; color: inherit; }
 .spin-ball { display: block; border-radius: 50%; cursor: crosshair; touch-action: none; max-width: 60vw; max-height: 60vw; }
 .spin-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
+.calm *, .calm *::before, .calm *::after { animation: none !important; transition: none !important; }
+/* calm: what only shows by its animation still comes and goes, as a plain fade with no movement */
+@keyframes still { 0% { opacity: 0; } 12%, 85% { opacity: 1; } 100% { opacity: 0; } }
+.calm .callout.show { animation: still 1.6s linear both !important; transform: translate(-50%, -50%) scale(1); }
+.calm .award.show { animation: still 3s linear both !important; transform: translate(-50%, 0); }
+.calm .win-banner.show { animation: still 1.9s linear both !important; transform: translate(-50%, -50%); }
 
 /* ————— The finish —————
    One look for everything: deep glass panels with a fine edge and a faint highlight along the top
@@ -605,7 +608,7 @@ button, input { font: inherit; color: inherit; }
 .coach-on { animation: coach-ring 1.6s ease-in-out infinite; border-radius: 6px; }
 .spin-btn.coach-on { border-radius: 50%; }
 @keyframes coach-ring { 0%, 100% { box-shadow: 0 0 0 0 rgba(232,165,152,0); } 50% { box-shadow: 0 0 0 4px rgba(232,165,152,.55), 0 0 22px rgba(232,165,152,.35); } }
-@media (prefers-reduced-motion: reduce) { .coach.pop, .coach-on { animation: none; } }
+.calm .coach.pop, .calm .coach-on { animation: none; }
 /* the winning ball on its way: time slows, bars close in top and bottom and the edges darken */
 .stage::before, .stage::after {
   content: ""; position: absolute; left: 0; right: 0; height: 9vh; z-index: 4; pointer-events: none; background: #000;
@@ -616,7 +619,7 @@ button, input { font: inherit; color: inherit; }
 .slowmo .stage::before, .slowmo .stage::after { transform: none; }
 .vignette { transition: box-shadow .5s var(--ui-ease); }
 .slowmo .vignette { box-shadow: inset 0 0 18vmin 6vmin rgba(0,0,0,.55); }
-@media (prefers-reduced-motion: reduce) { .stage::before, .stage::after, .vignette { transition: none; } }
+.calm .stage::before, .calm .stage::after, .calm .vignette { transition: none; }
 /* your level on the results: the number, the XP this game brought, and the bar filling */
 .res-xp { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 6px 14px; width: min(240px, 100%); }
 .res-xp span { font: 800 13px/1 var(--ui-display); letter-spacing: .14em; text-transform: uppercase; color: #fff; }
@@ -628,7 +631,7 @@ button, input { font: inherit; color: inherit; }
 .narrow .res-xp { width: 100%; gap: 5px 6px; }
 .narrow .res-xp span, .narrow .res-xp em { font-size: 11px; letter-spacing: .06em; }
 .rails .res-xp { grid-column: 1 / -1; width: min(280px, 100%); justify-self: center; }
-@media (prefers-reduced-motion: reduce) { .res-bar i { animation: none; } }
+.calm .res-bar i { animation: none; }
 /* the shot clock: a bar draining under the picture of the player to shoot, red for the last five */
 .clock-bar { position: absolute; left: 0; right: 0; bottom: -8px; height: 5px; background: rgba(255,255,255,.12); overflow: hidden; pointer-events: none; }
 .clock-bar[hidden] { display: none; }
@@ -636,7 +639,7 @@ button, input { font: inherit; color: inherit; }
 .clock-bar.low i { background: #ff5a4e; box-shadow: 0 0 8px rgba(255,90,78,.8); }
 .clock-bar.low { animation: clock-low .5s ease-in-out infinite alternate; }
 @keyframes clock-low { to { background: rgba(255,90,78,.3); } }
-@media (prefers-reduced-motion: reduce) { .clock-bar.low { animation: none; } }
+.calm .clock-bar.low { animation: none; }
 
 /* practice, free table: the move button lit while it's on, and a bar on the rail with the potted balls to put back */
 .move-btn[hidden] { display: none; }
@@ -661,7 +664,7 @@ button, input { font: inherit; color: inherit; }
 .stake strong.ta-clock { font-size: calc(var(--av) * 0.34); letter-spacing: 0.02em; }
 .hurry .stake strong.ta-clock { color: #ff7a6b; animation: hurry 1s ease-in-out infinite; }
 @keyframes hurry { 50% { transform: scale(1.12); text-shadow: 0 0 12px rgba(255,90,70,.7); } }
-@media (prefers-reduced-motion: reduce) { .hurry .stake strong.ta-clock { animation: none; } }
+.calm .hurry .stake strong.ta-clock { animation: none; }
 .arrange-share { flex: none; width: var(--b, 30px); height: var(--b, 30px); }
 .arrange-share svg { width: 60%; height: 60%; }
 

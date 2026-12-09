@@ -246,14 +246,14 @@ export class Menu {
     r.append(main);
     if (item.kind === "option") {
       const value = el("span", "ui-value");
-      const left = el("button", "ui-arrow");
-      left.type = "button";
+      // the row itself is the control (left and right flick it); the arrows are only for the
+      // pointer, so they aren't buttons of their own and a screen reader reads "Label, value"
+      const left = el("span", "ui-arrow");
       left.innerHTML = LEFT;
-      left.setAttribute("aria-label", `Previous ${item.label}`);
-      const right = el("button", "ui-arrow");
-      right.type = "button";
+      left.setAttribute("aria-hidden", "true");
+      const right = el("span", "ui-arrow");
       right.innerHTML = RIGHT;
-      right.setAttribute("aria-label", `Next ${item.label}`);
+      right.setAttribute("aria-hidden", "true");
       const text = el("span", "ui-value-text");
       const paint = () => {
         text.textContent = item.options.find(o => o.value === item.value)?.label ?? item.value;

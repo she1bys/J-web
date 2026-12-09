@@ -62,6 +62,18 @@ export function credit(): Node {
   return f;
 }
 
+/** Reduced motion: as the device asks, or always on or off. */
+export function motionRow(app: App): MenuItem {
+  return {
+    kind: "option", label: "Motion", value: app.settings.motion,
+    options: [{ value: "auto", label: "Like this device" }, { value: "full", label: "Full" }, { value: "reduced", label: "Reduced" }],
+    desc: v => (v === "reduced"
+      ? "Less movement: the camera cuts instead of gliding, markers on the table hold still, and words fade in place."
+      : v === "full" ? "Every animation, whatever the device asks." : "Reduced if your device asks for less motion, full otherwise."),
+    change: v => app.save({ motion: v as Settings["motion"] }),
+  };
+}
+
 /** One game, or a race: first to win so many racks. */
 export function raceRow(app: App): MenuItem {
   return {

@@ -84,6 +84,9 @@ export class Game {
   /** Only the line to the ball: not where the balls go after (a harder game). */
   guideBasic = false;
   /** The camera: straight down over the table, or a player's eye behind the cue ball. */
+  /** Reduced motion (see Table3D.calm). */
+  get calm(): boolean { return this.table3d.calm; }
+  set calm(on: boolean) { this.table3d.calm = on; }
   get cameraMode(): CameraMode { return this.table3d.cameraMode; }
   set cameraMode(m: CameraMode) { this.table3d.cameraMode = m; }
 

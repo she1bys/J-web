@@ -213,6 +213,9 @@ export class Table3D {
   private size = { w: 1, h: 1 };
   /** Which camera: straight down over the table, or a player's eye behind the cue ball. */
   cameraMode: CameraMode = "top";
+  /** Reduced motion: markers on the cloth hold still, and the player's camera cuts rather than glides. */
+  get calm(): boolean { return this.playerCam.cut; }
+  set calm(on: boolean) { this.playerCam.cut = on; this.gate.invalidate(); }
   private readonly playerCam = new PlayerCamera();
   /** Whether the camera is the view from above right now (it is whenever there's no shot to follow). */
   private onTop = true;
@@ -1117,7 +1120,7 @@ export class Table3D {
       // breathing gently; bright green with the cue ball in it
       this.targetMat.color.set(s.target.in ? "#7dffa8" : "#ffd36b");
       this.targetFill.color.set(s.target.in ? "#7dffa8" : "#ffd36b");
-      this.targetMat.opacity = s.target.in ? 1 : 0.8 + 0.2 * Math.sin(s.time * 3);
+      this.targetMat.opacity = s.target.in ? 1 : this.calm ? 0.9 : 0.8 + 0.2 * Math.sin(s.time * 3);
       this.targetFill.opacity = s.target.in ? 0.25 : 0.14;
     }
     for (let i = 0; i < this.rings.length; i++) {
@@ -1131,17 +1134,17 @@ export class Table3D {
       mat.color.set(on && s.pocketCall.sure ? "#ffd23f" : "#ffffff");
       const sure = on && s.pocketCall.sure;
       mat.opacity = sure ? 1 : on ? 0.7 : 0.32;
-      ring.scale.setScalar(sure ? 1.08 + Math.sin(s.time * 5) * 0.06 : 1);
+      ring.scale.setScalar(sure ? 1.08 + (this.calm ? 0 : Math.sin(s.time * 5) * 0.06) : 1);
     }
     this.hand.visible = !!s.hand;
     if (s.hand) {
       this.hand.position.set(s.hand.at.x, 0.4, s.hand.at.y);
-      this.hand.rotation.y = -s.time * 0.8;
+      this.hand.rotation.y = this.calm ? 0 : -s.time * 0.8;
       this.handMat.color.set(s.hand.ok ? "#ffffff" : "#ff6b81");
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
-    const animated = (!!s.target && !s.target.in) || !!s.hand
-      || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure);
+    const animated = !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+      || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     this.renderer.render(this.scene, this.camera);
     if (this.frameTex) {

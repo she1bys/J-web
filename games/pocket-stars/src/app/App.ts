@@ -132,12 +132,12 @@ export class App {
   readonly menu = new Menu({ move: () => sfxMove(), select: () => sfxTap(), back: () => sfxBack() });
   /** The spin picker sits here, over the table. */
   private readonly sheet = h("div", { class: "sheet-layer", hidden: true });
-  private readonly power = h("div", { class: "power", "aria-label": "Power: pull down and let go to shoot" });
+  private readonly power = h("div", { class: "power", role: "group", "aria-label": "Power: pull down and let go to shoot, or hold Space" });
   /** The cue in the power bar: a picture of the 3D cue that slides down as you pull. */
   private readonly powerCue = h("img", { class: "power-cue", alt: "", draggable: "false" });
   /** How hard the shot will be, in per cent, over the power bar. */
   private readonly powerPct = h("span", { class: "power-pct", "aria-live": "off" }, "0%");
-  private readonly fine = h("div", { class: "fine", "aria-label": "Fine aim: drag up or down" });
+  private readonly fine = h("div", { class: "fine", role: "group", "aria-label": "Fine aim: drag up or down, or the up and down arrow keys" });
   private readonly roller = h("canvas", { class: "fine-roller" });
   private readonly aimTools = h("div", { class: "aim-tools" });
   private readonly spinBtn = h("button", { class: "spin-btn", type: "button", "aria-label": "Cue ball spin" });
@@ -182,6 +182,8 @@ export class App {
     this.game.cameraMode = this.settings.camera;
     this.game.graphics = this.settings.graphics;
     this.applyLook();
+    this.applyMotion();
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", () => this.applyMotion());
     this.buildHud();
     root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.shout, this.banner, this.showEl, this.awardEl, this.coach.el, this.results, this.sheet, this.menu.el));
     this.layout();
@@ -259,6 +261,15 @@ export class App {
     this.game.graphics = this.settings.graphics;
     this.paintCameraBtn();
     this.applyLook();
+    this.applyMotion();
+  }
+
+  /** Reduced motion, from the setting or (on Auto) the device: still markers, camera cuts, plain fades. */
+  applyMotion(): void {
+    const m = this.settings.motion;
+    const calm = m === "reduced" || (m === "auto" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    document.documentElement.classList.toggle("calm", calm);
+    this.game.calm = calm;
   }
 
   /** Switch between the view from above and the player's eye. */
@@ -1365,7 +1376,7 @@ export class App {
       })(),
       { label: "Your stats", tag: `Level ${levelOf(loadXp()).level}`, desc: "Your level, games, pots, best run and longest pot, all kept on this device.", run: () => showStats(this) },
       { label: "Table and cue", desc: "Pick a cloth colour, a cue and a room for the table, and buy new ones with your winnings.", run: () => showLook(this) },
-      { label: "Settings and help", desc: "Sound, vibration, the power bar, graphics, and how to play.", run: () => showSettings(this, () => this.showMenu("Settings and help")) },
+      { label: "Settings and help", desc: "Sound, vibration, the power bar, graphics, motion, and how to play.", run: () => showSettings(this, () => this.showMenu("Settings and help")) },
       { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
     );
     this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "Pool", head: "Main menu", badge: this.purse(), items, foot: credit(), selected: rowOf(items, focus) });

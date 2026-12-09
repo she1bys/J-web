@@ -140,9 +140,21 @@ its shots. The Challenges screen shows today's table and the three chapters (Fir
 tables, Position drills; `CHAPTERS`), each with its stars won, and starts on the one you're working
 through; a chapter opens its own list.
 
+**Motion and access**: Motion, in Settings and help, is Like this device (the device's
+reduce-motion setting), Full or Reduced. Reduced (the `calm` class on the page, `Table3D.calm`)
+holds the markers on the cloth still (the drill ring, the ball-in-hand ring, a called pocket),
+makes the player's camera cut to each view and turn with the aim at once instead of gliding,
+and turns the screen's animations off; callouts, badges and "You win!" still come and go, as a
+plain fade in place (before this, on a device asking for less motion they never showed at all).
+A still table is then drawn a couple of times a second, not thirty. The menus are a listbox of
+options, each read as "label, value" (an option row's arrows are only for the pointer; left and
+right change it), the page is one `main` landmark, the power bar and fine-aim roller are named
+groups, the turn line, callouts and chat bubbles are live regions and the results take focus.
+Pinch zoom is no longer blocked by the page (the table itself still takes every touch).
+
 **The menus**: the main menu only holds places to go (playing, challenges, practice, missions,
-stats, the shop). Sound, vibration, the power bar, graphics and How to play are in Settings and
-help, which the pause menu opens too (the pause menu keeps the camera and the aiming lines, which
+stats, the shop). Sound, vibration, the power bar, graphics, motion and How to play are in Settings
+and help, which the pause menu opens too (the pause menu keeps the camera and the aiming lines, which
 you change mid-game). In Play the computer and Two players, Start game comes right after the
 options; watching two computer players and the party games are below it.
 
@@ -685,13 +697,15 @@ npm test -w games/pocket-stars           # physics, rules, the computer, whole g
 npm run e2e -w games/pocket-stars        # every game type played through in Chromium (a few minutes)
 ```
 
-**Play-through tests** (`e2e/`, Playwright). Twenty tests, one or more for every game type,
+**Play-through tests** (`e2e/`, Playwright). Twenty-four tests, one or more for every game type,
 each started from the menus as a player would and played with real shots on the real page:
 8-ball against the computer (a break, the computer's turn, a win, Play again), 9-ball, 10-ball
 and straight pool to the winning ball, a Matched win moving the rating, two computer players
 watched, an unfinished game continued, the cup and the league, two-player 8-ball lost on the
 black, the party cup, killer, practice with a shot taken back, time attack, 3-ball, the cut and
-bank trainers, challenge 1, the daily challenge and the missions list. Each also fails on any
+bank trainers, challenge 1, the daily challenge and the missions list; also the challenge
+chapters, a setting kept, the Motion setting, and an axe audit (`e2e/access.spec.ts`: nothing
+serious or critical on the menus, in a game, paused or in Settings). Each also fails on any
 error the page throws. The page's clock is the test's (`e2e/table.ts`): frames and
 `performance.now` move only when the test says, so a shot runs in a fraction of its time and
 every run is the same; to end a game, the table is set to one ball from the end and that ball is

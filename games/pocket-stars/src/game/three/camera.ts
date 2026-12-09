@@ -43,13 +43,15 @@ export class PlayerCamera {
   private readonly watchEye = new THREE.Vector3();
   private readonly watchLook = new THREE.Vector3();
   private watchKey = "";
+  /** Reduced motion: go straight to each new view, and turn with the aim at once. */
+  cut = false;
 
   /** Point the camera for this frame (`dt` seconds since the last). */
   update(camera: THREE.PerspectiveCamera, shot: CameraShot, dt: number): void {
     if (shot.stage !== this.stage) {
       this.fromEye.copy(this.eye);
       this.fromLook.copy(this.look);
-      this.blend = 0;
+      this.blend = this.cut ? 1 : 0;
       if (shot.stage === "aim") {
         // start turning from where the camera faces now
         this.yaw = Math.atan2(this.look.z - this.eye.z, this.look.x - this.eye.x);
@@ -60,8 +62,8 @@ export class PlayerCamera {
     const wantEye = new THREE.Vector3(), wantLook = new THREE.Vector3();
     if (shot.stage === "aim") {
       // follow the aim closely (it is what the player is turning), the ball a little less so
-      this.yaw += shortest(this.yaw, shot.angle) * (1 - Math.exp(-dt * 18));
-      this.focus.lerp(new THREE.Vector3(shot.at.x, 0, shot.at.y), 1 - Math.exp(-dt * 10));
+      this.yaw += shortest(this.yaw, shot.angle) * (this.cut ? 1 : 1 - Math.exp(-dt * 18));
+      this.focus.lerp(new THREE.Vector3(shot.at.x, 0, shot.at.y), this.cut ? 1 : 1 - Math.exp(-dt * 10));
       const dx = Math.cos(this.yaw), dz = Math.sin(this.yaw);
       // with a cushion close behind the ball, step in a little and look down over the rail
       const tight = Math.max(0, 1 - roomBehind(this.focus.x, this.focus.z, dx, dz) / 32);

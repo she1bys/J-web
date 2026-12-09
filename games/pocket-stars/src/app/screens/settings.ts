@@ -3,7 +3,7 @@ import type { MenuItem } from "@joanagame/shared/menu";
 import { PLATFORM } from "@joanagame/shared";
 import type { App } from "../App";
 import { TITLE, rowOf, HELP } from "../common";
-import { soundRow, hapticsRows, handRow, graphicsRow } from "./rows";
+import { soundRow, hapticsRows, handRow, graphicsRow, motionRow } from "./rows";
 
 /** Sound, vibration, the power bar and graphics, and the rules: from the main menu or the pause menu (`back`). */
 export function showSettings(app: App, back: () => void, focus?: string): void {
@@ -13,6 +13,7 @@ export function showSettings(app: App, back: () => void, focus?: string): void {
     ...hapticsRows(app),
     handRow(app),
     graphicsRow(app),
+    motionRow(app),
     { label: "How to play", desc: "Aiming, power, spin, and the rules of every game.", run: () => showHelp(app, () => showSettings(app, back, "How to play")) },
     { label: "Back", desc: paused ? "To the pause menu." : "To the main menu.", run: back },
   ];

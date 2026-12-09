@@ -197,7 +197,7 @@ export function showPause(app: App, focus?: string): void {
         desc: v => (v === "basic" ? "Only the line to the ball you'll hit: where it goes after is up to you." : "How far the lines show where the balls will go."),
         change: v => app.save({ guide: v as Settings["guide"] }),
       },
-      { label: "Settings and help", desc: "Sound, vibration, the power bar, graphics, and how to play.", run: () => showSettings(app, () => showPause(app, "Settings and help")) },
+      { label: "Settings and help", desc: "Sound, vibration, the power bar, graphics, motion, and how to play.", run: () => showSettings(app, () => showPause(app, "Settings and help")) },
       ...(app.mode.kind === "practice" && !app.scored ? [{
         label: `Shot preview: ${app.settings.preview ? "on" : "off"}`,
         desc: "Draw where the shot will really go, the spin and the power as they're set, off cushions and all (P). Practice only.",
