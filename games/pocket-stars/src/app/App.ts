@@ -192,6 +192,8 @@ export class App {
     const tick = () => {
       // a menu over a game (pause, its submenus, a confirmation) stops the game, the computer too
       this.game.paused = this.menu.open && !this.hud.hidden;
+      // the main menu, with no game in front of it: the table turns slowly behind it
+      this.game.circling = this.menu.open && this.hud.hidden && this.menu.el.getAttribute("aria-label") === "Main menu";
       this.clockTick();
       taTick(this);
       if (!this.hud.hidden) { this.paintPower(); this.coachTick(); }

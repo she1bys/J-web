@@ -987,6 +987,29 @@ export class Table3D {
     }
   }
 
+  /**
+   * Behind the main menu: the camera circles the table slowly, a little above it, in the room's
+   * light, while the demo game plays on (not when calm: then it looks straight down as ever).
+   */
+  circling = false;
+  private wasCircling = false;
+  private circledAt = -Infinity;
+
+  /**
+   * The circling camera at `t` (s): once round in about a minute and a half. On a wide screen
+   * the picture is moved right, so the table turns beside the menu rather than behind it.
+   */
+  private orbit(t: number): void {
+    const a = t * 0.07 + 0.6;
+    const r = 250;
+    this.camera.up.set(0, 1, 0);
+    this.camera.position.set(W / 2 + Math.cos(a) * r, 125 + Math.sin(a * 0.5) * 15, H / 2 + Math.sin(a) * r * 0.82);
+    this.camera.lookAt(W / 2, -12, H / 2);
+    this.camera.updateMatrixWorld();
+    const { w, h } = this.size;
+    if (w / h > 1.2) this.camera.setViewOffset(w, h, -w * 0.2, 0, w, h);
+  }
+
   /** Whether the player's-eye camera is the one showing. */
   get playerView(): boolean {
     return !this.onTop;
@@ -1131,12 +1154,20 @@ export class Table3D {
     this.racking.update(now / 1000);
     this.updateDents(now / 1000);
     // the camera
-    const player = this.cameraMode === "player" && s.shot !== null;
-    if (player) {
+    const show = this.circling && !this.calm;
+    const player = !show && this.cameraMode === "player" && s.shot !== null;
+    if (show) {
+      if (this.onTop) { this.onTop = false; this.dressRoom(); }
+      if (!this.wasCircling) { this.wasCircling = true; this.playerLens(); }
+      this.orbit(now / 1000);
+    } else if (player) {
+      // (from circling: the lens back as it was, without the circling's offset)
+      if (this.wasCircling) { this.wasCircling = false; this.playerLens(); }
       if (this.onTop) { this.onTop = false; this.playerLens(); this.dressRoom(); }
       this.playerCam.update(this.camera, s.shot!, dt);
     } else if (!this.onTop) {
       this.onTop = true;
+      this.wasCircling = false;
       this.playerCam.reset();
       this.topCamera();
       this.dressRoom();
@@ -1319,9 +1350,11 @@ export class Table3D {
       this.handMat.color.set(s.hand.ok ? "#ffffff" : "#ff6b81");
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
-    const animated = this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+    // (circling, a frame every 50 ms is smooth enough, and kinder to a phone's battery)
+    const animated = (show && now - this.circledAt >= 50) || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
+    if (show) this.circledAt = now;
     this.renderer.render(this.scene, this.camera);
     if (this.frameTex) {
       this.renderer.copyFramebufferToTexture(this.frameTex);

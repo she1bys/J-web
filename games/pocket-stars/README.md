@@ -159,7 +159,10 @@ Pinch zoom is no longer blocked by the page (the table itself still takes every 
 stats, the shop). Sound, vibration, the power bar, graphics, motion and How to play are in Settings
 and help, which the pause menu opens too (the pause menu keeps the camera and the aiming lines, which
 you change mid-game). In Play the computer and Two players, Start game comes right after the
-options; watching two computer players and the party games are below it.
+options; watching two computer players and the party games are below it. Behind the main menu
+the computer plays itself, and the camera circles the table slowly (once round in about a minute
+and a half), a little above it and rising and falling a touch, in the room's light with the lamp
+beams showing (`orbit` in `table3d.ts`; with reduced motion, the plain view from above).
 
 **Position drills** (challenges 26–32, a track of their own that opens with a star on the first
 challenge): one ball to pot and a gold ring on the cloth, and the shot that clears the table must

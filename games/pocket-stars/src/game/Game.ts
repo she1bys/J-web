@@ -89,6 +89,14 @@ export class Game {
   /** Only the line to the ball: not where the balls go after (a harder game). */
   guideBasic = false;
   /** The camera: straight down over the table, or a player's eye behind the cue ball. */
+  /** Behind the main menu: the camera circling the table (see Table3D.circling). */
+  get circling(): boolean { return this.table3d.circling; }
+  set circling(on: boolean) {
+    if (on === this.table3d.circling) return;
+    this.table3d.circling = on;
+    this.table3d.gate.invalidate();
+  }
+
   /** Reduced motion (see Table3D.calm). */
   get calm(): boolean { return this.table3d.calm; }
   set calm(on: boolean) { this.table3d.calm = on; }
