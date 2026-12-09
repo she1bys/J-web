@@ -36,7 +36,7 @@ import { Gamepads } from "../ui/gamepad";
 import { KILLER_LIVES, KILLER_MAX, KILLER_MIN, alive, killerShot, newKiller, winnerOf, type Killer } from "../core/killer";
 import { THREE_PLAYERS, leaders, newThreeBall, rackThree, score, standings, strokesOf, upNext, type ThreeBall } from "../core/threeBall";
 import { formChart } from "../ui/formChart";
-import { CHALLENGES, DRILLS, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../core/challenges";
+import { CHALLENGES, CHAPTERS, DRILLS, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../core/challenges";
 import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
 import {
   CLOTHS, CUES, ROOMS, roomOf, addOwned, addResult, owns, challengeOpen, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStars, loadStats, saveMatch, saveSettings, saveStars, loadCareer, updateCareer, dailyStreak, loadDaily, saveDaily,
@@ -1572,14 +1572,26 @@ export class App {
       })(),
       { label: "Your stats", tag: `Level ${levelOf(loadXp()).level}`, desc: "Your level, games, pots, best run and longest pot, all kept on this device.", run: () => this.showStats() },
       { label: "Table and cue", desc: "Pick a cloth colour, a cue and a room for the table, and buy new ones with your winnings.", run: () => this.showLook() },
-      { label: "How to play", desc: "Aiming, power, spin, and the rules of 8-ball and 9-ball.", run: () => this.showHelp(() => this.showMenu("How to play")) },
+      { label: "Settings and help", desc: "Sound, vibration, the power bar, graphics, and how to play.", run: () => this.showSettings(() => this.showMenu("Settings and help")) },
+      { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
+    );
+    this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "Pool", head: "Main menu", badge: this.purse(), items, foot: this.credit(), selected: rowOf(items, focus) });
+  }
+
+  /** Sound, vibration, the power bar and graphics, and the rules: from the main menu or the pause menu (`back`). */
+  private showSettings(back: () => void, focus?: string): void {
+    const paused = !this.hud.hidden;
+    const items: MenuItem[] = [
       this.soundRow(),
       ...this.hapticsRows(),
       this.handRow(),
       this.graphicsRow(),
-      { label: `Back to ${PLATFORM.name}`, desc: "All your games.", run: () => { location.href = launcherUrl(); } },
-    );
-    this.menu.show({ kicker: PLATFORM.name, kickerHref: launcherUrl(), title: TITLE, subtitle: "Pool", head: "Main menu", badge: this.purse(), items, foot: this.credit(), selected: rowOf(items, focus) });
+      { label: "How to play", desc: "Aiming, power, spin, and the rules of every game.", run: () => this.showHelp(() => this.showSettings(back, "How to play")) },
+      { label: "Back", desc: paused ? "To the pause menu." : "To the main menu.", run: back },
+    ];
+    this.menu.show(paused
+      ? { kicker: TITLE, title: "Settings", head: "Settings and help", dim: true, back, items, selected: rowOf(items, focus) }
+      : { kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Settings and help", back, items, selected: rowOf(items, focus) });
   }
 
   /** One game, or a race: first to win so many racks. */
@@ -2020,49 +2032,83 @@ export class App {
     });
   }
 
-  /** The challenges, each with the stars you've won; the next one opens when you clear the last. */
-  private showChallenges(focus?: number): void {
+  /**
+   * The challenges: today's table on top, then the chapters, each with its stars.
+   * `focus`: -1 for today's, or a challenge's index to open its chapter on it.
+   */
+  private showChallenges(focus?: number, chapter?: number): void {
+    if (focus !== undefined && focus >= 0) { this.showChapter(CHAPTERS.findIndex(c => focus >= c.from && focus < c.to), focus); return; }
     this.hideResults();
     this.hud.hidden = true;
     this.root.classList.remove("solo");
     const stars = loadStars();
-    const items: MenuItem[] = CHALLENGES.map((c, i) => {
+    const day = dayKey();
+    const today = dailyChallenge(day);
+    const got = loadDaily()[day] ?? 0;
+    const streak = dailyStreak();
+    const items: MenuItem[] = [{
+      label: `Today: ${today.name}`, tag: "★".repeat(got) + "☆".repeat(3 - got),
+      desc: `A new layout every day, the same for everyone. ${today.text.replace("Today's layout: p", "P")} ${today.shots} shots.${streak ? ` You're on ${streak} day${streak === 1 ? "" : "s"} in a row.` : ""}`,
+      run: () => { unlockAudio(); this.play({ kind: "challenge", id: -1, daily: day }, [this.myName(), ""]); },
+    }];
+    CHAPTERS.forEach((c, k) => {
+      const open = challengeOpen(stars, c.from);
+      let won = 0;
+      for (let i = c.from; i < c.to; i++) won += stars[i] ?? 0;
+      items.push({
+        label: `${k + 1}. ${c.name}`,
+        tag: open ? `★ ${won}/${(c.to - c.from) * 3}` : "Locked",
+        desc: open ? `${c.text} ${c.to - c.from} challenges.` : `Clear challenge ${c.from === DRILLS ? 1 : c.from} to open this chapter.`,
+        run: () => { if (!open) { sfxBack(); return; } this.showChapter(k); },
+      });
+    });
+    // the chapter you're on: the first with an open challenge you haven't starred
+    const first = stars.findIndex((n, i) => n === 0 && challengeOpen(stars, i));
+    const on = chapter ?? Math.max(0, CHAPTERS.findIndex(c => first >= c.from && first < c.to));
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Challenges",
+      badge: document.createTextNode(this.starTag()),
+      back: () => this.showMenu("Challenges"),
+      items, selected: focus === -1 || (chapter === undefined && got === 0) ? 0 : on + 1,
+    });
+  }
+
+  /** One chapter's challenges, each with the stars you've won; the next one opens when you clear the last. */
+  private showChapter(k: number, focus?: number): void {
+    this.hideResults();
+    this.hud.hidden = true;
+    this.root.classList.remove("solo");
+    const stars = loadStars();
+    const c = CHAPTERS[k]!;
+    const items: MenuItem[] = [];
+    for (let i = c.from; i < c.to; i++) {
+      const ch = CHALLENGES[i]!;
       const open = challengeOpen(stars, i);
       const got = stars[i] ?? 0;
-      return {
-        label: `${i + 1}. ${c.name}`,
+      items.push({
+        label: `${i + 1}. ${ch.name}`,
         tag: open ? "★".repeat(got) + "☆".repeat(3 - got) : "Locked",
         desc: open
-          ? `${c.target ? "Position drill. " : ""}${c.text} ${c.shots} shots; ${c.par === 1 ? "one" : c.par} for three stars. Each new star pays ${money(STAR_PRIZE)}.`
+          ? `${ch.target ? "Position drill. " : ""}${ch.text} ${ch.shots} shots; ${ch.par === 1 ? "one" : ch.par} for three stars. Each new star pays ${money(STAR_PRIZE)}.`
           : i === DRILLS ? "The position drills: clear challenge 1 to open them." : "Clear the challenge before this one to open it.",
         run: () => {
           if (!open) { sfxBack(); return; }
           unlockAudio();
           this.play({ kind: "challenge", id: i }, [this.myName(), ""]);
         },
-      };
-    });
-    // today's, at the top
-    const day = dayKey();
-    const today = dailyChallenge(day);
-    const got = loadDaily()[day] ?? 0;
-    const streak = dailyStreak();
-    items.unshift({
-      label: `Today: ${today.name}`, tag: "★".repeat(got) + "☆".repeat(3 - got),
-      desc: `A new layout every day, the same for everyone. ${today.text.replace("Today's layout: p", "P")} ${today.shots} shots.${streak ? ` You're on ${streak} day${streak === 1 ? "" : "s"} in a row.` : ""}`,
-      run: () => { unlockAudio(); this.play({ kind: "challenge", id: -1, daily: day }, [this.myName(), ""]); },
-    });
-    const first = stars.findIndex((n, i) => n === 0 && challengeOpen(stars, i));
-    const at = focus === -1 ? 0 : focus !== undefined ? focus + 1 : got === 0 ? 0 : (first >= 0 ? first : Math.min(stars.length, CHALLENGES.length - 1)) + 1;
+      });
+    }
+    const first = items.findIndex((_, j) => (stars[c.from + j] ?? 0) === 0 && challengeOpen(stars, c.from + j));
+    const at = focus !== undefined ? focus - c.from : first >= 0 ? first : 0;
     this.menu.show({
-      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Challenges",
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Challenges", head: `${k + 1}. ${c.name}`,
       badge: document.createTextNode(this.starTag()),
-      back: () => this.showMenu("Challenges"),
+      back: () => this.showChallenges(undefined, k),
       items, selected: Math.max(0, at),
     });
   }
 
-  private showCpu(focus = 6): void {
+  private showCpu(focus = 5): void {
     const stats = loadStats();
     let level: Level = this.settings.level;
     const matched = this.settings.matched;
@@ -2109,7 +2155,6 @@ export class App {
         },
         this.raceRow(),
         this.clockRow(),
-        { label: "Watch two play", desc: "Pick two of the computer players and watch them play each other.", run: () => this.showWatch() },
         {
           label: "Start game", desc: locked ? `Beat ${CPU_NAMES[locked]} first to play ${CPU_NAMES[level]}.` : `Good luck!${lose}`, disabled: !!locked,
           run: () => {
@@ -2120,6 +2165,7 @@ export class App {
             this.play({ kind: "cpu", level: face, game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock, ...(matched ? { rated: rating } : {}) }, [this.myName(), CPU_NAMES[face]], undefined, bet);
           },
         },
+        { label: "Watch two play", desc: "Pick two of the computer players and watch them play each other.", run: () => this.showWatch() },
       ],
       selected: focus,
     });
@@ -2130,7 +2176,7 @@ export class App {
     const pick: [Level, Level] = ["hard", "expert"];
     this.menu.show({
       kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Watch two play",
-      back: () => this.showCpu(5),
+      back: () => this.showCpu(6),
       items: [
         this.rackRow(() => undefined),
         ...([0, 1] as const).map(seat => ({
@@ -2274,7 +2320,7 @@ export class App {
     names.length = count;
     const clean = (s: string, i: number) => s.trim().slice(0, 16) || `Player ${i + 1}`;
     this.menu.show({
-      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Killer", back: () => this.showLocal(),
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Killer", back: () => this.showLocal("Killer"),
       items: [
         {
           kind: "option", label: "Players", value: String(count),
@@ -2490,27 +2536,28 @@ export class App {
     sfxTap();
   }
 
-  private showLocal(): void {
+  private showLocal(focus?: string): void {
     const names: [string, string] = [this.myName() === "You" ? "Player 1" : this.myName(), "Player 2"];
     const clean = (s: string, d: string) => s.trim().slice(0, 16) || d;
-    this.menu.show({
-      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Two players",
-      back: () => this.showMenu("Two players"),
-      items: [
+    const items: MenuItem[] = [
         this.rackRow(() => undefined),
         { kind: "input", label: "Player 1", value: names[0], desc: "Breaks first.", change: v => { names[0] = v; } },
         { kind: "input", label: "Player 2", value: names[1], change: v => { names[1] = v; } },
         this.raceRow(),
         this.clockRow(),
-        { label: "Party cup", desc: "Four players, knocked out two at a time: two semifinals, then the final.", run: () => this.showParty() },
-        { label: "Killer", desc: "Two to six players, three lives each, one shot a turn: pot a ball or lose a life. The last one left wins.", run: () => this.showKiller() },
-        { label: "3-ball", desc: "Up to four players, each clearing three balls in as few strokes as they can: the fewest wins.", run: () => this.showThree(Math.max(2, this.threeNames.length), () => this.showLocal()) },
         {
           label: "Start game", desc: "Take turns on this device.",
           run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local", game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
         },
-      ],
-      selected: 8,
+        { label: "Party cup", desc: "Four players, knocked out two at a time: two semifinals, then the final.", run: () => this.showParty() },
+        { label: "Killer", desc: "Two to six players, three lives each, one shot a turn: pot a ball or lose a life. The last one left wins.", run: () => this.showKiller() },
+        { label: "3-ball", desc: "Up to four players, each clearing three balls in as few strokes as they can: the fewest wins.", run: () => this.showThree(Math.max(2, this.threeNames.length), () => this.showLocal("3-ball")) },
+    ];
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Two players",
+      back: () => this.showMenu("Two players"),
+      items,
+      selected: rowOf(items, focus) ?? 5,
     });
   }
 
@@ -2520,7 +2567,7 @@ export class App {
     const clean = (s: string, i: number) => s.trim().slice(0, 16) || `Player ${i + 1}`;
     this.menu.show({
       kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Party cup",
-      back: () => this.showLocal(),
+      back: () => this.showLocal("Party cup"),
       items: [
         ...names.map((n, i) => ({
           kind: "input" as const, label: `Player ${i + 1}`, value: n,
@@ -2627,8 +2674,6 @@ export class App {
     const resume = () => this.menu.hide();
     const items: MenuItem[] = [
         { label: "Resume", run: resume },
-        this.soundRow(),
-        ...this.hapticsRows(),
         {
           kind: "option", label: "Camera", value: this.settings.camera,
           options: [{ value: "top", label: "From above" }, { value: "player", label: "Player" }],
@@ -2641,9 +2686,7 @@ export class App {
           desc: v => (v === "basic" ? "Only the line to the ball you'll hit: where it goes after is up to you." : "How far the lines show where the balls will go."),
           change: v => this.save({ guide: v as Settings["guide"] }),
         },
-        this.handRow(),
-        this.graphicsRow(),
-        { label: "How to play", run: () => this.showHelp(() => this.showPause("How to play")) },
+        { label: "Settings and help", desc: "Sound, vibration, the power bar, graphics, and how to play.", run: () => this.showSettings(() => this.showPause("Settings and help")) },
         ...(this.mode.kind === "practice" && !this.scored ? [{
           label: `Shot preview: ${this.settings.preview ? "on" : "off"}`,
           desc: "Draw where the shot will really go, the spin and the power as they're set, off cushions and all (P). Practice only.",

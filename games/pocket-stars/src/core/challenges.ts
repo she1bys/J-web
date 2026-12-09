@@ -271,6 +271,14 @@ export const CHALLENGES: Challenge[] = [
 /** Where the position drills start in the list. */
 export const DRILLS = CHALLENGES.findIndex(c => c.target);
 
+/** The challenges in chapters, for the menu: `from` and `to` are indices into CHALLENGES (`to` exclusive). */
+export const CHAPTERS: readonly { name: string; text: string; from: number; to: number }[] = [
+  { name: "First shots", text: "Straight pots, cuts, combinations and short runs: the basics, one table at a time.", from: 0, to: CHALLENGES.findIndex(c => c.name === "Thin cut") },
+  { name: "Harder tables", text: "Thin cuts, frozen balls, guarded pots and long runs in order.", from: CHALLENGES.findIndex(c => c.name === "Thin cut"), to: DRILLS },
+  { name: "Position drills", text: "Pot the ball and send the cue ball into the ring: stop, follow, draw and the tangent line.", from: DRILLS, to: CHALLENGES.length },
+];
+
+
 /** Stars for clearing a challenge in `used` shots (0 when not cleared). */
 export const starsFor = (c: Challenge, cleared: boolean, used: number): number =>
   !cleared ? 0 : used <= c.par ? 3 : used <= c.par + 1 ? 2 : 1;

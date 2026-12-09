@@ -213,6 +213,7 @@ test.describe("on your own", () => {
   test("challenge 1: potted, and the stars won", async ({ page }) => {
     const errors = await open(page);
     await pick(page, "Challenges");
+    await pick(page, "1. First shots");
     await pick(page, "1. Straight in");
     await yourTurn(page);
     await shoot(page, { at: 0 }, 0.6);
@@ -229,6 +230,30 @@ test.describe("on your own", () => {
     const left = await page.locator(".hud").textContent();
     await shoot(page, { at: 0 }, 0.6);
     await until(page, `document.querySelector(".hud").textContent !== ${JSON.stringify(left)} || !document.querySelector(".results").hidden`, "the shot counted");
+    expect(errors).toEqual([]);
+  });
+
+  test("challenges: chapters, the locked ones shut, and back out", async ({ page }) => {
+    const errors = await open(page);
+    await pick(page, "Challenges");
+    await expect(page.locator(".ui-row")).toHaveCount(4);
+    await expect(page.locator(".ui-row", { hasText: "2. Harder tables" })).toContainText("Locked");
+    await pick(page, "1. First shots");
+    await expect(page.locator(".ui-row")).toHaveCount(15);
+    await page.keyboard.press("Escape");
+    await run(page, 0.3);
+    await expect(page.locator(".ui-row")).toHaveCount(4);
+    expect(errors).toEqual([]);
+  });
+
+  test("settings: sound off from the main menu, and it stays off", async ({ page }) => {
+    const errors = await open(page);
+    await pick(page, "Settings and help");
+    await choose(page, "Sound", "Off");
+    await pick(page, "Back");
+    await pick(page, "Settings and help");
+    await expect(page.locator(".ui-row", { hasText: "Sound" }).locator(".ui-value-text")).toHaveText("Off");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("joanagame.pocket-stars.settings") ?? "{}").sound)).toBe(false);
     expect(errors).toEqual([]);
   });
 

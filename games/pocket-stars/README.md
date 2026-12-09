@@ -136,7 +136,15 @@ the shot; a scratch, a ball that must stay up going down, or (in the in-order on
 the wrong first hit ends the try. Each opens when the one before has a star; the best stars are
 kept (`loadStars` in `src/app/store.ts`). The layouts are made from the pockets' mouths, and
 `tests/challenges.test.ts` checks each is fairly set up and that the hard computer can clear it in
-its shots.
+its shots. The Challenges screen shows today's table and the three chapters (First shots, Harder
+tables, Position drills; `CHAPTERS`), each with its stars won, and starts on the one you're working
+through; a chapter opens its own list.
+
+**The menus**: the main menu only holds places to go (playing, challenges, practice, missions,
+stats, the shop). Sound, vibration, the power bar, graphics and How to play are in Settings and
+help, which the pause menu opens too (the pause menu keeps the camera and the aiming lines, which
+you change mid-game). In Play the computer and Two players, Start game comes right after the
+options; watching two computer players and the party games are below it.
 
 **Position drills** (challenges 26–32, a track of their own that opens with a star on the first
 challenge): one ball to pot and a gold ring on the cloth, and the shot that clears the table must
@@ -327,7 +335,7 @@ itself so it shows outside the lamp's pool. The club is everyone's; Midnight ($1
 challenge stars.
 
 Rooms are silent: there is no background sound, only the table itself (balls, cushions,
-pockets). Sound in Settings is On or Off.
+pockets). Sound, in Settings and help, is On or Off.
 
 **Callouts** (`src/core/callouts.ts`): a great legal pot is called across the table with a bright
 flourish: a double, triple or more, a combination (the ball was sent in by another ball), a bank
@@ -336,7 +344,7 @@ ball), or a long pot (a metre and a half or more to the pocket).
 
 **Vibration** (`src/ui/haptics.ts`): on phones that can, a light tap as you strike (firmer the
 harder the shot), a bump as a ball drops, a double knock on your foul and a long buzz on a win.
-Vibration, beside Sound in the menus, turns it off; elsewhere the row isn't shown.
+Vibration, beside Sound in Settings and help, turns it off; elsewhere the row isn't shown.
 
 **Your level** (`src/app/xp.ts`): XP for each ball you pot (10), each game against the computer
 (20, plus 60, 120 or 220 for beating Pip, Nova or Orion, times the racks in a race), a cleared
