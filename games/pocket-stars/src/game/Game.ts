@@ -1,7 +1,7 @@
 import type { Level, Plan } from "../core/ai";
 import { planShot } from "../core/ai";
 import { bringBack, canMove, canPlace, clampPlacement, finishShot, inTarget, type Match } from "../core/match";
-import { STEP, anyMoving, shotGuide, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
+import { STEP, anyMoving, shotGuide, simulate, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
 import { groupOf, judge, legalTargets, onBlack, solo, summarize, type Outcome, type RulesState, type Seat } from "../core/rules";
 import { H, POCKETS, R, W, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTap, sfxTray, unlockAudio } from "../ui/audio";
@@ -47,6 +47,13 @@ const shortest = (from: number, to: number) => {
 };
 
 interface Drop { ball: Ball; pocket: Vec; t: number }
+
+/** The last `len` cm of a path. */
+function tail(points: Vec[], len: number): Vec[] {
+  let i = points.length - 1, d = 0;
+  while (i > 0 && d < len) { d += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y); i--; }
+  return points.slice(i);
+}
 
 /** The table at a moment: what taking a shot (or a move) back returns to. */
 interface Snapshot { balls: Ball[]; rules: RulesState; shots: number; aim: number; spin: { x: number; y: number } }
@@ -113,6 +120,10 @@ export class Game {
    * the ball being dragged: where it was, the last free spot it passed, and the table before.
    */
   arranging = false;
+  /** A replay's trails: where each ball has rolled so far (table cm, a point every centimetre or so). */
+  private trails = new Map<number, Vec[]>();
+  /** The balls whose whole path is drawn: the cue ball and those the shot pots (the rest, a short tail). */
+  private trailFull = new Set<number>();
   /** A highlight playing: what to do when it's over. */
   private showcaseDone: (() => void) | null = null;
   private moving: { n: number; from: Vec; ok: boolean; lastOk: Vec; snap: Snapshot } | null = null;
@@ -390,6 +401,12 @@ export class Game {
     };
     this.match.balls = cloneBalls(src.balls);
     this.table3d.setBalls(this.match.balls);
+    this.trails = new Map(this.match.balls.filter(b => b.pocket === null).map(b => [b.n, [{ ...b.p }]]));
+    // (the physics plays it the same way every time, so which balls go down is known already)
+    const ahead = cloneBalls(src.balls);
+    strike(ahead[0], src.aim, src.power, src.spin.x, src.spin.y);
+    simulate(ahead);
+    this.trailFull = new Set([0, ...ahead.filter(b => b.pocket !== null && b.n !== 0).map(b => b.n)]);
     this.drops = [];
     this.events = [];
     this.seen = 0;
@@ -435,6 +452,7 @@ export class Game {
     const r = this.replaying;
     if (!r) return;
     this.replaying = null;
+    this.trails.clear();
     this.match.balls = r.live;
     this.table3d.setBalls(this.match.balls);
     for (const [n, rot] of r.rot) { const a = this.arts.get(n); if (a) a.rot = rot; }
@@ -1025,6 +1043,15 @@ export class Game {
       step(balls, STEP, this.events);
     }
     for (const b of balls) if (b.pocket === null) this.arts.get(b.n)?.roll(b, dt);
+    if (this.replaying) {
+      // a replay draws each ball's path behind it
+      for (const b of balls) {
+        const t = this.trails.get(b.n);
+        if (!t || b.pocket !== null) continue;
+        const end = t[t.length - 1];
+        if (Math.hypot(b.p.x - end.x, b.p.y - end.y) >= 1.2) t.push({ ...b.p });
+      }
+    }
     for (; this.seen < this.events.length; this.seen++) {
       const e = this.events[this.seen];
       if (e.kind === "hit") sfxClack(e.speed);
@@ -1035,6 +1062,7 @@ export class Game {
         sfxPocket(e.speed, (pk.x / W - 0.5) * 0.8);
         if (!this.replaying) buzzPot();
         const ball = balls.find(b => b.n === e.ball)!;
+        if (this.replaying) this.trails.get(e.ball)?.push({ ...e.at });
         // Start the drop from where it went in, moving as it was.
         this.drops.push({ ball: { ...ball, p: { ...e.at }, v: { ...e.v } }, pocket: { x: pk.x, y: pk.y }, t: 0 });
         if (this.replaying) continue; // (a replay changes nothing: the rail, the potted balls)
@@ -1087,6 +1115,7 @@ export class Game {
       kitchen: aiming && human && rules.ballInHand === "kitchen",
       pocketCall: showCall ? { called: this.called, sure: this.calledByHand || !human } : null,
       // (lit only once the shot's under way: the cue ball may start in it)
+      trails: this.replaying ? [...this.trails].filter(([, t]) => t.length > 1).map(([n, points]) => ({ n, points: this.trailFull.has(n) ? points : tail(points, 36) })) : null,
       target: rules.target ? { at: rules.target, r: rules.target.r, in: this.phase !== "aim" && this.phase !== "stroke" && inTarget(rules.target, this.cueBall) } : null,
       hand: mv ? { at: mv.p, ok: this.moving!.ok } : showHand ? { at: this.cueBall.p, ok: this.placing ? this.placing.ok : true } : null,
       time: this.time,

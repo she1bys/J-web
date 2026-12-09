@@ -11,7 +11,7 @@ import { LAMPS, buildLamps } from "./lamps";
 import { TRAY_Y, buildReturnRail, railAt, rolled, slotAt } from "./returnRail";
 import { PlayerCamera, playerFov, type CameraMode, type CameraShot } from "./camera";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
-import { CLUB_ROOM, CUSH, RAIL, toTable, type BallArt, type Guide, type Room, type View } from "../render";
+import { CLUB_ROOM, CUSH, RAIL, colorOf, toTable, type BallArt, type Guide, type Room, type View } from "../render";
 import { CUE_LENGTH, buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, floorTexture, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
 
 /**
@@ -38,6 +38,8 @@ export interface Scene3DState {
   /** The pockets to call the black into; `sure` once the pocket has been picked (not just guessed from the aim). */
   pocketCall: { called: number | null; sure: boolean } | null;
   hand: { at: Vec; ok: boolean } | null;
+  /** A replay: the path each ball has rolled. */
+  trails: { n: number; points: Vec[] }[] | null;
   /** Position drills: the ring the cue ball must stop in (`in`: it's there now). */
   target: { at: Vec; r: number; in: boolean } | null;
   time: number;
@@ -193,6 +195,8 @@ export class Table3D {
   /** The aiming aids: thin white lines with a black outline (ribbon.ts). */
   private readonly aimLine = new Ribbon();
   private readonly objLine = new Ribbon();
+  /** Replay trails, one per ball, made as they're needed. */
+  private readonly trailLines: Ribbon[] = [];
   private readonly cueLine = new Ribbon();
   private readonly ghostRing = new Ribbon(0.16);
   private readonly ghostX: THREE.Group;
@@ -1079,6 +1083,23 @@ export class Table3D {
       if (g.legal && g.cueLine) this.cueLine.draw(g.cueLine, px);
     }
     this.kitchen.visible = s.kitchen;
+    // a replay's trails, in each ball's colour (white for the cue ball)
+    const trails = s.trails ?? [];
+    for (let i = 0; i < Math.max(trails.length, this.trailLines.length); i++) {
+      if (!this.trailLines[i]) {
+        const r = new Ribbon(0.1);
+        this.trailLines.push(r);
+        this.aids.add(r.group);
+      }
+      const line = this.trailLines[i];
+      const t = trails[i];
+      if (!t) { line.visible = false; continue; }
+      // (a long path keeps its shape with every other point)
+      let pts = t.points;
+      while (pts.length > 90) pts = pts.filter((_, k) => k % 2 === 0 || k === pts.length - 1);
+      line.setColor(t.n === 0 ? "#ffffff" : colorOf(t.n));
+      line.draw(pts, this.view ? 1 / this.view.k : 0.25, 1.7, 0.8);
+    }
     this.target.visible = !!s.target;
     if (s.target) {
       this.target.position.set(s.target.at.x, 0.12, s.target.at.y);

@@ -126,6 +126,10 @@ set, and a dashed gold mark on the power bar shows how hard to hit.
 **Replay**: R or the replay button on the near rail plays the last shot again exactly as it went
 (the physics is deterministic: the replay starts from a copy of the table as it was struck), with
 a rose frame round the picture and "Replay" on the turn pill; then the table is back as it is.
+Each ball draws its path behind it as it rolls, in its own colour (the cue ball's white): the
+whole path for the cue ball and the balls the shot pots (known before it starts, by playing it
+ahead on a copy), and a short comet's tail for the rest, so a break doesn't turn to spaghetti.
+Highlights are played the same way.
 Press it again to stop. It changes nothing: the rail, the potted balls and the score stay put.
 
 **Shot clock** (on the same menus): off, 30 or 15 seconds a shot. A bar drains under the picture
