@@ -124,6 +124,15 @@ on the cloth (the tests check every band can be made by aiming at the ghost ball
 results chart how many went in at each band this session, with a mark for your rate over every
 session (kept on this device; the stats page shows it too). No hints and no shots back.
 
+**Bank trainer** (Practice; `src/core/banks.ts`): ten one-cushion banks. Each puts the 1 and the
+cue ball on the near half with the pocket to use lit gold; the 1 has to come off the far long
+cushion and drop in that pocket. `bankLayout` builds each one backwards: it mirrors the pocket's
+mouth in the far cushion, sends the 1 along the line to that reflection (meeting the rail well
+clear of the pockets), puts the cue ball behind it, then plays the shot through the real physics
+over a small fan of aims and speeds and keeps the layout only if one of them goes in (the tests
+check 25 layouts, each made off a cushion). The results give the count out of ten, with the best
+kept on this device and shown on the stats page. No hints and no shots back.
+
 **Killer** (Two players; `src/core/killer.ts`, `showKiller` in `src/app/App.ts`): the pub game for
 two to six on one device. Everyone starts with three lives and plays one shot a turn, in order: pot a
 ball (without a foul) and you're safe, miss or foul and you lose a life, and with none left you're
