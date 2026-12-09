@@ -513,7 +513,11 @@ over a hole (one can still rest on the lip, as on a real table).
   it (or the computer slides it into place, or you move a ball on a free table) it is held 2.5 cm
   off the cloth, a touch bigger from above, its shadow falling further off and spreading; let go,
   it drops and bounces once or twice on the cloth before it settles (`liftOf` in `table3d.ts`;
-  not with reduced motion). Cloth, ball and cushion values are measured ones (rolling resistance
+  not with reduced motion). Each new rack is racked before your eyes: the balls roll in from
+  around the foot of the table one after another, slowing and turning as they come, into a
+  wooden triangle that lifts away once they are packed (9-ball's diamond and the other racks
+  come in without the frame), and straight pool's fourteen are racked the same way when they come
+  back (`three/racking.ts`; your first shot cuts it short, and not with reduced motion). Cloth, ball and cushion values are measured ones (rolling resistance
   0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the
   speeds and that more pull always means a faster, longer shot.
 - **Aiming lines.** Thin white lines (under 2 px) with a fine black outline (`three/ribbon.ts`, sized in screen

@@ -251,6 +251,9 @@ export class Game {
     this.dragAim = null;
     this.pointAtRack();
     this.resize();
+    // a fresh rack is racked before your eyes
+    if (interactive && match.shots === 0) this.table3d.rackIn(match.balls);
+    else this.table3d.stopRack();
     if (!interactive) this.phase = "idle";
     else this.nextTurn();
   }
@@ -661,6 +664,7 @@ export class Game {
     this.acc = 0;
     this.shotFrom = { at: { ...this.cueBall.p }, angle: this.aim };
     if (this.humanTurn) this.previewPower = power;
+    this.table3d.stopRack();
     if (this.interactive) this.table3d.puff(this.cueBall.p, this.aim, power, this.spin);
     this.flashed = false;
     strike(this.cueBall, this.aim, power, this.spin.x, this.spin.y);
@@ -718,7 +722,11 @@ export class Game {
 
   private settle(): void {
     this.settlePending = false;
+    const down = new Set(this.match.balls.filter(b => b.pocket !== null && b.n !== 0).map(b => b.n));
     const out = finishShot(this.match, this.before, this.events, this.called, this.seats.names);
+    // straight pool's fourteen back on the table: racked before your eyes too
+    const back = this.match.balls.filter(b => b.pocket === null && down.has(b.n));
+    if (back.length >= 3 && this.interactive) this.table3d.rackIn(back);
     // (balls back on the table, re-racked in straight pool, leave the rail)
     this.tray = this.tray.filter(x => this.match.balls.find(b => b.n === x.n)?.pocket !== null);
     if (out.message) this.hooks.say(out.message);

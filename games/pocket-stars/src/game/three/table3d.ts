@@ -11,6 +11,7 @@ import { LAMPS, buildLamps } from "./lamps";
 import { TRAY_Y, buildReturnRail, railAt, rolled, slotAt } from "./returnRail";
 import { PlayerCamera, playerFov, type CameraMode, type CameraShot } from "./camera";
 import { Effects } from "./effects";
+import { Racking } from "./racking";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
 import { CLUB_ROOM, CUSH, RAIL, colorOf, toTable, type BallArt, type Guide, type Room, type View } from "../render";
 import { CUE_LENGTH, buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, floorTexture, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
@@ -226,6 +227,8 @@ export class Table3D {
   private readonly lifts = new Map<number, { y: number; v: number }>();
   /** The chalk off the tip and the flash of a hard first contact. */
   private readonly effects = new Effects();
+  /** A new rack: the balls rolling in, in their triangle. */
+  private readonly racking = new Racking();
   /** Reduced motion: markers on the cloth hold still, and the player's camera cuts rather than glides. */
   get calm(): boolean { return this.playerCam.cut; }
   set calm(on: boolean) { this.playerCam.cut = on; this.gate.invalidate(); }
@@ -281,6 +284,7 @@ export class Table3D {
     for (const m of Object.values(this.cue.userData.materials as Record<string, THREE.Material>)) m.transparent = true;
     this.scene.add(this.cue);
     this.scene.add(this.effects.group);
+    this.scene.add(this.racking.group);
 
     // ————— Aiming aids, as objects on the cloth —————
     this.aids.add(this.aimLine.group, this.objLine.group, this.cueLine.group, this.ghostRing.group);
@@ -999,6 +1003,19 @@ export class Table3D {
     return l.y;
   }
 
+  /** Rack these balls with a flourish: they roll in to where they sit, in a triangle that lifts away (not when calm). */
+  rackIn(balls: { n: number; p: Vec; pocket: number | null }[]): void {
+    this.racking.stop();
+    if (this.calm) return;
+    this.racking.start(balls.filter(b => b.n !== 0 && b.pocket === null), performance.now() / 1000);
+    this.gate.invalidate();
+  }
+
+  /** The racking cut short: a shot is on its way. */
+  stopRack(): void {
+    if (this.racking.active) { this.racking.stop(); this.gate.invalidate(); }
+  }
+
   /** Chalk off the tip as the cue strikes the cue ball at `at` along `angle` (none when calm). */
   puff(at: Vec, angle: number, power: number, spin: { x: number; y: number }): void {
     if (this.calm) return;
@@ -1027,6 +1044,7 @@ export class Table3D {
     this.lastFrame = now;
     for (const b of this.beams.children) ((b as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uTime.value = now / 1000;
     this.effects.update(now / 1000, dt);
+    this.racking.update(now / 1000);
     // the camera
     const player = this.cameraMode === "player" && s.shot !== null;
     if (player) {
@@ -1045,11 +1063,17 @@ export class Table3D {
       const m = this.ballMeshes.get(b.n);
       if (!m) continue;
       const lift = this.liftOf(b.n, s.held === b.n, dt);
-      m.position.set(b.p.x, R + lift, b.p.y);
+      // still rolling into the rack: back along its way in, turned back by as far as it has to roll
+      const rack = this.racking.active ? this.racking.offset(b.n, now / 1000) : null;
+      m.position.set(b.p.x + (rack?.x ?? 0), R + lift, b.p.y + (rack?.y ?? 0));
       // (held up, it comes a little towards a camera looking down)
       m.scale.setScalar(1 + (lift / LIFT) * 0.07);
       const art = s.arts.get(b.n);
       if (art) orientBall(m, art.rot);
+      if (rack && rack.left > 0) {
+        const axis = new THREE.Vector3(-rack.y, 0, rack.x).normalize();
+        m.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, -rack.left / R));
+      }
       shown.add(b.n);
     }
     // Balls dropping: each one carries on as it went in, rolls over the lip of the hole, falls,
@@ -1210,7 +1234,7 @@ export class Table3D {
       this.handMat.color.set(s.hand.ok ? "#ffffff" : "#ff6b81");
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
-    const animated = this.effects.active || this.lifts.size > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+    const animated = this.effects.active || this.racking.active || this.lifts.size > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     this.renderer.render(this.scene, this.camera);
