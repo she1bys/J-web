@@ -392,6 +392,13 @@ export function rackTen(random: () => number = Math.random): Ball[] {
 }
 
 /** The rack: front ball on the foot spot, the black in the middle, a solid and a stripe in the back corners. */
+/** The fifteen places in the triangle, apex first, row by row. */
+export function rackSpots(): { x: number; y: number }[] {
+  const gap = 0.02, dx = Math.sqrt(3) * (R + gap), out: { x: number; y: number }[] = [];
+  for (let row = 0; row < 5; row++) for (let k = 0; k <= row; k++) out.push({ x: W * 0.75 + row * dx, y: H / 2 + (k - row / 2) * 2 * (R + gap) });
+  return out;
+}
+
 export function rack(random: () => number = Math.random): Ball[] {
   const solids = [1, 2, 3, 4, 5, 6, 7], stripes = [9, 10, 11, 12, 13, 14, 15];
   const shuffle = (a: number[]) => {

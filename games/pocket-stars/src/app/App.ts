@@ -7,7 +7,7 @@ import { PARTY_ROUNDS, champion, decide, newParty, nextMatch, pairing, type Part
 import { ballsOf, keepBalls, keepHighlight, loadHighlights, type Highlight } from "./highlights";
 import { newMatch, type Match } from "../core/match";
 import { cloneBalls, newBall, type Ball } from "../core/physics";
-import { groupOf, lowest, newRules, other, solo, timeOut, type Outcome, type RulesState, type Seat } from "../core/rules";
+import { STRAIGHT_GOAL, groupOf, lowest, newRules, other, solo, timeOut, type Outcome, type RulesState, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { callout, type Callout } from "../core/callouts";
@@ -89,6 +89,7 @@ const HELP: [string, string][] = [
   ["Fouls", "Scratching, missing everything, hitting the other group first, or no ball reaching a cushion after the hit gives your opponent ball in hand."],
   ["9-ball", "Nine balls. Always hit the lowest one on the table first (it's lit up at the top). Pot the 9 on a good shot to win, even straight off the break or in a combination."],
   ["10-ball", "Ten balls, lowest first, as in 9-ball. But the 10 only wins as the last ball, in the pocket you call for it. Down any earlier, it comes back to the spot."],
+  ["Straight pool", "Any ball, but call the pocket on every shot after the break (it follows your aim; tap a pocket to choose another). Each ball potted on a good call is a point; first to 25 wins. A foul costs a point. With one ball left, the other fourteen are racked again and you keep going."],
   ["Challenges", "A set shot to clear in a few goes. Pot every ball (but any shown dimmed, which must stay up) before your shots run out. Fewer shots, more stars; a scratch ends the try."],
   ["Practice", "A full rack on your own. Clear the table at your own pace, and press Z (or the arrow button) to take a shot back. P shows where the cue ball and the first ball hit will roll."],
 ];
@@ -540,7 +541,12 @@ export class App {
     for (const seat of [0, 1] as Seat[]) {
       const group = rules.groups[seat];
       const chips = h("div", { class: "rack" });
-      if (game === "nine" || game === "ten") {
+      if (game === "straight") {
+        // the points, against the goal
+        chips.classList.add("open");
+        const pts = rules.points?.[seat] ?? 0;
+        chips.append(h("span", { class: "rack-note" }, rules.breakShot ? "Break" : `${pts} of ${rules.goal ?? STRAIGHT_GOAL} points`));
+      } else if (game === "nine" || game === "ten") {
         // the balls still up, lowest first: the one to hit lit
         chips.classList.add("nine");
         const up = g.match.balls.filter(b => b.n !== 0 && b.pocket === null).map(b => b.n).sort((a, b) => a - b);
@@ -1075,7 +1081,7 @@ export class App {
     } else {
       const cup = m.kind === "cpu" && m.cup !== undefined ? roundsOf(m.masters)[m.cup].name : m.kind === "cpu" && m.league !== undefined ? `Round ${m.league + 1}` : null;
       const party = m.kind === "local" && m.party ? PARTY_ROUNDS[m.party.match] : null;
-      this.stake.replaceChildren(h("img", { src: ballImage(m.game === "nine" ? 9 : m.game === "ten" ? 10 : 8), alt: "", draggable: "false" }), h("span", {}, cup ?? party ?? (this.mode.kind === "cpu" ? "Friendly" : "VS")));
+      this.stake.replaceChildren(h("img", { src: ballImage(m.game === "nine" ? 9 : m.game === "ten" ? 10 : m.game === "straight" ? 14 : 8), alt: "", draggable: "false" }), h("span", {}, cup ?? party ?? (this.mode.kind === "cpu" ? "Friendly" : "VS")));
       this.stake.title = this.mode.kind === "cpu" ? "Just for fun: no bet" : "";
     }
   }
@@ -1094,7 +1100,7 @@ export class App {
     if (m.kind === "practice" && m.killer) return "Killer";
     if (m.kind === "practice") return m.three ? `3-ball: ${m.three.players[m.three.player]}` : "Practice";
     if (m.kind === "challenge") return m.daily ? `Daily challenge: ${this.challengeOf(m).name}` : `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
-    const game = m.game === "nine" || m.game === "ten" ? `${rackName(m.game)} ` : "";
+    const game = m.game === "nine" || m.game === "ten" || m.game === "straight" ? `${rackName(m.game)} ` : "";
     if (m.kind === "cpu" && m.league !== undefined) return `League round ${m.league + 1} vs ${CPU_NAMES[m.level]}`;
     if (m.kind === "cpu" && m.cup !== undefined) return `${cupName(m.masters)} ${roundsOf(m.masters)[m.cup].name.toLowerCase()} vs ${CPU_NAMES[m.level]}`;
     if (m.kind === "local" && m.party) return `Party cup ${PARTY_ROUNDS[m.party.match].toLowerCase()}: ${this.names[0]} vs ${this.names[1]}`;
@@ -1145,7 +1151,7 @@ export class App {
       c.bestRun = Math.max(c.bestRun, run);
       c.longest = Math.max(c.longest, Math.round(longest));
       if (out.state.winner !== null && m.kind === "cpu") {
-        const r = m.game === "nine" ? c.nine : m.game === "ten" ? c.ten : c.eight;
+        const r = m.game === "nine" ? c.nine : m.game === "ten" ? c.ten : m.game === "straight" ? c.straight : c.eight;
         r.played++;
         if (out.state.winner === 0) r.won++;
       }
@@ -1509,11 +1515,13 @@ export class App {
   private rackRow(change: (r: Rack) => void): MenuItem {
     return {
       kind: "option", label: "Game", value: this.settings.rack,
-      options: [{ value: "eight", label: "8-ball" }, { value: "nine", label: "9-ball" }, { value: "ten", label: "10-ball" }],
+      options: [{ value: "eight", label: "8-ball" }, { value: "nine", label: "9-ball" }, { value: "ten", label: "10-ball" }, { value: "straight", label: "Straight pool" }],
       desc: v => (v === "nine"
         ? "Nine balls: always hit the lowest one first. Pot the 9 on a good shot and you win, even early."
         : v === "ten"
           ? "Ten balls, lowest first. The 10 only wins as the last ball, in the pocket you call: no lucky early wins."
+        : v === "straight"
+          ? `Any ball, but call the pocket every shot: a point a ball, first to ${STRAIGHT_GOAL}. One ball left and the other fourteen are racked again.`
           : "Solids and stripes: clear your group, then call a pocket for the black."),
       change: v => { this.save({ rack: v as Rack }); change(v as Rack); },
     };
@@ -1692,7 +1700,7 @@ export class App {
     const c = loadCareer();
     const levels = loadStats();
     const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
-    const won = c.eight.won + c.nine.won + c.ten.won, played = c.eight.played + c.nine.played + c.ten.played;
+    const won = c.eight.won + c.nine.won + c.ten.won + c.straight.won, played = c.eight.played + c.nine.played + c.ten.played + c.straight.played;
     const per = LEVELS.map(l => `${CPU_NAMES[l]} ${levels[l].won}/${levels[l].played}`).join(" · ");
     const stars = loadStars();
     const got = stars.reduce((a, b) => a + b, 0);
@@ -1709,7 +1717,7 @@ export class App {
         row("Rating", c.rated ? `${c.rating} · ${ratingBand(c.rating)}` : "–", c.rated
           ? `From ${c.rated} game${c.rated === 1 ? "" : "s"} against the computer; your best was ${c.ratingBest}. Pip plays at ${LEVEL_RATING.easy}, Nova ${LEVEL_RATING.normal}, Blaze ${LEVEL_RATING.wild}, Orion ${LEVEL_RATING.hard}, Vega ${LEVEL_RATING.expert}.`
           : `Every game against the computer moves it, from ${START_RATING}: beat someone rated above you and it climbs fast. The Matched opponent plays at it.`),
-        row("Games won", played ? `${won} of ${played}` : "None yet", played ? `Against the computer: ${pct(won, played)} won. ${per}. 8-ball ${c.eight.won}/${c.eight.played}, 9-ball ${c.nine.won}/${c.nine.played}, 10-ball ${c.ten.won}/${c.ten.played}.` : "Play the computer to start your record."),
+        row("Games won", played ? `${won} of ${played}` : "None yet", played ? `Against the computer: ${pct(won, played)} won. ${per}. 8-ball ${c.eight.won}/${c.eight.played}, 9-ball ${c.nine.won}/${c.nine.played}, 10-ball ${c.ten.won}/${c.ten.played}, straight pool ${c.straight.won}/${c.straight.played}.` : "Play the computer to start your record."),
         row("Balls potted", String(c.potted), c.shots ? `Over ${c.shots} shot${c.shots === 1 ? "" : "s"}: ${pct(c.potShots, c.shots)} of your shots put a ball down.` : "Every ball you pot counts, in games, practice and challenges."),
         row("Best run", c.bestRun ? `${c.bestRun} ball${c.bestRun === 1 ? "" : "s"}` : "–", "The most balls you've potted in one visit to the table, without missing."),
         row("Longest pot", c.longest ? `${(c.longest / 100).toFixed(2)} m` : "–", "How far a ball you potted rolled to its pocket. The table is 2.24 m long."),

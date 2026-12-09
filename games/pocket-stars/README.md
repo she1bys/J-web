@@ -42,6 +42,17 @@ off; the character nearest your rating takes the chair. A matched game doesn't c
 character's ladder record or badge unless you were rated at least as high. The results show the
 change, Your stats shows the rating and your best, and reaching 1400 wins the Strong player badge.
 
+**Straight pool** (Game: Straight pool; `judgeStraight` in `src/core/rules.ts`, `rerack` in
+`src/core/match.ts`): 14.1 continuous, kept simple. Any ball may be hit, but every shot after the
+break names a pocket (the pocket call follows the aim, as on the black in 8-ball; tap a pocket to
+pick another). A ball in the called pocket keeps you at the table and every ball the shot potted is
+a point; balls potted without making the call score nothing and the turn passes. Pots on the
+break count with no call. A foul (or the shot clock) costs a point and gives ball in hand. First to
+25 wins. When one ball is left, the other fourteen go back in the triangle with the apex empty; the
+last ball stays where it is unless it's in the triangle's way (then it goes to the head spot), and
+a cue ball in the way comes back to hand behind the line. The panels show each player's points,
+and Your stats keeps a straight pool record beside the others.
+
 **Tournament: the Pocket Stars Cup** (`CUP` in `src/app/App.ts`): three games in a row, 8-ball or
 9-ball, free to enter: round one against Pip ($20), the semifinal against Nova ($40) and the final
 against Orion ($150). Lose one and you're out. The panel between the pictures names the round; the

@@ -699,6 +699,8 @@ export class Game {
   private settle(): void {
     this.settlePending = false;
     const out = finishShot(this.match, this.before, this.events, this.called, this.seats.names);
+    // (balls back on the table, re-racked in straight pool, leave the rail)
+    this.tray = this.tray.filter(x => this.match.balls.find(b => b.n === x.n)?.pocket !== null);
     if (out.message) this.hooks.say(out.message);
     this.hooks.shotDone(out);
     this.nextTurn();

@@ -26,7 +26,7 @@ const count = (v: unknown): v is number => typeof v === "number" && Number.isInt
 function valid(g: unknown): g is FormGame {
   const f = g as FormGame;
   return !!f && typeof f === "object" && typeof f.at === "number" && typeof f.won === "boolean" &&
-    LEVELS.includes(f.level) && (f.game === "eight" || f.game === "nine" || f.game === "ten") &&
+    LEVELS.includes(f.level) && (f.game === "eight" || f.game === "nine" || f.game === "ten" || f.game === "straight") &&
     count(f.shots) && count(f.scoring) && count(f.potted) && f.scoring <= f.shots;
 }
 

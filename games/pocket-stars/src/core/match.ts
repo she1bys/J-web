@@ -1,4 +1,4 @@
-import { rack, rackNine, rackTen, type Ball, type SimEvent } from "./physics";
+import { rack, rackNine, rackSpots, rackTen, type Ball, type SimEvent } from "./physics";
 import { judge, newRules, summarize, type Outcome, type RulesState, type Seat, type Variant } from "./rules";
 import { FOOT, HEAD_X, H, R, W, onCloth, type Vec } from "./table";
 
@@ -86,5 +86,37 @@ export function finishShot(m: Match, before: Ball[], events: SimEvent[], called:
     cue.pocket = null;
     cue.p = freeSpot(m.balls, { x: HEAD_X, y: H / 2 }, 0, { x: 0, y: 1 });
   }
+  if (out.state.game === "straight" && out.state.winner === null && m.balls.filter(b => b.n !== 0 && b.pocket === null).length <= 1) {
+    const moved = rerack(m);
+    out = { ...out, state: m.rules, message: [out.message, `Re-rack!${moved ? " The cue ball goes behind the line." : ""}`].filter(Boolean).join(" ") };
+  }
   return out;
+}
+
+/**
+ * Straight pool: one ball left, so the other fourteen go back in the triangle, the apex left empty.
+ * The ball left (and the cue ball) stay where they are, unless they're in the way: the ball goes
+ * to the head spot, the cue ball in hand behind the line. True if the cue ball had to move.
+ */
+export function rerack(m: Match): boolean {
+  const spots = rackSpots();
+  const inRack = (p: Vec) => spots.some(s => Math.hypot(s.x - p.x, s.y - p.y) < 2 * R + 0.1);
+  const last = m.balls.find(b => b.n !== 0 && b.pocket === null);
+  if (last && inRack(last.p)) last.p = freeSpot(m.balls, { x: HEAD_X / 2, y: H / 2 }, last.n, { x: 0, y: 1 });
+  const cue = m.balls.find(b => b.n === 0)!;
+  let moved = false;
+  if (inRack(cue.p)) {
+    moved = true;
+    cue.p = freeSpot(m.balls, { x: HEAD_X / 2, y: H / 2 }, 0, { x: 0, y: 1 });
+    m.rules = { ...m.rules, ballInHand: "kitchen" };
+  }
+  const down = m.balls.filter(b => b.n !== 0 && b.pocket !== null).sort((a, b) => a.n - b.n);
+  // (the last two down with one shot: all fifteen go back, the apex filled too)
+  const from = down.length >= spots.length ? 0 : 1;
+  down.forEach((b, i) => {
+    b.pocket = null;
+    b.v = { x: 0, y: 0 }; b.s = { x: 0, y: 0 }; b.e = 0;
+    b.p = { ...spots[i + from] };
+  });
+  return moved;
 }

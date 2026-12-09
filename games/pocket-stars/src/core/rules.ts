@@ -14,7 +14,7 @@ import type { Ball, SimEvent } from "./physics";
 
 export type Group = "solids" | "stripes";
 export type Seat = 0 | 1;
-export type Variant = "eight" | "nine" | "ten" | "practice" | "challenge";
+export type Variant = "eight" | "nine" | "ten" | "straight" | "practice" | "challenge";
 
 export interface RulesState {
   turn: Seat;
@@ -38,7 +38,13 @@ export interface RulesState {
   target?: { x: number; y: number; r: number };
   /** Practice: balls were moved by hand (a clearance then sets no record). */
   arranged?: boolean;
+  /** Straight pool: each player's points, and the points to win. */
+  points?: [number, number];
+  goal?: number;
 }
+
+/** Straight pool: the points that win unless the game says otherwise. */
+export const STRAIGHT_GOAL = 25;
 
 export const variantOf = (s: RulesState): Variant => s.game ?? "eight";
 /** One player against the table, not two against each other. */
@@ -82,6 +88,7 @@ export function newRules(first: Seat = 0, game: Variant = "eight"): RulesState {
   if (game !== "eight") r.game = game;
   if (game === "practice" || game === "challenge") r.turn = 0;
   if (game === "challenge") { r.breakShot = false; r.ballInHand = "none"; }
+  if (game === "straight") { r.points = [0, 0]; r.goal = STRAIGHT_GOAL; }
   return r;
 }
 
@@ -101,6 +108,8 @@ export function left(balls: Ball[], group: Group): number[] {
 export function onBlack(state: RulesState, balls: Ball[], seat: Seat = state.turn): boolean {
   // 10-ball: the 10 is the last ball, and its pocket is called like the black's
   if (variantOf(state) === "ten") return !state.breakShot && lowest(balls) === 10;
+  // straight pool: every shot after the break is called
+  if (variantOf(state) === "straight") return !state.breakShot;
   if (variantOf(state) !== "eight") return false;
   const g = state.groups[seat];
   return g !== null && left(balls, g).length === 0;
@@ -113,7 +122,7 @@ export function legalTargets(state: RulesState, balls: Ball[]): number[] {
     const n = lowest(balls, state.avoid);
     return n === null ? [] : [n];
   }
-  if (game === "practice" || game === "challenge") {
+  if (game === "practice" || game === "challenge" || game === "straight") {
     const live = balls.filter(b => b.pocket === null && b.n !== 0).map(b => b.n);
     const ok = live.filter(n => !state.avoid?.includes(n));
     return ok.length ? ok : live;
@@ -152,6 +161,8 @@ export function summarize(events: SimEvent[]): ShotSummary {
 export function timeOut(state: RulesState, names: [string, string] = ["Player 1", "Player 2"]): Outcome {
   const them = other(state.turn);
   const next: RulesState = { ...state, groups: [...state.groups] as RulesState["groups"], turn: them, ballInHand: state.breakShot ? "kitchen" : "anywhere" };
+  // (straight pool: a foul like any other, so it costs a point)
+  if (state.points) { next.points = [...state.points] as [number, number]; next.points[state.turn] -= 1; }
   return {
     state: next, foul: "Out of time", message: `Out of time! Ball in hand for ${names[them]}`,
     again: false, assigned: null, respotBlack: false, respot: null,
@@ -162,6 +173,7 @@ export function judge(state: RulesState, before: Ball[], s: ShotSummary, calledP
   const game = variantOf(state);
   if (game === "nine") return judgeNine(state, before, s, names);
   if (game === "ten") return judgeTen(state, before, s, calledPocket, names);
+  if (game === "straight") return judgeStraight(state, s, calledPocket, names);
   if (game === "practice" || game === "challenge") return judgeSolo(state, before, s);
   const me = state.turn, them = other(me);
   const wasOnBlack = onBlack(state, before, me);
@@ -316,6 +328,47 @@ function judgeTen(state: RulesState, before: Ball[], s: ShotSummary, calledPocke
   if (others.length) return result({ again: true, message: ten ? "The 10 comes back up: it only counts as the last ball" : "" });
   next.turn = them;
   return result({ message: ten ? "The 10 comes back up: it only counts as the last ball" : "" });
+}
+
+/**
+ * Straight pool (14.1, kept simple): any ball, but every shot after the break names a pocket. A
+ * ball in that pocket keeps you at the table, and every ball the shot potted is a point; a shot
+ * that misses the call scores nothing and ends the turn. A foul costs a point and gives ball in
+ * hand. First to the goal wins. (The re-rack when one ball is left is `finishShot`'s.)
+ */
+function judgeStraight(state: RulesState, s: ShotSummary, calledPocket: number | null, names: [string, string]): Outcome {
+  const me = state.turn, them = other(me);
+  const objects = s.pocketed.filter(p => p.ball !== 0);
+  let foul: string | null = null;
+  if (s.scratched) foul = "Scratch";
+  else if (s.firstHit === null) foul = "No ball hit";
+  else if (state.breakShot) {
+    if (objects.length === 0 && s.railBalls < 4) foul = "Weak break: four balls must reach a cushion";
+  } else if (objects.length === 0 && !s.railAfterHit) foul = "No ball reached a cushion";
+
+  const points: [number, number] = [...(state.points ?? [0, 0])] as [number, number];
+  const goal = state.goal ?? STRAIGHT_GOAL;
+  const next: RulesState = { ...state, groups: [null, null], breakShot: false, ballInHand: "none", points };
+  const result = (o: Partial<Outcome>): Outcome => ({ state: next, foul, message: "", again: false, assigned: null, respotBlack: false, respot: null, ...o });
+  const pts = (n: number) => `${n} point${n === 1 ? "" : "s"}`;
+
+  if (foul) {
+    points[me] -= 1;
+    next.turn = them;
+    next.ballInHand = "anywhere";
+    return result({ message: `${foul}! Minus a point. ${handFor(names[them])}` });
+  }
+  const made = state.breakShot ? objects.length > 0 : objects.some(p => p.pocket === calledPocket);
+  if (!made) {
+    next.turn = them;
+    return result({ message: objects.length ? "Not in the called pocket: no points" : "" });
+  }
+  points[me] += objects.length;
+  if (points[me] >= goal) {
+    next.winner = me;
+    return result({ message: `${verb(names[me], "reach")} ${goal}. ${verb(names[me], "win")}!` });
+  }
+  return result({ again: true, message: objects.length > 1 ? `${pts(objects.length)}!` : "" });
 }
 
 /** Practice and challenges: one player, no opponent to hand the table to. */
