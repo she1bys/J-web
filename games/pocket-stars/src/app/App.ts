@@ -861,6 +861,7 @@ export class App {
     this.game.fixedPocket = null;
     if (!(mode.kind === "practice" && mode.killer)) this.killer = null;
     this.reel = [];
+    this.theyShot = !!match && match.shots > 0;
     this.game.preview = this.previewOn(mode);
     // watching: the aiming tools aren't yours to use, and it starts at normal speed
     const watch = mode.kind === "local" && !!mode.watch;
@@ -1176,7 +1177,9 @@ export class App {
       if (!m.rated || m.rated >= LEVEL_RATING[m.level]) won.push(`beat-${m.level}`);
       if (out.message.startsWith("The 9 on the break")) won.push("golden");
       if (m.game === "ten") won.push("ten");
+      if (!this.theyShot) won.push("break-run");
     }
+    if (m.kind === "cpu" && m.game === "straight" && run >= 14) won.push("run14");
     if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three && !m.cuts && !m.killer && !m.banks) {
       won.push("cleared");
       if (this.game.match.shots <= 20) won.push("fast");
@@ -1238,6 +1241,7 @@ export class App {
         balls: keepBalls(struck.balls), aim: struck.aim, power: struck.power, spin: [struck.spin.x, struck.spin.y],
       });
     }
+    if (shooter !== 0) this.theyShot = true;
     this.track(out, c);
     // a great shot gets a shout (not one that ends the game: the win has its own)
     if (c && out.state.winner === null) this.showCallout(c.text, c.level);
@@ -1545,6 +1549,9 @@ export class App {
     } else this.play(m, this.names, undefined, bet);
   }
 
+  /** The computer has had a shot this rack (so it can't be a break and run). */
+  private theyShot = false;
+
   /** The last game's rating change (null: the game wasn't rated). */
   private ratingMove: { from: number; to: number } | null = null;
 
@@ -1555,6 +1562,7 @@ export class App {
     this.ratingMove = { from: c.rating, to };
     updateCareer(k => { k.rating = to; k.rated++; k.ratingBest = Math.max(k.ratingBest, to); });
     if (to >= 1400) this.awards(["rated1400"]);
+    if (won && opp - c.rating >= 300) this.awards(["giant"]);
   }
 
   private leagueNews: { note: string; reason: string; done: boolean; place: number; prize: number } | null = null;

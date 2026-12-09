@@ -325,9 +325,9 @@ colour-blind readers), and hovering or tapping one names the opponent, the game,
 balls potted. The row shows your last five results (W L W W L), and the page says how many you won
 and how your potting in the last five compares with the games before.
 
-**Achievements** (`src/app/achievements.ts`): thirty-one badges (first pot, a double, a bank, a
+**Achievements** (`src/app/achievements.ts`): thirty-four badges (first pot, a double, a bank, a
 combination, a kick, a long pot, runs of five and eight, beating each of the five computer players, winning the
-cup, the Masters and the league, a rating of 1400, the 9 on your break, a 10-ball win, 3-ball in two strokes, 18 of 20 in the cut trainer, clearing practice racks, 20 balls in a time attack, every position drill
+cup, the Masters and the league, a break and run, fourteen in a row in straight pool, beating a player rated 300 above you, a rating of 1400, the 9 on your break, a 10-ball win, 3-ball in two strokes, 18 of 20 in the cut trainer, clearing practice racks, 20 balls in a time attack, every position drill
 cleared and every one on three stars, challenge stars (15, 45 and every one), a week of daily challenges, $500 in the wallet). A new one slides down at
 the top with its name; Your stats lists them all, with the day each was won.
 
