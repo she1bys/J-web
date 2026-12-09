@@ -50,6 +50,12 @@ between the pictures names the round, and the results say who goes through, with
 on the main button; the final ends with "Champion!" and a trophy, and New party cup starts again
 with the same four. A match in progress is kept like any game, so it can be continued.
 
+**Watch two play** (Play the computer, `showWatch` in `src/app/App.ts`): pick the rack and two
+computer players (who breaks, and who they play), then sit back. Both seats are played by the
+computer with their own faces and banter; the power bar, aim tools and spin are hidden, F (or the
+2× button) runs the game at double speed (`Game.pace`), and Esc stops. Nothing counts toward your
+record, badges or XP.
+
 **9-ball** (pick it with Game on the Play the computer and Two players menus; remembered): nine
 balls racked in a diamond, the 1 at the front and the 9 in the middle (`rackNine` in
 `src/core/physics.ts`). The cue ball must hit the lowest ball on the table first; any ball potted

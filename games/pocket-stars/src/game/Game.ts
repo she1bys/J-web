@@ -124,6 +124,8 @@ export class Game {
   private trails = new Map<number, Vec[]>();
   /** The balls whose whole path is drawn: the cue ball and those the shot pots (the rest, a short tail). */
   private trailFull = new Set<number>();
+  /** How fast the game runs (watching the computer: 2 for double speed). */
+  pace = 1;
   /** A highlight playing: what to do when it's over. */
   private showcaseDone: (() => void) | null = null;
   private moving: { n: number; from: Vec; ok: boolean; lastOk: Vec; snap: Snapshot } | null = null;
@@ -984,7 +986,7 @@ export class Game {
       this.resize();
     }
     // paused, nothing moves: the balls, the cue, the computer's turn, the clock
-    const dt = this.paused ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = this.paused ? 0 : Math.min(0.05, (now - this.last) / 1000) * this.pace;
     this.last = now;
     this.time += dt;
     if (this.match) {

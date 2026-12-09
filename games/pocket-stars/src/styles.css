@@ -677,3 +677,9 @@ button, input { font: inherit; color: inherit; }
   background: var(--rose-grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .showcase span { grid-column: 1; font: 600 13px/1.2 var(--ui-body, inherit); color: rgba(255,255,255,.7); white-space: nowrap; }
 .showcase-back { grid-column: 2; grid-row: 1 / span 3; }
+
+/* watching the computer: no aiming tools, and a speed button on the rail */
+.watching .power, .watching .aim-tools, .watching .spin-btn { visibility: hidden; }
+.speed-btn[hidden] { display: none; }
+.speed-btn { font: 800 calc(var(--b, 36px) * 0.36)/1 var(--ui-display); letter-spacing: 0.02em; }
+.speed-btn.on { color: #2b1411; background: var(--rose-grad); }

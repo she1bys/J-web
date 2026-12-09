@@ -115,6 +115,8 @@ export class App {
   private readonly actions = h("div", { class: "hud-actions" });
   /** Practice: take the last shot back. */
   private readonly undoBtn = h("button", { class: "ui-square corner-btn undo-btn", type: "button", "aria-label": "Take the shot back (Z)", title: "Take the shot back (Z)", hidden: true });
+  /** Watching: double speed. */
+  private readonly speedBtn = h("button", { class: "ui-square corner-btn speed-btn", type: "button", "aria-label": "Double speed (F)", title: "Double speed (F)", hidden: true }, "1×");
   /** Practice: free table, any ball moved by hand. */
   private readonly moveBtn = h("button", { class: "ui-square corner-btn move-btn", type: "button", "aria-label": "Move the balls (M)", title: "Free table: move the balls (M)", hidden: true });
   /** While the table's free: the balls potted (tap one to put it back) and Done. */
@@ -381,7 +383,8 @@ export class App {
     this.cameraBtn.addEventListener("click", () => this.toggleCamera());
     this.paintCameraBtn();
     this.corner.append(this.cameraBtn);
-    this.actions.append(this.hintBtn, this.replayBtn, this.moveBtn, this.undoBtn);
+    this.actions.append(this.hintBtn, this.replayBtn, this.speedBtn, this.moveBtn, this.undoBtn);
+    this.speedBtn.addEventListener("click", () => this.toggleSpeed());
     this.moveBtn.append(icon("move"));
     this.moveBtn.addEventListener("click", () => this.arrange());
     this.hintBtn.append(icon("help"));
@@ -500,6 +503,7 @@ export class App {
   /** A player's picture: your avatar, or a 3D ball with a face for the computer and for a friend. */
   private avatarFor(seat: Seat): Node {
     const img = (src: string) => h("img", { src, alt: "", draggable: "false" });
+    if (this.mode.kind === "local" && this.mode.watch) return img(faceImage(this.mode.watch[seat]));
     if (seat === 0) return playerAvatar(myAvatar());
     return img(this.mode.kind === "cpu" ? faceImage(this.mode.level) : faceImage("friend2"));
   }
@@ -750,7 +754,7 @@ export class App {
   /** A new game: the tips, if this player hasn't had them (or has asked for them again). */
   private startCoach(fresh: boolean): void {
     this.coach.hide();
-    this.coachSeen = fresh && !this.settings.coached ? { turned: 0, shots: 0, spun: false } : null;
+    this.coachSeen = fresh && !this.settings.coached && !this.watching ? { turned: 0, shots: 0, spun: false } : null;
     this.coachAim = this.game.aim;
     this.coachPhase = this.game.phase;
   }
@@ -800,7 +804,8 @@ export class App {
   // ————— Matches —————
 
   private seats(): Seats {
-    return { names: this.names, cpu: this.mode.kind === "cpu" ? [null, this.mode.level] : [null, null] };
+    const m = this.mode;
+    return { names: this.names, cpu: m.kind === "cpu" ? [null, m.level] : m.kind === "local" && m.watch ? [m.watch[0], m.watch[1]] : [null, null] };
   }
 
   /**
@@ -816,6 +821,13 @@ export class App {
     this.run = 0;
     this.stats = more.stats ?? newStats();
     this.ta = mode.kind === "practice" && mode.timed && !match ? newTimeAttack() : null;
+    // watching: the aiming tools aren't yours to use, and it starts at normal speed
+    const watch = mode.kind === "local" && !!mode.watch;
+    this.root.classList.toggle("watching", watch);
+    this.speedBtn.hidden = !watch;
+    this.game.pace = 1;
+    this.speedBtn.textContent = "1×";
+    this.speedBtn.classList.remove("on");
     this.taTicked = 0;
     this.root.classList.remove("hurry");
     if (!more.nextRack) this.xpGame = 0;
@@ -1136,9 +1148,9 @@ export class App {
     const c = out.foul ? null : callout(this.game.shotEvents, this.game.potDistance);
     const shooter = this.game.shooter;
     // a buzz for your own foul, and for a game won (by you, or by either player at a shared table)
-    const human = this.mode.kind === "local" || shooter === 0;
+    const human = this.mode.kind === "local" ? !this.mode.watch : shooter === 0;
     const w = out.state.winner;
-    if (w !== null ? this.mode.kind === "local" || w === 0 : false) buzzWin();
+    if (w !== null ? (this.mode.kind === "local" && !this.mode.watch) || w === 0 : false) buzzWin();
     else if (out.foul && human) buzzFoul();
     countShot(this.stats, shooter, this.game.potted.filter(n => n !== 0).length, !!out.foul, out.again && out.state.turn === shooter);
     // a shot worth a shout, played here (not the computer's): one to keep
@@ -1657,7 +1669,7 @@ export class App {
     });
   }
 
-  private showCpu(focus = 5): void {
+  private showCpu(focus = 6): void {
     const stats = loadStats();
     let level: Level = this.settings.level;
     const lockedBy = (l: Level) => { const by = UNLOCK[l]; return by && stats[by].won === 0 ? by : null; };
@@ -1698,6 +1710,7 @@ export class App {
         },
         this.raceRow(),
         this.clockRow(),
+        { label: "Watch two play", desc: "Pick two of the computer players and watch them play each other.", run: () => this.showWatch() },
         {
           label: "Start game", desc: locked ? `Beat ${CPU_NAMES[locked]} first to play ${CPU_NAMES[level]}.` : `Good luck!${lose}`, disabled: !!locked,
           run: () => { if (locked) return; unlockAudio(); clearMatch(); this.play({ kind: "cpu", level, game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
@@ -1705,6 +1718,49 @@ export class App {
       ],
       selected: focus,
     });
+  }
+
+  /** Watching: two computer players, one against the other. */
+  private showWatch(): void {
+    const pick: [Level, Level] = ["hard", "expert"];
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Watch two play",
+      back: () => this.showCpu(5),
+      items: [
+        this.rackRow(() => undefined),
+        ...([0, 1] as const).map(seat => ({
+          kind: "option" as const, label: seat === 0 ? "Breaking" : "Against", value: pick[seat],
+          options: LEVELS.map(l => ({ value: l, label: `${CPU_NAMES[l]} · ${LEVEL_NAMES[l]}` })),
+          desc: (v: string) => LEVEL_TEXT[v as Level],
+          change: (v: string) => { pick[seat] = v as Level; },
+        })),
+        {
+          label: "Start watching", desc: "Sit back: F runs it at double speed, Esc to stop.",
+          run: () => {
+            unlockAudio();
+            clearMatch();
+            this.firstBreak = 0;
+            const names: [string, string] = pick[0] === pick[1] ? [CPU_NAMES[pick[0]], `${CPU_NAMES[pick[1]]} 2`] : [CPU_NAMES[pick[0]], CPU_NAMES[pick[1]]];
+            this.play({ kind: "local", game: this.settings.rack, watch: [...pick] }, names);
+          },
+        },
+      ],
+      selected: 3,
+    });
+  }
+
+  /** Watching the computer play itself. */
+  private get watching(): boolean {
+    return this.mode.kind === "local" && !!this.mode.watch;
+  }
+
+  /** Watching: normal speed or double. */
+  private toggleSpeed(): void {
+    if (!this.watching) return;
+    this.game.pace = this.game.pace === 1 ? 2 : 1;
+    this.speedBtn.textContent = this.game.pace === 1 ? "1×" : "2×";
+    this.speedBtn.classList.toggle("on", this.game.pace > 1);
+    sfxTap();
   }
 
   private showLocal(): void {
@@ -2266,6 +2322,7 @@ export class App {
     if (down && (e.key === "s" || e.key === "S")) { this.showSpin(); return; }
     if (down && (e.key === "z" || e.key === "Z") && !this.hud.hidden) { this.undo(); return; }
     if (down && (e.key === "m" || e.key === "M") && !this.hud.hidden) { this.arrange(); return; }
+    if (down && (e.key === "f" || e.key === "F") && !this.hud.hidden) { this.toggleSpeed(); return; }
     if (down && (e.key === "h" || e.key === "H") && !this.hud.hidden) { this.hint(); return; }
     if (down && (e.key === "r" || e.key === "R") && !this.hud.hidden && !e.ctrlKey && !e.metaKey) { this.replay(); return; }
     if (down && (e.key === "c" || e.key === "C") && !this.hud.hidden) { this.toggleCamera(); return; }
