@@ -115,14 +115,13 @@ export interface Settings {
   /** Left: the power bar on the right of the table and the fine-aim roller on the left. */
   hand: "right" | "left";
   /** The room's own quiet sound under the game. */
-  ambience: boolean;
   /** Practice: the shot preview, the real paths drawn while aiming. */
   preview: boolean;
   /** Play the computer: the matched opponent picked (in place of `level`). */
   matched: boolean;
 }
 
-const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp", rack: "eight", freeCue: false, coached: false, race: 1, haptics: true, shotClock: 0, room: "club", hand: "right", ambience: true, preview: false, matched: false };
+const DEFAULTS: Settings = { cloth: "teal", cue: "maple", sound: true, guide: "long", level: "normal", camera: "top", bet: 10, muteChat: false, graphics: "sharp", rack: "eight", freeCue: false, coached: false, race: 1, haptics: true, shotClock: 0, room: "club", hand: "right", preview: false, matched: false };
 
 export function loadSettings(): Settings {
   const s = readJSON<Partial<Settings>>(key("settings"), {});
