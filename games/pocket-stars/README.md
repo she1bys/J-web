@@ -551,6 +551,12 @@ over a hole (one can still rest on the lip, as on a real table).
   menus switches to Battery saver (at most 2×). If a device can't keep up (frames slower than 25 a
   second for two seconds; a phone in low-power mode holds 30, so that never counts) the picture
   steps down a quarter, never below 1.5×, for the rest of the session (`FrameWatch`).
+- **Loading.** A plain loading screen (the 8 ball and the name, made in `index.html` itself, so
+  it shows before any code has arrived) stands in until the game has drawn its first frame. The
+  table's model is fetched alongside the code rather than after it has started, and three.js
+  is built into a file of its own (`vite.config.ts`): it changes far less often than the game, so
+  after an update a returning player downloads only the game's own code again, about 100 KB
+  compressed instead of 310 KB.
 - **Drawn only when it changes** (`three/frameGate.ts`). Most of a game is spent looking at a
   still table, and drawing the same picture 60 times a second only warms a phone and runs its
   battery down. Each frame lists what the picture depends on (the camera, every ball, the cue,

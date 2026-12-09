@@ -10,6 +10,13 @@ export default defineConfig({
     target: "es2022",
     outDir: "../../dist/games/pocket-stars",
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // three.js in a file of its own: it changes far less often than the game, so after an
+        // update a returning player downloads only the game's code again, not the 3D engine.
+        manualChunks: (id: string) => (/[\\/]node_modules[\\/]three[\\/]/.test(id) ? "three" : undefined),
+      },
+    },
   },
   plugins: [serviceWorker({ cachePrefix: "pocket-stars", label: "Pocket Stars" })],
 });
