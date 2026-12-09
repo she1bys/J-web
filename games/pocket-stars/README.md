@@ -348,6 +348,17 @@ soft two-note chime.
 Unfinished games are kept on the device ("Continue" on the menu, or "Jump back in" in the
 launcher), along with your record against each computer player.
 
+### Controllers
+
+`src/ui/gamepad.ts` reads a game pad (the browser's standard mapping) each frame. Its buttons are sent
+in as the keys the game already knows, so every menu, the results and the table work as they do from
+a keyboard: the d-pad (and the left stick in menus) are the arrows, A is Enter (select; held at the
+table, it charges a shot like Space), B and Start are Escape, X spin, Y camera, View the replay, and
+the bumpers the finest turns (Shift with an arrow). At the table the left stick turns the cue
+smoothly (slow near the middle, up to 1.6 radians a second at the edge), and the right trigger sets
+the power as it's squeezed; let go and the shot is played at the most it was squeezed. How to play
+has a Controller page.
+
 ### The table model
 
 The table is **"Pool Table Traditional" by fizyman**

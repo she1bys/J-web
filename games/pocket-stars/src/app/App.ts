@@ -28,6 +28,7 @@ import { FORM_KEEP, addForm, loadForm, rateOf, streakText } from "./form";
 import { LEAGUE_PRIZES, LEAGUE_ROUNDS, levelOf as leagueLevel, newLeague, opponentOf, playRound, table as leagueTable, type League } from "../core/league";
 import { CUT_SHOTS, bandName, addCuts, blankCuts, countCut, cutLayout, cutSession, type CutLayout, type CutRecord } from "../core/cuts";
 import { cutChart } from "../ui/cutChart";
+import { Gamepads } from "../ui/gamepad";
 import { THREE_PLAYERS, leaders, newThreeBall, rackThree, score, standings, strokesOf, upNext, type ThreeBall } from "../core/threeBall";
 import { formChart } from "../ui/formChart";
 import { CHALLENGES, DRILLS, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../core/challenges";
@@ -76,6 +77,7 @@ const HELP: [string, string][] = [
   ["Aim", "Drag on the table to turn the cue, or tap a ball or a spot to point straight at it. Arrow keys and the mouse wheel work too."],
   ["Fine aim", "Drag the ridged wheel on the right for tiny turns. Hold Shift with the arrows or the wheel for finer still."],
   ["Shoot", "Pull the power bar down and let go. Or hold Space and let go."],
+  ["Controller", "Plug in a game pad: the left stick turns the cue (the bumpers for tiny turns), squeeze the right trigger for power and let go to shoot, or hold A. X is spin, Y the camera, View the replay, Start pauses. In menus, the d-pad moves, A picks and B goes back."],
   ["Spin", "Tap the white ball at the top right (or press S) and pick where the cue hits it: low to screw back, high to follow, left or right to bend off cushions."],
   ["Chat", "Tap the speech bubble by your name (or press T) to send a face or a quick line. Against the computer, its bubble button mutes what it says."],
   ["Ball in hand", "After a foul, drag the cue ball anywhere. For the break it goes behind the line."],
@@ -232,6 +234,18 @@ export class App {
     window.addEventListener("keydown", e => this.onKey(e, true));
     window.addEventListener("keyup", e => this.onKey(e, false));
     window.addEventListener("pointerdown", () => unlockAudio(), { capture: true });
+    // a game controller: its buttons come in as keys; the stick and the trigger here
+    new Gamepads({
+      aiming: () => {
+        const g = this.game;
+        return !this.hud.hidden && !this.menu.open && this.sheet.hidden && this.results.hidden && this.chatPanel.hidden &&
+          g.phase === "aim" && g.humanTurn && g.interactive && !g.arranging;
+      },
+      turn: by => this.game.turnAim(by),
+      power: p => { this.game.setPower(p ?? 0); this.power.classList.toggle("held", p !== null); this.paintPower(); },
+      shoot: p => { this.power.classList.remove("held"); unlockAudio(); this.game.shoot(p); this.paintPower(); this.updateHud(); },
+      connected: () => { if (!this.hud.hidden) this.say("Controller ready"); this.root.classList.add("pad"); },
+    });
     // closing the page mid-shot: the shot still counts, as it would have
     window.addEventListener("pagehide", () => { if (!this.hud.hidden) this.game.finishNow(); });
     account.subscribe(() => {
