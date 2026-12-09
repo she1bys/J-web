@@ -501,7 +501,12 @@ over a hole (one can still rest on the lip, as on a real table).
   had when the cue started forward, whatever the pointer does meanwhile (`lastShot` on the game
   records each one: aim, power and spin). The cue drives forward from where it was pulled to the ball before it goes,
   quicker the harder the shot (`strokeTime`: the tip moves at about 1/1.6 of the ball's speed,
-  speeding up all the way). Cloth, ball and cushion values are measured ones (rolling resistance
+  speeding up all the way). It doesn't stop there: it follows through past where the ball was,
+  5 cm on a touch shot up to 22 cm on a break (a few more on a draw shot, played by pushing on
+  through low), easing to a stop in an eighth of a second, held a moment, then faded away
+  (`followThrough` in `Game.ts`). The tip never catches the cue ball: on a soft shot, or with the
+  ball frozen to another, it stops just behind it, and if the ball comes back at it (screwed back
+  off an object ball), the cue is taken away at once. Cloth, ball and cushion values are measured ones (rolling resistance
   0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the
   speeds and that more pull always means a faster, longer shot.
 - **Aiming lines.** Thin white lines (under 2 px) with a fine black outline (`three/ribbon.ts`, sized in screen

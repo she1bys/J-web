@@ -33,7 +33,8 @@ export interface Scene3DState {
   drops: { ball: Ball; pocket: Vec; t: number }[];
   /** Potted balls in the return rail, oldest first; t is the time since each went in (s). */
   tray: { n: number; t: number }[];
-  cue: { at: Vec; angle: number; pull: number; spin: { x: number; y: number } } | null;
+  /** `pull` below 0: the tip past where the ball was (the follow-through); `alpha`: fading out. */
+  cue: { at: Vec; angle: number; pull: number; spin: { x: number; y: number }; alpha?: number } | null;
   guide: Guide | null;
   kitchen: boolean;
   /** The pockets to call the black into; `sure` once the pocket has been picked (not just guessed from the aim). */
@@ -191,6 +192,8 @@ export class Table3D {
   private readonly cue: THREE.Group;
   /** How solid the cue is drawn: half see-through while it lies over a ball. */
   private cueAlpha = 1;
+  /** The cue fading away after the follow-through. */
+  private cueFade = 1;
   /** The soft beams of warm light falling on the table from each side (seen from a player's eye). */
   private readonly beams = new THREE.Group();
   private readonly aids = new THREE.Group();
@@ -1071,7 +1074,8 @@ export class Table3D {
       const want = this.cueOverBall(this.cue.position, back) ? 0.5 : 1;
       this.cueAlpha += (want - this.cueAlpha) * (1 - Math.exp(-dt * 14));
       if (Math.abs(this.cueAlpha - want) < 0.01) this.cueAlpha = want;
-      for (const m of Object.values(this.cue.userData.materials as Record<string, THREE.Material>)) m.opacity = this.cueAlpha;
+      this.cueFade = s.cue.alpha ?? 1;
+      for (const m of Object.values(this.cue.userData.materials as Record<string, THREE.Material>)) m.opacity = this.cueAlpha * this.cueFade;
     } else this.cue.visible = false;
 
     // Aiming aids: the line to the ghost ball, its ring, and from there where the object ball and
@@ -1164,7 +1168,7 @@ export class Table3D {
       sig.push(m.position.x, m.position.y, m.position.z, m.quaternion.x, m.quaternion.y, m.quaternion.z, m.quaternion.w);
     }
     const q = this.cue;
-    if (q.visible) sig.push(1, q.position.x, q.position.y, q.position.z, q.quaternion.x, q.quaternion.y, q.quaternion.z, q.quaternion.w, this.cueAlpha);
+    if (q.visible) sig.push(1, q.position.x, q.position.y, q.position.z, q.quaternion.x, q.quaternion.y, q.quaternion.z, q.quaternion.w, this.cueAlpha * this.cueFade);
     else sig.push(0);
     const g = s.guide;
     if (g) {

@@ -8,7 +8,7 @@ import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTap, sfxTray, unlockAudio }
 import { buzzPot, buzzStrike } from "../ui/haptics";
 import { BallArt, RAIL, makeView, toScreen, type Cloth, type CueLook, type Guide, type Room, type View } from "./render";
 import type { CameraMode, CameraShot } from "./three/camera";
-import { DROP_TIME, Table3D } from "./three/table3d";
+import { DROP_TIME, Table3D, type Scene3DState } from "./three/table3d";
 import { TRAY_GAP, rollTime } from "./three/returnRail";
 import { FrameWatch, renderScale, type Graphics } from "./quality";
 import { previewPaths, type PreviewPath } from "../core/preview";
@@ -100,6 +100,8 @@ export class Game {
   private drops: Drop[] = [];
   /** The cue on its way forward to the ball: how far back it started (cm) and the shot's power. */
   private stroke: { t: number; dur: number; from: number; power: number; angle: number } | null = null;
+  /** The cue after the strike: where the ball was, how far it carries through, since when (`time`); `back`: the ball turned back towards it. */
+  private follow: { at: Vec; angle: number; spin: { x: number; y: number }; t0: number; through: number; back: number | null } | null = null;
   /** The last shot played: which way, how hard, with what spin (handy for checking a shot went where it was aimed). */
   lastShot: { aim: number; power: number; spin: { x: number; y: number } } | null = null;
   /** Potted balls on their way down the return rail and lined up in it, in the order they went in. */
@@ -655,6 +657,12 @@ export class Game {
     this.shotFrom = { at: { ...this.cueBall.p }, angle: this.aim };
     if (this.humanTurn) this.previewPower = power;
     strike(this.cueBall, this.aim, power, this.spin.x, this.spin.y);
+    // the cue carries on through where the ball was: further on a firm shot, and on a draw shot
+    // (a player pushes through low), then is held a moment and taken away
+    this.follow = {
+      at: { ...this.shotFrom.at }, angle, spin: { ...this.spin }, t0: this.time,
+      through: Math.min(22, 5 + 14 * power + (this.spin.y < -0.2 ? 4 : 0)), back: null,
+    };
     this.simT = 0;
     const at = this.interactive ? this.winningMoment() : null;
     this.slow = at === null ? null : { at };
@@ -1161,7 +1169,8 @@ export class Game {
       drops: this.drops,
       // (a ball put back on the table, like the cue ball, leaves the rail)
       tray: this.tray.filter(x => this.match.balls.find(b => b.n === x.n)?.pocket !== null),
-      cue: showCue ? { at: this.cueBall.p, angle: this.aim, pull: this.cuePull(), spin: this.spin } : null,
+      cue: showCue ? { at: this.cueBall.p, angle: this.aim, pull: this.cuePull(), spin: this.spin }
+        : this.phase === "shooting" && this.interactive ? this.followThrough() : null,
       guide,
       kitchen: aiming && human && rules.ballInHand === "kitchen",
       pocketCall: aiming && this.fixedPocket !== null ? { called: this.fixedPocket, sure: true, only: true }
@@ -1183,6 +1192,30 @@ export class Game {
     if (this.phase === "aim" || this.phase === "cpu" || this.phase === "stroke") return { stage: "aim", at: this.cueBall.p, angle: this.aim };
     if (this.shotFrom) return { stage: "watch", at: this.shotFrom.at, angle: this.shotFrom.angle };
     return { stage: "aim", at: this.cueBall.p, angle: this.aim };
+  }
+
+  /**
+   * After the strike: the cue easing on through to its full follow-through, held there, then
+   * fading away. The tip never reaches the cue ball (a soft shot or a frozen ball: it stops behind
+   * it), and if the ball comes back towards it (a draw shot), the cue is taken away at once.
+   */
+  private followThrough(): Scene3DState["cue"] {
+    const f = this.follow;
+    if (!f) return null;
+    const t = this.time - f.t0;
+    const OUT = 0.13, HOLD = 0.4, FADE = 0.3;
+    const k = Math.min(1, t / OUT);
+    let d = f.through * (1 - (1 - k) * (1 - k));
+    let alpha = t < OUT + HOLD ? 1 : 1 - (t - OUT - HOLD) / FADE;
+    const cb = this.cueBall, dx = Math.cos(f.angle), dy = Math.sin(f.angle);
+    if (cb.pocket === null) {
+      const travel = (cb.p.x - f.at.x) * dx + (cb.p.y - f.at.y) * dy;
+      d = Math.min(d, Math.max(0, travel + 0.9));
+      if (f.back === null && cb.v.x * dx + cb.v.y * dy < -1 && t > 0.05) f.back = t;
+    }
+    if (f.back !== null) alpha = Math.min(alpha, 1 - (t - f.back) / 0.15);
+    if (alpha <= 0) { this.follow = null; return null; }
+    return { at: f.at, angle: f.angle, pull: -d, spin: f.spin, alpha };
   }
 
   /** How far the cue is drawn back from the ball (cm): as pulled, or closing in during the stroke. */
