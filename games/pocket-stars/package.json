@@ -8,13 +8,15 @@
     "dev": "vite --port 5175",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@joanagame/shared": "*",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/three": "^0.187.0"
   }
 }

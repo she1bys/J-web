@@ -674,4 +674,18 @@ on a 254 × 127 cm table, sliding friction 0.2, rolling resistance 0.012, cushio
 ```bash
 npm run dev:pool                         # from the repository root: http://localhost:5175
 npm test -w games/pocket-stars           # physics, rules, the computer, whole games
+npm run e2e -w games/pocket-stars        # every game type played through in Chromium (a few minutes)
 ```
+
+**Play-through tests** (`e2e/`, Playwright). Twenty tests, one or more for every game type,
+each started from the menus as a player would and played with real shots on the real page:
+8-ball against the computer (a break, the computer's turn, a win, Play again), 9-ball, 10-ball
+and straight pool to the winning ball, a Matched win moving the rating, two computer players
+watched, an unfinished game continued, the cup and the league, two-player 8-ball lost on the
+black, the party cup, killer, practice with a shot taken back, time attack, 3-ball, the cut and
+bank trainers, challenge 1, the daily challenge and the missions list. Each also fails on any
+error the page throws. The page's clock is the test's (`e2e/table.ts`): frames and
+`performance.now` move only when the test says, so a shot runs in a fraction of its time and
+every run is the same; to end a game, the table is set to one ball from the end and that ball is
+potted for real, so the rules, results, money and records all run. They run in CI on every push
+(`.github/workflows/deploy.yml`), separately from `npm run check`, which needs no browser.
