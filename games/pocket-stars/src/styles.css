@@ -683,3 +683,26 @@ button, input { font: inherit; color: inherit; }
 .speed-btn[hidden] { display: none; }
 .speed-btn { font: 800 calc(var(--b, 36px) * 0.36)/1 var(--ui-display); letter-spacing: 0.02em; }
 .speed-btn.on { color: #2b1411; background: var(--rose-grad); }
+
+/* Recent form chart (Your stats) */
+.ui-foot:has(.form-chart) { margin-top: 0; max-width: none; }
+.form-chart { margin-top: 0; border-top: 1px solid rgba(255,255,255,.06); padding: 10px 12px 8px; background: linear-gradient(180deg, rgba(14,16,23,.94), rgba(7,8,12,.94)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+.form-legend { display: flex; align-items: center; gap: 14px; font: 700 10px/1 var(--ui-display); letter-spacing: .12em; text-transform: uppercase; color: #d9dbe2; }
+.form-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.form-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.form-legend i.form-won { background: #e07a5f; }
+.form-legend i.form-lost { background: #4f86d6; }
+.form-legend em { margin-left: auto; font: 500 11px/1 var(--ui-font); letter-spacing: 0; text-transform: none; font-style: normal; color: var(--muted); }
+.form-plot { position: relative; margin-top: 8px; }
+.form-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.form-plot path.form-won { fill: #e07a5f; }
+.form-plot path.form-lost { fill: #4f86d6; }
+.form-grid { stroke: rgba(255,255,255,.08); stroke-width: 1; }
+.form-axis { stroke: rgba(255,255,255,.22); stroke-width: 1; }
+.form-tick { fill: var(--muted); font: 500 10px var(--ui-font); }
+.form-value { fill: #fff; font: 800 11px var(--ui-display); }
+.form-hit { fill: transparent; cursor: pointer; }
+.form-hit:hover { fill: rgba(255,255,255,.05); }
+.form-tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 7px 9px; background: rgba(6,7,11,.97); box-shadow: 0 8px 22px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.08); white-space: nowrap; pointer-events: none; z-index: 2; }
+.form-tip strong { display: block; font: 800 12px/1.2 var(--ui-display); color: #fff; }
+.form-tip span { display: block; margin-top: 3px; font: 500 11px/1.2 var(--ui-font); color: var(--muted); }

@@ -24,6 +24,8 @@ import { H, W } from "../core/table";
 import { RAIL } from "../game/render";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
+import { FORM_KEEP, addForm, loadForm, rateOf, streakText } from "./form";
+import { formChart } from "../ui/formChart";
 import { CHALLENGES, DRILLS, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../core/challenges";
 import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
 import {
@@ -1194,6 +1196,8 @@ export class App {
     const won = this.mode.kind === "cpu" ? winner === 0 : true;
     if (this.mode.kind === "cpu") {
       addResult(this.mode.level, winner === 0);
+      const me = this.stats[0];
+      addForm({ at: Date.now(), won: winner === 0, level: this.mode.level, game: this.mode.game === "nine" ? "nine" : "eight", shots: me.shots, scoring: me.scoring, potted: me.potted });
       this.gainXp(XP.played + (winner === 0 ? XP.win[this.mode.level] * race : 0));
     }
     // pay out straight away, so leaving during the fanfare can't lose it
@@ -1536,6 +1540,14 @@ export class App {
           `${Object.values(loadDaily()).filter(n => n > 0).length} days cleared in all. Clear it today to keep your streak going.`),
         row("Cups won", String(c.cups), c.cupBest ? (c.cups ? "Pip, Nova and Orion, all beaten in a row." : `Your best run: the ${CUP[c.cupBest - 1].name.toLowerCase()}.`) : "Enter the tournament from the main menu."),
         ...(c.cups ? [row("Masters won", String(c.masters), c.mastersBest ? (c.masters ? "Blaze, Orion and Vega, all beaten in a row." : `Your best run: the ${MASTERS[c.mastersBest - 1].name.toLowerCase()}.`) : "You're invited: it's in Tournament.")] : []),
+        (() => {
+          const form = loadForm();
+          return {
+            label: "Recent form", tag: form.length ? streakText(form) : "–",
+            desc: form.length ? `Your last ${form.length === 1 ? "game" : `${form.length} games`} against the computer, charted: who won, and how you potted.` : "Play the computer and your last games are charted here.",
+            run: () => this.showForm(),
+          };
+        })(),
         {
           label: "Highlights", tag: String(loadHighlights().length),
           desc: "Your best shots, to watch again: doubles, combinations, banks, kicks and long pots.", run: () => this.showHighlights(),
@@ -1546,6 +1558,25 @@ export class App {
         },
         { label: "Done", run: back },
       ],
+    });
+  }
+
+  /** Your last games against the computer as a chart, with how your potting is going. */
+  private showForm(): void {
+    const form = loadForm();
+    const back = () => this.showStats();
+    const won = form.filter(g => g.won).length;
+    const recent = rateOf(form.slice(-5)), before = rateOf(form.slice(0, -5));
+    const trend = recent === null ? "" : before === null ? ` ${recent}% of your shots potted a ball.`
+      : ` ${recent}% of your shots potted a ball in the last five, ${before}% in the games before${recent > before + 2 ? ": you're on the up" : ""}.`;
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Recent form", back,
+      badge: document.createTextNode(`${won}/${form.length}`),
+      foot: form.length ? formChart(form) : undefined,
+      items: [{
+        label: "Done", run: back,
+        desc: form.length ? `Won ${won} of your last ${form.length === 1 ? "game" : `${form.length} games`} ${form.length < FORM_KEEP ? ` (the last ${FORM_KEEP} are kept)` : ""}.${trend}` : "Play the computer and your last games are charted here.",
+      }],
     });
   }
 

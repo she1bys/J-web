@@ -223,6 +223,13 @@ badge and pays $25. Rookie, then Regular at 5, Hustler at 10, Shark at 15, Pro a
 30 and Legend at 40. The results screen shows your level, the XP the game brought and the bar
 filling; Your stats has the details.
 
+**Recent form** (Your stats; `src/app/form.ts`, `src/ui/formChart.ts`): your last 20 games against
+the computer, charted oldest to newest. Each column is as tall as the share of your shots that potted
+a ball in that game, coloured by the result (won coral, lost blue; the pair is checked for
+colour-blind readers), and hovering or tapping one names the opponent, the game, the day and the
+balls potted. The row shows your last five results (W L W W L), and the page says how many you won
+and how your potting in the last five compares with the games before.
+
 **Achievements** (`src/app/achievements.ts`): twenty-six badges (first pot, a double, a bank, a
 combination, a kick, a long pot, runs of five and eight, beating each of the five computer players, winning the
 cup and the Masters, the 9 on your break, clearing practice racks, 20 balls in a time attack, every position drill
