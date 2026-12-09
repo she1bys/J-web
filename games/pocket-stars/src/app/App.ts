@@ -6,6 +6,7 @@ import { decodeLayout, encodeLayout } from "../core/layout";
 import { PARTY_ROUNDS, champion, decide, newParty, nextMatch, pairing, type Party } from "../core/party";
 import { clipName, recordClip, saveClip } from "../ui/clip";
 import { missNote } from "../core/missCoach";
+import { MISSION_BONUS, countMissions, loadMissions, missionsFor, progressOf, type MissionEvent } from "./missions";
 import { ballsOf, keepBalls, keepHighlight, loadHighlights, type Highlight } from "./highlights";
 import { newMatch, type Match } from "../core/match";
 import { cloneBalls, newBall, type Ball } from "../core/physics";
@@ -1167,6 +1168,11 @@ export class App {
     });
     // badges
     const won: string[] = [];
+    this.mission([
+      ...(potted.length ? [{ kind: "pot" as const, n: potted.length }, { kind: "run" as const, n: run }] : []),
+      ...(longest >= 150 ? [{ kind: "long" as const }] : []),
+      ...(shout ? [{ kind: "shout" as const, text: shout.text }] : []),
+    ]);
     if (potted.length) won.push("first-pot");
     if (potted.length >= 2) won.push("double");
     if (shout?.text === "Bank shot!") won.push("bank");
@@ -1198,6 +1204,62 @@ export class App {
       this.gainXp(XP.badge);
     }
     if (!this.awardTimer) this.nextAward();
+  }
+
+  /** Count something towards today's missions; pay for the ones it finishes (and the bonus for all three). */
+  private mission(events: MissionEvent[]): void {
+    if (!events.length) return;
+    const r = countMissions(events);
+    for (const m of r.done) {
+      earn(m.reward);
+      this.awardQueue.push({ kicker: `Mission done · +${money(m.reward)}`, name: m.text });
+    }
+    if (r.all) {
+      earn(MISSION_BONUS);
+      this.awardQueue.push({ kicker: `All three · +${money(MISSION_BONUS)}`, name: "Today's missions done" });
+      this.awards(["missions"]);
+    }
+    if (r.done.length) {
+      window.setTimeout(() => sfxCoins(), 300);
+      if (balance() >= 500) this.awards(["rich"]);
+      if (!this.awardTimer) this.nextAward();
+    }
+  }
+
+  /** Off to where a mission can be done. */
+  private goDo(id: string): void {
+    const rack: Record<string, Rack> = { win9: "nine", win10: "ten", win14: "straight" };
+    if (rack[id]) { this.save({ rack: rack[id], matched: false }); this.showCpu(); }
+    else if (id === "matched") { this.save({ matched: true }); this.showCpu(); }
+    else if (id.startsWith("win") || id === "clean") this.showCpu();
+    else if (id === "stars3") this.showChallenges();
+    else this.showPractice();
+  }
+
+  /** Today's three missions, how far along each is, and what they pay. */
+  private showMissions(): void {
+    const s = loadMissions(), todays = missionsFor(s.day);
+    const done = todays.filter(m => progressOf(s, m) >= m.target).length;
+    const back = () => this.showMenu("Daily missions");
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Daily missions", back, badge: this.purse(),
+      items: [
+        ...todays.map(m => {
+          const p = progressOf(s, m), fin = p >= m.target;
+          return {
+            label: m.text, tag: fin ? "✓ Done" : `${m.target > 1 ? `${p}/${m.target} · ` : ""}${money(m.reward)}`,
+            desc: fin ? `Done: ${money(m.reward)} paid into your wallet.` : `Pays ${money(m.reward)}. ${m.target > 1 ? `${p} of ${m.target} so far. ` : ""}Select to go and do it.`,
+            run: () => (fin ? undefined : this.goDo(m.id)),
+          };
+        }),
+        {
+          label: "All three", tag: s.bonus ? "✓ Done" : `${done}/${todays.length}`,
+          desc: s.bonus ? `Done: the ${money(MISSION_BONUS)} bonus is yours. New missions tomorrow.` : `Finish all three today for a ${money(MISSION_BONUS)} bonus. New missions every day.`,
+          run: () => undefined,
+        },
+        { label: "Done", run: back },
+      ],
+    });
   }
 
   /** XP for something done; a new level pops up like a badge and pays into the wallet. */
@@ -1292,6 +1354,7 @@ export class App {
       // the ladder counts only the real thing; every game moves your rating
       if (!this.mode.rated) addResult(this.mode.level, winner === 0);
       this.rateGame(this.mode.rated ?? LEVEL_RATING[this.mode.level], winner === 0);
+      if (winner === 0) this.mission([{ kind: "win", game: this.mode.game ?? "eight", matched: !!this.mode.rated, clean: this.stats[0].fouls === 0 }]);
       const me = this.stats[0];
       addForm({ at: Date.now(), won: winner === 0, level: this.mode.level, game: this.mode.game ?? "eight", shots: me.shots, scoring: me.scoring, potted: me.potted });
       this.gainXp(XP.played + (winner === 0 ? XP.win[this.mode.level] * race : 0));
@@ -1375,7 +1438,7 @@ export class App {
       const free = !!out.state.arranged;
       this.note(`Cleared the table in ${shots} shots${free ? " (free table)" : ""}`);
       sfxResult(true);
-      if (!free) this.gainXp(XP.cleared);
+      if (!free) { this.gainXp(XP.cleared); this.mission([{ kind: "cleared" }]); }
       later(500, () => this.showBanner("Table cleared!", true));
       later(2300, () => this.showSoloOver({
         kicker: free ? "Practice · free table" : "Practice", title: "Table cleared!",
@@ -1389,6 +1452,7 @@ export class App {
     const daily = mode.daily;
     const cleared = out.state.winner === 0;
     const stars = starsFor(c, cleared, shots);
+    if (cleared && stars) this.mission([{ kind: "stars", n: stars }]);
     const was = daily ? (loadDaily()[daily] ?? 0) : (loadStars()[mode.id] ?? 0);
     const best = !cleared ? was : daily ? saveDaily(daily, stars) : saveStars(mode.id, stars);
     if (!daily) {
@@ -1506,6 +1570,10 @@ export class App {
       { label: "Two players", desc: "Take turns on this device.", run: () => this.showLocal() },
       { label: "Challenges", tag: this.starTag(), desc: "Set shots to clear in as few goes as you can, for up to three stars each.", run: () => this.showChallenges() },
       { label: "Practice", desc: "A full rack on your own: no opponent, no pressure, and you can take shots back.", run: () => this.showPractice() },
+      (() => {
+        const s = loadMissions(), todays = missionsFor(s.day), n = todays.filter(m => progressOf(s, m) >= m.target).length;
+        return { label: "Daily missions", tag: `${n}/${todays.length}`, desc: `Today: ${todays.map(m => m.text.toLowerCase()).join("; ")}. Each pays into your wallet.`, run: () => this.showMissions() };
+      })(),
       { label: "Your stats", tag: `Level ${levelOf(loadXp()).level}`, desc: "Your level, games, pots, best run and longest pot, all kept on this device.", run: () => this.showStats() },
       { label: "Table and cue", desc: "Pick a cloth colour, a cue and a room for the table, and buy new ones with your winnings.", run: () => this.showLook() },
       { label: "How to play", desc: "Aiming, power, spin, and the rules of 8-ball and 9-ball.", run: () => this.showHelp(() => this.showMenu("How to play")) },
@@ -2110,7 +2178,7 @@ export class App {
     c.rec = countCut(c.rec, l.band, made);
     c.i++;
     this.game.fixedPocket = null;
-    if (made) sfxCoins();
+    if (made) { sfxCoins(); this.mission([{ kind: "cut" }]); }
     const tip = !made && where === null ? this.missTip(l.pocket) : null;
     this.say(made ? "In!" : where !== null ? "In, but not the pocket lit" : tip ? `Missed. ${tip}` : "Missed");
     const game = this.game.match;

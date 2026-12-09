@@ -53,6 +53,15 @@ last ball stays where it is unless it's in the triangle's way (then it goes to t
 a cue ball in the way comes back to hand behind the line. The panels show each player's points,
 and Your stats keeps a straight pool record beside the others.
 
+**Daily missions** (main menu; `src/app/missions.ts`): three small goals a day from a pool of
+seventeen (pot 30 balls, win a game of 9-ball, pot 3 bank shots, beat the Matched opponent, pot 10
+in the cut trainer, win 3 challenge stars and so on), the same three for everyone on a given day:
+they're picked with a random number source seeded by the date, never two about winning games or
+two about pot counts. Each pays $40–$70 into the wallet the moment it's done (it pops up like a
+badge), and all three pay a $50 bonus and the Mission accomplished badge. Progress counts in any
+game, practice or challenge, is kept on this device, and starts again the next day. The page shows
+each one's progress and pay; selecting one takes you where it can be done.
+
 **Tournament: the Pocket Stars Cup** (`CUP` in `src/app/App.ts`): three games in a row, 8-ball or
 9-ball, free to enter: round one against Pip ($20), the semifinal against Nova ($40) and the final
 against Orion ($150). Lose one and you're out. The panel between the pictures names the round; the
@@ -334,9 +343,9 @@ colour-blind readers), and hovering or tapping one names the opponent, the game,
 balls potted. The row shows your last five results (W L W W L), and the page says how many you won
 and how your potting in the last five compares with the games before.
 
-**Achievements** (`src/app/achievements.ts`): thirty-four badges (first pot, a double, a bank, a
+**Achievements** (`src/app/achievements.ts`): thirty-five badges (first pot, a double, a bank, a
 combination, a kick, a long pot, runs of five and eight, beating each of the five computer players, winning the
-cup, the Masters and the league, a break and run, fourteen in a row in straight pool, beating a player rated 300 above you, a rating of 1400, the 9 on your break, a 10-ball win, 3-ball in two strokes, 18 of 20 in the cut trainer, clearing practice racks, 20 balls in a time attack, every position drill
+cup, the Masters and the league, all three daily missions, a break and run, fourteen in a row in straight pool, beating a player rated 300 above you, a rating of 1400, the 9 on your break, a 10-ball win, 3-ball in two strokes, 18 of 20 in the cut trainer, clearing practice racks, 20 balls in a time attack, every position drill
 cleared and every one on three stars, challenge stars (15, 45 and every one), a week of daily challenges, $500 in the wallet). A new one slides down at
 the top with its name; Your stats lists them all, with the day each was won.
 

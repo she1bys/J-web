@@ -24,6 +24,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "break-run", name: "Break and run", text: "Beat the computer without it taking a shot: break, then clear the table." },
   { id: "run14", name: "Fourteen and one", text: "Pot 14 balls in one visit in straight pool against the computer." },
   { id: "giant", name: "Giant killer", text: "Beat a computer player rated 300 or more above you." },
+  { id: "missions", name: "Mission accomplished", text: "Finish all three daily missions in a day." },
   { id: "rated1400", name: "Strong player", text: "Reach a rating of 1400, Orion's." },
   { id: "golden", name: "Golden break", text: "Pot the 9 on your break in 9-ball." },
   { id: "ten", name: "Called it", text: "Win a game of 10-ball against the computer." },
