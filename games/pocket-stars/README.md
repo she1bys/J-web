@@ -202,6 +202,12 @@ them.
 down, your best run in one visit, your longest pot (how far the ball rolled to the pocket), fouls,
 practice racks cleared and your fastest, and challenge stars. Only your own shots count.
 
+**Watch the game** (the replay button on the results; `reel`, `watchReel` in `src/app/App.ts`): every
+shot of the rack just played is kept as it was struck (the table, where it was aimed, how hard, the
+spin, who played it). After a game, the button plays them all back in order on the table at double
+speed, captioned "Shot 5 of 23" with the player's name; Back or Esc stops it, and the results come
+back as they were. With the physics the same every time, each shot plays out exactly as it did.
+
 **Highlights** (Your stats; `src/app/highlights.ts`): every shot of yours that gets a shout (a
 double or more, a combination, a bank, a kick, a long pot) is kept to watch again, the best twelve:
 when the list is full the lowest shout goes, the oldest of those first. The physics plays a shot

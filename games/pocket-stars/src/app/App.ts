@@ -6,8 +6,8 @@ import { decodeLayout, encodeLayout } from "../core/layout";
 import { PARTY_ROUNDS, champion, decide, newParty, nextMatch, pairing, type Party } from "../core/party";
 import { ballsOf, keepBalls, keepHighlight, loadHighlights, type Highlight } from "./highlights";
 import { newMatch, type Match } from "../core/match";
-import { newBall, type Ball } from "../core/physics";
-import { groupOf, lowest, newRules, other, solo, timeOut, type Outcome, type Seat } from "../core/rules";
+import { cloneBalls, newBall, type Ball } from "../core/physics";
+import { groupOf, lowest, newRules, other, solo, timeOut, type Outcome, type RulesState, type Seat } from "../core/rules";
 import { Game, type Seats } from "../game/Game";
 import { ballImage, cueImage, drawRoller, drawSpin, faceImage } from "../game/three/hud3d";
 import { callout, type Callout } from "../core/callouts";
@@ -849,6 +849,7 @@ export class App {
     this.cuts = mode.kind === "practice" && mode.cuts ? { bands: cutSession(), i: 0, rec: blankCuts(), layout: null } : null;
     this.game.fixedPocket = null;
     if (!(mode.kind === "practice" && mode.killer)) this.killer = null;
+    this.reel = [];
     // watching: the aiming tools aren't yours to use, and it starts at normal speed
     const watch = mode.kind === "local" && !!mode.watch;
     this.root.classList.toggle("watching", watch);
@@ -1204,6 +1205,9 @@ export class App {
     if (w !== null ? (this.mode.kind === "local" && !this.mode.watch) || w === 0 : false) buzzWin();
     else if (out.foul && human) buzzFoul();
     countShot(this.stats, shooter, this.game.potted.filter(n => n !== 0).length, !!out.foul, out.again && out.state.turn === shooter);
+    // every shot of the rack, to watch it all back from the results
+    const shot = this.game.lastStrike;
+    if (shot) this.reel.push({ balls: cloneBalls(shot.balls), aim: shot.aim, power: shot.power, spin: { ...shot.spin }, who: this.names[shooter], rules: { ...this.game.match.rules } });
     // a shot worth a shout, played here (not the computer's): one to keep
     const struck = c && human ? this.game.lastStrike : null;
     if (c && struck) {
@@ -1743,6 +1747,44 @@ export class App {
         { label: "Done", run: back },
       ],
     });
+  }
+
+  /** The rack just played, shot by shot (the table as each was struck, and the stroke). */
+  private reel: { balls: Ball[]; aim: number; power: number; spin: { x: number; y: number }; who: string; rules: RulesState }[] = [];
+  /** Watching the rack back: on, and stopped early. */
+  private reelOn = false;
+  private reelStopped = false;
+
+  /** Watch the whole rack again from the results, at double speed, then back to them. */
+  private watchReel(i: number): void {
+    const shot = this.reel[i];
+    if (!shot || this.reelStopped) { this.reelDone(); return; }
+    this.reelOn = true;
+    this.results.hidden = true;
+    this.game.pace = 2;
+    const back = h("button", { class: "ui-btn showcase-back", type: "button" }, "Back");
+    back.addEventListener("click", () => this.stopReel());
+    this.showEl.replaceChildren(h("em", {}, "The game again"), h("strong", {}, `Shot ${i + 1} of ${this.reel.length}`), h("span", {}, shot.who), back);
+    this.showEl.hidden = false;
+    // (the rules as the shot found them, without the break's fanfare: it's a replay)
+    this.game.showcase(shot.balls, shot.aim, shot.power, shot.spin, { ...shot.rules, winner: null }, () => this.watchReel(i + 1));
+  }
+
+  private stopReel(): void {
+    this.reelStopped = true;
+    this.game.endShowcase();
+    if (this.reelOn) this.reelDone();
+  }
+
+  /** The reel's over: back to the results as they were. */
+  private reelDone(): void {
+    if (!this.reelOn) { this.reelStopped = false; return; }
+    this.reelOn = false;
+    this.reelStopped = false;
+    this.game.pace = 1;
+    this.showEl.hidden = true;
+    this.results.hidden = false;
+    this.results.querySelector<HTMLElement>(".res-again")?.focus({ preventScroll: true });
   }
 
   /** Play a highlight on the table, then back to the list. */
@@ -2655,6 +2697,7 @@ export class App {
       h("button", { class: "ui-square res-back", type: "button", "aria-label": "Main menu", title: "Main menu (Esc)", onclick: go(() => this.showMenu()) }, icon("back", 26)),
       playAgain,
     ];
+    if (this.reel.length > 1) buttons.push(h("button", { class: "ui-square res-reel", type: "button", "aria-label": "Watch the game again", title: "Watch the game again", onclick: () => { sfxTap(); this.watchReel(0); } }, icon("replay", 24)));
     if (cpu && cup === null && !news) buttons.push(h("button", { class: "ui-btn res-change", type: "button", onclick: go(() => this.showCpu()) }, "Change opponent"));
     this.results.replaceChildren(
       bet > 0 ? h("div", { class: "res-wallet" }, this.purse()) : "",
@@ -2754,7 +2797,7 @@ export class App {
   private onKey(e: KeyboardEvent, down: boolean): void {
     if ((e.target as HTMLElement)?.tagName === "INPUT") return;
     if (this.menu.open) return; // the menu handles its own keys
-    if (down && !this.showEl.hidden && (e.key === "Escape" || e.key === "Backspace")) { this.game.endShowcase(); return; }
+    if (down && !this.showEl.hidden && (e.key === "Escape" || e.key === "Backspace")) { if (this.reelOn) this.stopReel(); else this.game.endShowcase(); return; }
     if (down && e.key === "Escape") {
       if (!this.chatPanel.hidden) { this.closeChat(); return; }
       if (!this.sheet.hidden) { this.closeSheet(); return; }
