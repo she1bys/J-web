@@ -29,6 +29,7 @@ import { LEAGUE_PRIZES, LEAGUE_ROUNDS, levelOf as leagueLevel, newLeague, oppone
 import { CUT_SHOTS, bandName, addCuts, blankCuts, countCut, cutLayout, cutSession, type CutLayout, type CutRecord } from "../core/cuts";
 import { cutChart } from "../ui/cutChart";
 import { Gamepads } from "../ui/gamepad";
+import { KILLER_LIVES, KILLER_MAX, KILLER_MIN, alive, killerShot, newKiller, winnerOf, type Killer } from "../core/killer";
 import { THREE_PLAYERS, leaders, newThreeBall, rackThree, score, standings, strokesOf, upNext, type ThreeBall } from "../core/threeBall";
 import { formChart } from "../ui/formChart";
 import { CHALLENGES, DRILLS, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../core/challenges";
@@ -552,7 +553,10 @@ export class App {
       } else if (game === "practice") {
         chips.classList.add("open");
         const up = g.match.balls.filter(b => b.n !== 0 && b.pocket === null).length;
-        chips.append(h("span", { class: "rack-note" }, rules.breakShot ? "Break" : `${up} left · ${g.match.shots} shot${g.match.shots === 1 ? "" : "s"}`));
+        const k = this.killer;
+        chips.append(h("span", { class: "rack-note" }, k
+          ? `${"♥".repeat(k.lives[k.turn])}${"♡".repeat(Math.max(0, KILLER_LIVES - k.lives[k.turn]))} · ${up} ball${up === 1 ? "" : "s"} up`
+          : rules.breakShot ? "Break" : `${up} left · ${g.match.shots} shot${g.match.shots === 1 ? "" : "s"}`));
       } else if (group) {
         // each ball in its socket; a potted one leaves the socket empty
         for (const b of g.groupBalls(seat)) chips.append(this.chip(b.n, b.down));
@@ -575,7 +579,7 @@ export class App {
     this.paintChatBtns();
     this.paintStake();
     this.undoBtn.hidden = this.mode.kind !== "practice" || this.scored;
-    this.hintBtn.hidden = !solo(rules) || !!this.three || !!this.cuts;
+    this.hintBtn.hidden = !solo(rules) || !!this.three || !!this.cuts || !!this.killer;
     this.hintBtn.disabled = g.phase !== "aim" || g.hinting;
     this.replayBtn.hidden = !g.canReplay && !g.replayOn;
     this.replayBtn.classList.toggle("on", g.replayOn);
@@ -585,7 +589,7 @@ export class App {
     this.moveBtn.classList.toggle("on", g.arranging);
     this.paintArrange();
     const name = this.names[rules.turn];
-    const you = (this.mode.kind === "cpu" || solo(rules)) && rules.turn === 0 && (this.three?.players.length ?? 1) === 1;
+    const you = (this.mode.kind === "cpu" || solo(rules)) && rules.turn === 0 && (this.three?.players.length ?? 1) === 1 && !this.killer;
     let text = "";
     if (rules.winner !== null) text = "";
     else if (g.phase === "replay") text = "Replay";
@@ -818,7 +822,6 @@ export class App {
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => {
       this.toast.classList.remove("show");
-    this.root.classList.remove("toasting");
       this.root.classList.remove("toasting");
     }, 2600);
   }
@@ -845,6 +848,7 @@ export class App {
     this.ta = mode.kind === "practice" && mode.timed && !match ? newTimeAttack() : null;
     this.cuts = mode.kind === "practice" && mode.cuts ? { bands: cutSession(), i: 0, rec: blankCuts(), layout: null } : null;
     this.game.fixedPocket = null;
+    if (!(mode.kind === "practice" && mode.killer)) this.killer = null;
     // watching: the aiming tools aren't yours to use, and it starts at normal speed
     const watch = mode.kind === "local" && !!mode.watch;
     this.root.classList.toggle("watching", watch);
@@ -880,6 +884,7 @@ export class App {
     this.note("Playing");
     if (!match) {
       if (this.cuts) this.say("Pot the 1 in the lit pocket");
+      else if (mode.kind === "practice" && mode.killer) this.say(`${names[0]} breaks: pot one or lose a life`);
       else if (mode.kind === "practice" && mode.three) this.say(mode.three.players.length > 1 ? `${names[0]} breaks` : "Break when you're ready");
       else if (mode.kind === "practice") this.say(this.ta ? "The clock starts with your break" : "Break when you're ready");
       else if (mode.kind === "cpu" || mode.kind === "local") {
@@ -904,7 +909,7 @@ export class App {
 
   /** Practice and challenges: the computer lines up its best shot for you. */
   private hint(): void {
-    if (this.menu.open || !solo(this.game.match.rules) || this.three || this.cuts) return;
+    if (this.menu.open || !solo(this.game.match.rules) || this.three || this.cuts || this.killer) return;
     if (this.game.hint()) sfxTap();
   }
 
@@ -1012,12 +1017,17 @@ export class App {
       const time = ta ? clockText(ta.left) : "";
       const strokes = strokesOf(this.stats[0].shots, this.stats[0].fouls);
       const cuts = this.cuts;
-      const key = ta ? `ta:${time}:${ta.potted}` : cuts ? `cuts:${cuts.i}` : m.kind === "practice" ? (m.three ? `three:${strokes}` : "practice") : `c${m.id}:${left}`;
+      const kl = this.killer;
+      const key = ta ? `ta:${time}:${ta.potted}` : cuts ? `cuts:${cuts.i}` : kl ? `killer:${alive(kl).length}` : m.kind === "practice" ? (m.three ? `three:${strokes}` : "practice") : `c${m.id}:${left}`;
       if (this.stake.dataset.key === key) return;
       this.stake.dataset.key = key;
       if (ta) {
         this.stake.replaceChildren(h("strong", { class: "shots-left ta-clock" }, time), h("span", {}, `${ta.potted} potted`));
         this.stake.title = "Time attack: pot all you can before the clock runs out";
+      } else if (kl) {
+        const n = alive(kl).length;
+        this.stake.replaceChildren(h("strong", { class: "shots-left" }, String(n)), h("span", {}, "Still in"));
+        this.stake.title = "Killer: miss or foul and you lose a life";
       } else if (cuts) {
         this.stake.replaceChildren(h("strong", { class: "shots-left" }, `${Math.min(cuts.i + 1, CUT_SHOTS)}`), h("span", {}, `of ${CUT_SHOTS}`));
         this.stake.title = "Cut trainer: twenty cuts, from dead straight to thin";
@@ -1067,6 +1077,7 @@ export class App {
   private title(): string {
     const m = this.mode;
     if (m.kind === "practice" && m.cuts) return "Cut trainer";
+    if (m.kind === "practice" && m.killer) return "Killer";
     if (m.kind === "practice") return m.three ? `3-ball: ${m.three.players[m.three.player]}` : "Practice";
     if (m.kind === "challenge") return m.daily ? `Daily challenge: ${this.challengeOf(m).name}` : `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
     const game = m.game === "nine" || m.game === "ten" ? `${rackName(m.game)} ` : "";
@@ -1123,7 +1134,7 @@ export class App {
         r.played++;
         if (out.state.winner === 0) r.won++;
       }
-      if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three && !m.cuts) {
+      if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three && !m.cuts && !m.killer) {
         c.cleared++;
         c.fewest = c.fewest ? Math.min(c.fewest, this.game.match.shots) : this.game.match.shots;
       }
@@ -1143,7 +1154,7 @@ export class App {
       if (out.message.startsWith("The 9 on the break")) won.push("golden");
       if (m.game === "ten") won.push("ten");
     }
-    if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three && !m.cuts) {
+    if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three && !m.cuts && !m.killer) {
       won.push("cleared");
       if (this.game.match.shots <= 20) won.push("fast");
     }
@@ -1206,6 +1217,7 @@ export class App {
     if (c && out.state.winner === null) this.showCallout(c.text, c.level);
     if (this.ta) { this.taShot(out); return; }
     if (this.cuts) { this.cutShot(); return; }
+    if (this.killer) { this.killerTurn(out); return; }
     if (this.mode.kind === "practice" || this.mode.kind === "challenge") { this.soloDone(out); return; }
     if (this.mode.kind === "cpu") {
       // the computer may say something about the shot
@@ -1979,6 +1991,100 @@ export class App {
     });
   }
 
+  /** Killer in progress: the players, their lives, whose shot; and the order they went out. */
+  private killer: Killer | null = null;
+  private killerOut: number[] = [];
+  private killerNames: string[] = ["Player 1", "Player 2", "Player 3"];
+
+  /** Killer: how many, and who. */
+  private showKiller(count = this.killerNames.length): void {
+    const names = this.killerNames;
+    while (names.length < count) names.push(`Player ${names.length + 1}`);
+    names.length = count;
+    const clean = (s: string, i: number) => s.trim().slice(0, 16) || `Player ${i + 1}`;
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Killer", back: () => this.showLocal(),
+      items: [
+        {
+          kind: "option", label: "Players", value: String(count),
+          options: Array.from({ length: KILLER_MAX - KILLER_MIN + 1 }, (_, i) => ({ value: String(i + KILLER_MIN), label: String(i + KILLER_MIN) })),
+          desc: `Everyone starts with ${KILLER_LIVES} lives. Pass the device round after every shot.`,
+          change: v => this.showKiller(Number(v)),
+        },
+        ...names.map((n, i) => ({
+          kind: "input" as const, label: `Player ${i + 1}`, value: n,
+          desc: i === 0 ? "Breaks first." : "", change: (v: string) => { names[i] = v; },
+        })),
+        {
+          label: "Start killer",
+          desc: "One shot each, in turn. Pot a ball and you're safe; miss or foul and you lose a life. The table's racked again when it's cleared.",
+          run: () => { unlockAudio(); clearMatch(); this.playKiller(names.map(clean)); },
+        },
+      ],
+      selected: count + 1,
+    });
+  }
+
+  private playKiller(players: string[]): void {
+    this.killerNames = [...players];
+    this.killer = newKiller(players);
+    this.killerOut = [];
+    this.play({ kind: "practice", killer: true }, [players[0], ""]);
+  }
+
+  /** A killer shot: a life or not, the next player up, the table again if it's cleared. */
+  private killerTurn(out: Outcome): void {
+    const k = this.killer!;
+    const name = k.players[k.turn];
+    const potted = this.game.potted.some(n => n !== 0);
+    const r = killerShot(k, potted, !!out.foul);
+    this.killer = r.next;
+    if (r.out) this.killerOut.push(k.turn);
+    const lives = r.next.lives[k.turn];
+    const won = winnerOf(r.next);
+    if (won !== null) { this.killerOver(won); return; }
+    const next = r.next.players[r.next.turn];
+    this.names = [next, ""];
+    this.say(r.out ? `${name} is out! ${next}'s shot` : r.lost ? `${out.foul ? `${out.foul}: ` : ""}${name} loses a life (${lives} left) · ${next}'s shot` : `Safe! ${next}'s shot`);
+    if (r.lost) buzzFoul();
+    // a cleared table goes back in the rack for the next player's break
+    if (out.state.winner === 0) {
+      const game = this.game.match;
+      window.setTimeout(() => {
+        if (this.game.match !== game || this.hud.hidden || !this.killer) return;
+        this.game.start(newMatch(0, Math.random, "practice"), this.seats());
+        this.updateHud();
+        this.say(`Racked again: ${this.names[0]} breaks`);
+      }, 1300);
+    }
+    this.updateHud();
+    this.paintStake();
+  }
+
+  /** The last one standing. */
+  private killerOver(winner: number): void {
+    const k = this.killer!;
+    this.game.interactive = false;
+    this.clock.stop();
+    sfxResult(true);
+    const order = [winner, ...[...this.killerOut].reverse()];
+    const nth = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
+    const name = k.players[winner];
+    this.note(`Killer: ${name} wins`);
+    const players = k.players;
+    window.setTimeout(() => this.showBanner(`${name} wins!`, true), 400);
+    window.setTimeout(() => {
+      if (this.killer !== k) return;
+      this.showSoloOver({
+        kicker: "Killer", title: `${name} wins!`,
+        note: `${"♥".repeat(k.lives[winner])} left`,
+        reason: order.map((p, i) => `${nth[i]} ${players[p]}`).join(" · "),
+        again: { label: "Play again", run: () => this.playKiller(players) },
+        back: () => this.showKiller(players.length),
+      });
+    }, 2200);
+  }
+
   /** 3-ball: the game in progress (null in anything else). */
   private get three(): (ThreeBall & { player: number }) | null {
     return this.mode.kind === "practice" ? this.mode.three ?? null : null;
@@ -1986,7 +2092,7 @@ export class App {
 
   /** A game played for a score (time attack, 3-ball): no shots back, no moving balls, not kept. */
   private get scored(): boolean {
-    return !!this.ta || !!this.three || !!this.cuts;
+    return !!this.ta || !!this.three || !!this.cuts || !!this.killer;
   }
 
   /** 3-ball: how many play and who, then the first rack. */
@@ -2108,13 +2214,14 @@ export class App {
         this.raceRow(),
         this.clockRow(),
         { label: "Party cup", desc: "Four players, knocked out two at a time: two semifinals, then the final.", run: () => this.showParty() },
+        { label: "Killer", desc: "Two to six players, three lives each, one shot a turn: pot a ball or lose a life. The last one left wins.", run: () => this.showKiller() },
         { label: "3-ball", desc: "Up to four players, each clearing three balls in as few strokes as they can: the fewest wins.", run: () => this.showThree(Math.max(2, this.threeNames.length), () => this.showLocal()) },
         {
           label: "Start game", desc: "Take turns on this device.",
           run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local", game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
         },
       ],
-      selected: 7,
+      selected: 8,
     });
   }
 
@@ -2255,7 +2362,7 @@ export class App {
           label: "Share this table", desc: "A link that sets these balls up just so, for a friend to try (or you, later). Move them first with M.",
           run: () => { this.menu.hide(); this.shareTable(); },
         }] : []),
-        ...(this.three || this.cuts ? [] : this.mode.kind === "challenge" ? [{
+        ...(this.three || this.cuts || this.killer ? [] : this.mode.kind === "challenge" ? [{
           label: "Restart challenge", desc: "Set the balls up again and start over.",
           run: () => { const m = this.mode; this.play(m, this.names); },
         }] : [{

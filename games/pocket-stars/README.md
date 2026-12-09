@@ -124,6 +124,14 @@ on the cloth (the tests check every band can be made by aiming at the ghost ball
 results chart how many went in at each band this session, with a mark for your rate over every
 session (kept on this device; the stats page shows it too). No hints and no shots back.
 
+**Killer** (Two players; `src/core/killer.ts`, `showKiller` in `src/app/App.ts`): the pub game for
+two to six on one device. Everyone starts with three lives and plays one shot a turn, in order: pot a
+ball (without a foul) and you're safe, miss or foul and you lose a life, and with none left you're
+out. The scoreboard shows whose shot it is with their hearts and the balls still up, the panel
+beside it how many are still in, and a line after every shot says who lost a life and who's next.
+A cleared table is racked again for the next player's break. The last one left wins; the results
+list everyone in the order they finished. Like 3-ball, it isn't kept to continue.
+
 **3-ball** (Practice, or Two players; `src/core/threeBall.ts`, `showThree` in `src/app/App.ts`):
 a quick game scored like golf. Three balls are racked in a small triangle on the foot spot; you
 break from behind the line and clear them in as few strokes as you can. Every shot is a stroke, and
