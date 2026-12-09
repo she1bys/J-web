@@ -9,8 +9,9 @@ const PORT = 5190;
 
 export default defineConfig({
   testDir: "e2e",
-  timeout: 180_000,
-  expect: { timeout: 15_000 },
+  // GitHub's runners are about three times slower than a desktop: twice the time there
+  timeout: process.env.CI ? 360_000 : 180_000,
+  expect: { timeout: process.env.CI ? 30_000 : 15_000 },
   fullyParallel: true,
   workers: process.env.CI ? 2 : 3,
   retries: process.env.CI ? 1 : 0,

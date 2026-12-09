@@ -58,7 +58,7 @@ export async function run(page: Page, sec: number): Promise<void> {
  * at once (software WebGL draws slowly, and a shot is the same shot either way).
  */
 export async function until(page: Page, test: string, what: string, ms = 30_000): Promise<void> {
-  const end = Date.now() + ms;
+  const end = Date.now() + ms * (process.env.CI ? 2 : 1);
   for (;;) {
     if (await page.evaluate(test)) return;
     if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
