@@ -562,7 +562,9 @@ over a hole (one can still rest on the lip, as on a real table).
   about a ball's width out, leaning a little away from the nearer lamp. No outline and no hard edge.
 - **Potted balls at the top.** Each player's balls sit in a row of round sockets under their name;
   a potted ball leaves its socket empty. Under the pot, a box shows the balls the shot has potted
-  as they drop, until the next shot.
+  as they drop, until the next shot: each one rises out of its pocket and arcs up over the table
+  into its place there, landing with a little bounce (`flyUp` in `App.ts`, from where the camera
+  shows the pocket; with reduced motion it just appears).
 - **Two cameras** (the camera button, `C`, or Camera in the pause menu; remembered). *From
   above*: straight down, the plane through the balls lined up exactly with the 2D screen mapping.
   *Player*: someone standing at the table (`three/camera.ts`): behind the cue ball, eyes 40 cm

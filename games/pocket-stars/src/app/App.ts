@@ -19,7 +19,7 @@ import { ACHIEVEMENTS, award } from "./achievements";
 import { setSound, sfxCallout, sfxBack, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { cpuSays, type ChatEvent } from "./chat";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
-import { H, W } from "../core/table";
+import { H, W, type Vec } from "../core/table";
 import { RAIL } from "../game/render";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
@@ -606,11 +606,44 @@ export class App {
     const now = this.game.potted;
     const same = now.length >= this.potShown.length && this.potShown.every((n, i) => now[i] === n);
     if (!same) { this.potBox.replaceChildren(); this.potShown = []; }
+    const fly: [HTMLImageElement, Vec][] = [];
     for (const n of now.slice(this.potShown.length)) {
-      this.potBox.append(h("img", { class: `pot-ball${n === 0 ? " scratch" : ""}`, src: ballImage(n), alt: n === 0 ? "cue ball" : String(n), draggable: "false" }));
+      const img = h("img", { class: `pot-ball${n === 0 ? " scratch" : ""}`, src: ballImage(n), alt: n === 0 ? "cue ball" : String(n), draggable: "false" }) as HTMLImageElement;
+      this.potBox.append(img);
+      const from = this.game.potFrom.get(n);
+      this.game.potFrom.delete(n);
+      if (from) fly.push([img, from]);
     }
     this.potShown = [...now];
     this.potBox.hidden = now.length === 0;
+    if (!document.documentElement.classList.contains("calm")) for (const [img, from] of fly) this.flyUp(img, from);
+  }
+
+  /**
+   * A ball just potted rises out of its pocket and arcs up into its place in the centre box,
+   * landing there with a little bounce (`img`: its picture in the box, held back till it lands).
+   */
+  private flyUp(img: HTMLImageElement, at: Vec): void {
+    const to = img.getBoundingClientRect();
+    if (!to.width || !img.animate) return;
+    const c = this.game.canvas.getBoundingClientRect();
+    const p = this.game.seenAt(at);
+    const x0 = c.left + p.x - to.width / 2, y0 = c.top + p.y - to.height / 2;
+    const dx = to.left - x0, dy = to.top - y0;
+    const ball = img.cloneNode() as HTMLImageElement;
+    ball.className = "pot-fly";
+    ball.alt = "";
+    Object.assign(ball.style, { left: `${x0}px`, top: `${y0}px`, width: `${to.width}px`, height: `${to.height}px` });
+    document.body.append(ball);
+    const lift = Math.min(90, 30 + Math.hypot(dx, dy) * 0.18);
+    const DELAY = 180, FLY = 620;
+    ball.animate([
+      { transform: "translate(0, 0) scale(0.5)", opacity: 0 },
+      { transform: "translate(0, -6px) scale(0.9)", opacity: 1, offset: 0.12 },
+      { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - lift}px) scale(1.35)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(${dx}px, ${dy}px) scale(1)`, opacity: 1 },
+    ], { duration: FLY, delay: DELAY, easing: "cubic-bezier(.35,.1,.35,1)", fill: "both" }).finished.then(() => ball.remove(), () => ball.remove());
+    img.style.animation = `pot-land .3s var(--ui-ease) ${(DELAY + FLY) / 1000}s both`;
   }
 
   // ————— The shot clock —————

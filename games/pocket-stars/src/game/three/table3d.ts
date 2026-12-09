@@ -992,6 +992,12 @@ export class Table3D {
     return !this.onTop;
   }
 
+  /** A point on the cloth on screen, in css pixels across the canvas, as the camera sees it now. */
+  project(p: Vec): Vec {
+    const q = this.tmpV.set(p.x, 0, p.y).project(this.camera);
+    return { x: ((q.x + 1) / 2) * this.size.w, y: ((1 - q.y) / 2) * this.size.h };
+  }
+
   /**
    * Whether the cue, drawn from its tip at `tip` back along `back`, covers any ball other than the
    * cue ball on screen while lying in front of it. Checked at points along the cue.

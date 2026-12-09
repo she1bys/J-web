@@ -113,6 +113,8 @@ export class Game {
   private tray: { n: number; t: number }[] = [];
   /** The balls potted by the shot being played (or the last one), in the order they went in: the HUD shows them. */
   potted: number[] = [];
+  /** Where each ball just potted went in (the pocket, on the table), until the HUD flies it up from there. */
+  readonly potFrom = new Map<number, Vec>();
   /** Who played the last shot. */
   shooter: Seat = 0;
   /** How far each ball potted by the last shot rolled to its pocket (cm), by number. */
@@ -225,6 +227,7 @@ export class Game {
     this.interactive = interactive;
     this.drops = [];
     this.potted = [];
+    this.potFrom.clear();
     this.history = [];
     this.replaySrc = null;
     this.replaying = null;
@@ -581,6 +584,11 @@ export class Game {
     return toScreen(this.view, p);
   }
 
+  /** A point on the cloth where the camera shows it now, in css pixels (the player's camera too). */
+  seenAt(p: Vec): Vec {
+    return this.table3d.project(p);
+  }
+
   /** Where the table sits on screen (css px), for laying out the HUD around it. */
   tableBox(): { x: number; y: number; w: number; h: number; upright: boolean } {
     const a = toScreen(this.view, { x: -RAIL, y: -RAIL });
@@ -659,6 +667,7 @@ export class Game {
     this.replaySrc = { balls: cloneBalls(this.match.balls), aim: angle, power, spin: { ...this.spin } };
     this.remember(this.snapshot(angle));
     this.potted = [];
+    this.potFrom.clear();
     this.events = [];
     this.seen = 0;
     this.acc = 0;
@@ -1157,6 +1166,7 @@ export class Game {
           this.tray.push({ n: ball.n, t: last && last.t < TRAY_GAP ? last.t - TRAY_GAP : 0 });
         }
         this.potted.push(ball.n);
+        if (this.interactive) this.potFrom.set(ball.n, { x: pk.x, y: pk.y });
         this.hooks.update();
       }
     }

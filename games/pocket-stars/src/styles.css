@@ -108,6 +108,9 @@ button, input { font: inherit; color: inherit; }
 .pot-box[hidden] { display: none; }
 .pot-ball { width: calc(var(--av) * 0.36); height: calc(var(--av) * 0.36); display: block; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); animation: pot-in .45s var(--ui-ease) both; }
 .pot-ball.scratch { opacity: .85; }
+/* a ball just potted, on its way up out of the pocket into the centre box (App.flyUp) */
+.pot-fly { position: fixed; z-index: 30; pointer-events: none; filter: drop-shadow(0 4px 4px rgba(0,0,0,.55)); will-change: transform; }
+@keyframes pot-land { 0% { opacity: 0; } 1% { opacity: 1; transform: scale(1.22, .8); } 45% { transform: scale(.92, 1.08); } 100% { transform: none; } }
 @keyframes pot-in { 0% { transform: translateY(-14px) scale(.4); opacity: 0; } 60% { transform: translateY(2px) scale(1.12); opacity: 1; } 100% { transform: none; } }
 
 /* quick chat: a bubble button at the outer end of each name bar; the computer's one mutes it */
@@ -410,17 +413,20 @@ button, input { font: inherit; color: inherit; }
 /* the pictures: a bevelled frame */
 .face .avatar { border-width: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.12), 0 8px 20px rgba(0,0,0,.45); }
 /* the pot: a rose-gold-edged plaque, the prize in rose gold; a slow glint crosses it */
-.pot { overflow: hidden; }
 .pot.money { border-bottom: 0; box-shadow: var(--edge), inset 0 0 0 1px rgba(232,165,147,.35), 0 6px 18px rgba(0,0,0,.4); }
 .pot.money::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--rose-rule);
 }
 .pot.money .stake span { background: var(--rose-grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 1px 0 rgba(0,0,0,.6)); }
 .pot.money::before {
-  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
-  background: linear-gradient(100deg, rgba(255,230,222,0), rgba(255,230,222,.16) 50%, rgba(255,230,222,0));
-  animation: glint 6s 1.5s ease-in-out infinite;
+  /* (a band of light moved across inside the plaque, so nothing has to clip it: the balls
+     potted hang below the plaque, in .pot-box) */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, rgba(255,230,222,0), rgba(255,230,222,.16) 50%, rgba(255,230,222,0)) no-repeat;
+  background-size: 40% 100%; background-position: -100% 0;
+  animation: pot-glint 6s 1.5s ease-in-out infinite;
 }
+@keyframes pot-glint { 0%, 70% { background-position: -100% 0; } 100% { background-position: 167% 0; } }
 @keyframes glint { 0%, 70% { translate: 0 0; } 100% { translate: 400% 0; } }
 .pot-box { border-bottom: 0; box-shadow: var(--edge), inset 0 -2px 0 var(--rose), 0 6px 18px rgba(0,0,0,.4); }
 /* the turn pill and messages: plain glass, just the words */
