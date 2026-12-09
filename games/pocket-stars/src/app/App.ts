@@ -600,6 +600,27 @@ export class App {
     this.paintSpinBtn();
   }
 
+  /**
+   * A player's picture reacting to their shot: a hop for a pot, a shake for a foul (or a game
+   * lost), a droop for a miss; a computer player's face smiles or frowns for a moment too (CSS;
+   * none with reduced motion).
+   */
+  private react(seat: Seat, how: "pot" | "foul" | "miss"): void {
+    if (document.documentElement.classList.contains("calm")) return;
+    const face = this.faces[seat];
+    face.classList.remove("react-pot", "react-foul", "react-miss");
+    void face.offsetWidth;
+    face.classList.add(`react-${how}`);
+    const who = this.mode.kind === "cpu" && seat === 1 ? this.mode.level : this.mode.kind === "local" && this.mode.watch ? this.mode.watch[seat] : null;
+    const img = face.querySelector<HTMLImageElement>(".avatar img");
+    if (!who || !img || how === "miss") return;
+    const was = faceImage(who);
+    img.src = faceImage(who, how === "pot" ? "smile" : "frown");
+    window.clearTimeout(this.moodTimers[seat]);
+    this.moodTimers[seat] = window.setTimeout(() => { if (img.isConnected) img.src = was; }, 1800);
+  }
+  private readonly moodTimers: [number, number] = [0, 0];
+
   /** The seat whose turn the HUD last showed (null: a new game). */
   private shownTurn: Seat | null = null;
 
@@ -1210,6 +1231,10 @@ export class App {
       });
     }
     if (shooter !== 0) this.theyShot = true;
+    if (!solo(out.state)) {
+      const potted = this.game.potted.some(n => n !== 0);
+      this.react(shooter, out.state.winner !== null ? (out.state.winner === shooter ? "pot" : "foul") : out.foul ? "foul" : potted && out.again ? "pot" : "miss");
+    }
     this.track(out, c);
     // a great shot gets a shout (not one that ends the game: the win has its own)
     if (c && out.state.winner === null) this.showCallout(c.text, c.level);

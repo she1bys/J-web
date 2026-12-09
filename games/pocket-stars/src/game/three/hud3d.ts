@@ -78,12 +78,14 @@ export function ballImage(n: number): string {
 }
 
 /** The computer players (and a friend with no character): a ball with a face. */
-export function faceImage(who: "easy" | "normal" | "wild" | "hard" | "expert" | "friend" | "friend2"): string {
+export function faceImage(who: "easy" | "normal" | "wild" | "hard" | "expert" | "friend" | "friend2", mood?: Face): string {
   const looks: Record<typeof who, [number, Face]> = {
     easy: [1, "smile"], normal: [2, "flat"], wild: [5, "smile"], hard: [8, "frown"], expert: [4, "flat"], friend: [3, "smile"], friend2: [6, "smile"],
   };
-  const [n, face] = looks[who];
-  return still(`face${who}`, () => ballShot(n, Math.round(80 * dpr()), face));
+  const [n, own] = looks[who];
+  // (`mood`: the same face for a moment pleased or put out, as a shot goes in or doesn't)
+  const face = mood ?? own;
+  return still(`face${who}${face === own ? "" : face}`, () => ballShot(n, Math.round(80 * dpr()), face));
 }
 
 // ————— The spin ball —————

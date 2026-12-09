@@ -41,6 +41,8 @@ export interface GameHooks {
 const PULL_CM = 26;
 /** One practice stroke of the computer's cue (s). */
 const CPU_FEATHER = 0.5;
+/** How far (radians) the computer's cue wavers off its line as it sights along it: about a degree. */
+const CPU_SIGHT = 0.016;
 export type Phase = "idle" | "aim" | "stroke" | "shooting" | "cpu" | "over" | "replay";
 
 const TAU = Math.PI * 2;
@@ -793,8 +795,9 @@ export class Game {
     const level = this.seats.cpu[this.turn];
     const hasty = level === "wild" || (typeof level === "object" && !!level?.force);
     const hard = plan.hard ?? 0;
-    // a practice stroke or two over a hard one, and a breath before letting go
-    const strokes = hasty || plan.kind === "break" ? 0 : hard > 0.65 ? 2 : hard > 0.35 ? 1 : 0;
+    // a practice stroke or two over a hard one, and a breath before letting go (and, unless the
+    // motion's calmed, a waggle of the cue over most shots, sighting along the line)
+    const strokes = hasty ? (this.calm ? 0 : 1) : plan.kind === "break" ? (this.calm ? 0 : 2) : hard > 0.65 ? 2 : hard > 0.35 ? 1 : this.calm ? 0 : 1;
     this.cpuAnim = { plan, t: 0, fromAim: this.aim, fromPlace: plan.place ? { ...this.cueBall.p } : null, strokes, settle: hasty ? 0 : hard * 0.35 };
     this.called = plan.called;
   }
@@ -819,6 +822,8 @@ export class Game {
     const fs = tt - turn - 0.15;
     if (fs > 0 && fs < feather) {
       this.power = Math.min(0.35, a.plan.power * 0.6 + 0.05) * Math.sin(Math.PI * ((fs / CPU_FEATHER) % 1)) ** 2;
+      // sighting: the cue wavers off the line and back while it feathers, less and less
+      if (!this.calm) this.aim = a.plan.angle + CPU_SIGHT * Math.sin((fs / feather) * Math.PI * 2 * a.strokes * 0.75) * (1 - fs / feather);
       return;
     }
     const pull = Math.max(0, tt - turn - 0.15 - feather);

@@ -43,7 +43,10 @@ person:
 - **Misses like a person's.** About three misses in five on a cut are too full (aiming at the
   ball rather than past it), the commonest miss there is, and no more misses than before.
 - **Taking its time.** A hard shot gets a longer look (up to about 1.7 s), a practice stroke or
-  two and a breath before it lets go; an easy one is quick. Blaze never stops to think.
+  two and a breath before it lets go; an easy one is quick. Blaze never stops to think. Over most
+  shots (the break too, and even Blaze) it waggles the cue: a practice stroke, the cue wavering
+  off the line and back by up to a degree as it sights along it (`CPU_SIGHT` in `Game.ts`; not
+  with reduced motion).
 
 **Rating and the Matched opponent** (`src/core/rating.ts`): every game against the computer moves
 an Elo rating that starts at 1000. Each computer player has a fixed one (Pip 800, Nova 1100, Blaze
@@ -410,7 +413,9 @@ middle pocket, and messages show for a moment in its place. Sizes follow the scr
 pictures' size). Each player has a colour (you cyan, the opponent coral: `--c0`, `--c1`): it
 lights their name bar and picture frame when it's their shot, and as the turn passes a band of
 light in their colour runs out along their name bar from their picture, which gives a little pop
-(`sweepTurn` in `App.ts`). The pot says "Prize" over the winnings. The power bar
+(`sweepTurn` in `App.ts`). The pictures react to each shot in a two-player game: a hop for a pot,
+a shake for a foul (or the game lost), a droop for a miss, and a computer player's face smiles or
+frowns for a moment too (`react` in `App.ts`; not with reduced motion). The pot says "Prize" over the winnings. The power bar
 is a dark well under its percentage, with marks at each quarter and a small arrow nudging down
 until you pull; pulled, the header turns cyan and a bright edge marks the power. The fine-aim
 wheel is shaded into its ends with arrows top and bottom, and both light a cyan frame while held.
