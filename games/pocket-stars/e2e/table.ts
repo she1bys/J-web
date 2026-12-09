@@ -16,6 +16,10 @@ export async function open(page: Page, settings: Record<string, unknown> = {}): 
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  if (process.env.CI) {
+    page.on("console", m => { if (m.type() === "error" || m.type() === "warning") console.log("page", m.type(), m.text()); });
+    page.on("crash", () => console.log("page crashed"));
+  }
   await page.addInitScript(() => {
     let now = 0;
     let queue: FrameRequestCallback[] = [];
@@ -126,6 +130,13 @@ export async function shoot(page: Page, aim: { at?: number; angle?: number }, po
  * position needs (groups, points).
  */
 export async function winWith(page: Page, n: number, opts: { others?: number[]; rules?: Record<string, unknown> } = {}): Promise<void> {
+  // (in CI, where the page has hung here once: what the table was doing just before)
+  if (process.env.CI) {
+    console.log("winWith", n, await page.evaluate(() => {
+      const g = (window as unknown as { pocketStars: { game: Record<string, unknown> & { match: { shots: number; balls: { n: number; pocket: number | null }[] } } } }).pocketStars.game;
+      return JSON.stringify({ phase: g.phase, turn: g.turn, humanTurn: g.humanTurn, shots: g.match.shots, placing: g.placing, on: g.match.balls.filter(b => b.pocket === null).map(b => b.n) });
+    }));
+  }
   await page.evaluate(([n, others, rules]) => {
     const g = (window as unknown as { pocketStars: { game: {
       aim: number; cueBall: { p: { x: number; y: number }; pocket: number | null }; match: { balls: { n: number; p: { x: number; y: number }; pocket: number | null }[]; rules: Record<string, unknown> };
