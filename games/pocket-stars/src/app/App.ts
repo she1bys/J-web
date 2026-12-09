@@ -556,6 +556,11 @@ export class App {
         this.faceSlots[seat].replaceChildren(h("div", { class: "avatar" }, this.avatarFor(seat)));
       }
     }
+    // the turn passing: a light runs across to the new player's name bar
+    if (rules.winner === null && this.shownTurn !== rules.turn) {
+      if (this.shownTurn !== null && g.match.shots > 0) this.sweepTurn(rules.turn);
+      this.shownTurn = rules.turn;
+    }
     paintChatBtns(this);
     this.paintStake();
     this.undoBtn.hidden = this.mode.kind !== "practice" || this.scored;
@@ -593,6 +598,23 @@ export class App {
     this.hud.classList.toggle("their-turn", !mine);
     this.paintPower();
     this.paintSpinBtn();
+  }
+
+  /** The seat whose turn the HUD last showed (null: a new game). */
+  private shownTurn: Seat | null = null;
+
+  /**
+   * It's `seat`'s turn now: a band of light sweeps out along their name bar from their picture,
+   * which gives a little pop (CSS; none with reduced motion).
+   */
+  private sweepTurn(seat: Seat): void {
+    for (const el of [this.sides[seat], this.faces[seat]]) {
+      el.classList.remove("turn-in");
+      void el.offsetWidth; // (so the animation starts again)
+      el.classList.add("turn-in");
+    }
+    this.sides[other(seat)].classList.remove("turn-in");
+    this.faces[other(seat)].classList.remove("turn-in");
   }
 
   private chip(n: number, down: boolean, locked = false, next = false): HTMLElement {
@@ -771,6 +793,7 @@ export class App {
     if (mode.kind !== "cpu") bet = 0;
     if (!match && bet > 0 && !spend(bet)) bet = 0;
     this.bet = bet;
+    this.shownTurn = null;
     this.mode = mode;
     this.names = names;
     this.run = 0;

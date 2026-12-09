@@ -5,7 +5,7 @@ import type { Outcome, Seat } from "../../core/rules";
 import { ballImage } from "../../game/three/hud3d";
 import { potRate } from "../../core/matchStats";
 import { levelOf, loadXp, titleOf } from "../xp";
-import { sfxMove, sfxTap } from "../../ui/audio";
+import { sfxMove, sfxTap, sfxTick } from "../../ui/audio";
 import { CPU_NAMES } from "../../ui/avatars";
 import { h, icon, svg } from "../../ui/dom";
 
@@ -61,11 +61,14 @@ export function showOver(app: App, out: Outcome): void {
     h("div", { class: "res-face" }, app.avatarFor(seat)),
     h("div", { class: "res-name" }, app.names[seat]),
     statsRow(app, seat));
+  // money won counts up in the pot, and the wallet ticks up with it
+  const prize = bet > 0 ? (won ? bet * PAYOUT : 0) : cup !== null && won ? app.cupPrize : news?.prize ?? 0;
+  const potSum = h("span", {}, "");
   const potIn = bet > 0
-    ? [svg(moneyIcon(44)), h("span", {}, money(won ? bet * PAYOUT : bet).slice(1))]
-    : cup !== null && won ? [h("span", { class: "res-trophy" }, cup === 2 ? "🏆" : ""), h("span", {}, `+${money(app.cupPrize)}`)]
+    ? [svg(moneyIcon(44)), won ? potSum : h("span", {}, money(bet).slice(1))]
+    : cup !== null && won ? [h("span", { class: "res-trophy" }, cup === 2 ? "🏆" : ""), potSum]
     : pt && champion(after!) !== null ? [h("span", { class: "res-trophy" }, "🏆"), h("span", {}, "Party cup")]
-    : news?.prize ? [h("span", { class: "res-trophy" }, news.place === 1 ? "🏆" : ""), h("span", {}, `+${money(news.prize)}`)]
+    : news?.prize ? [h("span", { class: "res-trophy" }, news.place === 1 ? "🏆" : ""), potSum]
     : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cup !== null ? rounds[cup].name : news ? "League" : pt ? PARTY_ROUNDS[pt.match] : cpu ? (m.kind === "cpu" && m.rated ? "Matched" : "Friendly") : "VS")];
   const go = (f: () => void) => () => { sfxTap(); hideResults(app); f(); };
   const next = cup === null ? null : won && cup < 2 ? cup + 1 : 0;
@@ -85,8 +88,14 @@ export function showOver(app: App, out: Outcome): void {
   ];
   if (app.reel.length > 1) buttons.push(h("button", { class: "ui-square res-reel", type: "button", "aria-label": "Watch the game again", title: "Watch the game again", onclick: () => { sfxTap(); watchReel(app, 0); } }, icon("replay", 24)));
   if (cpu && cup === null && !news) buttons.push(h("button", { class: "ui-btn res-change", type: "button", onclick: go(() => showCpu(app)) }, "Change opponent"));
+  const sumText = (n: number) => bet > 0 ? money(n).slice(1) : `+${money(n)}`;
+  const purse = h("div", { class: "res-wallet" }, app.purse(balance() - prize));
+  countUp(prize, n => {
+    potSum.textContent = sumText(n);
+    purse.replaceChildren(app.purse(balance() - prize + n));
+  }, () => { purse.classList.remove("bump"); void purse.offsetWidth; purse.classList.add("bump"); });
   app.results.replaceChildren(
-    bet > 0 ? h("div", { class: "res-wallet" }, app.purse()) : "",
+    bet > 0 ? purse : "",
     h("div", { class: "res-stage" },
       card(0),
       h("div", { class: "res-mid" },
@@ -178,4 +187,25 @@ export function showSoloOver(app: App, o: {
     h("div", { class: "res-actions" }, ...buttons));
   app.results.hidden = false;
   resultKeys(app, buttons, main);
+}
+
+/**
+ * Money won, counted up: `show` is given each amount from nothing to `to` as it goes, a tick for
+ * each step, then `done` as it lands. It waits a moment for the results to come in, then goes
+ * quickly at first and slows to the last dollar. With reduced motion, the sum straight away.
+ */
+function countUp(to: number, show: (n: number) => void, done: () => void): void {
+  if (to <= 0 || document.documentElement.classList.contains("calm")) { show(to); return; }
+  show(0);
+  const WAIT = 450, DUR = Math.min(1400, 500 + to * 6);
+  const t0 = performance.now();
+  let last = 0;
+  const step = () => {
+    const t = Math.min(1, Math.max(0, (performance.now() - t0 - WAIT) / DUR));
+    const n = Math.round(to * (1 - (1 - t) ** 3));
+    if (n !== last) { last = n; show(n); sfxTick(); }
+    if (t < 1) requestAnimationFrame(step);
+    else { show(to); done(); }
+  };
+  requestAnimationFrame(step);
 }

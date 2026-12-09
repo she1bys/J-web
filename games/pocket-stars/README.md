@@ -387,7 +387,10 @@ options and aim less precisely. They think in a Web Worker, so the table keeps m
 **Money**: you start with $100 (the green dollar sign, `moneyIcon` in `src/app/wallet.ts`). Before a
 game against the computer you pick a bet (or no bet; only amounts you have are offered). The bet
 leaves your wallet when the game starts and is shown under the turn line; win and you get double
-back, lose and it's gone. A continued game keeps its bet. Starting a different game, or a new rack
+back, lose and it's gone. On the results, money won counts up in the pot from nothing, quickly
+then slowing to the last dollar, each step a tiny tick, while the wallet in the corner ticks up
+with it and gives a little bump as the last lands (`countUp` in `screens/results.ts`; cup and
+league prizes too; with reduced motion, the sums straight away). A continued game keeps its bet. Starting a different game, or a new rack
 from the pause menu, while one is unfinished counts as losing that bet; New rack always asks first
 ("Yes, lose $10" / "No, keep playing", with the cancel selected), saying what goes and what the new
 rack will take, in two-player games too. The pause menu shows the wallet. Two-player games are never
@@ -405,7 +408,9 @@ for left-handed play, the power bar stepping down clear of the corner buttons; u
 swap rails). Whose turn it is shows in a pill on the near rail, right of the
 middle pocket, and messages show for a moment in its place. Sizes follow the screen (`--av`, the
 pictures' size). Each player has a colour (you cyan, the opponent coral: `--c0`, `--c1`): it
-lights their name bar and picture frame when it's their shot. The pot says "Prize" over the winnings. The power bar
+lights their name bar and picture frame when it's their shot, and as the turn passes a band of
+light in their colour runs out along their name bar from their picture, which gives a little pop
+(`sweepTurn` in `App.ts`). The pot says "Prize" over the winnings. The power bar
 is a dark well under its percentage, with marks at each quarter and a small arrow nudging down
 until you pull; pulled, the header turns cyan and a bright edge marks the power. The fine-aim
 wheel is shaded into its ends with arrows top and bottom, and both light a cyan frame while held.

@@ -402,6 +402,13 @@ export function sfxCoins(): void {
   mallet(c, t + 0.085, 2093, 0.5, 0.07, 0.2);
 }
 
+/** A coin counted into the wallet: a tiny, bright tick. */
+export function sfxTick(): void {
+  const c = ready("tick", 0.055);
+  if (!c) return;
+  mallet(c, c.currentTime, 2637, 0.05, 0.022, 0.25);
+}
+
 /** A win: a warm rising chord, note by note. A loss: two quiet notes falling, kindly. */
 export function sfxResult(won: boolean): void {
   const c = ready("result", 0.5);
