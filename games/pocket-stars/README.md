@@ -43,6 +43,16 @@ Pocket Stars Cup opens the second: Blaze in round one ($60), Orion in the semifi
 in the final ($400). It plays like the Cup, with its own record in Your stats (Masters won, your
 best run) and its own badge, Master.
 
+**League** (Tournament; `src/core/league.ts`, `showLeague` in `src/app/App.ts`): a season against all
+five computer players. Six in the league, each meeting every other once over five rounds of three
+games: you meet Pip in round one and Vega in round five, one game each, free to play. While you play
+yours, the other four play each other, settled by how good each is (`STRENGTH`: Vega beats Pip five
+times in six). A win is 2 points; level on points, whoever won the game between them goes above. The
+league page shows the table (won–lost, points; each row's results under it) with your next game;
+after each game the results say where you stand and how the others' games went. The final table pays
+$500 for first, $200 for second and $80 for third, with the League champion badge for the title. The
+season is kept on this device between visits; Your stats counts titles and your best finish.
+
 **Party cup** (Two players; `src/core/party.ts`): four names, then a knockout on one device:
 players 1 and 2 meet in semifinal 1, players 3 and 4 in semifinal 2, and the winners in the final.
 Each match is a two-player game (8-ball or 9-ball, one game or a race, as picked), the panel
@@ -255,9 +265,9 @@ colour-blind readers), and hovering or tapping one names the opponent, the game,
 balls potted. The row shows your last five results (W L W W L), and the page says how many you won
 and how your potting in the last five compares with the games before.
 
-**Achievements** (`src/app/achievements.ts`): twenty-nine badges (first pot, a double, a bank, a
+**Achievements** (`src/app/achievements.ts`): thirty badges (first pot, a double, a bank, a
 combination, a kick, a long pot, runs of five and eight, beating each of the five computer players, winning the
-cup and the Masters, the 9 on your break, a 10-ball win, 3-ball in two strokes, 18 of 20 in the cut trainer, clearing practice racks, 20 balls in a time attack, every position drill
+cup, the Masters and the league, the 9 on your break, a 10-ball win, 3-ball in two strokes, 18 of 20 in the cut trainer, clearing practice racks, 20 balls in a time attack, every position drill
 cleared and every one on three stars, challenge stars (15, 45 and every one), a week of daily challenges, $500 in the wallet). A new one slides down at
 the top with its name; Your stats lists them all, with the day each was won.
 

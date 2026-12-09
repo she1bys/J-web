@@ -25,6 +25,7 @@ import { RAIL } from "../game/render";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
 import { FORM_KEEP, addForm, loadForm, rateOf, streakText } from "./form";
+import { LEAGUE_PRIZES, LEAGUE_ROUNDS, levelOf as leagueLevel, newLeague, opponentOf, playRound, table as leagueTable, type League } from "../core/league";
 import { CUT_SHOTS, bandName, addCuts, blankCuts, countCut, cutLayout, cutSession, type CutLayout, type CutRecord } from "../core/cuts";
 import { cutChart } from "../ui/cutChart";
 import { THREE_PLAYERS, leaders, newThreeBall, rackThree, score, standings, strokesOf, upNext, type ThreeBall } from "../core/threeBall";
@@ -33,7 +34,7 @@ import { CHALLENGES, DRILLS, challengeMatch, dailyChallenge, dayKey, starsFor, t
 import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
 import {
   CLOTHS, CUES, ROOMS, roomOf, addOwned, addResult, owns, challengeOpen, clearMatch, clothOf, cueOf, loadMatch, loadSettings, loadStars, loadStats, saveMatch, saveSettings, saveStars, loadCareer, updateCareer, dailyStreak, loadDaily, saveDaily,
-  type Cloth, type Cue, type RoomItem, type Mode, type Rack, type SavedMatch, rackName, loadCutRecord, saveCutRecord, type Settings,
+  type Cloth, type Cue, type RoomItem, type Mode, type Rack, type SavedMatch, rackName, loadCutRecord, saveCutRecord, loadLeague, saveLeague, type Settings,
 } from "./store";
 
 const GAME_ID = "pocket-stars";
@@ -1035,7 +1036,7 @@ export class App {
       this.stake.innerHTML = `<em>Prize</em>${moneyIcon(34)}<span>${money(this.bet * PAYOUT).slice(1)}</span>`;
       this.stake.title = `${money(this.bet)} bet: win to get ${money(this.bet * PAYOUT)}`;
     } else {
-      const cup = m.kind === "cpu" && m.cup !== undefined ? roundsOf(m.masters)[m.cup].name : null;
+      const cup = m.kind === "cpu" && m.cup !== undefined ? roundsOf(m.masters)[m.cup].name : m.kind === "cpu" && m.league !== undefined ? `Round ${m.league + 1}` : null;
       const party = m.kind === "local" && m.party ? PARTY_ROUNDS[m.party.match] : null;
       this.stake.replaceChildren(h("img", { src: ballImage(m.game === "nine" ? 9 : m.game === "ten" ? 10 : 8), alt: "", draggable: "false" }), h("span", {}, cup ?? party ?? (this.mode.kind === "cpu" ? "Friendly" : "VS")));
       this.stake.title = this.mode.kind === "cpu" ? "Just for fun: no bet" : "";
@@ -1055,6 +1056,7 @@ export class App {
     if (m.kind === "practice") return m.three ? `3-ball: ${m.three.players[m.three.player]}` : "Practice";
     if (m.kind === "challenge") return m.daily ? `Daily challenge: ${this.challengeOf(m).name}` : `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
     const game = m.game === "nine" || m.game === "ten" ? `${rackName(m.game)} ` : "";
+    if (m.kind === "cpu" && m.league !== undefined) return `League round ${m.league + 1} vs ${CPU_NAMES[m.level]}`;
     if (m.kind === "cpu" && m.cup !== undefined) return `${cupName(m.masters)} ${roundsOf(m.masters)[m.cup].name.toLowerCase()} vs ${CPU_NAMES[m.level]}`;
     if (m.kind === "local" && m.party) return `Party cup ${PARTY_ROUNDS[m.party.match].toLowerCase()}: ${this.names[0]} vs ${this.names[1]}`;
     return m.kind === "cpu" ? `${game}vs ${CPU_NAMES[m.level]} (${LEVEL_NAMES[m.level]})` : `${game}${this.names[0]} vs ${this.names[1]}`;
@@ -1248,6 +1250,7 @@ export class App {
         if (balance() >= 500) this.awards(["rich"]);
       }
     }
+    this.leagueNews = m.kind === "cpu" && m.league !== undefined ? this.leagueResult(m.league, winner === 0) : null;
     // (the pot keeps showing what was played for until the next game)
     this.bet = 0;
     this.note(this.mode.kind === "cpu" ? (winner === 0 ? "You won" : `${this.names[1]} won`) : `${this.names[winner]} won`);
@@ -1475,6 +1478,81 @@ export class App {
     return n ? `🏆 ${n}` : "";
   }
 
+  /** The league game just finished: where it left you, the other results, any prize. */
+  private leagueNews: { note: string; reason: string; done: boolean; place: number; prize: number } | null = null;
+
+  /** A league game's result into the season (unless it's from a season since replaced). */
+  private leagueResult(round: number, won: boolean): typeof this.leagueNews {
+    const was = loadLeague();
+    if (!was || was.round !== round) return null;
+    const l = playRound(was, won);
+    saveLeague(l);
+    const t = leagueTable(l);
+    const me = t.find(r => r.id === 0)!;
+    const nth = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
+    const others = l.rounds[round].slice(1).map(g => `${this.leagueName(g.winner!)} beat ${this.leagueName(g.winner === g.a ? g.b : g.a)}`).join(" · ");
+    const done = l.round >= LEAGUE_ROUNDS;
+    let prize = 0;
+    if (done) {
+      prize = LEAGUE_PRIZES[me.place - 1];
+      if (prize) { earn(prize); window.setTimeout(() => sfxCoins(), 750); }
+      updateCareer(c => { c.leagueBest = c.leagueBest ? Math.min(c.leagueBest, me.place) : me.place; if (me.place === 1) c.leagues++; });
+      if (me.place === 1) this.awards(["league"]);
+      if (balance() >= 500) this.awards(["rich"]);
+    }
+    const pts = `${me.points} point${me.points === 1 ? "" : "s"}`;
+    const note = done
+      ? (me.place === 1 ? `League champions! Top on ${pts}${prize ? `, and ${money(prize)}` : ""}` : `The season's over: you finished ${nth(me.place)} on ${pts}${prize ? ` · +${money(prize)}` : ""}`)
+      : `You're ${nth(me.place)} on ${pts} after round ${round + 1}`;
+    return { note, reason: `Elsewhere: ${others}`, done, place: me.place, prize };
+  }
+
+  /** A name in the league: you, or a computer player. */
+  private leagueName(id: number): string {
+    return id === 0 ? (this.myName() === "You" ? "You" : this.myName()) : CPU_NAMES[leagueLevel(id)];
+  }
+
+  /** The league: the table, your next game, and a new season when this one's done. */
+  private showLeague(): void {
+    this.hideResults();
+    this.hud.hidden = true;
+    let l = loadLeague();
+    const saved = loadMatch();
+    const back = () => this.showTournament("League");
+    const start = (fresh: League) => { saveLeague(fresh); this.showLeague(); };
+    if (!l) { l = newLeague(); saveLeague(l); }
+    const league = l;
+    const t = leagueTable(league);
+    const done = league.round >= LEAGUE_ROUNDS;
+    const opp = opponentOf(league);
+    const lose = saved?.bet ? ` Your unfinished game and its ${money(saved.bet)} bet will be lost.` : saved ? " Your unfinished game will be lost." : "";
+    const resultsOf = (id: number) => league.rounds.flat().filter(g => g.winner !== null && (g.a === id || g.b === id))
+      .map(g => `${g.winner === id ? "beat" : "lost to"} ${this.leagueName(g.a === id ? g.b : g.a)}`);
+    const items: MenuItem[] = [
+      ...t.map(r => ({
+        label: `${r.place}. ${this.leagueName(r.id)}`,
+        tag: `${r.won}–${r.played - r.won} · ${r.points} pt${r.points === 1 ? "" : "s"}`,
+        desc: r.played ? `${r.id === 0 ? "You" : this.leagueName(r.id)}: ${resultsOf(r.id).join(", ")}.` : "No games yet.",
+        run: () => undefined,
+      })),
+      done
+        ? { label: "Start a new season", desc: `The table's final. A new season starts everyone on nought. First pays ${money(LEAGUE_PRIZES[0])}, second ${money(LEAGUE_PRIZES[1])}, third ${money(LEAGUE_PRIZES[2])}.`, run: () => start(newLeague()) }
+        : {
+          label: `Round ${league.round + 1}: vs ${this.leagueName(opp!)}`,
+          desc: `One game of ${rackName(this.settings.rack)}, free to play. The others play their games as you play yours.${lose}`,
+          run: () => {
+            unlockAudio(); clearMatch();
+            this.play({ kind: "cpu", level: leagueLevel(opp!), game: this.settings.rack, league: league.round }, [this.myName(), CPU_NAMES[leagueLevel(opp!)]]);
+          },
+        },
+      ...(!done && league.round > 0 ? [{ label: "Start the season again", desc: "Throw this season away and start from round 1.", run: () => start(newLeague()) }] : []),
+    ];
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: done ? "League · final table" : `League · round ${league.round + 1} of ${LEAGUE_ROUNDS}`,
+      badge: this.purse(), back, items, selected: 6,
+    });
+  }
+
   /** The two cups: the Pocket Stars Cup, and the Masters for those who've won it. */
   private showTournament(focus?: string): void {
     const c = loadCareer();
@@ -1488,6 +1566,11 @@ export class App {
         label: "The Masters", tag: open ? (c.masters ? `🏆 ${c.masters}` : "") : "Locked",
         desc: open ? `Blaze, then Orion, then Vega in the final: ${money(MASTERS.reduce((a, r) => a + r.prize, 0))} for all three.` : "Win the Pocket Stars Cup to be invited.",
         run: () => { if (open) this.showCup(true); else sfxBack(); },
+      },
+      {
+        label: "League", tag: (() => { const l = loadLeague(); return l && l.round < LEAGUE_ROUNDS ? `Round ${l.round + 1}` : c.leagues ? `🏆 ${c.leagues}` : ""; })(),
+        desc: "A season against all five: play each once, while they play each other. Top the table for the title and the big prize.",
+        run: () => this.showLeague(),
       },
     ];
     this.menu.show({
@@ -1571,6 +1654,7 @@ export class App {
         row("Daily challenge", dailyStreak() ? `${dailyStreak()} in a row` : `${Object.values(loadDaily()).filter(n => n > 0).length} cleared`,
           `${Object.values(loadDaily()).filter(n => n > 0).length} days cleared in all. Clear it today to keep your streak going.`),
         row("Cups won", String(c.cups), c.cupBest ? (c.cups ? "Pip, Nova and Orion, all beaten in a row." : `Your best run: the ${CUP[c.cupBest - 1].name.toLowerCase()}.`) : "Enter the tournament from the main menu."),
+        row("League titles", String(c.leagues), c.leagueBest ? `Your best finish: ${["1st", "2nd", "3rd", "4th", "5th", "6th"][c.leagueBest - 1]} of six.` : "A season against all five computer players, from Tournament."),
         ...(c.cups ? [row("Masters won", String(c.masters), c.mastersBest ? (c.masters ? "Blaze, Orion and Vega, all beaten in a row." : `Your best run: the ${MASTERS[c.mastersBest - 1].name.toLowerCase()}.`) : "You're invited: it's in Tournament.")] : []),
         (() => {
           const form = loadForm();
@@ -2419,7 +2503,8 @@ export class App {
     const pairUp = after && nextUp !== null ? pairing(after, nextUp) : null;
     const partyNote = !after ? "" : champion(after) !== null ? `${this.names[winner]} wins the party cup!`
       : `${this.names[winner]} goes through to the final`;
-    const note = cupNote || partyNote || (bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record);
+    const news = this.leagueNews;
+    const note = news?.note || cupNote || partyNote || (bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record);
     const again = bet > 0 && balance() >= bet ? bet : 0;
     this.hud.hidden = true;
     const card = (seat: Seat) => h("div", { class: `res-card${seat === winner ? " won" : ""}${seat === 1 ? " right" : ""}` },
@@ -2431,10 +2516,13 @@ export class App {
       ? [svg(moneyIcon(44)), h("span", {}, money(won ? bet * PAYOUT : bet).slice(1))]
       : cup !== null && won ? [h("span", { class: "res-trophy" }, cup === 2 ? "🏆" : ""), h("span", {}, `+${money(this.cupPrize)}`)]
       : pt && champion(after!) !== null ? [h("span", { class: "res-trophy" }, "🏆"), h("span", {}, "Party cup")]
-      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cup !== null ? rounds[cup].name : pt ? PARTY_ROUNDS[pt.match] : cpu ? "Friendly" : "VS")];
+      : news?.prize ? [h("span", { class: "res-trophy" }, news.place === 1 ? "🏆" : ""), h("span", {}, `+${money(news.prize)}`)]
+      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cup !== null ? rounds[cup].name : news ? "League" : pt ? PARTY_ROUNDS[pt.match] : cpu ? "Friendly" : "VS")];
     const go = (f: () => void) => () => { sfxTap(); this.hideResults(); f(); };
     const next = cup === null ? null : won && cup < 2 ? cup + 1 : 0;
-    const playAgain = after
+    const playAgain = news
+      ? h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.showLeague()) }, news.done ? "The final table" : "The league table")
+      : after
       ? h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.playParty(pairUp ? after : newParty(after.players))) },
         pairUp ? `${PARTY_ROUNDS[nextUp!]} · ${after.players[pairUp[0]]} vs ${after.players[pairUp[1]]}` : "New party cup")
       : next !== null
@@ -2446,7 +2534,7 @@ export class App {
       h("button", { class: "ui-square res-back", type: "button", "aria-label": "Main menu", title: "Main menu (Esc)", onclick: go(() => this.showMenu()) }, icon("back", 26)),
       playAgain,
     ];
-    if (cpu && cup === null) buttons.push(h("button", { class: "ui-btn res-change", type: "button", onclick: go(() => this.showCpu()) }, "Change opponent"));
+    if (cpu && cup === null && !news) buttons.push(h("button", { class: "ui-btn res-change", type: "button", onclick: go(() => this.showCpu()) }, "Change opponent"));
     this.results.replaceChildren(
       bet > 0 ? h("div", { class: "res-wallet" }, this.purse()) : "",
       h("div", { class: "res-stage" },
@@ -2455,7 +2543,7 @@ export class App {
           this.raceOf() > 1 ? h("div", { class: "res-vs res-frames" }, `${this.frames[0]}–${this.frames[1]}`) : h("div", { class: "res-vs" }, "VS"),
           h("div", { class: `res-pot${bet > 0 || (cup !== null && won) ? (won ? " money" : " lost") : ""}` }, ...potIn),
           note ? h("div", { class: "res-note" }, note) : "",
-          reason ? h("div", { class: "res-reason" }, reason) : "",
+          news ? h("div", { class: "res-reason" }, news.reason) : reason ? h("div", { class: "res-reason" }, reason) : "",
           cpu ? this.xpRow() : ""),
         card(1)),
       h("div", { class: "res-actions" }, ...buttons));

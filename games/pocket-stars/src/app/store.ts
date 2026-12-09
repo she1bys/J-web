@@ -1,5 +1,6 @@
 import type { ThreeBall } from "../core/threeBall";
 import { CUT_BANDS, blankCuts, type CutRecord } from "../core/cuts";
+import { validLeague, type League } from "../core/league";
 import { PLATFORM, readJSON, removeKey, writeJSON } from "@joanagame/shared";
 import type { Level } from "../core/ai";
 import type { Graphics } from "../game/quality";
@@ -158,7 +159,7 @@ export const rackName = (r: Rack | undefined): string => (r === "nine" ? "9-ball
  * on your own, or a challenge (by its number in `core/challenges.ts`).
  */
 export type Mode =
-  | { kind: "cpu"; level: Level; game?: Rack; /** In the cup: the round (0 first, 2 the final). */ cup?: number; /** The cup is the Masters. */ masters?: boolean; /** Racks to win the match (1: a single game). */ race?: number; /** Seconds a shot (0: no clock). */ clock?: number }
+  | { kind: "cpu"; level: Level; game?: Rack; /** In the cup: the round (0 first, 2 the final). */ cup?: number; /** The cup is the Masters. */ masters?: boolean; /** Racks to win the match (1: a single game). */ race?: number; /** Seconds a shot (0: no clock). */ clock?: number; /** A league game: the round. */ league?: number }
   | { kind: "local"; game?: Rack; race?: number; clock?: number; /** In a party cup: its state, and the match being played. */ party?: Party & { match: number }; /** Watching the computer play itself: each seat's player. */ watch?: [Level, Level] }
   | { kind: "practice"; freeCue?: boolean; /** Time attack: three minutes to pot all you can. */ timed?: boolean; /** 3-ball: the players and their scores, and whose rack this is. */ three?: ThreeBall & { player: number }; /** The cut trainer. */ cuts?: boolean }
   | { kind: "challenge"; id: number; /** The daily challenge's day ("2026-12-08"); id is -1. */ daily?: string };
@@ -246,6 +247,9 @@ export interface Career {
   timeBest: number;
   /** 3-ball on your own: the fewest strokes (0: none yet). */
   threeBest: number;
+  /** League seasons won, and your best finish (1–6; 0: no season finished). */
+  leagues: number;
+  leagueBest: number;
   /** Cups won, and the furthest round reached (1–3). */
   cups: number;
   cupBest: number;
@@ -256,7 +260,7 @@ export interface Career {
 
 const blankCareer = (): Career => ({
   shots: 0, potted: 0, potShots: 0, fouls: 0, bestRun: 0, longest: 0,
-  eight: { played: 0, won: 0 }, nine: { played: 0, won: 0 }, ten: { played: 0, won: 0 }, cleared: 0, fewest: 0, timeBest: 0, threeBest: 0, cups: 0, cupBest: 0, masters: 0, mastersBest: 0,
+  eight: { played: 0, won: 0 }, nine: { played: 0, won: 0 }, ten: { played: 0, won: 0 }, cleared: 0, fewest: 0, timeBest: 0, threeBest: 0, leagues: 0, leagueBest: 0, cups: 0, cupBest: 0, masters: 0, mastersBest: 0,
 });
 
 /** The cut trainer's record over every session: tries and pots in each band of angle. */
@@ -269,6 +273,14 @@ export function loadCutRecord(): CutRecord {
 
 export const saveCutRecord = (r: CutRecord): void => void writeJSON(key("cuts"), r);
 
+/** The league season in progress (or just finished), if there is one. */
+export function loadLeague(): League | null {
+  const l = readJSON<unknown>(key("league"), null);
+  return validLeague(l) ? l : null;
+}
+
+export const saveLeague = (l: League): void => void writeJSON(key("league"), l);
+
 export function loadCareer(): Career {
   const c = readJSON<Partial<Career>>(key("career"), {});
   const b = blankCareer();
@@ -278,7 +290,7 @@ export function loadCareer(): Career {
   return {
     shots: num(c.shots, 0), potted: num(c.potted, 0), potShots: num(c.potShots, 0), fouls: num(c.fouls, 0),
     bestRun: num(c.bestRun, 0), longest: num(c.longest, 0), eight: rec(c.eight), nine: rec(c.nine), ten: rec(c.ten),
-    cleared: num(c.cleared, 0), fewest: num(c.fewest, 0), timeBest: num(c.timeBest, 0), threeBest: num(c.threeBest, 0), cups: num(c.cups, 0), cupBest: num(c.cupBest, 0),
+    cleared: num(c.cleared, 0), fewest: num(c.fewest, 0), timeBest: num(c.timeBest, 0), threeBest: num(c.threeBest, 0), leagues: num(c.leagues, 0), leagueBest: num(c.leagueBest, 0), cups: num(c.cups, 0), cupBest: num(c.cupBest, 0),
     masters: num(c.masters, 0), mastersBest: num(c.mastersBest, 0),
   };
 }
