@@ -105,6 +105,14 @@ it stops (a scratch puts it in hand) or moved before every shot (Cue ball, on th
 Z, or the arrow on the near rail, takes the last shot back (up to fifty). Clearing the table
 records how many shots it took.
 
+**3-ball** (Practice, or Two players; `src/core/threeBall.ts`, `showThree` in `src/app/App.ts`):
+a quick game scored like golf. Three balls are racked in a small triangle on the foot spot; you
+break from behind the line and clear them in as few strokes as you can. Every shot is a stroke, and
+a foul (a scratch, or missing everything) costs one more; the panel between the pictures counts them.
+On your own ("Just me") it keeps your best; with two to four players, each breaks a rack of their
+own in turn, the results show the table so far and who's next, and the fewest strokes wins (level
+players share the place). No hints, no shots back and no moving balls, and it isn't kept to continue.
+
 **Time attack** (practice): three minutes to pot as many balls as you can
 (`src/core/timeAttack.ts`). The clock, in the middle of the scoreboard with the count under it,
 starts with the break and stops while the game is paused; the last ten seconds go red, pulse and

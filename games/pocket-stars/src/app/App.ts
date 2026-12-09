@@ -25,6 +25,7 @@ import { RAIL } from "../game/render";
 import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
 import { FORM_KEEP, addForm, loadForm, rateOf, streakText } from "./form";
+import { THREE_PLAYERS, leaders, newThreeBall, rackThree, score, standings, strokesOf, upNext, type ThreeBall } from "../core/threeBall";
 import { formChart } from "../ui/formChart";
 import { CHALLENGES, DRILLS, challengeMatch, dailyChallenge, dayKey, starsFor, type Challenge } from "../core/challenges";
 import { PAYOUT, balance, betChoices, earn, money, moneyIcon, spend } from "./wallet";
@@ -556,18 +557,18 @@ export class App {
     }
     this.paintChatBtns();
     this.paintStake();
-    this.undoBtn.hidden = this.mode.kind !== "practice" || !!this.ta;
-    this.hintBtn.hidden = !solo(rules);
+    this.undoBtn.hidden = this.mode.kind !== "practice" || this.scored;
+    this.hintBtn.hidden = !solo(rules) || !!this.three;
     this.hintBtn.disabled = g.phase !== "aim" || g.hinting;
     this.replayBtn.hidden = !g.canReplay && !g.replayOn;
     this.replayBtn.classList.toggle("on", g.replayOn);
     this.undoBtn.disabled = !g.canUndo;
-    this.moveBtn.hidden = this.mode.kind !== "practice" || !!this.ta;
+    this.moveBtn.hidden = this.mode.kind !== "practice" || this.scored;
     this.moveBtn.disabled = !g.arranging && !g.canArrange;
     this.moveBtn.classList.toggle("on", g.arranging);
     this.paintArrange();
     const name = this.names[rules.turn];
-    const you = (this.mode.kind === "cpu" || solo(rules)) && rules.turn === 0;
+    const you = (this.mode.kind === "cpu" || solo(rules)) && rules.turn === 0 && (this.three?.players.length ?? 1) === 1;
     let text = "";
     if (rules.winner !== null) text = "";
     else if (g.phase === "replay") text = "Replay";
@@ -857,7 +858,8 @@ export class App {
     this.clock.start(!match);
     this.note("Playing");
     if (!match) {
-      if (mode.kind === "practice") this.say(this.ta ? "The clock starts with your break" : "Break when you're ready");
+      if (mode.kind === "practice" && mode.three) this.say(mode.three.players.length > 1 ? `${names[0]} breaks` : "Break when you're ready");
+      else if (mode.kind === "practice") this.say(this.ta ? "The clock starts with your break" : "Break when you're ready");
       else if (mode.kind === "cpu" || mode.kind === "local") {
         this.say(this.mode.kind === "cpu" && this.firstBreak === 0 ? "You break" : `${names[this.firstBreak]} breaks`);
       }
@@ -867,6 +869,7 @@ export class App {
 
   /** A new rack for a kind of game. */
   private freshMatch(mode: Mode): Match {
+    if (mode.kind === "practice" && mode.three) return { balls: rackThree(), rules: newRules(0, "practice"), shots: 0 };
     if (mode.kind === "practice") {
       const m = newMatch(0, Math.random, "practice");
       if (mode.freeCue && !mode.timed) m.rules.freeCue = true;
@@ -878,7 +881,7 @@ export class App {
 
   /** Practice and challenges: the computer lines up its best shot for you. */
   private hint(): void {
-    if (this.menu.open || !solo(this.game.match.rules)) return;
+    if (this.menu.open || !solo(this.game.match.rules) || this.three) return;
     if (this.game.hint()) sfxTap();
   }
 
@@ -896,7 +899,7 @@ export class App {
 
   /** Practice: the free table on or off. */
   private arrange(on = !this.game.arranging): void {
-    if (this.mode.kind !== "practice" || this.menu.open || this.ta) return;
+    if (this.mode.kind !== "practice" || this.menu.open || this.scored) return;
     if (!this.game.setArranging(on)) return;
     sfxTap();
     // (upright, the bar stands where that would show, and says as much)
@@ -984,12 +987,16 @@ export class App {
       const left = this.game.match?.rules.shotsLeft ?? 0;
       const ta = this.ta;
       const time = ta ? clockText(ta.left) : "";
-      const key = ta ? `ta:${time}:${ta.potted}` : m.kind === "practice" ? "practice" : `c${m.id}:${left}`;
+      const strokes = strokesOf(this.stats[0].shots, this.stats[0].fouls);
+      const key = ta ? `ta:${time}:${ta.potted}` : m.kind === "practice" ? (m.three ? `three:${strokes}` : "practice") : `c${m.id}:${left}`;
       if (this.stake.dataset.key === key) return;
       this.stake.dataset.key = key;
       if (ta) {
         this.stake.replaceChildren(h("strong", { class: "shots-left ta-clock" }, time), h("span", {}, `${ta.potted} potted`));
         this.stake.title = "Time attack: pot all you can before the clock runs out";
+      } else if (m.kind === "practice" && m.three) {
+        this.stake.replaceChildren(h("strong", { class: "shots-left" }, String(strokes)), h("span", {}, strokes === 1 ? "Stroke" : "Strokes"));
+        this.stake.title = "3-ball: every shot is a stroke, and a foul costs one more";
       } else if (m.kind === "practice") {
         this.stake.replaceChildren(h("img", { src: ballImage(0), alt: "", draggable: "false" }), h("span", {}, "Practice"));
         this.stake.title = "Practice on your own";
@@ -1032,7 +1039,7 @@ export class App {
 
   private title(): string {
     const m = this.mode;
-    if (m.kind === "practice") return "Practice";
+    if (m.kind === "practice") return m.three ? `3-ball: ${m.three.players[m.three.player]}` : "Practice";
     if (m.kind === "challenge") return m.daily ? `Daily challenge: ${this.challengeOf(m).name}` : `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
     const game = m.game === "nine" || m.game === "ten" ? `${rackName(m.game)} ` : "";
     if (m.kind === "cpu" && m.cup !== undefined) return `${cupName(m.masters)} ${roundsOf(m.masters)[m.cup].name.toLowerCase()} vs ${CPU_NAMES[m.level]}`;
@@ -1049,7 +1056,7 @@ export class App {
   private store(): void {
     const m = this.game.match;
     // (a time attack isn't kept: it's over in three minutes)
-    if (m.rules.winner !== null || this.mode.kind === "challenge" || this.ta) return;
+    if (m.rules.winner !== null || this.mode.kind === "challenge" || this.scored) return;
     saveMatch({ mode: this.mode, names: this.names, balls: m.balls, rules: m.rules, shots: m.shots, at: Date.now(), bet: this.bet, stats: this.stats, frames: this.frames });
   }
 
@@ -1087,7 +1094,7 @@ export class App {
         r.played++;
         if (out.state.winner === 0) r.won++;
       }
-      if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged) {
+      if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three) {
         c.cleared++;
         c.fewest = c.fewest ? Math.min(c.fewest, this.game.match.shots) : this.game.match.shots;
       }
@@ -1106,7 +1113,7 @@ export class App {
       won.push(`beat-${m.level}`);
       if (out.message.startsWith("The 9 on the break")) won.push("golden");
     }
-    if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged) {
+    if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three) {
       won.push("cleared");
       if (this.game.match.shots <= 20) won.push("fast");
     }
@@ -1273,6 +1280,7 @@ export class App {
     const game = this.game.match;
     const shots = game.shots;
     const later = (ms: number, f: () => void) => window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) f(); }, ms);
+    if (mode.kind === "practice" && mode.three) { this.threeDone(mode.three); return; }
     if (mode.kind === "practice") {
       // (balls moved by hand: well played, but it's not a clearance to put in the book)
       const free = !!out.state.arranged;
@@ -1657,6 +1665,11 @@ export class App {
           run: () => { unlockAudio(); clearMatch(); this.play({ kind: "practice", freeCue: this.settings.freeCue }, [this.myName(), ""]); },
         },
         {
+          label: "3-ball", tag: loadCareer().threeBest ? `Best ${loadCareer().threeBest}` : "",
+          desc: "Three balls, scored like golf: clear them in as few strokes as you can. On your own or with up to four.",
+          run: () => this.showThree(),
+        },
+        {
           label: "Time attack", tag: best ? `Best ${best}` : "",
           desc: `Three minutes to pot all you can, from your break. Clear the table and it's racked again; a scratch costs ten seconds.${lose}`,
           run: () => { unlockAudio(); clearMatch(); this.play({ kind: "practice", timed: true }, [this.myName(), ""]); },
@@ -1788,6 +1801,107 @@ export class App {
     });
   }
 
+  /** 3-ball: the game in progress (null in anything else). */
+  private get three(): (ThreeBall & { player: number }) | null {
+    return this.mode.kind === "practice" ? this.mode.three ?? null : null;
+  }
+
+  /** A game played for a score (time attack, 3-ball): no shots back, no moving balls, not kept. */
+  private get scored(): boolean {
+    return !!this.ta || !!this.three;
+  }
+
+  /** 3-ball: how many play and who, then the first rack. */
+  private showThree(count = Math.max(1, this.threeNames.length), back: () => void = () => this.showPractice()): void {
+    const names = this.threeNames;
+    while (names.length < count) names.push(`Player ${names.length + 1}`);
+    names.length = count;
+    // on your own it's you; with others, "You" would be anyone
+    const me = this.myName();
+    if (count === 1) names[0] = me;
+    else if (names[0] === "You") names[0] = "Player 1";
+    const best = loadCareer().threeBest;
+    const clean = (s: string, i: number) => s.trim().slice(0, 16) || (count === 1 ? this.myName() : `Player ${i + 1}`);
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "3-ball", back,
+      badge: best ? document.createTextNode(`Best ${best}`) : undefined,
+      items: [
+        {
+          kind: "option", label: "Players", value: String(count),
+          options: Array.from({ length: THREE_PLAYERS }, (_, i) => ({ value: String(i + 1), label: i === 0 ? "Just me" : String(i + 1) })),
+          desc: v => (v === "1" ? "On your own: a score to beat." : "Pass the device round: each breaks a rack of their own, in turn."),
+          change: v => this.showThree(Number(v), back),
+        },
+        ...(count > 1 ? names.map((n, i) => ({
+          kind: "input" as const, label: `Player ${i + 1}`, value: n,
+          desc: i === 0 ? "Breaks first." : "", change: (v: string) => { names[i] = v; },
+        })) : []),
+        {
+          label: "Start 3-ball",
+          desc: "Three balls to clear, scored like golf: every shot is a stroke, a foul (a scratch, or missing everything) costs one more, and the fewest strokes wins.",
+          run: () => { unlockAudio(); clearMatch(); this.playThree(newThreeBall(names.map(clean))); },
+        },
+      ],
+      selected: count > 1 ? count + 1 : 1,
+    });
+  }
+
+  /** The names last used for 3-ball (just you, to begin with). */
+  private threeNames: string[] = [];
+
+  /** The next player's rack. */
+  private playThree(t: ThreeBall): void {
+    const i = upNext(t);
+    if (i === null) return;
+    this.play({ kind: "practice", three: { ...t, player: i } }, [t.players[i], ""]);
+  }
+
+  /** A 3-ball rack cleared: the score in, then the next player or the final table. */
+  private threeDone(t: ThreeBall & { player: number }): void {
+    const strokes = strokesOf(this.stats[0].shots, this.stats[0].fouls);
+    const plain: ThreeBall = score({ players: t.players, scores: t.scores }, t.player, strokes);
+    const game = this.game.match;
+    const later = (ms: number, f: () => void) => window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) f(); }, ms);
+    const name = t.players[t.player];
+    const s = (n: number) => `${n} stroke${n === 1 ? "" : "s"}`;
+    const table = standings(plain).map(e => `${e.place}. ${e.name} ${e.strokes}`).join(" · ");
+    const back = () => this.showThree(t.players.length);
+    const again = { label: "Play again", run: () => this.playThree(newThreeBall(t.players)) };
+    this.note(`3-ball: ${name} in ${s(strokes)}`);
+    later(500, () => this.showBanner("Cleared!", true));
+    const next = upNext(plain);
+    // on your own: a score to beat
+    if (t.players.length === 1) {
+      const was = loadCareer().threeBest;
+      const best = !was || strokes < was;
+      if (best) updateCareer(c => { c.threeBest = strokes; });
+      sfxResult(best);
+      later(2300, () => this.showSoloOver({
+        kicker: "3-ball", title: s(strokes),
+        note: best ? (was ? `New best: down from ${was}` : "Your first score to beat") : `Your best: ${was}`,
+        reason: strokes === 2 ? "A hole in one: all three off the break and the next shot!" : undefined,
+        again, back,
+        share: best ? `I cleared 3-ball in ${s(strokes)} in Pocket Stars. Beat that!` : undefined,
+      }));
+      return;
+    }
+    sfxResult(true);
+    if (next !== null) {
+      later(2300, () => this.showSoloOver({
+        kicker: `3-ball · ${name}`, title: s(strokes), note: table,
+        reason: `${t.players[next]} is next: pass the device.`,
+        again: { label: `${t.players[next]}'s rack`, run: () => this.playThree(plain) }, back,
+      }));
+      return;
+    }
+    const top = leaders(plain);
+    later(2300, () => this.showSoloOver({
+      kicker: "3-ball · the final table",
+      title: top.length === 1 ? `${top[0]} wins!` : `A tie: ${top.join(" and ")}`,
+      note: table, again, back,
+    }));
+  }
+
   /** Watching the computer play itself. */
   private get watching(): boolean {
     return this.mode.kind === "local" && !!this.mode.watch;
@@ -1815,12 +1929,13 @@ export class App {
         this.raceRow(),
         this.clockRow(),
         { label: "Party cup", desc: "Four players, knocked out two at a time: two semifinals, then the final.", run: () => this.showParty() },
+        { label: "3-ball", desc: "Up to four players, each clearing three balls in as few strokes as they can: the fewest wins.", run: () => this.showThree(Math.max(2, this.threeNames.length), () => this.showLocal()) },
         {
           label: "Start game", desc: "Take turns on this device.",
           run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local", game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
         },
       ],
-      selected: 6,
+      selected: 7,
     });
   }
 
@@ -1954,14 +2069,14 @@ export class App {
         this.handRow(),
         this.graphicsRow(),
         { label: "How to play", run: () => this.showHelp(() => this.showPause("How to play")) },
-        ...(this.mode.kind === "practice" && !this.ta ? [{
+        ...(this.mode.kind === "practice" && !this.scored ? [{
           label: "Take a shot back", desc: this.game.canUndo ? "Put the table back as it was before your last shot (Z)." : "No shot to take back yet.",
           run: () => { if (this.game.canUndo) { this.menu.hide(); this.undo(); } },
         }, {
           label: "Share this table", desc: "A link that sets these balls up just so, for a friend to try (or you, later). Move them first with M.",
           run: () => { this.menu.hide(); this.shareTable(); },
         }] : []),
-        ...(this.mode.kind === "challenge" ? [{
+        ...(this.three ? [] : this.mode.kind === "challenge" ? [{
           label: "Restart challenge", desc: "Set the balls up again and start over.",
           run: () => { const m = this.mode; this.play(m, this.names); },
         }] : [{
@@ -1973,7 +2088,7 @@ export class App {
         }]),
         this.mode.kind === "challenge"
           ? { label: "Back to challenges", desc: "Leave this try.", run: () => { const m = this.mode as { id: number; daily?: string }; this.game.stop(); this.showChallenges(m.daily ? -1 : m.id); } }
-          : { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => { this.game.finishNow(); this.showMenu(); } },
+          : { label: "Quit to main menu", desc: this.scored ? "Leave this game: it isn't kept." : "Your game is saved: you can continue it later.", run: () => { this.game.finishNow(); this.showMenu(); } },
     ];
     this.menu.show({
       kicker: TITLE, title: "Paused", head: "Pause menu", dim: true, back: resume,
