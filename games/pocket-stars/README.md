@@ -551,6 +551,14 @@ over a hole (one can still rest on the lip, as on a real table).
   menus switches to Battery saver (at most 2×). If a device can't keep up (frames slower than 25 a
   second for two seconds; a phone in low-power mode holds 30, so that never counts) the picture
   steps down a quarter, never below 1.5×, for the rest of the session (`FrameWatch`).
+- **Drawn only when it changes** (`three/frameGate.ts`). Most of a game is spent looking at a
+  still table, and drawing the same picture 60 times a second only warms a phone and runs its
+  battery down. Each frame lists what the picture depends on (the camera, every ball, the cue,
+  the aiming lines, the rings and markers) and the table is drawn again only when one of them
+  has moved. Slow markers that move by themselves (the turning ball-in-hand marker, a pulsing
+  called pocket) are drawn about 30 times a second, and anything else (a new cloth or room, a
+  resized window, the drifting haze in the light beams) shows within half a second. Lining up a
+  shot without touching anything now draws about 2 frames a second instead of 60.
 - **Light.** Two lamps over the table (`three/lamps.ts`) light two warm pools on the cloth that run
   together down the middle. Only their light is used: their shades hang so low they'd come between
   any camera and the table, so they are never drawn. From a player's eye two softer, warm beams

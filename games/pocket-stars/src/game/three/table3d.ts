@@ -13,6 +13,7 @@ import { PlayerCamera, playerFov, type CameraMode, type CameraShot } from "./cam
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
 import { CLUB_ROOM, CUSH, RAIL, colorOf, toTable, type BallArt, type Guide, type Room, type View } from "../render";
 import { CUE_LENGTH, buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, floorTexture, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
+import { FrameGate } from "./frameGate";
 
 /**
  * The table in 3D, seen from straight above like a phone pool game: a wooden frame with real
@@ -223,6 +224,8 @@ export class Table3D {
   private readonly sideLamps: THREE.SpotLight[] = [];
   private carpet!: THREE.Texture;
   private lastFrame = 0;
+  /** Draws a frame only when the picture would change (see frameGate.ts). */
+  readonly gate = new FrameGate();
   private readonly raycaster = new THREE.Raycaster();
   /**
    * SMAA antialiasing over the finished picture: the scene is drawn as before (tone mapped, in
@@ -604,6 +607,7 @@ export class Table3D {
       this.scene.add(m);
       this.scene.add(pocketCups());
       this.model = m;
+      this.gate.invalidate();
       this.builtTable.visible = false;
       for (const b of this.ballMeshes.values()) b.castShadow = false;
       // the floor under its feet
@@ -765,6 +769,7 @@ export class Table3D {
   // ————— Setup —————
 
   setCloth(c: Cloth): void {
+    this.gate.invalidate();
     this.modelCloth.value.set(c.cloth);
     for (const m of this.clothMats) m.color.set(c.cloth);
     for (const m of this.cushionMats) m.color.set(c.dark);
@@ -772,6 +777,7 @@ export class Table3D {
 
   /** Stand the table in another room: its colours, carpet and lamps. */
   setRoom(room: Room): void {
+    this.gate.invalidate();
     this.room = room;
     this.hemi.color.set(room.sky);
     this.hemi.groundColor.set(room.ground);
@@ -791,11 +797,13 @@ export class Table3D {
   }
 
   setCue(look: CueLook): void {
+    this.gate.invalidate();
     paintCue(this.cue, look);
   }
 
   /** Make a mesh for each ball (a new match). */
   setBalls(balls: Ball[]): void {
+    this.gate.invalidate();
     for (const m of this.ballMeshes.values()) this.scene.remove(m);
     for (const m of this.ballShadows.values()) this.scene.remove(m);
     this.ballMeshes.clear();
@@ -817,6 +825,7 @@ export class Table3D {
 
   /** Size the picture and put the camera where the 2D view puts the table. */
   setView(v: View, width: number, height: number): void {
+    this.gate.invalidate();
     this.view = v;
     this.size = { w: width, h: height };
     this.renderer.setPixelRatio(v.dpr);
@@ -1130,6 +1139,10 @@ export class Table3D {
       this.hand.rotation.y = -s.time * 0.8;
       this.handMat.color.set(s.hand.ok ? "#ffffff" : "#ff6b81");
     }
+    // Nothing changed since the last frame drawn: the canvas keeps showing it.
+    const animated = (!!s.target && !s.target.in) || !!s.hand
+      || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure);
+    if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     this.renderer.render(this.scene, this.camera);
     if (this.frameTex) {
       this.renderer.copyFramebufferToTexture(this.frameTex);
@@ -1137,6 +1150,42 @@ export class Table3D {
       const frame = { texture: this.frameTex } as unknown as THREE.WebGLRenderTarget;
       this.smaa.render(this.renderer, null as unknown as THREE.WebGLRenderTarget, frame, 0, false);
     }
+  }
+
+  /** The numbers the picture depends on, for the frame gate. */
+  private signature(s: Scene3DState): number[] {
+    const c = this.camera, sig: number[] = [];
+    sig.push(c.position.x, c.position.y, c.position.z, c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w, c.fov, c.zoom);
+    for (const m of this.ballMeshes.values()) {
+      if (!m.visible) { sig.push(-1); continue; }
+      sig.push(m.position.x, m.position.y, m.position.z, m.quaternion.x, m.quaternion.y, m.quaternion.z, m.quaternion.w);
+    }
+    const q = this.cue;
+    if (q.visible) sig.push(1, q.position.x, q.position.y, q.position.z, q.quaternion.x, q.quaternion.y, q.quaternion.z, q.quaternion.w, this.cueAlpha);
+    else sig.push(0);
+    const g = s.guide;
+    if (g) {
+      sig.push(1, g.from.x, g.from.y, g.angle, g.contact.x, g.contact.y, g.legal ? 1 : 0, g.target?.n ?? -1);
+      for (const line of [g.objLine, g.cueLine]) {
+        if (!line) { sig.push(-1); continue; }
+        sig.push(line.length);
+        for (const p of line) sig.push(p.x, p.y);
+      }
+    } else sig.push(0);
+    sig.push(s.kitchen ? 1 : 0);
+    const trails = s.trails ?? [];
+    sig.push(trails.length);
+    for (const t of trails) {
+      const end = t.points[t.points.length - 1];
+      sig.push(t.n, t.points.length, end?.x ?? 0, end?.y ?? 0);
+    }
+    if (s.target) sig.push(1, s.target.at.x, s.target.at.y, s.target.r, s.target.in ? 1 : 0);
+    else sig.push(0);
+    const pc = s.pocketCall;
+    if (pc) sig.push(1, pc.called ?? -1, pc.sure ? 1 : 0, pc.only ? 1 : 0);
+    else sig.push(0);
+    sig.push(s.hand ? 1 : 0, this.size.w, this.size.h);
+    return sig;
   }
 
   /** The hole nearest a pocket's centre. */
