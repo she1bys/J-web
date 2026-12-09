@@ -1,4 +1,4 @@
-import { rack, rackNine, type Ball, type SimEvent } from "./physics";
+import { rack, rackNine, rackTen, type Ball, type SimEvent } from "./physics";
 import { judge, newRules, summarize, type Outcome, type RulesState, type Seat, type Variant } from "./rules";
 import { FOOT, HEAD_X, H, R, W, onCloth, type Vec } from "./table";
 
@@ -10,7 +10,7 @@ export interface Match {
 }
 
 export function newMatch(first: Seat = 0, random: () => number = Math.random, game: Variant = "eight"): Match {
-  return { balls: game === "nine" ? rackNine(random) : rack(random), rules: newRules(first, game), shots: 0 };
+  return { balls: game === "nine" ? rackNine(random) : game === "ten" ? rackTen(random) : rack(random), rules: newRules(first, game), shots: 0 };
 }
 
 /** Is there room for a ball centre here? */

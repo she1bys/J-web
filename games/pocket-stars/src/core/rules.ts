@@ -14,7 +14,7 @@ import type { Ball, SimEvent } from "./physics";
 
 export type Group = "solids" | "stripes";
 export type Seat = 0 | 1;
-export type Variant = "eight" | "nine" | "practice" | "challenge";
+export type Variant = "eight" | "nine" | "ten" | "practice" | "challenge";
 
 export interface RulesState {
   turn: Seat;
@@ -99,6 +99,8 @@ export function left(balls: Ball[], group: Group): number[] {
 
 /** Is this seat shooting at the black? */
 export function onBlack(state: RulesState, balls: Ball[], seat: Seat = state.turn): boolean {
+  // 10-ball: the 10 is the last ball, and its pocket is called like the black's
+  if (variantOf(state) === "ten") return !state.breakShot && lowest(balls) === 10;
   if (variantOf(state) !== "eight") return false;
   const g = state.groups[seat];
   return g !== null && left(balls, g).length === 0;
@@ -107,7 +109,7 @@ export function onBlack(state: RulesState, balls: Ball[], seat: Seat = state.tur
 /** Which balls the player may hit first. */
 export function legalTargets(state: RulesState, balls: Ball[]): number[] {
   const game = variantOf(state);
-  if (game === "nine" || state.ordered) {
+  if (game === "nine" || game === "ten" || state.ordered) {
     const n = lowest(balls, state.avoid);
     return n === null ? [] : [n];
   }
@@ -159,6 +161,7 @@ export function timeOut(state: RulesState, names: [string, string] = ["Player 1"
 export function judge(state: RulesState, before: Ball[], s: ShotSummary, calledPocket: number | null, names: [string, string] = ["Player 1", "Player 2"]): Outcome {
   const game = variantOf(state);
   if (game === "nine") return judgeNine(state, before, s, names);
+  if (game === "ten") return judgeTen(state, before, s, calledPocket, names);
   if (game === "practice" || game === "challenge") return judgeSolo(state, before, s);
   const me = state.turn, them = other(me);
   const wasOnBlack = onBlack(state, before, me);
@@ -271,6 +274,48 @@ function judgeNine(state: RulesState, before: Ball[], s: ShotSummary, names: [st
   if (objects.length) return result({ again: true });
   next.turn = them;
   return result({});
+}
+
+/**
+ * 10-ball: the lowest ball first, and the 10 wins only as the last ball, in the pocket called for
+ * it. A 10 down any other way (on the break, early, in the wrong pocket, on a foul) comes back to
+ * the foot spot; down in the wrong pocket as the last ball, it also ends the visit.
+ */
+function judgeTen(state: RulesState, before: Ball[], s: ShotSummary, calledPocket: number | null, names: [string, string]): Outcome {
+  const me = state.turn, them = other(me);
+  const low = lowest(before);
+  const objects = s.pocketed.filter(p => p.ball !== 0);
+  const ten = objects.find(p => p.ball === 10);
+
+  let foul: string | null = null;
+  if (s.scratched) foul = "Scratch";
+  else if (s.firstHit === null) foul = "No ball hit";
+  else if (s.firstHit !== low) foul = `Hit the ${low} first`;
+  else if (state.breakShot) {
+    if (objects.length === 0 && s.railBalls < 4) foul = "Weak break: four balls must reach a cushion";
+  } else if (objects.length === 0 && !s.railAfterHit) foul = "No ball reached a cushion";
+
+  const next: RulesState = { ...state, groups: [null, null], breakShot: false, ballInHand: "none" };
+  const result = (o: Partial<Outcome>): Outcome => ({ state: next, foul, message: "", again: false, assigned: null, respot: ten ? 10 : null, respotBlack: false, ...o });
+
+  if (foul) {
+    next.turn = them;
+    next.ballInHand = "anywhere";
+    return result({ message: `${foul}! ${handFor(names[them])}` });
+  }
+  const last = low === 10;
+  if (ten && last && (calledPocket === null || ten.pocket === calledPocket)) {
+    next.winner = me;
+    return result({ message: `${verb(names[me], "win")}!`, respot: null });
+  }
+  if (ten && last) {
+    next.turn = them;
+    return result({ message: `Wrong pocket! The 10 comes back up, ${names[them] === "You" ? "your" : `${names[them]}'s`} turn` });
+  }
+  const others = objects.filter(p => p.ball !== 10);
+  if (others.length) return result({ again: true, message: ten ? "The 10 comes back up: it only counts as the last ball" : "" });
+  next.turn = them;
+  return result({ message: ten ? "The 10 comes back up: it only counts as the last ball" : "" });
 }
 
 /** Practice and challenges: one player, no opponent to hand the table to. */

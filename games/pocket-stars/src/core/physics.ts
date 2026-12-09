@@ -372,6 +372,25 @@ export function rackNine(random: () => number = Math.random): Ball[] {
   return balls.sort((a, b) => a.n - b.n);
 }
 
+/** 10-ball: ten balls in a triangle of four rows, the 1 at the front and the 10 in the middle. */
+export function rackTen(random: () => number = Math.random): Ball[] {
+  const rest = [2, 3, 4, 5, 6, 7, 8, 9];
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  const gap = 0.02;
+  const dx = Math.sqrt(3) * (R + gap);
+  const balls: Ball[] = [newBall(0, W / 4, H / 2)];
+  for (let row = 0; row < 4; row++) {
+    for (let k = 0; k <= row; k++) {
+      const n = row === 0 ? 1 : row === 2 && k === 1 ? 10 : rest.pop()!;
+      balls.push(newBall(n, W * 0.75 + row * dx, H / 2 + (k - row / 2) * 2 * (R + gap)));
+    }
+  }
+  return balls.sort((a, b) => a.n - b.n);
+}
+
 /** The rack: front ball on the foot spot, the black in the middle, a solid and a stripe in the back corners. */
 export function rack(random: () => number = Math.random): Ball[] {
   const solids = [1, 2, 3, 4, 5, 6, 7], stripes = [9, 10, 11, 12, 13, 14, 15];

@@ -5,6 +5,7 @@
  */
 import { CPU_NAMES } from "./avatars";
 import { FORM_KEEP, type FormGame } from "../app/form";
+import { rackName } from "../app/store";
 
 const NS = "http://www.w3.org/2000/svg";
 const W = 420, H = 112, LEFT = 34, TOP = 14, BOTTOM = 6;
@@ -63,7 +64,7 @@ export function formChart(games: FormGame[]): HTMLElement {
       const head = document.createElement("strong");
       head.textContent = `${g.won ? "Won" : "Lost"} against ${CPU_NAMES[g.level]}`;
       const line = document.createElement("span");
-      line.textContent = `${g.game === "nine" ? "9-ball" : "8-ball"} · ${day(g.at)} · ${p}% potting · ${g.potted} ball${g.potted === 1 ? "" : "s"}`;
+      line.textContent = `${rackName(g.game)} · ${day(g.at)} · ${p}% potting · ${g.potted} ball${g.potted === 1 ? "" : "s"}`;
       tip.append(head, line);
       tip.hidden = false;
       // kept inside the panel: near an edge it hangs from that side of the column

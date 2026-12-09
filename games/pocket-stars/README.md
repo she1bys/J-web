@@ -65,6 +65,14 @@ weak break) give ball in hand anywhere, and a 9 potted on a foul comes back to t
 scoreboard shows the balls still up, lowest first, with the one to hit ringed. The rules of every
 game are in `src/core/rules.ts` (`judge` picks the right ones from `RulesState.game`).
 
+**10-ball** (Game on the same menus; `rackTen` in `src/core/physics.ts`, `judgeTen` in
+`src/core/rules.ts`): ten balls in a triangle of four rows, the 1 at the front and the 10 in the
+middle. As in 9-ball, the lowest ball goes first and any ball down on a legal shot keeps you at the
+table, but the 10 is called like the black: it wins only as the last ball, in the pocket you tap
+(the computer calls its own). A 10 down any other way, on the break, early in a combination, on a
+foul or in the wrong pocket, comes back to the foot spot; in the wrong pocket it also ends your
+visit. Your stats keeps a 10-ball record beside the other two.
+
 **Challenges** (`src/core/challenges.ts`): twenty-five set layouts in two chapters (and seven position drills after them), from a
 dead-straight pot to clearing seven solids round the black, then a thin cut, both middle pockets,
 the four corners, balls frozen on the rail, a run of six in order and an open table of ten. Pot every ball (any shown dimmed must stay up) before the shots run

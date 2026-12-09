@@ -4,6 +4,7 @@
  */
 import { PLATFORM, readJSON, writeJSON } from "@joanagame/shared";
 import type { Level } from "../core/ai";
+import type { Rack } from "./store";
 
 const key = `${PLATFORM.storagePrefix}.pocket-stars.form`;
 export const FORM_KEEP = 20;
@@ -12,7 +13,7 @@ export interface FormGame {
   at: number;
   won: boolean;
   level: Level;
-  game: "eight" | "nine";
+  game: Rack;
   /** Your shots, the ones that potted a ball, and the balls you potted. */
   shots: number;
   scoring: number;
@@ -25,7 +26,7 @@ const count = (v: unknown): v is number => typeof v === "number" && Number.isInt
 function valid(g: unknown): g is FormGame {
   const f = g as FormGame;
   return !!f && typeof f === "object" && typeof f.at === "number" && typeof f.won === "boolean" &&
-    LEVELS.includes(f.level) && (f.game === "eight" || f.game === "nine") &&
+    LEVELS.includes(f.level) && (f.game === "eight" || f.game === "nine" || f.game === "ten") &&
     count(f.shots) && count(f.scoring) && count(f.potted) && f.scoring <= f.shots;
 }
 

@@ -146,7 +146,10 @@ export function addOwned(kind: "cloth" | "cue" | "room", id: string): void {
 }
 
 /** Which game two players play. */
-export type Rack = "eight" | "nine";
+export type Rack = "eight" | "nine" | "ten";
+
+/** "9-ball", for titles and lists. */
+export const rackName = (r: Rack | undefined): string => (r === "nine" ? "9-ball" : r === "ten" ? "10-ball" : "8-ball");
 
 /**
  * Who's playing and what: against the computer at a level, two people on one device, practice
@@ -233,6 +236,7 @@ export interface Career {
   /** Games against the computer, by game. */
   eight: Record;
   nine: Record;
+  ten: Record;
   /** Practice racks cleared, and the fewest shots it took. */
   cleared: number;
   fewest: number;
@@ -248,7 +252,7 @@ export interface Career {
 
 const blankCareer = (): Career => ({
   shots: 0, potted: 0, potShots: 0, fouls: 0, bestRun: 0, longest: 0,
-  eight: { played: 0, won: 0 }, nine: { played: 0, won: 0 }, cleared: 0, fewest: 0, timeBest: 0, cups: 0, cupBest: 0, masters: 0, mastersBest: 0,
+  eight: { played: 0, won: 0 }, nine: { played: 0, won: 0 }, ten: { played: 0, won: 0 }, cleared: 0, fewest: 0, timeBest: 0, cups: 0, cupBest: 0, masters: 0, mastersBest: 0,
 });
 
 export function loadCareer(): Career {
@@ -259,7 +263,7 @@ export function loadCareer(): Career {
   const rec = (r: unknown): Record => ({ played: num((r as Record)?.played, 0), won: num((r as Record)?.won, 0) });
   return {
     shots: num(c.shots, 0), potted: num(c.potted, 0), potShots: num(c.potShots, 0), fouls: num(c.fouls, 0),
-    bestRun: num(c.bestRun, 0), longest: num(c.longest, 0), eight: rec(c.eight), nine: rec(c.nine),
+    bestRun: num(c.bestRun, 0), longest: num(c.longest, 0), eight: rec(c.eight), nine: rec(c.nine), ten: rec(c.ten),
     cleared: num(c.cleared, 0), fewest: num(c.fewest, 0), timeBest: num(c.timeBest, 0), cups: num(c.cups, 0), cupBest: num(c.cupBest, 0),
     masters: num(c.masters, 0), mastersBest: num(c.mastersBest, 0),
   };
