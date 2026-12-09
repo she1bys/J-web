@@ -3,6 +3,7 @@ import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@joanagame/shared";
 import type { Level } from "../core/ai";
 import { decodeLayout, encodeLayout } from "../core/layout";
+import { PARTY_ROUNDS, champion, decide, newParty, nextMatch, pairing, type Party } from "../core/party";
 import { ballsOf, keepBalls, keepHighlight, loadHighlights, type Highlight } from "./highlights";
 import { newMatch, type Match } from "../core/match";
 import type { Ball } from "../core/physics";
@@ -998,7 +999,8 @@ export class App {
       this.stake.title = `${money(this.bet)} bet: win to get ${money(this.bet * PAYOUT)}`;
     } else {
       const cup = m.kind === "cpu" && m.cup !== undefined ? roundsOf(m.masters)[m.cup].name : null;
-      this.stake.replaceChildren(h("img", { src: ballImage(m.game === "nine" ? 9 : 8), alt: "", draggable: "false" }), h("span", {}, cup ?? (this.mode.kind === "cpu" ? "Friendly" : "VS")));
+      const party = m.kind === "local" && m.party ? PARTY_ROUNDS[m.party.match] : null;
+      this.stake.replaceChildren(h("img", { src: ballImage(m.game === "nine" ? 9 : 8), alt: "", draggable: "false" }), h("span", {}, cup ?? party ?? (this.mode.kind === "cpu" ? "Friendly" : "VS")));
       this.stake.title = this.mode.kind === "cpu" ? "Just for fun: no bet" : "";
     }
   }
@@ -1016,6 +1018,7 @@ export class App {
     if (m.kind === "challenge") return m.daily ? `Daily challenge: ${this.challengeOf(m).name}` : `Challenge ${m.id + 1}: ${CHALLENGES[m.id].name}`;
     const game = m.game === "nine" ? "9-ball " : "";
     if (m.kind === "cpu" && m.cup !== undefined) return `${cupName(m.masters)} ${roundsOf(m.masters)[m.cup].name.toLowerCase()} vs ${CPU_NAMES[m.level]}`;
+    if (m.kind === "local" && m.party) return `Party cup ${PARTY_ROUNDS[m.party.match].toLowerCase()}: ${this.names[0]} vs ${this.names[1]}`;
     return m.kind === "cpu" ? `${game}vs ${CPU_NAMES[m.level]} (${LEVEL_NAMES[m.level]})` : `${game}${this.names[0]} vs ${this.names[1]}`;
   }
 
@@ -1209,7 +1212,7 @@ export class App {
     sfxResult(won);
     this.firstBreak = other(this.firstBreak);
     const game = this.game.match;
-    const champ = m.kind === "cpu" && m.cup === 2 && winner === 0;
+    const champ = (m.kind === "cpu" && m.cup === 2 && winner === 0) || (m.kind === "local" && m.party?.match === 2);
     const title = champ ? "Champion!" : this.mode.kind === "cpu" ? (winner === 0 ? "You win!" : `${this.names[1]} wins`) : `${this.names[winner]} wins!`;
     window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showBanner(title, won && (this.mode.kind !== "cpu" || winner === 0)); }, 500);
     window.setTimeout(() => { if (this.game.match === game && !this.hud.hidden) this.showOver(out); }, 2300);
@@ -1712,13 +1715,47 @@ export class App {
         { kind: "input", label: "Player 2", value: names[1], change: v => { names[1] = v; } },
         this.raceRow(),
         this.clockRow(),
+        { label: "Party cup", desc: "Four players, knocked out two at a time: two semifinals, then the final.", run: () => this.showParty() },
         {
           label: "Start game", desc: "Take turns on this device.",
           run: () => { unlockAudio(); clearMatch(); this.play({ kind: "local", game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock }, [clean(names[0], "Player 1"), clean(names[1], "Player 2")]); },
         },
       ],
-      selected: 5,
+      selected: 6,
     });
+  }
+
+  /** The party cup: four names, the game and the match length, then the first semifinal. */
+  private showParty(): void {
+    const names = ["Player 1", "Player 2", "Player 3", "Player 4"];
+    const clean = (s: string, i: number) => s.trim().slice(0, 16) || `Player ${i + 1}`;
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Party cup",
+      back: () => this.showLocal(),
+      items: [
+        ...names.map((n, i) => ({
+          kind: "input" as const, label: `Player ${i + 1}`, value: n,
+          desc: i < 2 ? "Players 1 and 2 meet in the first semifinal." : "Players 3 and 4 meet in the second; the winners play the final.",
+          change: (v: string) => { names[i] = v; },
+        })),
+        this.rackRow(() => undefined),
+        this.raceRow(),
+        {
+          label: "Start the party cup", desc: "Pass the device round: each match is two players taking turns.",
+          run: () => { unlockAudio(); clearMatch(); this.playParty(newParty(names.map(clean))); },
+        },
+      ],
+      selected: 6,
+    });
+  }
+
+  /** The party cup's next match. */
+  private playParty(p: Party): void {
+    const i = nextMatch(p);
+    const pair = i === null ? null : pairing(p, i);
+    if (i === null || !pair) return;
+    this.play({ kind: "local", game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock, party: { ...p, match: i } },
+      [p.players[pair[0]], p.players[pair[1]]]);
   }
 
   /**
@@ -2080,7 +2117,14 @@ export class App {
     const cupNote = cup === null ? "" : won
       ? (cup === 2 ? `Champion! You won ${masters ? "the Masters" : "the cup"} and ${money(this.cupPrize)}` : `Through to the ${rounds[cup + 1].name.toLowerCase()} · +${money(this.cupPrize)}`)
       : `Out in the ${rounds[cup].name.toLowerCase()}`;
-    const note = cupNote || (bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record);
+    // the party cup: who goes through, and the next match (or the champion)
+    const pt = m.kind === "local" && m.party ? m.party : null;
+    const after = pt ? decide(pt, pt.match, winner) : null;
+    const nextUp = after ? nextMatch(after) : null;
+    const pairUp = after && nextUp !== null ? pairing(after, nextUp) : null;
+    const partyNote = !after ? "" : champion(after) !== null ? `${this.names[winner]} wins the party cup!`
+      : `${this.names[winner]} goes through to the final`;
+    const note = cupNote || partyNote || (bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record);
     const again = bet > 0 && balance() >= bet ? bet : 0;
     this.hud.hidden = true;
     const card = (seat: Seat) => h("div", { class: `res-card${seat === winner ? " won" : ""}${seat === 1 ? " right" : ""}` },
@@ -2091,10 +2135,14 @@ export class App {
     const potIn = bet > 0
       ? [svg(moneyIcon(44)), h("span", {}, money(won ? bet * PAYOUT : bet).slice(1))]
       : cup !== null && won ? [h("span", { class: "res-trophy" }, cup === 2 ? "🏆" : ""), h("span", {}, `+${money(this.cupPrize)}`)]
-      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cup !== null ? rounds[cup].name : cpu ? "Friendly" : "VS")];
+      : pt && champion(after!) !== null ? [h("span", { class: "res-trophy" }, "🏆"), h("span", {}, "Party cup")]
+      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cup !== null ? rounds[cup].name : pt ? PARTY_ROUNDS[pt.match] : cpu ? "Friendly" : "VS")];
     const go = (f: () => void) => () => { sfxTap(); this.hideResults(); f(); };
     const next = cup === null ? null : won && cup < 2 ? cup + 1 : 0;
-    const playAgain = next !== null
+    const playAgain = after
+      ? h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.playParty(pairUp ? after : newParty(after.players))) },
+        pairUp ? `${PARTY_ROUNDS[nextUp!]} · ${after.players[pairUp[0]]} vs ${after.players[pairUp[1]]}` : "New party cup")
+      : next !== null
       ? h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.playCup(next, masters)) },
         won && cup! < 2 ? `${rounds[next].name} · vs ${CPU_NAMES[rounds[next].level]}` : masters ? "Play the Masters again" : "Play the cup again")
       : h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.play(this.mode, this.names, undefined, again)) },

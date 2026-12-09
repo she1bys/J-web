@@ -43,6 +43,13 @@ Pocket Stars Cup opens the second: Blaze in round one ($60), Orion in the semifi
 in the final ($400). It plays like the Cup, with its own record in Your stats (Masters won, your
 best run) and its own badge, Master.
 
+**Party cup** (Two players; `src/core/party.ts`): four names, then a knockout on one device:
+players 1 and 2 meet in semifinal 1, players 3 and 4 in semifinal 2, and the winners in the final.
+Each match is a two-player game (8-ball or 9-ball, one game or a race, as picked), the panel
+between the pictures names the round, and the results say who goes through, with the next match
+on the main button; the final ends with "Champion!" and a trophy, and New party cup starts again
+with the same four. A match in progress is kept like any game, so it can be continued.
+
 **9-ball** (pick it with Game on the Play the computer and Two players menus; remembered): nine
 balls racked in a diamond, the 1 at the front and the 9 in the middle (`rackNine` in
 `src/core/physics.ts`). The cue ball must hit the lowest ball on the table first; any ball potted

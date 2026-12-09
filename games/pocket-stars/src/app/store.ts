@@ -4,6 +4,7 @@ import type { Graphics } from "../game/quality";
 import type { Ball } from "../core/physics";
 import type { RulesState } from "../core/rules";
 import { DRILLS } from "../core/challenges";
+import type { Party } from "../core/party";
 import { CLUB_ROOM, type Room } from "../game/render";
 
 /** Everything Pocket Stars keeps on this device. */
@@ -151,7 +152,7 @@ export type Rack = "eight" | "nine";
  */
 export type Mode =
   | { kind: "cpu"; level: Level; game?: Rack; /** In the cup: the round (0 first, 2 the final). */ cup?: number; /** The cup is the Masters. */ masters?: boolean; /** Racks to win the match (1: a single game). */ race?: number; /** Seconds a shot (0: no clock). */ clock?: number }
-  | { kind: "local"; game?: Rack; race?: number; clock?: number }
+  | { kind: "local"; game?: Rack; race?: number; clock?: number; /** In a party cup: its state, and the match being played. */ party?: Party & { match: number } }
   | { kind: "practice"; freeCue?: boolean; /** Time attack: three minutes to pot all you can. */ timed?: boolean }
   | { kind: "challenge"; id: number; /** The daily challenge's day ("2026-12-08"); id is -1. */ daily?: string };
 
