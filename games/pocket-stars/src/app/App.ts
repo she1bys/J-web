@@ -1291,7 +1291,12 @@ export class App {
     const best = !cleared ? was : daily ? saveDaily(daily, stars) : saveStars(mode.id, stars);
     if (!daily) {
       const total = loadStars().reduce((a, b) => a + b, 0);
-      this.awards([...(total >= 15 ? ["stars15"] : []), ...(total >= 45 ? ["stars45"] : []), ...(total >= CHALLENGES.length * 3 ? ["stars-all"] : [])]);
+      const all = loadStars();
+      const drills = CHALLENGES.flatMap((ch, i) => ch.target ? [all[i] ?? 0] : []);
+      this.awards([
+        ...(total >= 15 ? ["stars15"] : []), ...(total >= 45 ? ["stars45"] : []), ...(total >= CHALLENGES.length * 3 ? ["stars-all"] : []),
+        ...(drills.every(n => n > 0) ? ["drills"] : []), ...(drills.every(n => n >= 3) ? ["drills3"] : []),
+      ]);
     } else if (cleared && dailyStreak() >= 7) this.awards(["week"]);
     // every new star pays $10 into the wallet
     const prize = Math.max(0, best - was) * STAR_PRIZE;
