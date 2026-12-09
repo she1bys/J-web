@@ -28,6 +28,8 @@ export interface Ball {
    * and doesn't curve a ball.
    */
   w?: number;
+  /** How long (s) its centre has been over a pocket's hole without dropping yet (see checkPockets). */
+  f?: number;
 }
 
 export type SimEvent =
@@ -72,6 +74,21 @@ const SWERVE = 0.03, SWERVE_MAX = 12;
 /** How far off the aim a cue ball goes for side spin `spinX` (-1 left to 1 right): to the other side. */
 export const squirt = (spinX: number): number => -SQUIRT * Math.max(-1, Math.min(1, spinX));
 
+/**
+ * A pocket's jaw (its facing) for a ball meeting it at `speed` cm/s (straight into it): a soft
+ * touch is deadened, and the ball slips along it and drops; a hard knock comes back off it
+ * lively, across the pocket and out. So a pocket takes a slow ball off the jaw, but a firm shot
+ * only well centred, as on a real table.
+ */
+export const jawBounce = (speed: number): number => {
+  const k = Math.max(0, Math.min(1, (speed - JAW_SOFT) / (JAW_HARD - JAW_SOFT)));
+  return 0.55 + 0.3 * k * k * (3 - 2 * k);
+};
+const JAW_SOFT = 40, JAW_HARD = 260;
+/** Where each jaw meets its cushion: the pocket's points, which play as jaws too. */
+const KNUCKLES = CUSHIONS.filter(c => c.jaw).map(c => c.a);
+const atKnuckle = (q: Vec): boolean => KNUCKLES.some(k => Math.abs(k.x - q.x) < 1e-6 && Math.abs(k.y - q.y) < 1e-6);
+
 /** Cushion bounce for a ball arriving at `speed` cm/s: lively when slow, deader when hit hard. */
 export const railBounce = (speed: number): number => Math.max(0.68, Math.min(0.9, 0.9 - speed * 0.00004));
 
@@ -91,8 +108,12 @@ const CURVE_A = 1.38, CURVE_B = 0.37;
 export const newBall = (n: number, x: number, y: number): Ball => ({ n, p: { x, y }, v: { x: 0, y: 0 }, s: { x: 0, y: 0 }, e: 0, pocket: null });
 
 export const cloneBalls = (balls: Ball[]): Ball[] =>
-  balls.map(b => (b.w ? { n: b.n, p: { ...b.p }, v: { ...b.v }, s: { ...b.s }, e: b.e, pocket: b.pocket, w: b.w }
-    : { n: b.n, p: { ...b.p }, v: { ...b.v }, s: { ...b.s }, e: b.e, pocket: b.pocket }));
+  balls.map(b => {
+    const c: Ball = { n: b.n, p: { ...b.p }, v: { ...b.v }, s: { ...b.s }, e: b.e, pocket: b.pocket };
+    if (b.w) c.w = b.w;
+    if (b.f) c.f = b.f;
+    return c;
+  });
 
 export const moving = (b: Ball): boolean => b.pocket === null && (b.v.x !== 0 || b.v.y !== 0 || b.s.x !== 0 || b.s.y !== 0);
 
@@ -232,7 +253,7 @@ function collideCushions(b: Ball, events: SimEvent[]): void {
     if (vn >= 0) continue;
     delete b.w;
     // Bounce: lose some speed into the rubber.
-    const bounce = railBounce(-vn);
+    const bounce = c.jaw || atKnuckle(q) ? jawBounce(-vn) : railBounce(-vn);
     b.v.x -= (1 + bounce) * vn * nx;
     b.v.y -= (1 + bounce) * vn * ny;
     // Side spin grips the cushion and pushes the ball sideways.
@@ -249,8 +270,24 @@ function collideCushions(b: Ball, events: SimEvent[]): void {
   }
 }
 
-function checkPockets(b: Ball, events: SimEvent[]): void {
-  if (b.p.x > 14 && b.p.x < W - 14 && b.p.y > 10 && b.p.y < H - 10 && Math.abs(b.p.x - W / 2) > 12) return;
+/**
+ * A ball over a hole needs a moment to fall: about this long (s) for its centre to drop a quarter
+ * of the ball below the lip, where the far edge catches it. A slow ball has all the time it needs.
+ * A fast one sent across the hole by a jaw is over it too briefly and meets the other jaw: it
+ * rattles out, as on a real table, where a pocket takes a firm shot only if it is well centred.
+ * Fast and straight in, it carries on past the cushion line into the back of the pocket and drops.
+ */
+export const FALL_TIME = 0.06;
+/** How far behind the cushion line (cm, beyond a ball's radius) the back of a pocket catches a ball: past the jaws. */
+const BACK = 2.5;
+/** Slower than this (cm/s) over the hole, a ball drops at once (it would never get across). */
+const FALL_SLOW = 40;
+
+function checkPockets(b: Ball, events: SimEvent[], dt: number): void {
+  if (b.p.x > 14 && b.p.x < W - 14 && b.p.y > 10 && b.p.y < H - 10 && Math.abs(b.p.x - W / 2) > 12) {
+    if (b.f) delete b.f;
+    return;
+  }
   let best = -1, bestD = Infinity;
   for (const p of POCKETS) {
     const d = Math.hypot(b.p.x - p.x, b.p.y - p.y);
@@ -260,14 +297,21 @@ function checkPockets(b: Ball, events: SimEvent[]): void {
     if (d < bestD) { bestD = d; best = p.id; }
   }
   const pocket = POCKETS[best];
-  // In, or somehow past the cushion line: either way it has gone down a pocket.
-  const escaped = b.p.x < -R || b.p.x > W + R || b.p.y < -R || b.p.y > H + R;
-  if (bestD < pocket.r || escaped) {
+  // Past the jaws, behind the cushion line: into the back of the pocket, and down.
+  const back = R + BACK;
+  const escaped = b.p.x < -back || b.p.x > W + back || b.p.y < -back || b.p.y > H + back;
+  let falls = escaped;
+  if (!falls && bestD < pocket.r) {
+    b.f = (b.f ?? 0) + dt;
+    falls = b.f >= FALL_TIME || Math.hypot(b.v.x, b.v.y) < FALL_SLOW;
+  } else if (b.f) delete b.f;
+  if (falls) {
     const speed = Math.hypot(b.v.x, b.v.y);
     const at = { ...b.p }, v = { ...b.v };
     b.pocket = pocket.id;
     b.p = { x: pocket.x, y: pocket.y };
     b.v = { x: 0, y: 0 }; b.s = { x: 0, y: 0 }; b.e = 0;
+    delete b.f; delete b.w;
     events.push({ kind: "pocket", ball: b.n, pocket: pocket.id, speed, at, v });
   }
 }
@@ -291,7 +335,7 @@ export function step(balls: Ball[], dt = STEP, events: SimEvent[] = []): SimEven
   for (const b of live) {
     if (!moving(b)) continue;
     collideCushions(b, events);
-    checkPockets(b, events);
+    checkPockets(b, events, dt);
   }
   return events;
 }

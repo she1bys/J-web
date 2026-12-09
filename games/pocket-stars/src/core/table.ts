@@ -20,7 +20,10 @@ export const HEAD_X = W / 4;
 export const FOOT: Vec = { x: (W * 3) / 4, y: H / 2 };
 
 /** A straight piece of cushion; balls bounce off its line and round off its ends. */
-export interface Segment { a: Vec; b: Vec; /** unit normal pointing into the table */ n: Vec }
+export interface Segment {
+  a: Vec; b: Vec; /** unit normal pointing into the table */ n: Vec;
+  /** a pocket's jaw (its facing), which takes a ball differently from a cushion (physics.ts) */ jaw?: boolean;
+}
 
 export interface Pocket {
   id: number; x: number; y: number;
@@ -39,14 +42,14 @@ const CORNER_GAP = 9.6;
 /** Half the width of a side pocket's opening. */
 const SIDE_GAP = 6.9;
 
-function seg(ax: number, ay: number, bx: number, by: number, inside: Vec): Segment {
+function seg(ax: number, ay: number, bx: number, by: number, inside: Vec, jaw = false): Segment {
   const dx = bx - ax, dy = by - ay;
   const len = Math.hypot(dx, dy);
   let n = { x: -dy / len, y: dx / len };
   // Point the normal towards the given inside point.
   const mx = (ax + bx) / 2, my = (ay + by) / 2;
   if ((inside.x - mx) * n.x + (inside.y - my) * n.y < 0) n = { x: -n.x, y: -n.y };
-  return { a: { x: ax, y: ay }, b: { x: bx, y: by }, n };
+  return jaw ? { a: { x: ax, y: ay }, b: { x: bx, y: by }, n, jaw } : { a: { x: ax, y: ay }, b: { x: bx, y: by }, n };
 }
 
 function buildCushions(): Segment[] {
@@ -58,14 +61,14 @@ function buildCushions(): Segment[] {
     const o = y === 0 ? -1 : 1; // outward
     out.push(seg(c, y, W / 2 - s, y, mid), seg(W / 2 + s, y, W - c, y, mid));
     // Corner jaws
-    out.push(seg(c, y, c - 4.6, y + o * 4.2, mid), seg(W - c, y, W - c + 4.6, y + o * 4.2, mid));
+    out.push(seg(c, y, c - 4.6, y + o * 4.2, mid, true), seg(W - c, y, W - c + 4.6, y + o * 4.2, mid, true));
     // Side jaws: they turn in a little, then run straight back.
-    out.push(seg(W / 2 - s, y, W / 2 - s + 1.4, y + o * 5, mid), seg(W / 2 + s, y, W / 2 + s - 1.4, y + o * 5, mid));
+    out.push(seg(W / 2 - s, y, W / 2 - s + 1.4, y + o * 5, mid, true), seg(W / 2 + s, y, W / 2 + s - 1.4, y + o * 5, mid, true));
   }
   for (const x of [0, W]) {
     const o = x === 0 ? -1 : 1;
     out.push(seg(x, c, x, H - c, mid));
-    out.push(seg(x, c, x + o * 4.2, c - 4.6, mid), seg(x, H - c, x + o * 4.2, H - c + 4.6, mid));
+    out.push(seg(x, c, x + o * 4.2, c - 4.6, mid, true), seg(x, H - c, x + o * 4.2, H - c + 4.6, mid, true));
   }
   return out;
 }

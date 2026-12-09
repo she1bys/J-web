@@ -643,7 +643,16 @@ gently back towards the spin's side, since a cue is always raised a little over 
 shot keeps nearly all its squirt (about 5 cm off at 1.5 m); a soft or medium one swerves a third of
 it back. Only the struck cue ball swerves, until it first touches anything: spin a ball picks up
 from another has an upright axis and doesn't curve it. The aiming line follows the line the cue
-ball will really leave on, so with side spin it parts from the cue by those 2°. The simulation runs in 1 ms steps, in centimetres, with real-world numbers: a 2.86 cm ball
+ball will really leave on, so with side spin it parts from the cue by those 2°.
+
+**Pockets** play like real ones: pace matters. A pocket's jaws (and the points where they meet
+the cushions) are not cushions: a soft touch on them is deadened and the ball slips in, a hard
+knock comes back lively, across the pocket and out (`jawBounce`). And a ball over the hole needs
+a moment to fall (`FALL_TIME`, 0.06 s): a slow one always has it, but a fast one knocked across
+the hole by a jaw is over it too briefly and rattles out against the other jaw. Fast and dead
+straight, it carries on past the jaws into the back of the pocket and drops. So a soft ball at
+an angle into a side pocket has about 6 cm to play with, a hard one only 3.5; corner pockets,
+deeper and facing the ball, barely mind the pace (`tests/pockets.test.ts` measures them). The simulation runs in 1 ms steps, in centimetres, with real-world numbers: a 2.86 cm ball
 on a 254 × 127 cm table, sliding friction 0.2, rolling resistance 0.012, cushions that give back
 68–90% of the speed (less on harder hits), and a hardest shot of about 10.5 m/s (a typical shot is
 3–5 m/s). A gentle lag shot takes a few seconds to come back down the table, like on a real one.
