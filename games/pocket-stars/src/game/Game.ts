@@ -101,6 +101,8 @@ export class Game {
   /** The cue on its way forward to the ball: how far back it started (cm) and the shot's power. */
   private stroke: { t: number; dur: number; from: number; power: number; angle: number } | null = null;
   /** The cue after the strike: where the ball was, how far it carries through, since when (`time`); `back`: the ball turned back towards it. */
+  /** The shot's first contact has been seen (for its flash). */
+  private flashed = true;
   private follow: { at: Vec; angle: number; spin: { x: number; y: number }; t0: number; through: number; back: number | null } | null = null;
   /** The last shot played: which way, how hard, with what spin (handy for checking a shot went where it was aimed). */
   lastShot: { aim: number; power: number; spin: { x: number; y: number } } | null = null;
@@ -656,6 +658,8 @@ export class Game {
     this.acc = 0;
     this.shotFrom = { at: { ...this.cueBall.p }, angle: this.aim };
     if (this.humanTurn) this.previewPower = power;
+    if (this.interactive) this.table3d.puff(this.cueBall.p, this.aim, power, this.spin);
+    this.flashed = false;
     strike(this.cueBall, this.aim, power, this.spin.x, this.spin.y);
     // the cue carries on through where the ball was: further on a firm shot, and on a draw shot
     // (a player pushes through low), then is held a moment and taken away
@@ -1111,7 +1115,15 @@ export class Game {
     }
     for (; this.seen < this.events.length; this.seen++) {
       const e = this.events[this.seen];
-      if (e.kind === "hit") sfxClack(e.speed);
+      if (e.kind === "hit") {
+        sfxClack(e.speed);
+        // the first contact of a hard shot (a break) lights up where the balls meet
+        if (!this.flashed && this.interactive) {
+          this.flashed = true;
+          const a = balls.find(b => b.n === e.a), b = balls.find(b => b.n === e.b);
+          if (a && b) this.table3d.contact(a.p, b.p, e.speed);
+        }
+      }
       else if (e.kind === "rail") sfxCushion(e.speed);
       else {
         const pk = POCKETS[e.pocket];

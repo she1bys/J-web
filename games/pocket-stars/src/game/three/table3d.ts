@@ -10,6 +10,7 @@ import { lightBeam } from "./lightBeam";
 import { LAMPS, buildLamps } from "./lamps";
 import { TRAY_Y, buildReturnRail, railAt, rolled, slotAt } from "./returnRail";
 import { PlayerCamera, playerFov, type CameraMode, type CameraShot } from "./camera";
+import { Effects } from "./effects";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
 import { CLUB_ROOM, CUSH, RAIL, colorOf, toTable, type BallArt, type Guide, type Room, type View } from "../render";
 import { CUE_LENGTH, buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, floorTexture, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
@@ -216,6 +217,8 @@ export class Table3D {
   private size = { w: 1, h: 1 };
   /** Which camera: straight down over the table, or a player's eye behind the cue ball. */
   cameraMode: CameraMode = "top";
+  /** The chalk off the tip and the flash of a hard first contact. */
+  private readonly effects = new Effects();
   /** Reduced motion: markers on the cloth hold still, and the player's camera cuts rather than glides. */
   get calm(): boolean { return this.playerCam.cut; }
   set calm(on: boolean) { this.playerCam.cut = on; this.gate.invalidate(); }
@@ -270,6 +273,7 @@ export class Table3D {
     this.cue = buildCue({ shaft: "#e9d3a8", butt: "#1b1b1b", band: "#ffffff" });
     for (const m of Object.values(this.cue.userData.materials as Record<string, THREE.Material>)) m.transparent = true;
     this.scene.add(this.cue);
+    this.scene.add(this.effects.group);
 
     // ————— Aiming aids, as objects on the cloth —————
     this.aids.add(this.aimLine.group, this.objLine.group, this.cueLine.group, this.ghostRing.group);
@@ -964,6 +968,25 @@ export class Table3D {
 
   private readonly tmpV = new THREE.Vector3();
 
+  /** Chalk off the tip as the cue strikes the cue ball at `at` along `angle` (none when calm). */
+  puff(at: Vec, angle: number, power: number, spin: { x: number; y: number }): void {
+    if (this.calm) return;
+    const dir = new THREE.Vector2(Math.cos(angle), Math.sin(angle));
+    const side = spin.x * R * 0.55;
+    const tip = new THREE.Vector3(at.x - dir.x * R - dir.y * side, R + spin.y * R * 0.5, at.y - dir.y * R + dir.x * side);
+    this.effects.puff(tip, dir, power, performance.now() / 1000);
+    this.gate.invalidate();
+  }
+
+  /** A glow where balls at `a` and `b` meet, for a hard hit (`speed` cm/s; none when calm). */
+  contact(a: Vec, b: Vec, speed: number): void {
+    if (this.calm) return;
+    const strength = Math.min(1, (speed - 350) / 450);
+    if (strength <= 0) return;
+    this.effects.flash(new THREE.Vector3((a.x + b.x) / 2, R, (a.y + b.y) / 2), strength, performance.now() / 1000);
+    this.gate.invalidate();
+  }
+
   // ————— Each frame —————
 
   render(s: Scene3DState): void {
@@ -972,6 +995,7 @@ export class Table3D {
     const dt = this.lastFrame ? Math.min(0.1, (now - this.lastFrame) / 1000) : 0;
     this.lastFrame = now;
     for (const b of this.beams.children) ((b as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uTime.value = now / 1000;
+    this.effects.update(now / 1000, dt);
     // the camera
     const player = this.cameraMode === "player" && s.shot !== null;
     if (player) {
@@ -1147,7 +1171,7 @@ export class Table3D {
       this.handMat.color.set(s.hand.ok ? "#ffffff" : "#ff6b81");
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
-    const animated = !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+    const animated = this.effects.active || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     this.renderer.render(this.scene, this.camera);

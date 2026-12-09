@@ -1,0 +1,125 @@
+import * as THREE from "three";
+
+/**
+ * Small, short-lived touches on the table: a puff of blue chalk off the cue tip as it strikes,
+ * and a quick glow where the first two balls meet on a hard shot (a break). World axes as in
+ * table3d.ts: X = table x, Z = table y, Y up, centimetres. Each lives under a second.
+ */
+
+const PUFF_LIFE = 0.7; // s
+const PUFF_N = 40;
+const FLASH_LIFE = 0.28;
+
+interface Puff { pts: THREE.Points; vel: Float32Array; born: number }
+interface Flash { sprite: THREE.Sprite; born: number; size: number; strength: number }
+
+let dotTex: THREE.Texture | null = null;
+let glowTex: THREE.Texture | null = null;
+
+/** A soft round speck (the chalk) and a soft glow (the flash), drawn once. */
+function radial(stops: [number, string][]): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, col] of stops) grad.addColorStop(at, col);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export class Effects {
+  readonly group = new THREE.Group();
+  private puffs: Puff[] = [];
+  private flashes: Flash[] = [];
+
+  /** Anything still showing (the table must keep being drawn). */
+  get active(): boolean {
+    return this.puffs.length > 0 || this.flashes.length > 0;
+  }
+
+  /**
+   * Chalk off the tip: `at` where the tip met the ball, `dir` the way the cue was going (unit,
+   * on the table), `power` 0–1 (a harder strike throws more, further).
+   */
+  puff(at: THREE.Vector3, dir: THREE.Vector2, power: number, now: number, random: () => number = Math.random): void {
+    dotTex ??= radial([[0, "rgba(255,255,255,1)"], [0.45, "rgba(255,255,255,.55)"], [1, "rgba(255,255,255,0)"]]);
+    const n = Math.round(PUFF_N * (0.5 + 0.5 * Math.min(1, power * 1.5)));
+    const pos = new Float32Array(n * 3);
+    const vel = new Float32Array(n * 3);
+    const col = new Float32Array(n * 3);
+    const blue = new THREE.Color("#6f9fff"), pale = new THREE.Color("#eef4ff"), c = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      pos.set([at.x, at.y, at.z], i * 3);
+      // mostly back off the ball and up, spread sideways: the tip bounces the dust out of the contact
+      const side = (random() - 0.5) * 2.6, up = 0.2 + random() * 0.7, back = -0.1 - random() * 0.6;
+      const speed = (10 + 26 * random()) * (0.6 + power);
+      const vx = dir.x * back - dir.y * side, vz = dir.y * back + dir.x * side;
+      const l = Math.hypot(vx, up, vz) || 1;
+      vel.set([(vx / l) * speed, (up / l) * speed, (vz / l) * speed], i * 3);
+      c.copy(blue).lerp(pale, random() * 0.7);
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.PointsMaterial({ size: 2.2, map: dotTex, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.95 });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    this.group.add(pts);
+    this.puffs.push({ pts, vel, born: now });
+  }
+
+  /** A glow where two balls meet: `strength` 0–1 sizes and brightens it. */
+  flash(at: THREE.Vector3, strength: number, now: number): void {
+    glowTex ??= radial([[0, "rgba(255,252,240,1)"], [0.2, "rgba(255,240,210,.85)"], [0.5, "rgba(255,226,180,.3)"], [1, "rgba(255,220,170,0)"]]);
+    const mat = new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, opacity: 0 });
+    const sprite = new THREE.Sprite(mat);
+    sprite.renderOrder = 10; // over the balls it lights
+    sprite.position.copy(at);
+    this.group.add(sprite);
+    this.flashes.push({ sprite, born: now, size: 10 + 16 * strength, strength: 0.75 + 0.25 * strength });
+  }
+
+  /** Move them on to `now` (seconds); `dt` since the last frame. */
+  update(now: number, dt: number): void {
+    for (const p of this.puffs) {
+      const age = now - p.born;
+      const pos = p.pts.geometry.getAttribute("position") as THREE.BufferAttribute;
+      const drag = Math.exp(-dt * 4);
+      for (let i = 0; i < p.vel.length; i += 3) {
+        p.vel[i] *= drag; p.vel[i + 2] *= drag;
+        p.vel[i + 1] = p.vel[i + 1] * drag - 6 * dt; // settling slowly
+        pos.array[i] += p.vel[i] * dt;
+        pos.array[i + 1] = Math.max(0.2, pos.array[i + 1] + p.vel[i + 1] * dt);
+        pos.array[i + 2] += p.vel[i + 2] * dt;
+      }
+      pos.needsUpdate = true;
+      const k = Math.min(1, age / PUFF_LIFE);
+      const mat = p.pts.material as THREE.PointsMaterial;
+      mat.opacity = 0.95 * (1 - k) * (1 - k);
+      mat.size = 2.2 + 3.3 * k; // spreading as it thins
+    }
+    for (const f of this.flashes) {
+      const k = Math.min(1, (now - f.born) / FLASH_LIFE);
+      const s = f.size * (0.5 + 0.8 * Math.sqrt(k));
+      f.sprite.scale.set(s, s, 1);
+      (f.sprite.material as THREE.SpriteMaterial).opacity = f.strength * (k < 0.15 ? k / 0.15 : (1 - k) / 0.85);
+    }
+    this.puffs = this.puffs.filter(p => {
+      if (now - p.born < PUFF_LIFE) return true;
+      this.group.remove(p.pts);
+      p.pts.geometry.dispose();
+      (p.pts.material as THREE.Material).dispose();
+      return false;
+    });
+    this.flashes = this.flashes.filter(f => {
+      if (now - f.born < FLASH_LIFE) return true;
+      this.group.remove(f.sprite);
+      f.sprite.material.dispose();
+      return false;
+    });
+  }
+}
