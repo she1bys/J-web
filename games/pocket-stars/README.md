@@ -146,6 +146,15 @@ on the cloth (the tests check every band can be made by aiming at the ghost ball
 results chart how many went in at each band this session, with a mark for your rate over every
 session (kept on this device; the stats page shows it too). No hints and no shots back.
 
+**Miss coach** (`src/core/missCoach.ts`): in practice and the cut trainer, a pot that misses gets
+a line on why. The shot is played again from the table as it was struck, watching the moment the
+cue ball meets the first ball: the way that ball leaves, against the line to the pocket it was
+nearest to heading for (the lit one in the cut trainer), gives how many degrees it missed by and
+whether to hit it thinner or fuller (or cut it the other way). A ball sent on line that still
+stayed up either stopped short ("a bit more pace") or rattled in the jaws. Kicks, balls knocked
+off line by another ball and shots at no pocket in particular get no comment. Longer lines like
+these wrap onto two lines on a phone rather than being cut short.
+
 **Bank trainer** (Practice; `src/core/banks.ts`): ten one-cushion banks. Each puts the 1 and the
 cue ball on the near half with the pocket to use lit gold; the 1 has to come off the far long
 cushion and drop in that pocket. `bankLayout` builds each one backwards: it mirrors the pocket's

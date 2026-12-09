@@ -246,6 +246,7 @@ button, input { font: inherit; color: inherit; }
 .toast { opacity: 0; pointer-events: none; z-index: 5; }
 .toast { translate: 0 8px; transition: opacity .25s var(--ui-ease), translate .3s var(--ui-ease); }
 .toast.show { opacity: 1; translate: 0 0; }
+.toast.long { white-space: normal; width: max-content; max-width: min(620px, calc(100vw - 24px)); line-height: 1.25; text-wrap: balance; box-sizing: border-box; }
 
 /* the HUD coming in at the start of a game */
 .hud.enter .scoreboard { animation: hud-drop .55s var(--ui-ease) both; }

@@ -5,6 +5,7 @@ import type { Level } from "../core/ai";
 import { decodeLayout, encodeLayout } from "../core/layout";
 import { PARTY_ROUNDS, champion, decide, newParty, nextMatch, pairing, type Party } from "../core/party";
 import { clipName, recordClip, saveClip } from "../ui/clip";
+import { missNote } from "../core/missCoach";
 import { ballsOf, keepBalls, keepHighlight, loadHighlights, type Highlight } from "./highlights";
 import { newMatch, type Match } from "../core/match";
 import { cloneBalls, newBall, type Ball } from "../core/physics";
@@ -827,6 +828,8 @@ export class App {
 
   private say(text: string): void {
     this.toast.textContent = text;
+    // (a longer line, like a miss tip, wraps instead of being cut short on a phone)
+    this.toast.classList.toggle("long", text.length > 34);
     this.toast.classList.add("show");
     this.root.classList.add("toasting");
     clearTimeout(this.toastTimer);
@@ -1249,7 +1252,16 @@ export class App {
     if (this.cuts) { this.cutShot(); return; }
     if (this.banks) { this.bankShot(); return; }
     if (this.killer) { this.killerTurn(out); return; }
-    if (this.mode.kind === "practice" || this.mode.kind === "challenge") { this.soloDone(out); return; }
+    if (this.mode.kind === "practice" || this.mode.kind === "challenge") {
+      // plain practice: a pot missed, and why
+      const m = this.mode;
+      if (m.kind === "practice" && !m.three && !m.killer && !this.ta && !out.foul && !this.game.potted.some(n => n !== 0) && out.state.winner === null) {
+        const tip = this.missTip(null);
+        if (tip) this.say(tip);
+      }
+      this.soloDone(out);
+      return;
+    }
     if (this.mode.kind === "cpu") {
       // the computer may say something about the shot
       const shooter: Seat = out.again ? out.state.turn : other(out.state.turn);
@@ -2099,7 +2111,8 @@ export class App {
     c.i++;
     this.game.fixedPocket = null;
     if (made) sfxCoins();
-    this.say(made ? "In!" : where !== null ? "In, but not the pocket lit" : "Missed");
+    const tip = !made && where === null ? this.missTip(l.pocket) : null;
+    this.say(made ? "In!" : where !== null ? "In, but not the pocket lit" : tip ? `Missed. ${tip}` : "Missed");
     const game = this.game.match;
     window.setTimeout(() => {
       if (this.game.match !== game || this.hud.hidden || this.cuts !== c) return;
@@ -2107,7 +2120,13 @@ export class App {
       this.game.start(this.cutMatch(), this.seats());
       this.game.fixedPocket = c.layout!.pocket;
       this.updateHud();
-    }, 1100);
+    }, tip ? 2200 : 1100);
+  }
+
+  /** Why the last shot's pot missed (`missNote`), or null when there's nothing useful to say. */
+  private missTip(pocket: number | null): string | null {
+    const s = this.game.lastStrike;
+    return s ? missNote(s.balls, s.aim, s.power, s.spin.x, s.spin.y, pocket)?.text ?? null : null;
   }
 
   /** The bank trainer: the shot it's on, how many went in, the layout up. */
