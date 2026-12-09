@@ -1125,6 +1125,7 @@ export class App {
     if (out.state.winner === 0 && m.kind === "cpu") {
       won.push(`beat-${m.level}`);
       if (out.message.startsWith("The 9 on the break")) won.push("golden");
+      if (m.game === "ten") won.push("ten");
     }
     if (out.state.winner === 0 && m.kind === "practice" && !out.state.arranged && !m.three && !m.cuts) {
       won.push("cleared");
@@ -1868,6 +1869,7 @@ export class App {
     this.game.interactive = false;
     this.clock.stop();
     this.note(`Cut trainer: ${made} of ${CUT_SHOTS}`);
+    if (made >= 18) this.awards(["cuts18"]);
     sfxResult(made >= CUT_SHOTS / 2);
     const mode = this.mode;
     this.showSoloOver({
@@ -1946,6 +1948,7 @@ export class App {
     const back = () => this.showThree(t.players.length);
     const again = { label: "Play again", run: () => this.playThree(newThreeBall(t.players)) };
     this.note(`3-ball: ${name} in ${s(strokes)}`);
+    if (strokes <= 2 && t.players.length === 1) this.awards(["hole-in-one"]);
     later(500, () => this.showBanner("Cleared!", true));
     const next = upNext(plain);
     // on your own: a score to beat
