@@ -1,7 +1,7 @@
 import type { Level, Plan, Tune } from "../core/ai";
 import { planShot } from "../core/ai";
 import { bringBack, canMove, canPlace, clampPlacement, finishShot, inTarget, type Match } from "../core/match";
-import { STEP, anyMoving, shotGuide, simulate, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
+import { STEP, anyMoving, shotGuide, simulate, squirt, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
 import { groupOf, judge, legalTargets, onBlack, solo, summarize, type Outcome, type RulesState, type Seat } from "../core/rules";
 import { H, POCKETS, R, W, type Vec } from "../core/table";
 import { sfxClack, sfxCue, sfxCushion, sfxPocket, sfxTap, sfxTray, unlockAudio } from "../ui/audio";
@@ -1125,9 +1125,11 @@ export class Game {
     const human = this.humanTurn && this.phase === "aim";
     let guide: Guide | null = null;
     if (aiming && human && !this.placing && !this.moving) {
-      const g = shotGuide(this.match.balls, this.cueBall.p, this.aim, this.guideLong ? 40 : 18, this.guideLong ? 30 : 13);
+      // along the line the cue ball will really leave on: side spin squirts it off the cue's line
+      const line = this.aim + squirt(this.spin.x);
+      const g = shotGuide(this.match.balls, this.cueBall.p, line, this.guideLong ? 40 : 18, this.guideLong ? 30 : 13);
       const legal = g.hit === null || legalTargets(rules, this.match.balls).includes(g.hit.n);
-      guide = { from: this.cueBall.p, contact: g.contact, target: g.hit, legal, angle: this.aim, objLine: this.guideBasic ? null : g.obj, cueLine: this.guideBasic ? null : g.cue };
+      guide = { from: this.cueBall.p, contact: g.contact, target: g.hit, legal, angle: line, objLine: this.guideBasic ? null : g.obj, cueLine: this.guideBasic ? null : g.cue };
     }
     const showCall = aiming && this.onBlack && (human || this.called !== null);
     const showHand = aiming && rules.ballInHand !== "none" && (this.humanTurn || !!this.cpuAnim?.fromPlace);

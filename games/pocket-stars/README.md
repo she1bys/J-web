@@ -636,7 +636,14 @@ to roll without slipping) and side spin `e`. While `v` and `s` differ the ball s
 friction pulls them together; then it rolls and slows gently. Ball-to-ball hits swap the speed
 along the line of centres and leave spin alone, which is what makes follow and draw work, with a
 little "throw" from the friction between the balls. Side spin pushes the ball sideways off a
-cushion. The simulation runs in 1 ms steps, in centimetres, with real-world numbers: a 2.86 cm ball
+cushion, and does two things on the way there, as on a real table. **Squirt**: struck off centre,
+the cue ball leaves a little to the other side of the cue's line, 2° at full side (a standard
+maple shaft), so right spin sends it slightly left. **Swerve**: while it still skids it curves
+gently back towards the spin's side, since a cue is always raised a little over the rail. A firm
+shot keeps nearly all its squirt (about 5 cm off at 1.5 m); a soft or medium one swerves a third of
+it back. Only the struck cue ball swerves, until it first touches anything: spin a ball picks up
+from another has an upright axis and doesn't curve it. The aiming line follows the line the cue
+ball will really leave on, so with side spin it parts from the cue by those 2°. The simulation runs in 1 ms steps, in centimetres, with real-world numbers: a 2.86 cm ball
 on a 254 × 127 cm table, sliding friction 0.2, rolling resistance 0.012, cushions that give back
 68–90% of the speed (less on harder hits), and a hardest shot of about 10.5 m/s (a typical shot is
 3–5 m/s). A gentle lag shot takes a few seconds to come back down the table, like on a real one.

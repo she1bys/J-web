@@ -6,7 +6,10 @@ import { CUSHIONS, HOLE_TIP, POCKETS, R, W, H, closestOnSegment, type Vec } from
  *  - `s` is the "roll" of the ball: how fast its bottom would have to move for it to roll without
  *    slipping. While v and s differ the ball skids, and cloth friction pulls them together. Top
  *    spin (s ahead of v) makes the cue ball follow through after a hit; back spin draws it back.
- *  - `e` is side spin, as the speed of the ball's edge. It bends the bounce off a cushion.
+ *  - `e` is side spin, as the speed of the ball's edge. It bends the bounce off a cushion, and
+ *    while the ball skids it curves it gently towards the spin's side ("swerve").
+ * Hitting the cue ball off centre also sends it off a little to the other side of the aim
+ * ("squirt"): the tip pushes the ball sideways as it slides off.
  * Balls are all the same mass; collisions between them are nearly elastic and don't change spin.
  */
 
@@ -19,6 +22,12 @@ export interface Ball {
   e: number;
   /** Dropped into this pocket (or null while on the table). */
   pocket: number | null;
+  /**
+   * Swerve (cm/s², + to the right of its path): set by a cue struck off centre, while it skids,
+   * until the ball first touches anything. Spin picked up from another ball has an upright axis
+   * and doesn't curve a ball.
+   */
+  w?: number;
 }
 
 export type SimEvent =
@@ -47,6 +56,21 @@ const MU_BALL = 0.06;
 /** How much side spin turns into sideways speed at a cushion. */
 const RAIL_GRIP = 0.3;
 const REST = 0.5;
+/**
+ * Squirt at full side (half a radius off centre), in radians: 2°, a standard maple shaft (low
+ * deflection shafts measure about 1°, plain ones up to 3°).
+ */
+export const SQUIRT = 0.035;
+/**
+ * Swerve: while it skids, a cue ball with side spin curves towards that side. A cue is always
+ * raised a little over the rail, which tilts the spin's axis; the cloth then pulls the ball
+ * sideways. Sideways pull per cm/s of edge speed, and its most (cm/s²): on a slow shot this takes
+ * back some of the squirt before the ball reaches the object ball, on a firm one hardly any.
+ */
+const SWERVE = 0.03, SWERVE_MAX = 12;
+
+/** How far off the aim a cue ball goes for side spin `spinX` (-1 left to 1 right): to the other side. */
+export const squirt = (spinX: number): number => -SQUIRT * Math.max(-1, Math.min(1, spinX));
 
 /** Cushion bounce for a ball arriving at `speed` cm/s: lively when slow, deader when hit hard. */
 export const railBounce = (speed: number): number => Math.max(0.68, Math.min(0.9, 0.9 - speed * 0.00004));
@@ -67,7 +91,8 @@ const CURVE_A = 1.38, CURVE_B = 0.37;
 export const newBall = (n: number, x: number, y: number): Ball => ({ n, p: { x, y }, v: { x: 0, y: 0 }, s: { x: 0, y: 0 }, e: 0, pocket: null });
 
 export const cloneBalls = (balls: Ball[]): Ball[] =>
-  balls.map(b => ({ n: b.n, p: { ...b.p }, v: { ...b.v }, s: { ...b.s }, e: b.e, pocket: b.pocket }));
+  balls.map(b => (b.w ? { n: b.n, p: { ...b.p }, v: { ...b.v }, s: { ...b.s }, e: b.e, pocket: b.pocket, w: b.w }
+    : { n: b.n, p: { ...b.p }, v: { ...b.v }, s: { ...b.s }, e: b.e, pocket: b.pocket }));
 
 export const moving = (b: Ball): boolean => b.pocket === null && (b.v.x !== 0 || b.v.y !== 0 || b.s.x !== 0 || b.s.y !== 0);
 
@@ -113,12 +138,15 @@ export function strokeTime(power: number, pull: number): number {
 export function strike(cue: Ball, angle: number, power: number, spinX = 0, spinY = 0): void {
   // A curve gives finer control over soft shots; 50% power is about 2.2 m/s.
   const speed = shotSpeed(power);
-  const dx = Math.cos(angle), dy = Math.sin(angle);
+  const dir = angle + squirt(spinX);
+  const dx = Math.cos(dir), dy = Math.sin(dir);
   cue.v = { x: dx * speed, y: dy * speed };
   // A cue hits up to half a radius off centre; 2.5 × offset / R is the spin that gives.
   const roll = 1.25 * spinY * speed;
   cue.s = { x: dx * roll, y: dy * roll };
   cue.e = 1.25 * spinX * speed;
+  cue.w = Math.sign(cue.e) * Math.min(SWERVE_MAX, SWERVE * Math.abs(cue.e));
+  if (!cue.w) delete cue.w;
 }
 
 function friction(b: Ball, dt: number): void {
@@ -131,6 +159,18 @@ function friction(b: Ball, dt: number): void {
     const dv = MU_SLIDE * G * dt;
     b.v.x -= ux * dv; b.v.y -= uy * dv;
     b.s.x += ux * 2.5 * dv; b.s.y += uy * 2.5 * dv;
+    // swerve: struck off centre, it curves towards that side (to the right of its path for right spin)
+    const sp = Math.hypot(b.v.x, b.v.y);
+    if (b.w && sp > 1) {
+      const a = b.w * dt / sp;
+      const vx = b.v.x;
+      b.v.x -= b.v.y * a;
+      b.v.y += vx * a;
+      // (the roll turns with it, so the turn isn't taken back as slip)
+      const sx = b.s.x;
+      b.s.x -= b.s.y * a;
+      b.s.y += sx * a;
+    }
   } else {
     // Rolling: the two agree, and the ball slows gently.
     const rx = (5 * b.v.x + 2 * b.s.x) / 7, ry = (5 * b.v.y + 2 * b.s.y) / 7;
@@ -144,6 +184,7 @@ function friction(b: Ball, dt: number): void {
   if (Math.hypot(b.v.x, b.v.y) < REST && Math.hypot(b.s.x, b.s.y) < REST) {
     b.v.x = b.v.y = b.s.x = b.s.y = 0;
     b.e = 0;
+    delete b.w;
   }
 }
 
@@ -159,6 +200,7 @@ function collideBalls(a: Ball, b: Ball, events: SimEvent[]): void {
   b.p.x += nx * push; b.p.y += ny * push;
   const approach = (a.v.x - b.v.x) * nx + (a.v.y - b.v.y) * ny;
   if (approach <= 0) return;
+  delete a.w; delete b.w;
   const j = ((1 + BALL_BOUNCE) / 2) * approach;
   a.v.x -= nx * j; a.v.y -= ny * j;
   b.v.x += nx * j; b.v.y += ny * j;
@@ -188,6 +230,7 @@ function collideCushions(b: Ball, events: SimEvent[]): void {
     b.p.y = q.y + ny * R;
     const vn = b.v.x * nx + b.v.y * ny;
     if (vn >= 0) continue;
+    delete b.w;
     // Bounce: lose some speed into the rubber.
     const bounce = railBounce(-vn);
     b.v.x -= (1 + bounce) * vn * nx;
