@@ -4,6 +4,7 @@ import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@jo
 import type { Level } from "../core/ai";
 import { decodeLayout, encodeLayout } from "../core/layout";
 import { PARTY_ROUNDS, champion, decide, newParty, nextMatch, pairing, type Party } from "../core/party";
+import { clipName, recordClip, saveClip } from "../ui/clip";
 import { ballsOf, keepBalls, keepHighlight, loadHighlights, type Highlight } from "./highlights";
 import { newMatch, type Match } from "../core/match";
 import { cloneBalls, newBall, type Ball } from "../core/physics";
@@ -1838,18 +1839,40 @@ export class App {
     this.results.querySelector<HTMLElement>(".res-again")?.focus({ preventScroll: true });
   }
 
-  /** Play a highlight on the table, then back to the list. */
+  /** Play a highlight on the table (recording it where the browser can), then back to the list. */
   private watch(hl: Highlight, i: number): void {
     this.menu.hide();
+    const clip = recordClip(this.game.canvas);
+    let left = false;
+    const toList = () => { this.clipBack = null; this.showEl.hidden = true; this.showHighlights(i); };
     const back = h("button", { class: "ui-btn showcase-back", type: "button" }, "Back");
-    back.addEventListener("click", () => this.game.endShowcase());
+    back.addEventListener("click", () => { left = true; this.game.endShowcase(); });
     this.showEl.replaceChildren(h("em", {}, "Highlight"), h("strong", {}, hl.text), h("span", {}, `${hl.who} · ${hl.where}`), back);
     this.showEl.hidden = false;
     const rules = { ...newRules(0, "practice"), breakShot: false };
     this.game.showcase(ballsOf(hl), hl.aim, hl.power, { x: hl.spin[0], y: hl.spin[1] }, rules, () => {
-      this.showEl.hidden = true;
-      this.showHighlights(i);
+      if (left || !clip) { clip?.cancel(); toList(); return; }
+      void clip.stop().then(blob => (blob ? this.clipReady(hl, blob, toList) : toList()));
     });
+  }
+
+  /** Esc from a finished highlight's clip panel. */
+  private clipBack: (() => void) | null = null;
+
+  /** The highlight's over and recorded: keep the video, or back to the list. */
+  private clipReady(hl: Highlight, blob: Blob, toList: () => void): void {
+    const save = h("button", { class: "ui-btn ui-primary", type: "button" }, "Save video");
+    save.addEventListener("click", () => {
+      sfxTap();
+      void saveClip(blob, clipName(hl.text, blob)).then(r => { save.textContent = r === "shared" ? "Sent" : "Saved"; });
+    });
+    const back = h("button", { class: "ui-btn", type: "button" }, "Back");
+    back.addEventListener("click", () => { sfxTap(); toList(); });
+    this.clipBack = toList;
+    this.showEl.replaceChildren(h("em", {}, "Highlight"), h("strong", {}, hl.text),
+      h("span", {}, `A ${Math.max(0.1, Math.round(blob.size / 1024 / 102.4) / 10)} MB video of the shot`),
+      h("div", { class: "showcase-acts" }, back, save));
+    save.focus({ preventScroll: true });
   }
 
   /** Every badge: the ones won with the day, the rest with how to win them. */
@@ -2936,7 +2959,7 @@ export class App {
   private onKey(e: KeyboardEvent, down: boolean): void {
     if ((e.target as HTMLElement)?.tagName === "INPUT") return;
     if (this.menu.open) return; // the menu handles its own keys
-    if (down && !this.showEl.hidden && (e.key === "Escape" || e.key === "Backspace")) { if (this.reelOn) this.stopReel(); else this.game.endShowcase(); return; }
+    if (down && !this.showEl.hidden && (e.key === "Escape" || e.key === "Backspace")) { if (this.clipBack) this.clipBack(); else if (this.showEl.querySelector(".showcase-back")) this.showEl.querySelector<HTMLButtonElement>(".showcase-back")!.click(); else if (this.reelOn) this.stopReel(); else this.game.endShowcase(); return; }
     if (down && e.key === "Escape") {
       if (!this.chatPanel.hidden) { this.closeChat(); return; }
       if (!this.sheet.hidden) { this.closeSheet(); return; }

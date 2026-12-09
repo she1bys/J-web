@@ -255,6 +255,13 @@ power, spin), a few hundred bytes. Picking one plays it on the table behind the 
 (`Game.showcase`, which runs it like a replay), with what it was, who played it and where, and a
 Back button (or Esc); then the list again.
 
+**Highlight videos** (`src/ui/clip.ts`): while a highlight plays, the table's canvas is recorded
+with the browser's own `MediaRecorder` (MP4 where the browser can make one, as Safari and recent
+Chrome can, WebM otherwise). When the shot has played out the panel offers **Save video**: the
+phone's share sheet where it can send files, a download otherwise. Leaving early (Back or Esc)
+throws the recording away, and where a browser can't record a canvas the highlight just plays as
+before.
+
 **The shop** (Table and cue): the five first cloths and four first cues are everyone's; five more
 cloths and six more cues are bought with winnings ($100 to $750) or won with challenge stars
 (Champion gold cloth and Champion cue at 30, the Superstar cue at 45). Flicking through them
