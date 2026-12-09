@@ -36,6 +36,8 @@ export interface GameHooks {
 
 /** How far back the cue is drawn at full power (cm). */
 const PULL_CM = 26;
+/** One practice stroke of the computer's cue (s). */
+const CPU_FEATHER = 0.5;
 export type Phase = "idle" | "aim" | "stroke" | "shooting" | "cpu" | "over" | "replay";
 
 const TAU = Math.PI * 2;
@@ -135,7 +137,7 @@ export class Game {
   private dragAim: { lastAngle: number; downX: number; downY: number; lastX: number; moved: boolean } | null = null;
   /** Where and which way the last shot was played, for the player's camera to watch it from. */
   private shotFrom: { at: Vec; angle: number } | null = null;
-  private cpuAnim: { plan: Plan; t: number; fromAim: number; fromPlace: Vec | null } | null = null;
+  private cpuAnim: { plan: Plan; t: number; fromAim: number; fromPlace: Vec | null; strokes: number; settle: number } | null = null;
   private cpuJob = 0;
   /** Asking the computer for a hint (practice and challenges): the job, and the cue turning to its line. */
   private hintJob = 0;
@@ -713,10 +715,13 @@ export class Game {
     const job = ++this.cpuJob;
     const level = this.seats.cpu[this.turn]!;
     const started = performance.now();
+    // Blaze doesn't stop to think
+    const hasty = level === "wild" || (typeof level === "object" && !!level?.force);
     const go = (plan: Plan) => {
       if (job !== this.cpuJob) return;
-      // Think for at least a moment, like a person would.
-      const wait = Math.max(0, 650 - (performance.now() - started));
+      // Think for at least a moment, like a person would: longer over a hard one.
+      const think = 650 + (plan.hard ?? 0) * (hasty ? 250 : 1100);
+      const wait = Math.max(0, think - (performance.now() - started));
       window.setTimeout(() => this.whenRunning(() => job === this.cpuJob && this.startCpuShot(plan)), wait);
     };
     if (this.worker) {
@@ -750,7 +755,12 @@ export class Game {
       return;
     }
     if (this.phase !== "cpu") return;
-    this.cpuAnim = { plan, t: 0, fromAim: this.aim, fromPlace: plan.place ? { ...this.cueBall.p } : null };
+    const level = this.seats.cpu[this.turn];
+    const hasty = level === "wild" || (typeof level === "object" && !!level?.force);
+    const hard = plan.hard ?? 0;
+    // a practice stroke or two over a hard one, and a breath before letting go
+    const strokes = hasty || plan.kind === "break" ? 0 : hard > 0.65 ? 2 : hard > 0.35 ? 1 : 0;
+    this.cpuAnim = { plan, t: 0, fromAim: this.aim, fromPlace: plan.place ? { ...this.cueBall.p } : null, strokes, settle: hasty ? 0 : hard * 0.35 };
     this.called = plan.called;
   }
 
@@ -769,9 +779,16 @@ export class Game {
     const tt = Math.max(0, a.t - place);
     this.aim = a.fromAim + shortest(a.fromAim, a.plan.angle) * ease(Math.min(1, tt / turn));
     this.spin = { x: a.plan.spinX, y: a.plan.spinY };
-    const pull = Math.max(0, tt - turn - 0.15);
+    // practice strokes: the cue eases back a little and forward again
+    const feather = CPU_FEATHER * a.strokes;
+    const fs = tt - turn - 0.15;
+    if (fs > 0 && fs < feather) {
+      this.power = Math.min(0.35, a.plan.power * 0.6 + 0.05) * Math.sin(Math.PI * ((fs / CPU_FEATHER) % 1)) ** 2;
+      return;
+    }
+    const pull = Math.max(0, tt - turn - 0.15 - feather);
     this.power = a.plan.power * ease(Math.min(1, pull / draw));
-    if (pull >= draw + 0.12) {
+    if (pull >= draw + 0.12 + a.settle) {
       this.aim = a.plan.angle;
       if (a.plan.place) this.cueBall.p = { ...a.plan.place };
       this.cpuAnim = null;

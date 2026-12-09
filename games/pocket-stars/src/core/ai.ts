@@ -7,6 +7,13 @@ import { HEAD_X, H, POCKETS, R, W, onCloth, type Vec } from "./table";
  * path and a sensible cut, tries the best few on a copy of the table, and plays the one that
  * pots a ball and leaves the cue ball somewhere useful. Easier levels look at fewer options and
  * aim less precisely.
+ *
+ * It plays like a person, too. With nothing on, the better players play a real safety: of the
+ * shots that hit a ball of theirs without fouling, the one that leaves the other player the worst
+ * next shot. The best ones also weigh a pot against a safety: a pot that only drops if it's hit
+ * dead on (a hair either way and it stays up) isn't worth leaving the table open for, when a
+ * good safety is there. And when it misses, it mostly misses the way people do: a cut hit a
+ * little too full.
  */
 
 export type Level = "easy" | "normal" | "wild" | "hard" | "expert";
@@ -20,22 +27,32 @@ export interface Plan {
   called: number | null;
   /** Where to put the cue ball first, when it has ball in hand. */
   place: Vec | null;
+  /** What sort of shot: a pot, a safety, the break. */
+  kind?: "pot" | "safety" | "break";
+  /** The ball it means to hit first. */
+  target?: number;
+  /** How hard the shot is, 0 (easy) to 1: a harder one gets a longer look and a practice stroke or two. */
+  hard?: number;
 }
 
 /**
  * How each computer player plays: how many pots it weighs, how far its aim and its power wander,
  * whether it plays for the next shot, and (`force`) how much harder than it should it hits.
  */
-export interface Tune { tries: number; aimError: number; powerError: number; position: boolean; force?: number }
+export interface Tune {
+  tries: number; aimError: number; powerError: number; position: boolean; force?: number;
+  /** 1: with nothing to pot, play a real safety; 2: also play one rather than a pot that needs to be perfect. */
+  safety?: 0 | 1 | 2;
+}
 
 export const LEVEL_TUNE: Record<Level, Tune> = {
   easy: { tries: 4, aimError: 0.022, powerError: 0.18, position: false },
-  normal: { tries: 8, aimError: 0.008, powerError: 0.08, position: true },
+  normal: { tries: 8, aimError: 0.008, powerError: 0.08, position: true, safety: 1 },
   // Blaze sees the pots well enough, then hits them far too hard: balls everywhere
   wild: { tries: 10, aimError: 0.0055, powerError: 0.1, position: false, force: 1.45 },
-  hard: { tries: 14, aimError: 0.0025, powerError: 0.03, position: true },
+  hard: { tries: 14, aimError: 0.0025, powerError: 0.03, position: true, safety: 2 },
   // Vega weighs everything, misses almost nothing and always thinks a shot ahead
-  expert: { tries: 22, aimError: 0.0011, powerError: 0.018, position: true },
+  expert: { tries: 22, aimError: 0.0011, powerError: 0.018, position: true, safety: 2 },
 };
 
 const SIM_DT = 1 / 800;
@@ -116,9 +133,14 @@ function leaveScore(state: RulesState, balls: Ball[]): number {
   return c.length ? c[0].score + Math.min(3, c.length) * 0.03 : 0;
 }
 
-interface Tried { plan: Plan; value: number }
+interface Tried { plan: Plan; value: number; scored?: boolean }
 
-function tryShot(state: RulesState, balls: Ball[], plan: Plan, position: boolean, random: () => number): Tried {
+/**
+ * Play a shot on a copy of the table and score it. A pot is worth 5 (and more for a good leave,
+ * with `position`); a foul -10; a game won or lost ±100. With `safety`, a shot that pots nothing
+ * is worth up to 1, less the better the shot it leaves the other player.
+ */
+function tryShot(state: RulesState, balls: Ball[], plan: Plan, position: boolean, random: () => number, safety = false): Tried {
   const sim = cloneBalls(balls);
   const cue = sim.find(b => b.n === 0)!;
   if (plan.place) cue.p = { ...plan.place };
@@ -133,8 +155,41 @@ function tryShot(state: RulesState, balls: Ball[], plan: Plan, position: boolean
   if (out.state.winner !== null) value = out.state.winner === state.turn ? 100 : -100;
   else if (out.foul) value = -10;
   else if (scored) value = 5 + (position ? leaveScore(out.state, sim) * 4 : 0) + random() * 0.05;
-  else value = 0;
-  return { plan, value };
+  else value = safety ? 1 - 3 * leaveScore(out.state, sim) : 0;
+  return { plan, value, scored };
+}
+
+/** Whether a pot still drops with the aim off by a little either way (`wobble` radians). */
+function forgiving(state: RulesState, balls: Ball[], plan: Plan, wobble: number, random: () => number): boolean {
+  let made = 0;
+  for (const off of [-wobble, wobble]) {
+    const t = tryShot(state, balls, { ...plan, angle: plan.angle + off }, false, random);
+    if (t.scored && t.value > 0) made++;
+  }
+  return made > 0;
+}
+
+/** Safeties: every legal ball, hit full or thin, soft to medium; scored by what they leave. */
+function safeties(state: RulesState, balls: Ball[], cueAt: Vec, place: Vec | null, called: number | null, random: () => number): Tried[] {
+  const out: Tried[] = [];
+  for (const n of legalTargets(state, balls)) {
+    const t = balls.find(b => b.n === n);
+    if (!t || t.pocket !== null) continue;
+    const base = Math.atan2(t.p.y - cueAt.y, t.p.x - cueAt.x);
+    // (up to a thin edge either side: 2R off centre at this distance)
+    const edge = Math.asin(Math.min(1, (2 * R * 0.9) / Math.max(2 * R, Math.hypot(t.p.x - cueAt.x, t.p.y - cueAt.y))));
+    for (const k of [0, -0.4, 0.4, -0.8, 0.8]) {
+      for (const power of [0.22, 0.34, 0.5]) {
+        const plan: Plan = { angle: base + k * edge, power, spinX: 0, spinY: 0, called, place, kind: "safety", target: n };
+        if (traceShot(balls, cueAt, plan.angle).hit?.n !== n) continue;
+        const t = tryShot(state, balls, plan, false, random, true);
+        // (one that happens to pot a ball is a pot)
+        if (t.scored) t.plan.kind = "pot";
+        out.push(t);
+      }
+    }
+  }
+  return out;
 }
 
 /** Pick a spot for the cue ball when it's in hand. */
@@ -180,18 +235,41 @@ export function planShot(state: RulesState, balls: Ball[], level: Level | Tune, 
   if (state.breakShot) {
     const head = balls.filter(b => b.n !== 0 && b.pocket === null).sort((a, b) => a.p.x - b.p.x)[0];
     const angle = Math.atan2(head.p.y - cueAt.y, head.p.x - cueAt.x) + (random() - 0.5) * 0.01;
-    return { angle, power: 0.92 + random() * 0.08, spinX: 0, spinY: 0, called: null, place };
+    return { angle, power: 0.92 + random() * 0.08, spinX: 0, spinY: 0, called: null, place, kind: "break", hard: 0 };
   }
 
   const blackShot = onBlack(state, balls);
   let tried: Tried[] = [];
   const cands = candidates(state, balls, cueAt).slice(0, cfg.tries);
+  const hardOf = new Map<Plan, number>();
   for (const c of cands) {
     const called = blackShot ? c.pocket : null;
     const spins: [number, number][] = cfg.position ? [[0, 0], [0, 0.6], [0, -0.6]] : [[0, 0]];
     const powers = cfg.position ? [c.power, Math.min(1, c.power * 1.35)] : [c.power];
     for (const [sx, sy] of spins) {
-      for (const power of powers) tried.push(tryShot(state, balls, { angle: c.angle, power, spinX: sx, spinY: sy, called, place }, cfg.position, random));
+      for (const power of powers) {
+        const plan: Plan = { angle: c.angle, power, spinX: sx, spinY: sy, called, place, kind: "pot", target: c.target };
+        hardOf.set(plan, Math.max(0, Math.min(1, 1 - Math.sqrt(c.score))));
+        tried.push(tryShot(state, balls, plan, cfg.position, random));
+      }
+    }
+  }
+
+  // A real safety, where there's another player to leave in trouble: with nothing to pot, or
+  // (the best players) rather than a pot that only drops if it's perfect.
+  const safety = cfg.safety ?? 0;
+  if (safety > 0 && !solo(state)) {
+    const best = [...tried].sort((a, b) => b.value - a.value)[0];
+    const none = !best || best.value <= 0;
+    const shaky = !none && safety >= 2 && best.value < 100 && !forgiving(state, balls, best.plan, Math.max(0.002, cfg.aimError * 1.6), random);
+    if (none || shaky) {
+      const safe = safeties(state, balls, cueAt, place, blackShot ? 0 : null, random).sort((a, b) => b.value - a.value)[0];
+      // (with nothing on, the least bad safety that doesn't foul; a shaky pot is given up only
+      // for a safety that really leaves nothing)
+      if (safe && (none ? safe.value > -5 : safe.value >= 0.5)) {
+        hardOf.set(safe.plan, 0.6);
+        tried = none ? [safe, ...tried] : [{ ...safe, value: best.value + 1 }, ...tried];
+      }
     }
   }
 
@@ -209,12 +287,25 @@ export function planShot(state: RulesState, balls: Ball[], level: Level | Tune, 
   // The easy computer doesn't always pick its best idea.
   const pick = level === "easy" && tried.length > 1 && random() < 0.35 ? tried[1] : tried[0];
   const plan: Plan = pick
-    ? { ...pick.plan }
-    : { angle: random() * Math.PI * 2, power: 0.5, spinX: 0, spinY: 0, called: null, place };
+    ? { ...pick.plan, kind: pick.plan.kind ?? "safety", hard: hardOf.get(pick.plan) ?? 0.4 }
+    : { angle: random() * Math.PI * 2, power: 0.5, spinX: 0, spinY: 0, called: null, place, hard: 0.4 };
   if (exact) return plan;
   // Human-like wobble.
   const gauss = () => (random() + random() + random() - 1.5) / 1.5;
-  plan.angle += gauss() * cfg.aimError;
+  let wobble = gauss() * cfg.aimError;
+  // People mostly miss a cut by hitting it too full (aiming at the ball, not past it), seldom
+  // too thin: the more the cut, the more the misses lean that way (no more of them, though).
+  const t = plan.kind === "pot" ? balls.find(b => b.n === plan.target) : undefined;
+  if (t) {
+    let off = Math.atan2(t.p.y - cueAt.y, t.p.x - cueAt.x) - plan.angle;
+    off = Math.atan2(Math.sin(off), Math.cos(off));
+    const cut = Math.min(1, Math.abs(off) / 0.35);
+    // (a thin-side miss often comes out full instead, and never bigger; which, from the miss's own
+    // size, so the computer's other choices aren't shifted)
+    const coin = (Math.abs(wobble) / (cfg.aimError || 1) * 9973) % 1;
+    if (Math.sign(wobble) !== Math.sign(off)) wobble *= coin < 0.5 * cut ? -0.85 : 0.85;
+  }
+  plan.angle += wobble;
   plan.power = Math.min(1, Math.max(0.08, plan.power * (cfg.force ?? 1) * (1 + gauss() * cfg.powerError)));
   return plan;
 }

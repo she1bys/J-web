@@ -51,6 +51,7 @@ export function tuneFor(rating: number): Tune {
     aimError: glerp(a.aimError, b.aimError, t),
     powerError: glerp(a.powerError, b.powerError, t),
     position: t >= 0.5 ? b.position : a.position,
+    safety: t >= 0.5 ? b.safety : a.safety,
   };
 }
 

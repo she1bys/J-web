@@ -31,6 +31,20 @@ group (or the black) first, or no ball reaching a cushion. Potting the black ear
 the wrong pocket loses. A break must pot a ball or send four to a cushion; the black potted on the
 break comes back to the foot spot.
 
+**How the computer plays** (`src/core/ai.ts`). It weighs every legal pot, tries the best few on a
+copy of the table and plays the one that drops and leaves the cue ball well. It also plays like a
+person:
+- **Safeties.** With nothing on, Nova, Orion and Vega play a real safety: of the shots that hit a
+  ball of theirs (full or thin, soft to medium) without fouling, the one that leaves you the worst
+  next shot, often nothing at all. Pip and Blaze just hit one of theirs.
+- **Weighing a pot against a safety.** Orion and Vega check whether a pot still drops with their
+  aim a little off either way. One that only drops if it's perfect is given up for a safety, when
+  there's one that leaves you nothing. (On your own, in the challenges, they always go for it.)
+- **Misses like a person's.** About three misses in five on a cut are too full (aiming at the
+  ball rather than past it), the commonest miss there is, and no more misses than before.
+- **Taking its time.** A hard shot gets a longer look (up to about 1.7 s), a practice stroke or
+  two and a breath before it lets go; an easy one is quick. Blaze never stops to think.
+
 **Rating and the Matched opponent** (`src/core/rating.ts`): every game against the computer moves
 an Elo rating that starts at 1000. Each computer player has a fixed one (Pip 800, Nova 1100, Blaze
 1200, Orion 1400, Vega 1700), so beating someone above you moves it a lot and losing to someone
