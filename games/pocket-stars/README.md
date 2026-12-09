@@ -31,6 +31,17 @@ group (or the black) first, or no ball reaching a cushion. Potting the black ear
 the wrong pocket loses. A break must pot a ball or send four to a cushion; the black potted on the
 break comes back to the foot spot.
 
+**Rating and the Matched opponent** (`src/core/rating.ts`): every game against the computer moves
+an Elo rating that starts at 1000. Each computer player has a fixed one (Pip 800, Nova 1100, Blaze
+1200, Orion 1400, Vega 1700), so beating someone above you moves it a lot and losing to someone
+below you costs a lot; the first ten games move it further while it finds your level. Pick
+*Matched* as the opponent and the computer plays at exactly your rating: `tuneFor` blends the aim
+error, power error, shots weighed and position play of the two ladder players either side of it
+(on a log scale), wobbling more than Pip below 800. Win and the next one is better, lose and it eases
+off; the character nearest your rating takes the chair. A matched game doesn't count on that
+character's ladder record or badge unless you were rated at least as high. The results show the
+change, Your stats shows the rating and your best, and reaching 1400 wins the Strong player badge.
+
 **Tournament: the Pocket Stars Cup** (`CUP` in `src/app/App.ts`): three games in a row, 8-ball or
 9-ball, free to enter: round one against Pip ($20), the semifinal against Nova ($40) and the final
 against Orion ($150). Lose one and you're out. The panel between the pictures names the round; the
@@ -296,9 +307,9 @@ colour-blind readers), and hovering or tapping one names the opponent, the game,
 balls potted. The row shows your last five results (W L W W L), and the page says how many you won
 and how your potting in the last five compares with the games before.
 
-**Achievements** (`src/app/achievements.ts`): thirty badges (first pot, a double, a bank, a
+**Achievements** (`src/app/achievements.ts`): thirty-one badges (first pot, a double, a bank, a
 combination, a kick, a long pot, runs of five and eight, beating each of the five computer players, winning the
-cup, the Masters and the league, the 9 on your break, a 10-ball win, 3-ball in two strokes, 18 of 20 in the cut trainer, clearing practice racks, 20 balls in a time attack, every position drill
+cup, the Masters and the league, a rating of 1400, the 9 on your break, a 10-ball win, 3-ball in two strokes, 18 of 20 in the cut trainer, clearing practice racks, 20 balls in a time attack, every position drill
 cleared and every one on three stars, challenge stars (15, 45 and every one), a week of daily challenges, $500 in the wallet). A new one slides down at
 the top with its name; Your stats lists them all, with the day each was won.
 

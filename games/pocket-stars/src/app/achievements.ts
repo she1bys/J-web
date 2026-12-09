@@ -21,6 +21,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "cup", name: "Cup winner", text: "Win the Pocket Stars Cup: Pip, Nova and Orion in a row." },
   { id: "masters", name: "Master", text: "Win the Masters: Blaze, Orion and Vega in a row." },
   { id: "league", name: "League champion", text: "Finish a league season top of the table." },
+  { id: "rated1400", name: "Strong player", text: "Reach a rating of 1400, Orion's." },
   { id: "golden", name: "Golden break", text: "Pot the 9 on your break in 9-ball." },
   { id: "ten", name: "Called it", text: "Win a game of 10-ball against the computer." },
   { id: "hole-in-one", name: "Hole in one", text: "Clear 3-ball on your own in two strokes: the break and one more." },

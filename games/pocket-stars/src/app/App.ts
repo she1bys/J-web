@@ -26,6 +26,7 @@ import { h, icon, svg } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
 import { FORM_KEEP, addForm, loadForm, rateOf, streakText } from "./form";
 import { LEAGUE_PRIZES, LEAGUE_ROUNDS, levelOf as leagueLevel, newLeague, opponentOf, playRound, table as leagueTable, type League } from "../core/league";
+import { LEVEL_RATING, START_RATING, faceFor, rate, ratingBand, tuneFor } from "../core/rating";
 import { CUT_SHOTS, bandName, addCuts, blankCuts, countCut, cutLayout, cutSession, type CutLayout, type CutRecord } from "../core/cuts";
 import { cutChart } from "../ui/cutChart";
 import { BANK_SHOTS, bankLayout, type BankLayout } from "../core/banks";
@@ -89,7 +90,7 @@ const HELP: [string, string][] = [
   ["9-ball", "Nine balls. Always hit the lowest one on the table first (it's lit up at the top). Pot the 9 on a good shot to win, even straight off the break or in a combination."],
   ["10-ball", "Ten balls, lowest first, as in 9-ball. But the 10 only wins as the last ball, in the pocket you call for it. Down any earlier, it comes back to the spot."],
   ["Challenges", "A set shot to clear in a few goes. Pot every ball (but any shown dimmed, which must stay up) before your shots run out. Fewer shots, more stars; a scratch ends the try."],
-  ["Practice", "A full rack on your own. Clear the table at your own pace, and press Z (or the arrow button) to take a shot back."],
+  ["Practice", "A full rack on your own. Clear the table at your own pace, and press Z (or the arrow button) to take a shot back. P shows where the cue ball and the first ball hit will roll."],
 ];
 
 /** The whole game screen: the table canvas, the HUD around it, and the menus over it. */
@@ -832,7 +833,7 @@ export class App {
 
   private seats(): Seats {
     const m = this.mode;
-    return { names: this.names, cpu: m.kind === "cpu" ? [null, m.level] : m.kind === "local" && m.watch ? [m.watch[0], m.watch[1]] : [null, null] };
+    return { names: this.names, cpu: m.kind === "cpu" ? [null, m.rated ? tuneFor(m.rated) : m.level] : m.kind === "local" && m.watch ? [m.watch[0], m.watch[1]] : [null, null] };
   }
 
   /**
@@ -1097,6 +1098,7 @@ export class App {
     if (m.kind === "cpu" && m.league !== undefined) return `League round ${m.league + 1} vs ${CPU_NAMES[m.level]}`;
     if (m.kind === "cpu" && m.cup !== undefined) return `${cupName(m.masters)} ${roundsOf(m.masters)[m.cup].name.toLowerCase()} vs ${CPU_NAMES[m.level]}`;
     if (m.kind === "local" && m.party) return `Party cup ${PARTY_ROUNDS[m.party.match].toLowerCase()}: ${this.names[0]} vs ${this.names[1]}`;
+    if (m.kind === "cpu" && m.rated) return `${game}vs ${CPU_NAMES[m.level]} (matched, ${m.rated})`;
     return m.kind === "cpu" ? `${game}vs ${CPU_NAMES[m.level]} (${LEVEL_NAMES[m.level]})` : `${game}${this.names[0]} vs ${this.names[1]}`;
   }
 
@@ -1163,7 +1165,8 @@ export class App {
     if (run >= 5) won.push("run5");
     if (run >= 8) won.push("run8");
     if (out.state.winner === 0 && m.kind === "cpu") {
-      won.push(`beat-${m.level}`);
+      // (a matched opponent only counts as its character once it plays as well)
+      if (!m.rated || m.rated >= LEVEL_RATING[m.level]) won.push(`beat-${m.level}`);
       if (out.message.startsWith("The 9 on the break")) won.push("golden");
       if (m.game === "ten") won.push("ten");
     }
@@ -1263,7 +1266,9 @@ export class App {
     this.clock.stop();
     const won = this.mode.kind === "cpu" ? winner === 0 : true;
     if (this.mode.kind === "cpu") {
-      addResult(this.mode.level, winner === 0);
+      // the ladder counts only the real thing; every game moves your rating
+      if (!this.mode.rated) addResult(this.mode.level, winner === 0);
+      this.rateGame(this.mode.rated ?? LEVEL_RATING[this.mode.level], winner === 0);
       const me = this.stats[0];
       addForm({ at: Date.now(), won: winner === 0, level: this.mode.level, game: this.mode.game ?? "eight", shots: me.shots, scoring: me.scoring, potted: me.potted });
       this.gainXp(XP.played + (winner === 0 ? XP.win[this.mode.level] * race : 0));
@@ -1522,6 +1527,27 @@ export class App {
   }
 
   /** The league game just finished: where it left you, the other results, any prize. */
+  /** The same again; a matched opponent comes back at your new rating. */
+  private playAgain(bet: number): void {
+    const m = this.mode;
+    if (m.kind === "cpu" && m.rated) {
+      const rating = loadCareer().rating, face = faceFor(rating);
+      this.play({ ...m, level: face, rated: rating }, [this.names[0], CPU_NAMES[face]], undefined, bet);
+    } else this.play(m, this.names, undefined, bet);
+  }
+
+  /** The last game's rating change (null: the game wasn't rated). */
+  private ratingMove: { from: number; to: number } | null = null;
+
+  /** Move your rating for a game against a player rated `opp`. */
+  private rateGame(opp: number, won: boolean): void {
+    const c = loadCareer();
+    const to = rate(c.rating, opp, won, c.rated);
+    this.ratingMove = { from: c.rating, to };
+    updateCareer(k => { k.rating = to; k.rated++; k.ratingBest = Math.max(k.ratingBest, to); });
+    if (to >= 1400) this.awards(["rated1400"]);
+  }
+
   private leagueNews: { note: string; reason: string; done: boolean; place: number; prize: number } | null = null;
 
   /** A league game's result into the season (unless it's from a season since replaced). */
@@ -1680,6 +1706,9 @@ export class App {
           const xp = loadXp(), l = levelOf(xp);
           return row("Level", `${l.level} · ${titleOf(l.level)}`, `${l.need - l.into} XP to level ${l.level + 1} (${xp} in all). XP comes from pots, wins, cleared racks, challenge stars and badges; each new level pays ${money(LEVEL_PRIZE)}.`);
         })(),
+        row("Rating", c.rated ? `${c.rating} · ${ratingBand(c.rating)}` : "–", c.rated
+          ? `From ${c.rated} game${c.rated === 1 ? "" : "s"} against the computer; your best was ${c.ratingBest}. Pip plays at ${LEVEL_RATING.easy}, Nova ${LEVEL_RATING.normal}, Blaze ${LEVEL_RATING.wild}, Orion ${LEVEL_RATING.hard}, Vega ${LEVEL_RATING.expert}.`
+          : `Every game against the computer moves it, from ${START_RATING}: beat someone rated above you and it climbs fast. The Matched opponent plays at it.`),
         row("Games won", played ? `${won} of ${played}` : "None yet", played ? `Against the computer: ${pct(won, played)} won. ${per}. 8-ball ${c.eight.won}/${c.eight.played}, 9-ball ${c.nine.won}/${c.nine.played}, 10-ball ${c.ten.won}/${c.ten.played}.` : "Play the computer to start your record."),
         row("Balls potted", String(c.potted), c.shots ? `Over ${c.shots} shot${c.shots === 1 ? "" : "s"}: ${pct(c.potShots, c.shots)} of your shots put a ball down.` : "Every ball you pot counts, in games, practice and challenges."),
         row("Best run", c.bestRun ? `${c.bestRun} ball${c.bestRun === 1 ? "" : "s"}` : "–", "The most balls you've potted in one visit to the table, without missing."),
@@ -1921,8 +1950,10 @@ export class App {
   private showCpu(focus = 6): void {
     const stats = loadStats();
     let level: Level = this.settings.level;
+    const matched = this.settings.matched;
+    const rating = loadCareer().rating;
     const lockedBy = (l: Level) => { const by = UNLOCK[l]; return by && stats[by].won === 0 ? by : null; };
-    const locked = lockedBy(level);
+    const locked = matched ? null : lockedBy(level);
     const record = (l: Level) => {
       const r = stats[l];
       return r.played ? ` You've won ${r.won} of ${r.played}.` : "";
@@ -1940,13 +1971,17 @@ export class App {
       items: [
         this.rackRow(() => undefined),
         {
-          kind: "option", label: "Opponent", value: level,
-          options: LEVELS.map(l => ({ value: l, label: `${CPU_NAMES[l]} · ${lockedBy(l) ? "Locked" : LEVEL_NAMES[l]}` })),
+          kind: "option", label: "Opponent", value: matched ? "matched" : level,
+          options: [
+            ...LEVELS.map(l => ({ value: l, label: `${CPU_NAMES[l]} · ${lockedBy(l) ? "Locked" : LEVEL_NAMES[l]}` })),
+            { value: "matched", label: `Matched · ${rating}` },
+          ],
           desc: v => {
+            if (v === "matched") return `Plays at your rating, ${rating} (${ratingBand(rating)}): beat it and it gets better, lose and it eases off. ${CPU_NAMES[faceFor(rating)]} takes the chair.`;
             const by = lockedBy(v as Level);
             return by ? `Beat ${CPU_NAMES[by]} to meet ${CPU_NAMES[v as Level]}. ${LEVEL_TEXT[v as Level]}` : LEVEL_TEXT[v as Level] + record(v as Level);
           },
-          change: v => { level = v as Level; this.save({ level }); this.showCpu(1); },
+          change: v => { if (v === "matched") this.save({ matched: true }); else { level = v as Level; this.save({ level, matched: false }); } this.showCpu(1); },
         },
         {
           kind: "option", label: "Bet", value: String(bet),
@@ -1962,7 +1997,13 @@ export class App {
         { label: "Watch two play", desc: "Pick two of the computer players and watch them play each other.", run: () => this.showWatch() },
         {
           label: "Start game", desc: locked ? `Beat ${CPU_NAMES[locked]} first to play ${CPU_NAMES[level]}.` : `Good luck!${lose}`, disabled: !!locked,
-          run: () => { if (locked) return; unlockAudio(); clearMatch(); this.play({ kind: "cpu", level, game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock }, [this.myName(), CPU_NAMES[level]], undefined, bet); },
+          run: () => {
+            if (locked) return;
+            unlockAudio();
+            clearMatch();
+            const face = matched ? faceFor(rating) : level;
+            this.play({ kind: "cpu", level: face, game: this.settings.rack, race: this.settings.race, clock: this.settings.shotClock, ...(matched ? { rated: rating } : {}) }, [this.myName(), CPU_NAMES[face]], undefined, bet);
+          },
         },
       ],
       selected: focus,
@@ -2755,7 +2796,9 @@ export class App {
     const partyNote = !after ? "" : champion(after) !== null ? `${this.names[winner]} wins the party cup!`
       : `${this.names[winner]} goes through to the final`;
     const news = this.leagueNews;
-    const note = news?.note || cupNote || partyNote || (bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : record);
+    const mv = this.ratingMove;
+    const rated = m.kind === "cpu" && m.rated && mv ? `Your rating: ${mv.to} (${mv.to >= mv.from ? "+" : "−"}${Math.abs(mv.to - mv.from)})` : "";
+    const note = news?.note || cupNote || partyNote || (bet > 0 ? (won ? `You won ${money(bet * PAYOUT)}` : `You lost your ${money(bet)} bet`) : rated || record);
     const again = bet > 0 && balance() >= bet ? bet : 0;
     this.hud.hidden = true;
     const card = (seat: Seat) => h("div", { class: `res-card${seat === winner ? " won" : ""}${seat === 1 ? " right" : ""}` },
@@ -2768,7 +2811,7 @@ export class App {
       : cup !== null && won ? [h("span", { class: "res-trophy" }, cup === 2 ? "🏆" : ""), h("span", {}, `+${money(this.cupPrize)}`)]
       : pt && champion(after!) !== null ? [h("span", { class: "res-trophy" }, "🏆"), h("span", {}, "Party cup")]
       : news?.prize ? [h("span", { class: "res-trophy" }, news.place === 1 ? "🏆" : ""), h("span", {}, `+${money(news.prize)}`)]
-      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cup !== null ? rounds[cup].name : news ? "League" : pt ? PARTY_ROUNDS[pt.match] : cpu ? "Friendly" : "VS")];
+      : [h("img", { src: ballImage(8), alt: "", draggable: "false" }), h("span", {}, cup !== null ? rounds[cup].name : news ? "League" : pt ? PARTY_ROUNDS[pt.match] : cpu ? (m.kind === "cpu" && m.rated ? "Matched" : "Friendly") : "VS")];
     const go = (f: () => void) => () => { sfxTap(); this.hideResults(); f(); };
     const next = cup === null ? null : won && cup < 2 ? cup + 1 : 0;
     const playAgain = news
@@ -2779,7 +2822,7 @@ export class App {
       : next !== null
       ? h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.playCup(next, masters)) },
         won && cup! < 2 ? `${rounds[next].name} · vs ${CPU_NAMES[rounds[next].level]}` : masters ? "Play the Masters again" : "Play the cup again")
-      : h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.play(this.mode, this.names, undefined, again)) },
+      : h("button", { class: "ui-btn ui-primary res-again", type: "button", onclick: go(() => this.playAgain(again)) },
         again ? `Play again · ${money(again)}` : "Play again");
     const buttons: HTMLElement[] = [
       h("button", { class: "ui-square res-back", type: "button", "aria-label": "Main menu", title: "Main menu (Esc)", onclick: go(() => this.showMenu()) }, icon("back", 26)),

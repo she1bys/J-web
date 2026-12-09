@@ -1,4 +1,4 @@
-import type { Level, Plan } from "../core/ai";
+import type { Level, Plan, Tune } from "../core/ai";
 import { planShot } from "../core/ai";
 import { bringBack, canMove, canPlace, clampPlacement, finishShot, inTarget, type Match } from "../core/match";
 import { STEP, anyMoving, shotGuide, simulate, strokeTime, cloneBalls, step, strike, traceShot, type Ball, type SimEvent } from "../core/physics";
@@ -22,7 +22,7 @@ import { previewPaths, type PreviewPath } from "../core/preview";
 export interface Seats {
   names: [string, string];
   /** Which seats the computer plays, and how well. */
-  cpu: [Level | null, Level | null];
+  cpu: [Level | Tune | null, Level | Tune | null];
 }
 
 export interface GameHooks {

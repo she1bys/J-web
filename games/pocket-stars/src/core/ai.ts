@@ -26,7 +26,9 @@ export interface Plan {
  * How each computer player plays: how many pots it weighs, how far its aim and its power wander,
  * whether it plays for the next shot, and (`force`) how much harder than it should it hits.
  */
-const LEVELS: Record<Level, { tries: number; aimError: number; powerError: number; position: boolean; force?: number }> = {
+export interface Tune { tries: number; aimError: number; powerError: number; position: boolean; force?: number }
+
+export const LEVEL_TUNE: Record<Level, Tune> = {
   easy: { tries: 4, aimError: 0.022, powerError: 0.18, position: false },
   normal: { tries: 8, aimError: 0.008, powerError: 0.08, position: true },
   // Blaze sees the pots well enough, then hits them far too hard: balls everywhere
@@ -169,8 +171,8 @@ function placeCue(state: RulesState, balls: Ball[], random: () => number): Vec {
 }
 
 /** @param exact no human wobble on the aim and power (for showing a player the shot) */
-export function planShot(state: RulesState, balls: Ball[], level: Level, random: () => number = Math.random, exact = false): Plan {
-  const cfg = LEVELS[level];
+export function planShot(state: RulesState, balls: Ball[], level: Level | Tune, random: () => number = Math.random, exact = false): Plan {
+  const cfg = typeof level === "string" ? LEVEL_TUNE[level] : level;
   const place = state.ballInHand !== "none" ? placeCue(state, balls, random) : null;
   const cueAt = place ?? balls.find(b => b.n === 0)!.p;
 
