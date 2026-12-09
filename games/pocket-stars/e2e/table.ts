@@ -34,6 +34,13 @@ export async function open(page: Page, settings: Record<string, unknown> = {}): 
   }, [SETTINGS, { graphics: "smooth", coached: true, ...settings }] as const);
   await page.goto("./");
   await page.waitForFunction(() => !!(window as unknown as { pocketStars?: { game?: unknown } }).pocketStars?.game);
+  // Software WebGL is most of a test's time: the table is still drawn, but one frame in eight
+  // (the game itself runs every frame).
+  await page.evaluate(() => {
+    const gate = (window as unknown as { pocketStars: { game: { table3d: { gate: { shouldDraw: () => boolean } } } } }).pocketStars.game.table3d.gate;
+    let frame = 0;
+    gate.shouldDraw = () => ++frame % 8 === 0;
+  });
   await run(page, 0.5);
   return errors;
 }

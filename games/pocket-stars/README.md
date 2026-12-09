@@ -708,6 +708,7 @@ chapters, a setting kept, the Motion setting, and an axe audit (`e2e/access.spec
 serious or critical on the menus, in a game, paused or in Settings). Each also fails on any
 error the page throws. The page's clock is the test's (`e2e/table.ts`): frames and
 `performance.now` move only when the test says, so a shot runs in a fraction of its time and
-every run is the same; to end a game, the table is set to one ball from the end and that ball is
+every run is the same (software WebGL being most of the cost, the table is drawn one frame in
+eight); to end a game, the table is set to one ball from the end and that ball is
 potted for real, so the rules, results, money and records all run. They run in CI on every push
 (`.github/workflows/deploy.yml`), separately from `npm run check`, which needs no browser.
