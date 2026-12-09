@@ -13,6 +13,7 @@ import { PlayerCamera, playerFov, type CameraMode, type CameraShot } from "./cam
 import { Effects } from "./effects";
 import { Racking } from "./racking";
 import { refine } from "./refine";
+import { TvCamera } from "./tvCamera";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
 import { CLUB_ROOM, CUSH, RAIL, colorOf, toTable, type BallArt, type Guide, type Room, type View } from "../render";
 import { CUE_LENGTH, buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, floorTexture, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
@@ -56,6 +57,8 @@ export interface Scene3DState {
   time: number;
   /** For the player's-eye camera: what it should be doing (null: the view from above). */
   shot: CameraShot | null;
+  /** A replay, shown as television would (tvCamera.ts): the shot, and the balls it pots into which pockets. */
+  tv?: { at: Vec; angle: number; pots: ReadonlyMap<number, number> } | null;
 }
 
 /** How long a ball takes to drop out of sight in a pocket (s). */
@@ -993,6 +996,9 @@ export class Table3D {
    */
   circling = false;
   private wasCircling = false;
+  /** The replay's camera, and whether it's the one showing. */
+  private readonly tvCam = new TvCamera();
+  private tvOn = false;
   private circledAt = -Infinity;
 
   /**
@@ -1155,11 +1161,17 @@ export class Table3D {
     this.updateDents(now / 1000);
     // the camera
     const show = this.circling && !this.calm;
-    const player = !show && this.cameraMode === "player" && s.shot !== null;
+    const tv = !show && !this.calm && s.tv ? s.tv : null;
+    const player = !show && !tv && this.cameraMode === "player" && s.shot !== null;
+    if (!tv) this.tvOn = false;
     if (show) {
       if (this.onTop) { this.onTop = false; this.dressRoom(); }
       if (!this.wasCircling) { this.wasCircling = true; this.playerLens(); }
       this.orbit(now / 1000);
+    } else if (tv) {
+      if (this.onTop) { this.onTop = false; this.dressRoom(); }
+      if (!this.tvOn) { this.tvOn = true; this.wasCircling = false; this.playerLens(); this.tvCam.start(tv.at, tv.angle); }
+      this.tvCam.update(this.camera, s.balls, tv.pots, dt);
     } else if (player) {
       // (from circling: the lens back as it was, without the circling's offset)
       if (this.wasCircling) { this.wasCircling = false; this.playerLens(); }
@@ -1351,7 +1363,7 @@ export class Table3D {
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
     // (circling, a frame every 50 ms is smooth enough, and kinder to a phone's battery)
-    const animated = (show && now - this.circledAt >= 50) || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+    const animated = (show && now - this.circledAt >= 50) || !!tv || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     if (show) this.circledAt = now;

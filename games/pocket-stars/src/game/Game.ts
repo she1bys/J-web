@@ -136,7 +136,7 @@ export class Game {
   /** The last shot as it was struck, to show again (the physics plays it out the same way every time). */
   private replaySrc: { balls: Ball[]; aim: number; power: number; spin: { x: number; y: number } } | null = null;
   /** While a replay runs: the real table, put back when it's over. */
-  private replaying: { live: Ball[]; rot: Map<number, number[]>; aim: number; spin: { x: number; y: number }; endIn: number } | null = null;
+  private replaying: { live: Ball[]; rot: Map<number, number[]>; aim: number; spin: { x: number; y: number }; endIn: number; pots: Map<number, number> } | null = null;
   private seen = 0;
   private acc = 0;
   private last = performance.now();
@@ -451,7 +451,7 @@ export class Game {
     this.dragAim = null;
     this.replaying = {
       live: this.match.balls, aim: this.aim, spin: { ...this.spin }, endIn: -1,
-      rot: new Map([...this.arts].map(([n, a]) => [n, [...a.rot]])),
+      rot: new Map([...this.arts].map(([n, a]) => [n, [...a.rot]])), pots: new Map(),
     };
     this.match.balls = cloneBalls(src.balls);
     this.table3d.setBalls(this.match.balls);
@@ -461,6 +461,7 @@ export class Game {
     strike(ahead[0], src.aim, src.power, src.spin.x, src.spin.y);
     simulate(ahead);
     this.trailFull = new Set([0, ...ahead.filter(b => b.pocket !== null && b.n !== 0).map(b => b.n)]);
+    for (const b of ahead) if (b.pocket !== null) this.replaying.pots.set(b.n, b.pocket);
     this.drops = [];
     this.events = [];
     this.seen = 0;
@@ -1233,6 +1234,7 @@ export class Game {
       hand: mv ? { at: mv.p, ok: this.moving!.ok } : showHand ? { at: this.cueBall.p, ok: this.placing ? this.placing.ok : true } : null,
       time: this.time,
       shot: this.cameraShot(),
+      tv: this.replaying && this.shotFrom ? { at: this.shotFrom.at, angle: this.shotFrom.angle, pots: this.replaying.pots } : null,
     });
   }
 
