@@ -517,7 +517,12 @@ over a hole (one can still rest on the lip, as on a real table).
   around the foot of the table one after another, slowing and turning as they come, into a
   wooden triangle that lifts away once they are packed (9-ball's diamond and the other racks
   come in without the frame), and straight pool's fourteen are racked the same way when they come
-  back (`three/racking.ts`; your first shot cuts it short, and not with reduced motion). Cloth, ball and cushion values are measured ones (rolling resistance
+  back (`three/racking.ts`; your first shot cuts it short, and not with reduced motion). The
+  cushions give: where a ball meets one, the rubber's nose is pushed back (up to most of a
+  centimetre on a hard bank) and springs out again past where it was before it settles, and a firm
+  ball off a pocket's jaw sets the jaw shaking for a moment (`cushionHit` in `table3d.ts`, moved in
+  the table model's vertex shader; the model's long cushions are split into short triangles for
+  it when it loads, by `three/refine.ts`, without opening any cracks). Cloth, ball and cushion values are measured ones (rolling resistance
   0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the
   speeds and that more pull always means a faster, longer shot.
 - **Aiming lines.** Thin white lines (under 2 px) with a fine black outline (`three/ribbon.ts`, sized in screen

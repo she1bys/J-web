@@ -1135,7 +1135,10 @@ export class Game {
           if (a && b) this.table3d.contact(a.p, b.p, e.speed);
         }
       }
-      else if (e.kind === "rail") sfxCushion(e.speed);
+      else if (e.kind === "rail") {
+        sfxCushion(e.speed);
+        if (e.at && e.n) this.table3d.cushionHit(e.at, e.n, e.speed, !!e.jaw);
+      }
       else {
         const pk = POCKETS[e.pocket];
         // heard from its side of the table

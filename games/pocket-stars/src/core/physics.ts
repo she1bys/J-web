@@ -34,7 +34,8 @@ export interface Ball {
 
 export type SimEvent =
   | { kind: "hit"; a: number; b: number; speed: number }
-  | { kind: "rail"; ball: number; speed: number }
+  /** `at`, `n`: where on the cushion (its normal, into the table); `jaw`: a pocket's jaw or point. */
+  | { kind: "rail"; ball: number; speed: number; at?: Vec; n?: Vec; jaw?: boolean }
   /** `at` and `v`: where the ball was and how it was moving as it went in (for the drop into the hole). */
   | { kind: "pocket"; ball: number; pocket: number; speed: number; at: Vec; v: Vec };
 
@@ -253,7 +254,8 @@ function collideCushions(b: Ball, events: SimEvent[]): void {
     if (vn >= 0) continue;
     delete b.w;
     // Bounce: lose some speed into the rubber.
-    const bounce = c.jaw || atKnuckle(q) ? jawBounce(-vn) : railBounce(-vn);
+    const jaw = !!c.jaw || atKnuckle(q);
+    const bounce = jaw ? jawBounce(-vn) : railBounce(-vn);
     b.v.x -= (1 + bounce) * vn * nx;
     b.v.y -= (1 + bounce) * vn * ny;
     // Side spin grips the cushion and pushes the ball sideways.
@@ -266,7 +268,7 @@ function collideCushions(b: Ball, events: SimEvent[]): void {
     const vnAfter = b.v.x * nx + b.v.y * ny;
     b.s.x += (vnAfter * 0.4 - sn) * nx;
     b.s.y += (vnAfter * 0.4 - sn) * ny;
-    events.push({ kind: "rail", ball: b.n, speed: -vn });
+    events.push({ kind: "rail", ball: b.n, speed: -vn, at: { x: q.x, y: q.y }, n: { x: nx, y: ny }, jaw });
   }
 }
 

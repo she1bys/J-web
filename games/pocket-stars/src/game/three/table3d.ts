@@ -12,6 +12,7 @@ import { TRAY_Y, buildReturnRail, railAt, rolled, slotAt } from "./returnRail";
 import { PlayerCamera, playerFov, type CameraMode, type CameraShot } from "./camera";
 import { Effects } from "./effects";
 import { Racking } from "./racking";
+import { refine } from "./refine";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
 import { CLUB_ROOM, CUSH, RAIL, colorOf, toTable, type BallArt, type Guide, type Room, type View } from "../render";
 import { CUE_LENGTH, buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, floorTexture, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
@@ -62,6 +63,18 @@ export const DROP_TIME = 0.6;
 
 const RAIL_TOP = 4.6; // the wood's top, above the cloth
 const CUSHION_TOP = 3.7;
+/**
+ * The band round the table where the cushions and jaws can give (see cushionHit): from GIVE_IN
+ * inside the cushion lines to GIVE_OUT outside them, round the cushions' noses. The
+ * table model is split finely there (refine.ts), and nothing outside it moves.
+ */
+const GIVE_IN = 2, GIVE_OUT = CUSH + 1;
+/** The rubber's top half (the model's cushion noses stand 2.5 to 4.7 cm off the cloth): what shows from above. */
+const GIVE_LO = 2.2, GIVE_HI = 5.1;
+const inGiveBand = (lo: THREE.Vector3, hi: THREE.Vector3): boolean =>
+  hi.y > GIVE_LO && lo.y < GIVE_HI
+  && hi.x > -GIVE_OUT && lo.x < W + GIVE_OUT && hi.z > -GIVE_OUT && lo.z < H + GIVE_OUT
+  && !(lo.x > GIVE_IN && hi.x < W - GIVE_IN && lo.z > GIVE_IN && hi.z < H - GIVE_IN);
 const APRON = 14; // the frame's depth below the cloth
 const FLOOR = -78;
 const CUE_LIFT = (5.5 * Math.PI) / 180; // the butt rises over the rail
@@ -225,6 +238,14 @@ export class Table3D {
   cameraMode: CameraMode = "top";
   /** Balls held up off the cloth, or falling back onto it: height (cm) and speed up (cm/s). */
   private readonly lifts = new Map<number, { y: number; v: number }>();
+  /**
+   * Cushions giving under a ball, and pockets' jaws shuddering on a rattle: moved in the table
+   * model's vertex shader, up to four at once (`at`: the contact; `out`: away from the table).
+   */
+  private readonly dents: { at: Vec; out: Vec; t0: number; amp: number; shudder: boolean }[] = [];
+  // (uDentK: how far each is pushed back now, cm, and its reach along the cushion)
+  private readonly dentAt = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
+  private readonly dentK = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
   /** The chalk off the tip and the flash of a hard first contact. */
   private readonly effects = new Effects();
   /** A new rack: the balls rolling in, in their triangle. */
@@ -606,6 +627,7 @@ export class Table3D {
       m.updateMatrix();
       const centre = new THREE.Vector3((MODEL.x0 + MODEL.x1) / 2, MODEL.cloth, (MODEL.z0 + MODEL.z1) / 2).applyMatrix4(m.matrix);
       m.position.set(W / 2 - centre.x, -centre.y, H / 2 - centre.z);
+      m.updateMatrixWorld(true);
       const done = new Map<THREE.Material, THREE.Material>();
       const dress = (mat: THREE.Material) => {
         let d = done.get(mat);
@@ -623,6 +645,8 @@ export class Table3D {
         }
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        // split the cushions and jaws finely, so they can give under a ball
+        mesh.geometry = refine(mesh.geometry, mesh.matrixWorld, inGiveBand, 3);
         mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dress) : dress(mesh.material);
       });
       this.scene.add(m);
@@ -658,6 +682,31 @@ export class Table3D {
         .replace("#include <common>", "#include <common>\nvarying vec3 vWorld;\nvarying vec3 vWN;")
         .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);");
       shader.uniforms.uHoles = { value: HOLES.map(p => new THREE.Vector2(p.x, p.y)) };
+      // a cushion's nose pushed back where a ball meets it, and a pocket's jaws shaking: only the
+      // rubber and leather between the cloth and the cushion's top move, never the wood behind
+      shader.uniforms.uDentAt = this.dentAt;
+      shader.uniforms.uDentK = this.dentK;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", `#include <common>\nuniform vec4 uDentAt[4];\nuniform vec4 uDentK[4];\n#define GIVE_LO ${GIVE_LO.toFixed(2)}\n#define GIVE_HI ${GIVE_HI.toFixed(2)}`)
+        .replace("#include <begin_vertex>", `#include <begin_vertex>
+        {
+          vec3 wq = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          // (nothing outside the band refine() split finely, so nothing cracks: see GIVE_BAND)
+          float hm = smoothstep(GIVE_LO, GIVE_LO + 0.7, wq.y) * (1.0 - smoothstep(GIVE_HI - 0.3, GIVE_HI, wq.y));
+          hm *= step(${(-GIVE_OUT).toFixed(1)}, wq.x) * step(wq.x, ${(W + GIVE_OUT).toFixed(1)}) * step(${(-GIVE_OUT).toFixed(1)}, wq.z) * step(wq.z, ${(H + GIVE_OUT).toFixed(1)});
+          hm *= 1.0 - step(${GIVE_IN.toFixed(1)}, wq.x) * step(wq.x, ${(W - GIVE_IN).toFixed(1)}) * step(${GIVE_IN.toFixed(1)}, wq.z) * step(wq.z, ${(H - GIVE_IN).toFixed(1)});
+          vec2 dw = vec2(0.0);
+          for (int i = 0; i < 4; i++) {
+            vec4 u = uDentAt[i];
+            vec4 k = uDentK[i];
+            if (k.x == 0.0) continue;
+            vec2 rel = wq.xz - u.xy;
+            float depth = dot(rel, u.zw);
+            vec2 lat = rel - depth * u.zw;
+            dw += u.zw * k.x * exp(-dot(lat, lat) / (k.y * k.y)) * clamp(1.0 - depth / ${GIVE_OUT.toFixed(1)}, 0.0, 1.0) * step(-1.5, depth);
+          }
+          if (hm > 0.0) transformed += inverse(mat3(modelMatrix)) * vec3(dw.x * hm, 0.0, dw.y * hm);
+        }`);
       shader.uniforms.uBalls = this.ballSpheres;
       shader.uniforms.uLamps = { value: SHADOW_LAMPS.map(l => new THREE.Vector4(l.x, l.y, l.z, l.share)) };
       shader.fragmentShader = shader.fragmentShader
@@ -1026,6 +1075,35 @@ export class Table3D {
     this.gate.invalidate();
   }
 
+  /**
+   * A ball meets a cushion at `at` (`n`: the cushion's normal, into the table) at `speed` cm/s:
+   * the rubber gives and springs back, or, for a firm ball off a pocket's jaw, the jaw shudders. None when calm, or for a touch.
+   */
+  cushionHit(at: Vec, n: Vec, speed: number, jaw: boolean): void {
+    if (this.calm || !this.model || speed < 40) return;
+    const t0 = performance.now() / 1000;
+    const shudder = jaw && speed >= 110;
+    const amp = shudder ? Math.min(1, (speed - 110) / 350) * 0.45 + 0.15 : Math.min(1, (speed - 40) / 450) * 0.75 + 0.08;
+    this.dents.push({ at: { ...at }, out: { x: -n.x, y: -n.y }, t0, amp, shudder });
+    while (this.dents.length > 4) this.dents.shift();
+    this.gate.invalidate();
+  }
+
+  /** Each dent's give at `now` (s): pushed back, overshooting a little as it springs out, still. */
+  private updateDents(now: number): void {
+    for (let i = this.dents.length - 1; i >= 0; i--) if (now - this.dents[i].t0 > (this.dents[i].shudder ? 0.5 : 0.4)) this.dents.splice(i, 1);
+    for (let i = 0; i < 4; i++) {
+      const d = this.dents[i];
+      if (!d) { this.dentK.value[i].set(0, 1, 0, 0); continue; }
+      const t = Math.max(0, now - d.t0);
+      const v = d.shudder
+        ? d.amp * Math.exp(-t / 0.13) * Math.cos(t * Math.PI * 2 / 0.1)
+        : d.amp * Math.exp(-t / 0.08) * Math.cos(t * Math.PI * 2 / 0.22);
+      this.dentAt.value[i].set(d.at.x, d.at.y, d.out.x, d.out.y);
+      this.dentK.value[i].set(v === 0 ? 1e-6 : v, d.shudder ? 6 : 4.5, 0, 0);
+    }
+  }
+
   /** A glow where balls at `a` and `b` meet, for a hard hit (`speed` cm/s; none when calm). */
   contact(a: Vec, b: Vec, speed: number): void {
     if (this.calm) return;
@@ -1045,6 +1123,7 @@ export class Table3D {
     for (const b of this.beams.children) ((b as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uTime.value = now / 1000;
     this.effects.update(now / 1000, dt);
     this.racking.update(now / 1000);
+    this.updateDents(now / 1000);
     // the camera
     const player = this.cameraMode === "player" && s.shot !== null;
     if (player) {
@@ -1234,7 +1313,7 @@ export class Table3D {
       this.handMat.color.set(s.hand.ok ? "#ffffff" : "#ff6b81");
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
-    const animated = this.effects.active || this.racking.active || this.lifts.size > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+    const animated = this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     this.renderer.render(this.scene, this.camera);
