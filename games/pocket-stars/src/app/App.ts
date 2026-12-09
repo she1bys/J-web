@@ -850,6 +850,7 @@ export class App {
     this.game.fixedPocket = null;
     if (!(mode.kind === "practice" && mode.killer)) this.killer = null;
     this.reel = [];
+    this.game.preview = this.previewOn(mode);
     // watching: the aiming tools aren't yours to use, and it starts at normal speed
     const watch = mode.kind === "local" && !!mode.watch;
     this.root.classList.toggle("watching", watch);
@@ -2229,6 +2230,19 @@ export class App {
     }));
   }
 
+  /** Is the shot preview drawn in this game? (Plain practice only, when it's switched on.) */
+  private previewOn(mode: Mode = this.mode): boolean {
+    return this.settings.preview && mode.kind === "practice" && !this.scored;
+  }
+
+  /** The shot preview on or off (practice). */
+  private togglePreview(): void {
+    if (this.mode.kind !== "practice" || this.scored) return;
+    this.save({ preview: !this.settings.preview });
+    this.game.preview = this.previewOn();
+    this.say(this.settings.preview ? "Shot preview on: the real paths, spin and all" : "Shot preview off");
+  }
+
   /** Watching the computer play itself. */
   private get watching(): boolean {
     return this.mode.kind === "local" && !!this.mode.watch;
@@ -2398,6 +2412,10 @@ export class App {
         this.graphicsRow(),
         { label: "How to play", run: () => this.showHelp(() => this.showPause("How to play")) },
         ...(this.mode.kind === "practice" && !this.scored ? [{
+          label: `Shot preview: ${this.settings.preview ? "on" : "off"}`,
+          desc: "Draw where the shot will really go, the spin and the power as they're set, off cushions and all (P). Practice only.",
+          run: () => { this.togglePreview(); this.showPause(`Shot preview: ${this.settings.preview ? "on" : "off"}`); },
+        }, {
           label: "Take a shot back", desc: this.game.canUndo ? "Put the table back as it was before your last shot (Z)." : "No shot to take back yet.",
           run: () => { if (this.game.canUndo) { this.menu.hide(); this.undo(); } },
         }, {
@@ -2814,6 +2832,7 @@ export class App {
     if (down && (e.key === "h" || e.key === "H") && !this.hud.hidden) { this.hint(); return; }
     if (down && (e.key === "r" || e.key === "R") && !this.hud.hidden && !e.ctrlKey && !e.metaKey) { this.replay(); return; }
     if (down && (e.key === "c" || e.key === "C") && !this.hud.hidden) { this.toggleCamera(); return; }
+    if (down && (e.key === "p" || e.key === "P") && !this.hud.hidden) { this.togglePreview(); return; }
     if (this.game.key(e, down)) {
       e.preventDefault();
       this.paintPower();

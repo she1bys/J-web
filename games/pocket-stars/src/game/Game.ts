@@ -11,6 +11,7 @@ import type { CameraMode, CameraShot } from "./three/camera";
 import { DROP_TIME, Table3D } from "./three/table3d";
 import { TRAY_GAP, rollTime } from "./three/returnRail";
 import { FrameWatch, renderScale, type Graphics } from "./quality";
+import { previewPaths, type PreviewPath } from "../core/preview";
 
 /**
  * Runs a match on the table (drawn in 3D by three/table3d.ts): aiming, the shot itself, the computer's turns.
@@ -141,6 +142,14 @@ export class Game {
   private hintAnim: { from: number; to: number; t: number; place: Vec | null; fromPlace: Vec } | null = null;
   /** The power the hint suggests (0–1), shown on the power bar; null with no hint showing. */
   hintPower: number | null = null;
+  /** Practice: draw where the shot will really send the cue ball and the first ball it hits. */
+  preview = false;
+  /** The preview worked out last: for what (aim, power, spin, table), when, and the paths. */
+  private previewKey = "";
+  private previewAt = -1;
+  private previewCache: PreviewPath[] | null = null;
+  /** The power the preview plays the shot at before the power's pulled: the last shot's. */
+  private previewPower = 0.45;
   /**
    * A shot that wins the game: when (seconds into it) the deciding ball drops, so time can slow
    * round that moment. Found as the cue strikes, by playing the shot ahead on a copy of the table.
@@ -322,6 +331,19 @@ export class Game {
   }
 
   /** Is there a shot to take back (and is it a moment when one can be)? */
+  /** The preview for the shot as it's set now (worked out again at most ten times a second). */
+  private previewNow(): PreviewPath[] | null {
+    const power = this.power > 0.02 ? this.power : this.previewPower;
+    const c = this.cueBall.p;
+    const key = `${this.aim.toFixed(4)}|${power.toFixed(3)}|${this.spin.x.toFixed(2)},${this.spin.y.toFixed(2)}|${c.x.toFixed(1)},${c.y.toFixed(1)}|${this.match.shots}`;
+    if (key !== this.previewKey && (this.time - this.previewAt > 0.1 || this.previewAt > this.time)) {
+      this.previewKey = key;
+      this.previewAt = this.time;
+      this.previewCache = previewPaths(this.match.balls, this.aim, power, this.spin.x, this.spin.y);
+    }
+    return this.previewCache;
+  }
+
   get canUndo(): boolean {
     return this.history.length > 0 && this.phase === "aim" && this.interactive;
   }
@@ -626,6 +648,7 @@ export class Game {
     this.seen = 0;
     this.acc = 0;
     this.shotFrom = { at: { ...this.cueBall.p }, angle: this.aim };
+    if (this.humanTurn) this.previewPower = power;
     strike(this.cueBall, this.aim, power, this.spin.x, this.spin.y);
     this.simT = 0;
     const at = this.interactive ? this.winningMoment() : null;
@@ -1120,7 +1143,8 @@ export class Game {
       pocketCall: aiming && this.fixedPocket !== null ? { called: this.fixedPocket, sure: true, only: true }
         : showCall ? { called: this.called, sure: this.calledByHand || !human } : null,
       // (lit only once the shot's under way: the cue ball may start in it)
-      trails: this.replaying ? [...this.trails].filter(([, t]) => t.length > 1).map(([n, points]) => ({ n, points: this.trailFull.has(n) ? points : tail(points, 36) })) : null,
+      trails: this.replaying ? [...this.trails].filter(([, t]) => t.length > 1).map(([n, points]) => ({ n, points: this.trailFull.has(n) ? points : tail(points, 36) }))
+        : aiming && human && this.preview && !this.placing && !this.moving ? this.previewNow() : null,
       target: rules.target ? { at: rules.target, r: rules.target.r, in: this.phase !== "aim" && this.phase !== "stroke" && inTarget(rules.target, this.cueBall) } : null,
       hand: mv ? { at: mv.p, ok: this.moving!.ok } : showHand ? { at: this.cueBall.p, ok: this.placing ? this.placing.ok : true } : null,
       time: this.time,

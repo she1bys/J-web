@@ -140,6 +140,14 @@ On your own ("Just me") it keeps your best; with two to four players, each break
 own in turn, the results show the table so far and who's next, and the fewest strokes wins (level
 players share the place). No hints, no shots back and no moving balls, and it isn't kept to continue.
 
+**Shot preview** (practice; P, or the pause menu; `src/core/preview.ts`): while you aim, the shot is
+played out ahead of time on a copy of the table, with the spin and the power as they're set (before
+the power's pulled, at your last shot's), and the real paths are drawn: the cue ball's, and the
+first ball it hits, off cushions and all. With the physics the same every time, the preview is
+exact, so it's a way to learn what draw, follow and side really do. It's worked out again at most
+ten times a second as you turn or pull, and it's only in plain practice (not the trainers, 3-ball,
+killer or time attack). The setting is remembered.
+
 **Time attack** (practice): three minutes to pot as many balls as you can
 (`src/core/timeAttack.ts`). The clock, in the middle of the scoreboard with the count under it,
 starts with the break and stops while the game is paused; the last ten seconds go red, pulse and
