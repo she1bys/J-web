@@ -18,6 +18,15 @@ export function setSound(on: boolean): void {
   enabled = on;
 }
 
+/** Waiting for the first tap to make sound at all (see `whenAudio`). */
+const waiting: ((c: AudioContext, out: AudioNode) => void)[] = [];
+
+/** Run `f` with the sound system once there is one (now, or after the first tap or key). */
+export function whenAudio(f: (c: AudioContext, out: AudioNode) => void): void {
+  if (ctx && master) f(ctx, master);
+  else waiting.push(f);
+}
+
 /** Browsers only allow sound after a tap or key press; call this from one. */
 export function unlockAudio(): void {
   if (ctx) {
@@ -43,6 +52,7 @@ export function unlockAudio(): void {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   room = makeRoom(ctx, comp);
   loadSprite(ctx);
+  for (const f of waiting.splice(0)) f(ctx, master);
 }
 
 /** The overall level: a full-power stroke peaks a little under full scale. */

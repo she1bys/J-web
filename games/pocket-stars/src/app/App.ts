@@ -16,6 +16,7 @@ import { clockText, countTimedShot, newTimeAttack, runClock, type TimeAttack } f
 import { LEVEL_PRIZE, XP, addXp, levelOf, loadXp, titleOf } from "./xp";
 import { buzzFoul, buzzWin, canBuzz, setHaptics } from "../ui/haptics";
 import { ACHIEVEMENTS, award, loadAwards } from "./achievements";
+import { setAmbience } from "../ui/ambience";
 import { setSound, sfxCallout, sfxBack, sfxChat, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { EMOJIS, PHRASES, cpuReplies, cpuSays, type ChatEvent, type ChatMessage } from "./chat";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
@@ -254,6 +255,8 @@ export class App {
     const c = clothOf(cloth);
     this.game.setLook({ cloth: c.cloth, dark: c.dark }, cueOf(cue));
     this.game.setRoom(roomOf(room).look);
+    // (a room tried on in the shop is heard as well as seen)
+    setAmbience(this.settings.sound && this.settings.ambience ? roomOf(room).id : null);
     this.powerCue.src = cueImage(cueOf(cue), 24, 300);
   }
 
@@ -1312,10 +1315,11 @@ export class App {
 
   private soundRow(): MenuItem {
     return {
-      kind: "option", label: "Sound", value: this.settings.sound ? "on" : "off",
-      options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }],
-      desc: "The click of the balls, the cushions and the pockets.",
-      change: v => this.save({ sound: v === "on" }),
+      kind: "option", label: "Sound", value: !this.settings.sound ? "off" : this.settings.ambience ? "on" : "table",
+      options: [{ value: "on", label: "On" }, { value: "table", label: "Table only" }, { value: "off", label: "Off" }],
+      desc: v => (v === "on" ? "The click of the balls, the cushions and the pockets, and the room's own quiet sound under it all."
+        : v === "table" ? "The click of the balls, the cushions and the pockets, and nothing else." : "No sound at all."),
+      change: v => this.save({ sound: v !== "off", ambience: v === "on" }),
     };
   }
 

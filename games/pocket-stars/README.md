@@ -189,6 +189,13 @@ itself so it shows outside the lamp's pool. The club is everyone's; Midnight ($1
 ($300), Sunset terrace ($400) and Arctic hall ($500) are bought, and the Royal room is won with 20
 challenge stars.
 
+Each room has its own quiet sound too (`src/ui/ambience.ts`, made on the spot with WebAudio, no
+recordings): the club murmurs and another table's balls click now and then across the room,
+Midnight hums, the neon bar's tubes buzz under a soft chord, the terrace has a breeze and birds,
+the arctic hall wind, and the royal room a crackling fire. It sits some 40–48 dB under full scale,
+far below the table, fades between rooms (a room tried on in the shop is heard too), and goes
+quiet while the page is hidden. Sound: On has it, Table only leaves it out, Off is silence.
+
 **Callouts** (`src/core/callouts.ts`): a great legal pot is called across the table with a bright
 flourish: a double, triple or more, a combination (the ball was sent in by another ball), a bank
 (it came off a cushion on its way in), a kick (the cue ball went off a cushion before it reached a
