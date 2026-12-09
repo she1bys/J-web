@@ -540,7 +540,8 @@ over a hole (one can still rest on the lip, as on a real table).
   centimetre on a hard bank) and springs out again past where it was before it settles, and a firm
   ball off a pocket's jaw sets the jaw shaking for a moment (`cushionHit` in `table3d.ts`, moved in
   the table model's vertex shader; the model's long cushions are split into short triangles for
-  it when it loads, by `three/refine.ts`, without opening any cracks). Cloth, ball and cushion values are measured ones (rolling resistance
+  it, by `three/refine.ts`, without opening any cracks, and that finer table, ten times the
+  vertices, is drawn only while a cushion is giving). Cloth, ball and cushion values are measured ones (rolling resistance
   0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the
   speeds and that more pull always means a faster, longer shot.
 - **Aiming lines.** Thin white lines (under 2 px) with a fine black outline (`three/ribbon.ts`, sized in screen

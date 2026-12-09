@@ -246,6 +246,8 @@ export class Table3D {
    * model's vertex shader, up to four at once (`at`: the contact; `out`: away from the table).
    */
   private readonly dents: { at: Vec; out: Vec; t0: number; amp: number; shudder: boolean }[] = [];
+  /** The table model's meshes, each with its own geometry and the finely split one (see loadModel). */
+  private readonly give: { mesh: THREE.Mesh; plain: THREE.BufferGeometry; fine: THREE.BufferGeometry }[] = [];
   // (uDentK: how far each is pushed back now, cm, and its reach along the cushion)
   private readonly dentAt = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
   private readonly dentK = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
@@ -648,8 +650,10 @@ export class Table3D {
         }
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        // split the cushions and jaws finely, so they can give under a ball
-        mesh.geometry = refine(mesh.geometry, mesh.matrixWorld, inGiveBand, 3);
+        // the cushions and jaws split finely, so they can give under a ball: worked out once the
+        // table is showing, and drawn only while a cushion is giving (it is ten times the vertices)
+        const plain = mesh.geometry, at = mesh.matrixWorld.clone();
+        window.setTimeout(() => this.give.push({ mesh, plain, fine: refine(plain, at, inGiveBand, 3) }), 400);
         mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dress) : dress(mesh.material);
       });
       this.scene.add(m);
@@ -1115,7 +1119,7 @@ export class Table3D {
    * the rubber gives and springs back, or, for a firm ball off a pocket's jaw, the jaw shudders. None when calm, or for a touch.
    */
   cushionHit(at: Vec, n: Vec, speed: number, jaw: boolean): void {
-    if (this.calm || !this.model || speed < 40) return;
+    if (this.calm || this.give.length === 0 || speed < 40) return;
     const t0 = performance.now() / 1000;
     const shudder = jaw && speed >= 110;
     const amp = shudder ? Math.min(1, (speed - 110) / 350) * 0.45 + 0.15 : Math.min(1, (speed - 40) / 450) * 0.75 + 0.08;
@@ -1127,6 +1131,7 @@ export class Table3D {
   /** Each dent's give at `now` (s): pushed back, overshooting a little as it springs out, still. */
   private updateDents(now: number): void {
     for (let i = this.dents.length - 1; i >= 0; i--) if (now - this.dents[i].t0 > (this.dents[i].shudder ? 0.5 : 0.4)) this.dents.splice(i, 1);
+    for (const g of this.give) g.mesh.geometry = this.dents.length > 0 ? g.fine : g.plain;
     for (let i = 0; i < 4; i++) {
       const d = this.dents[i];
       if (!d) { this.dentK.value[i].set(0, 1, 0, 0); continue; }
