@@ -191,7 +191,7 @@ export class App {
     // The power bar follows the computer's cue and the Space key too.
     const tick = () => {
       // a menu over a game (pause, its submenus, a confirmation) stops the game, the computer too
-      this.game.paused = this.menu.open && !this.hud.hidden;
+      this.game.paused = (this.menu.open || !!this.introEl) && !this.hud.hidden;
       // the main menu, with no game in front of it: the table turns slowly behind it
       this.game.circling = this.menu.open && this.hud.hidden && this.menu.el.getAttribute("aria-label") === "Main menu";
       this.clockTick();
@@ -623,6 +623,47 @@ export class App {
   }
   private readonly moodTimers: [number, number] = [0, 0];
 
+  /**
+   * A new game between two: the players square up across the table. Their pictures and names
+   * sweep in from the sides, VS lands between them with a flash and what's played for under it,
+   * then they part and the HUD comes in. The game waits; a tap or a key skips it.
+   */
+  private versus(mode: Mode): void {
+    this.introEl?.remove();
+    const game = mode.kind === "cpu" || mode.kind === "local" ? mode.game : undefined;
+    const what = mode.kind === "cpu" && mode.cup !== undefined ? `${cupName(mode.masters)} · ${roundsOf(mode.masters)[mode.cup].name}`
+      : mode.kind === "cpu" && mode.league !== undefined ? `League · round ${mode.league + 1}`
+      : mode.kind === "local" && mode.party ? `Party cup · ${PARTY_ROUNDS[mode.party.match]}`
+      : `${game ? rackName(game) : "8-ball"}${this.raceOf() > 1 ? ` · race to ${this.raceOf()}` : ""}`;
+    const prize = this.bet > 0 ? `Prize ${money(this.bet * PAYOUT)}` : "";
+    const side = (seat: Seat) => h("div", { class: `vs-side vs-${seat === 0 ? "l" : "r"}` },
+      h("div", { class: "vs-face" }, this.avatarFor(seat)),
+      h("div", { class: "vs-name" }, this.names[seat]));
+    const el = h("div", { class: "vs-intro", "aria-hidden": "true" },
+      h("div", { class: "vs-band" }),
+      side(0), side(1),
+      h("div", { class: "vs-mid" }, h("div", { class: "vs-vs" }, "VS"), h("div", { class: "vs-what" }, what), prize ? h("div", { class: "vs-prize" }, prize) : ""));
+    this.introEl = el;
+    this.hud.before(el);
+    sfxMove();
+    window.setTimeout(() => { if (this.introEl === el) sfxCallout(1); }, 380);
+    const end = () => {
+      if (this.introEl !== el) return;
+      this.introEl = null;
+      el.classList.add("out");
+      // (now the HUD comes in)
+      this.hud.classList.remove("late", "enter");
+      void this.hud.offsetWidth;
+      this.hud.classList.add("enter");
+      window.setTimeout(() => el.remove(), 450);
+    };
+    el.addEventListener("pointerdown", end);
+    this.introEnd = end;
+    window.setTimeout(end, 1750);
+  }
+  private introEl: HTMLElement | null = null;
+  private introEnd: () => void = () => {};
+
   /** The seat whose turn the HUD last showed (null: a new game). */
   private shownTurn: Seat | null = null;
 
@@ -852,16 +893,20 @@ export class App {
     this.hud.hidden = false;
     // (measured now it's showing: the left-handed power bar keeps clear of the corner buttons)
     if (this.settings.hand === "left") this.layout();
-    // the HUD comes in: the scoreboard drops down, the tools slide in from the sides
-    this.hud.classList.remove("enter");
+    // the HUD comes in: the scoreboard drops down, the tools slide in from the sides (after the
+    // two players have squared up, for a new game between two)
+    const intro = !match && !more.nextRack && (mode.kind === "cpu" || mode.kind === "local") && !document.documentElement.classList.contains("calm");
+    this.hud.classList.remove("enter", "late");
     void this.hud.offsetWidth;
     this.hud.classList.add("enter");
+    this.hud.classList.toggle("late", intro);
     this.game.start(m, this.seats());
     if (this.cuts?.layout) this.game.fixedPocket = this.cuts.layout.pocket;
     if (this.banks?.layout) this.game.fixedPocket = this.banks.layout.pocket;
     this.updateHud();
     this.startCoach(!match);
     this.clock.start(!match);
+    if (intro) this.versus(mode);
     this.note("Playing");
     if (!match) {
       if (this.cuts) this.say("Pot the 1 in the lit pocket");
@@ -1625,6 +1670,7 @@ export class App {
   private onKey(e: KeyboardEvent, down: boolean): void {
     if ((e.target as HTMLElement)?.tagName === "INPUT") return;
     if (this.menu.open) return; // the menu handles its own keys
+    if (this.introEl) { if (down) this.introEnd(); return; }
     if (down && !this.showEl.hidden && (e.key === "Escape" || e.key === "Backspace")) { if (this.clipBack) this.clipBack(); else if (this.showEl.querySelector(".showcase-back")) this.showEl.querySelector<HTMLButtonElement>(".showcase-back")!.click(); else if (this.reelOn) stopReel(this); else this.game.endShowcase(); return; }
     if (down && e.key === "Escape") {
       if (!this.chatPanel.hidden) { closeChat(this); return; }

@@ -428,7 +428,11 @@ is a dark well under its percentage, with marks at each quarter and a small arro
 until you pull; pulled, the header turns cyan and a bright edge marks the power. The fine-aim
 wheel is shaded into its ends with arrows top and bottom, and both light a cyan frame while held.
 The square buttons have a fine frame and give a little when pressed. At the start of a game the
-scoreboard drops in and the side tools slide in from the edges. On a phone held upright the scoreboard takes two rows (pictures and pot, then
+scoreboard drops in and the side tools slide in from the edges. A new game between two opens
+with the players squaring up (`versus` in `App.ts`): a band in their two colours opens across the
+table, their pictures and names sweep in from either side, VS slams down between them with a flash,
+the game and the prize under it, then they part and the HUD comes in (under two seconds; the game
+waits for it, a tap or a key skips it; not with reduced motion). On a phone held upright the scoreboard takes two rows (pictures and pot, then
 names and racks), the table takes the whole width, and the power bar and the aiming tools sit on
 its long rails between the side pockets and the bottom corners, so they cover no cloth. The player's view on a tall screen draws the lower part
 of a taller picture (`playerLens` in `three/table3d.ts`), so the table, not the room above it,

@@ -278,6 +278,64 @@ button, input { font: inherit; color: inherit; }
 .hud.enter .hud-corner, .hud.enter .aim-tools { animation: hud-right .55s .12s var(--ui-ease) both; }
 .hud.enter .status { animation: fade .4s .35s var(--ui-ease) both; }
 @keyframes hud-drop { from { translate: 0 -28px; opacity: 0; } }
+/* (held back while the players square up: App.versus) */
+.hud.late > * { opacity: 0; animation: none !important; }
+
+/* a new game between two: the players square up (App.versus) */
+.vs-intro {
+  position: absolute; inset: 0; z-index: 7; overflow: hidden; display: grid; place-items: center; cursor: pointer;
+  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(4,5,12,.5), rgba(4,5,12,.88)); animation: fade .25s var(--ui-ease) both;
+  --vs-face: clamp(84px, 19vh, 176px); --vs-gap: clamp(64px, 10vw, 150px);
+}
+.vs-intro.out { animation: vs-fade-out .42s var(--ui-ease) both; pointer-events: none; }
+@keyframes vs-fade-out { to { opacity: 0; } }
+/* a band of the two players' colours across the middle, opening out from the centre */
+.vs-band {
+  position: absolute; left: -10%; right: -10%; top: 50%; height: calc(var(--vs-face) * 1.75); translate: 0 -50%; rotate: -4deg;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c0) 38%, transparent), rgba(10,12,22,.35) 46%, rgba(10,12,22,.35) 54%, color-mix(in srgb, var(--c1) 38%, transparent));
+  border-block: 1px solid rgba(255,255,255,.14); box-shadow: 0 0 60px rgba(0,0,0,.5);
+  animation: vs-band .45s var(--ui-ease) both;
+}
+@keyframes vs-band { from { scale: 0 1; opacity: 0; } }
+.vs-side { position: absolute; top: 50%; display: flex; flex-direction: column; align-items: center; gap: 12px; translate: 0 -50%; }
+.vs-l { right: calc(50% + var(--vs-gap)); --seat: var(--c0); animation: vs-in-l .5s cubic-bezier(.2,1.25,.35,1) .05s both; }
+.vs-r { left: calc(50% + var(--vs-gap)); --seat: var(--c1); animation: vs-in-r .5s cubic-bezier(.2,1.25,.35,1) .12s both; }
+.vs-intro.out .vs-l { animation: vs-out-l .42s cubic-bezier(.6,0,.8,.3) both; }
+.vs-intro.out .vs-r { animation: vs-out-r .42s cubic-bezier(.6,0,.8,.3) both; }
+@keyframes vs-in-l { from { transform: translateX(-60vw) skewX(10deg); opacity: 0; } }
+@keyframes vs-in-r { from { transform: translateX(60vw) skewX(-10deg); opacity: 0; } }
+@keyframes vs-out-l { to { transform: translateX(-60vw) skewX(10deg); opacity: 0; } }
+@keyframes vs-out-r { to { transform: translateX(60vw) skewX(-10deg); opacity: 0; } }
+.vs-face {
+  width: var(--vs-face); height: var(--vs-face); overflow: hidden; display: grid; place-items: center;
+  background: linear-gradient(160deg, #1b2140, #0b0e1c); border: 3px solid var(--seat);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.7), 0 0 34px color-mix(in srgb, var(--seat) 55%, transparent), 0 14px 30px rgba(0,0,0,.5);
+}
+.vs-face img, .vs-face svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vs-name {
+  font: 800 clamp(16px, 2.6vh, 24px)/1 var(--ui-display); letter-spacing: .1em; text-transform: uppercase; color: #fff;
+  padding: 7px 14px; background: var(--panel); border-bottom: 2px solid var(--seat); white-space: nowrap; max-width: 34vw; overflow: hidden; text-overflow: ellipsis;
+}
+.vs-mid { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+/* the flash as VS lands */
+.vs-mid::before {
+  content: ""; position: absolute; left: 50%; top: 38%; width: 340px; height: 340px; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,240,226,.85), rgba(255,200,170,.25) 35%, transparent 68%);
+  animation: vs-flash .6s ease-out .38s both;
+}
+@keyframes vs-flash { 0% { opacity: 0; scale: .2; } 18% { opacity: 1; } 100% { opacity: 0; scale: 1.5; } }
+.vs-vs {
+  position: relative; font: 900 clamp(54px, 10vw, 128px)/.9 var(--ui-display); letter-spacing: .02em; font-style: italic;
+  background: linear-gradient(180deg, #fff6d6 0%, #e8a593 50%, #f0a830 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 0 #3b1a14) drop-shadow(0 10px 26px rgba(0,0,0,.6));
+  animation: vs-slam .5s cubic-bezier(.3,1.5,.5,1) .32s both;
+}
+@keyframes vs-slam { 0% { opacity: 0; transform: scale(2.8) rotate(-8deg); } 55% { opacity: 1; transform: scale(.9) rotate(2deg); } 100% { transform: none; } }
+.vs-what { font: 700 clamp(12px, 1.8vh, 15px)/1 var(--ui-display); letter-spacing: .32em; text-transform: uppercase; color: rgba(255,255,255,.75); animation: fade .4s .6s both; }
+.vs-prize { font: 800 clamp(14px, 2.2vh, 18px)/1 var(--ui-display); letter-spacing: .14em; text-transform: uppercase; color: var(--rose-hi); animation: fade .4s .72s both; }
+.rails .vs-side { top: auto; translate: 0 0; }
+.rails .vs-l { right: auto; left: 50%; bottom: calc(50% + 90px); translate: -50% 0; }
+.rails .vs-r { left: 50%; top: calc(50% + 90px); translate: -50% 0; }
 @keyframes hud-left { from { translate: -28px 0; opacity: 0; } }
 @keyframes hud-right { from { translate: 28px 0; opacity: 0; } }
 .toasting .status { opacity: 0; }
