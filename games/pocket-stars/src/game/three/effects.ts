@@ -12,6 +12,8 @@ const FLASH_LIFE = 0.28;
 
 interface Puff { pts: THREE.Points; vel: Float32Array; born: number }
 interface Flash { sprite: THREE.Sprite; born: number; size: number; strength: number }
+interface Ring { ring: THREE.Mesh; glow: THREE.Sprite; born: number; r: number; strength: number }
+const RING_LIFE = 0.8;
 
 let dotTex: THREE.Texture | null = null;
 let glowTex: THREE.Texture | null = null;
@@ -34,10 +36,11 @@ export class Effects {
   readonly group = new THREE.Group();
   private puffs: Puff[] = [];
   private flashes: Flash[] = [];
+  private rings: Ring[] = [];
 
   /** Anything still showing (the table must keep being drawn). */
   get active(): boolean {
-    return this.puffs.length > 0 || this.flashes.length > 0;
+    return this.puffs.length > 0 || this.flashes.length > 0 || this.rings.length > 0;
   }
 
   /**
@@ -83,6 +86,24 @@ export class Effects {
     this.flashes.push({ sprite, born: now, size: 10 + 16 * strength, strength: 0.75 + 0.25 * strength });
   }
 
+  /**
+   * A ball gone in: a ring of warm light spreads out over the cloth from the pocket at `at`
+   * (radius `r`), with a glow in the hole, and fades (`strength` 0–1: brighter for a firm pot).
+   */
+  ring(at: THREE.Vector3, r: number, strength: number, now: number): void {
+    glowTex ??= radial([[0, "rgba(255,252,240,1)"], [0.2, "rgba(255,240,210,.85)"], [0.5, "rgba(255,226,180,.3)"], [1, "rgba(255,220,170,0)"]]);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.82, 1, 64).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: "#ffd9a0", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+    ring.position.copy(at);
+    ring.renderOrder = 9;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: "#ffcf8a", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+    glow.position.copy(at).setY(at.y + 1);
+    glow.renderOrder = 9;
+    this.group.add(ring, glow);
+    this.rings.push({ ring, glow, born: now, r, strength: 0.6 + 0.4 * strength });
+  }
+
   /** Move them on to `now` (seconds); `dt` since the last frame. */
   update(now: number, dt: number): void {
     for (const p of this.puffs) {
@@ -108,6 +129,24 @@ export class Effects {
       f.sprite.scale.set(s, s, 1);
       (f.sprite.material as THREE.SpriteMaterial).opacity = f.strength * (k < 0.15 ? k / 0.15 : (1 - k) / 0.85);
     }
+    for (const g of this.rings) {
+      const k = Math.min(1, (now - g.born) / RING_LIFE);
+      const out = 1 - (1 - k) ** 3; // quick, then easing
+      const s = g.r * (0.9 + 1.4 * out);
+      g.ring.scale.set(s, 1, s);
+      (g.ring.material as THREE.MeshBasicMaterial).opacity = g.strength * 0.9 * (k < 0.08 ? k / 0.08 : (1 - k) ** 1.5);
+      const gs = g.r * (2.2 + 1.2 * out);
+      g.glow.scale.set(gs, gs, 1);
+      (g.glow.material as THREE.SpriteMaterial).opacity = g.strength * 0.55 * (k < 0.1 ? k / 0.1 : (1 - k) ** 2);
+    }
+    this.rings = this.rings.filter(g => {
+      if (now - g.born < RING_LIFE) return true;
+      this.group.remove(g.ring, g.glow);
+      g.ring.geometry.dispose();
+      (g.ring.material as THREE.Material).dispose();
+      g.glow.material.dispose();
+      return false;
+    });
     this.puffs = this.puffs.filter(p => {
       if (now - p.born < PUFF_LIFE) return true;
       this.group.remove(p.pts);

@@ -122,9 +122,23 @@ export function xpRow(app: App): HTMLElement {
 /** A player's numbers for the game just played, under their name on the results. */
 export function statsRow(app: App, seat: Seat): HTMLElement {
   const s = app.stats[seat];
-  const cell = (value: string, label: string) => h("div", {}, h("strong", {}, value), h("span", {}, label));
+  // the numbers count up as the cards come in (straight away with reduced motion)
+  const cell = (value: number, label: string, unit = "") => {
+    const num = h("strong", {}, `${value}${unit}`);
+    if (value > 0 && !document.documentElement.classList.contains("calm")) {
+      num.textContent = `0${unit}`;
+      const t0 = performance.now();
+      const step = () => {
+        const t = Math.min(1, Math.max(0, (performance.now() - t0 - 500) / 700));
+        num.textContent = `${Math.round(value * (1 - (1 - t) ** 3))}${unit}`;
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+    return h("div", {}, num, h("span", {}, label));
+  };
   return h("div", { class: "res-stats", title: `${s.shots} shot${s.shots === 1 ? "" : "s"}, ${s.fouls} foul${s.fouls === 1 ? "" : "s"}` },
-    cell(String(s.potted), "Potted"), cell(String(s.best), "Best run"), cell(`${potRate(s)}%`, "Pot rate"));
+    cell(s.potted, "Potted"), cell(s.best, "Best run"), cell(potRate(s), "Pot rate", "%"));
 }
 
 /** Enter takes the main button, Escape the first (back), the arrows move between them. */

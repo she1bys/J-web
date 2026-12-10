@@ -14,6 +14,8 @@ import { Effects } from "./effects";
 import { Racking } from "./racking";
 import { refine } from "./refine";
 import { TvCamera } from "./tvCamera";
+import { Streaks } from "./streaks";
+import { AimFlow } from "./aimFlow";
 import { CUSHIONS, DIAMONDS, FOOT, H, HEAD_X, POCKETS, R, W, type Vec } from "../../core/table";
 import { CLUB_ROOM, CUSH, RAIL, colorOf, toTable, type BallArt, type Guide, type Room, type View } from "../render";
 import { CUE_LENGTH, buildCue, ballGeometry, ballMaterial, carpetTexture, clothWeave, floorTexture, cutPockets, feltTexture, orientBall, paintCue, woodGrain, type CueLook } from "./models";
@@ -227,6 +229,8 @@ export class Table3D {
   private readonly trailLines: Ribbon[] = [];
   private readonly cueLine = new Ribbon();
   private readonly ghostRing = new Ribbon(0.16);
+  /** Light running down the aiming line to the ghost ball (aimFlow.ts). */
+  private readonly aimFlow = new AimFlow();
   private readonly ghostX: THREE.Group;
   private readonly kitchen: THREE.Mesh;
   private readonly rings: THREE.Mesh[] = [];
@@ -311,9 +315,10 @@ export class Table3D {
     this.scene.add(this.cue);
     this.scene.add(this.effects.group);
     this.scene.add(this.racking.group);
+    this.scene.add(this.streaks.group);
 
     // ————— Aiming aids, as objects on the cloth —————
-    this.aids.add(this.aimLine.group, this.objLine.group, this.cueLine.group, this.ghostRing.group);
+    this.aids.add(this.aimLine.group, this.objLine.group, this.cueLine.group, this.ghostRing.group, this.aimFlow.group);
     // A red cross in the ghost ball when the shot would hit the wrong ball first.
     this.ghostX = new THREE.Group();
     const barMat = new THREE.MeshBasicMaterial({ color: "#ff4d63", toneMapped: false });
@@ -985,7 +990,7 @@ export class Table3D {
     if (rail) rail.visible = top;
     this.beams.visible = !top;
     // From low down a ball can stand in front of the aiming lines: draw them over everything then.
-    for (const g of [this.aimLine.group, this.objLine.group, this.cueLine.group, this.ghostRing.group, this.ghostX]) {
+    for (const g of [this.aimLine.group, this.objLine.group, this.cueLine.group, this.ghostRing.group, this.aimFlow.group, this.ghostX]) {
       g.traverse(o => {
         const m = (o as THREE.Mesh).material as THREE.Material | undefined;
         if (m) m.depthTest = top;
@@ -1002,6 +1007,8 @@ export class Table3D {
   private wasCircling = false;
   /** The replay's camera, and whether it's the one showing. */
   private readonly tvCam = new TvCamera();
+  /** Streaks behind fast balls. */
+  private readonly streaks = new Streaks();
   private tvOn = false;
   private circledAt = -Infinity;
 
@@ -1144,12 +1151,33 @@ export class Table3D {
     }
   }
 
+  /** A ball gone into pocket `pk` at `speed` cm/s: light spreads out from it (none when calm). */
+  potGlow(pk: { x: number; y: number; r: number }, speed: number): void {
+    if (this.calm) return;
+    this.effects.ring(new THREE.Vector3(pk.x, 0.35, pk.y), pk.r, Math.min(1, speed / 400), performance.now() / 1000);
+    this.gate.invalidate();
+  }
+
+  /**
+   * The camera jolted by a hard hit (a big break): a few cm of shake that dies away in a fifth of a
+   * second (`strength` 0–1; none when calm).
+   */
+  shake(strength: number): void {
+    if (this.calm || strength <= 0) return;
+    this.shaking = { t0: performance.now() / 1000, amp: 0.4 + 1.1 * strength };
+    this.gate.invalidate();
+  }
+  private shaking: { t0: number; amp: number } | null = null;
+  private readonly shakeOff = new THREE.Vector3();
+
   /** A glow where balls at `a` and `b` meet, for a hard hit (`speed` cm/s; none when calm). */
   contact(a: Vec, b: Vec, speed: number): void {
     if (this.calm) return;
     const strength = Math.min(1, (speed - 350) / 450);
     if (strength <= 0) return;
     this.effects.flash(new THREE.Vector3((a.x + b.x) / 2, R, (a.y + b.y) / 2), strength, performance.now() / 1000);
+    // and a really hard one (a big break) knocks the camera
+    if (speed > 650) this.shake(Math.min(1, (speed - 650) / 600));
     this.gate.invalidate();
   }
 
@@ -1209,6 +1237,7 @@ export class Table3D {
       }
       shown.add(b.n);
     }
+    this.streaks.update(s.balls, this.calm);
     // Balls dropping: each one carries on as it went in, rolls over the lip of the hole, falls,
     // knocks against the inside of the pocket and sinks into the dark (dropStep).
     const live = new Set<number>();
@@ -1302,6 +1331,7 @@ export class Table3D {
     // the cue ball go (straight lines, from shotGuide)
     const g = s.guide;
     this.aimLine.visible = this.objLine.visible = this.cueLine.visible = this.ghostRing.visible = this.ghostX.visible = false;
+    if (!g) this.aimFlow.update(null, 0, 0);
     if (g) {
       // cm per screen pixel: fixed from above; in the player's view, as seen at the cue ball
       let px = this.view ? 1 / this.view.k : 0.25;
@@ -1310,6 +1340,7 @@ export class Table3D {
         px = (1.4 * 2 * d * Math.tan((this.camera.fov * Math.PI) / 360)) / this.size.h; // a little bolder: they lie at a slant
       }
       const dx = Math.cos(g.angle), dy = Math.sin(g.angle);
+      this.aimFlow.update(this.calm || !g.legal ? null : { from: { x: g.from.x + dx * R, y: g.from.y + dy * R }, to: g.contact, r: R }, px, now / 1000);
       this.aimLine.draw([{ x: g.from.x + dx * R, y: g.from.y + dy * R }, { x: g.contact.x - dx * R, y: g.contact.y - dy * R }], px);
       this.ghostRing.setColor(g.legal ? "#ffffff" : "#ff4d63");
       this.ghostRing.draw(circle(g.contact, R - 1.4 * px, 48), px, 1.8, 1);
@@ -1368,11 +1399,24 @@ export class Table3D {
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
     // (circling, a frame every 50 ms is smooth enough, and kinder to a phone's battery)
-    const animated = (show && now - this.circledAt >= 50) || !!tv || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+    const animated = (show && now - this.circledAt >= 50) || !!tv || !!this.shaking || this.streaks.active || this.aimFlow.active || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     if (show) this.circledAt = now;
+    // the shake: the camera knocked off where it is by a little, for this frame only
+    this.shakeOff.set(0, 0, 0);
+    if (this.shaking) {
+      const t = now / 1000 - this.shaking.t0;
+      if (t > 0.35) this.shaking = null;
+      else {
+        const a = this.shaking.amp * Math.exp(-t / 0.09);
+        this.shakeOff.set(Math.sin(t * 83) * a, Math.sin(t * 61 + 1.3) * a * 0.4, Math.sin(t * 97 + 2.1) * a);
+        this.camera.position.add(this.shakeOff);
+        this.camera.updateMatrixWorld();
+      }
+    }
     this.renderer.render(this.scene, this.camera);
+    if (this.shakeOff.lengthSq() > 0) { this.camera.position.sub(this.shakeOff); this.camera.updateMatrixWorld(); }
     if (this.frameTex) {
       this.renderer.copyFramebufferToTexture(this.frameTex);
       this.smaa.renderToScreen = true;

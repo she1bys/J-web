@@ -185,6 +185,18 @@ export class App {
     this.applyMotion();
     window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", () => this.applyMotion());
     this.buildHud();
+    // A new page of the menu: its rows come in one after another (the same page shown again, an
+    // option changed, stays still)
+    const show = this.menu.show.bind(this.menu);
+    let shown = "";
+    this.menu.show = page => {
+      const fresh = page.head !== shown || !this.menu.open;
+      shown = page.head;
+      show(page);
+      if (!fresh) return;
+      this.menu.el.classList.add("cascade");
+      this.menu.el.querySelectorAll<HTMLElement>(".ui-row").forEach((r, i) => r.style.setProperty("--i", String(Math.min(i, 9))));
+    };
     root.append(h("div", { class: "stage" }, this.game.canvas, h("div", { class: "vignette", "aria-hidden": "true" }), this.hud, this.toast, this.shout, this.banner, this.showEl, this.awardEl, this.coach.el, this.results, this.sheet, this.menu.el));
     this.layout();
     window.addEventListener("resize", () => this.layout());
@@ -1651,7 +1663,16 @@ export class App {
   // ————— Over the table, and the keys —————
 
   private showCallout(text: string, level: number): void {
-    this.shout.textContent = text;
+    // the words drop in letter by letter and a shine runs across them (read out whole: the
+    // letters are hidden from screen readers)
+    let i = 0;
+    const words = text.split(" ").map(w => h("span", { class: "co-word" }, ...[...w].map(ch => {
+      const s = h("span", { class: "co-ch" }, ch);
+      s.style.setProperty("--i", String(i++));
+      return s;
+    })));
+    this.shout.replaceChildren(h("span", { class: "sr" }, text),
+      h("span", { "aria-hidden": "true" }, ...words.flatMap((w, k) => k ? [" ", w] : [w])));
     this.shout.className = `callout l${level}`;
     void this.shout.offsetWidth; // restart the animation
     this.shout.classList.add("show");
@@ -1665,6 +1686,22 @@ export class App {
     void this.banner.offsetWidth; // restart the animation
     this.banner.classList.add("show");
     window.setTimeout(() => this.banner.classList.remove("show"), 1900);
+    if (happy && !document.documentElement.classList.contains("calm")) this.celebrate();
+  }
+
+  /** Behind a happy banner: slow rays of light turning, and gold sparks bursting out from it. */
+  private celebrate(): void {
+    this.banner.parentElement?.querySelector(".win-burst")?.remove();
+    const sparks = Array.from({ length: 28 }, (_, i) => {
+      const a = (i / 28) * Math.PI * 2 + Math.random() * 0.3;
+      const d = 160 + Math.random() * 260;
+      const s = h("i", { class: "spark" });
+      s.style.cssText = `--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d * 0.7).toFixed(0)}px;--d:${(Math.random() * 180).toFixed(0)}ms;--s:${(0.6 + Math.random() * 0.8).toFixed(2)}`;
+      return s;
+    });
+    const el = h("div", { class: "win-burst", "aria-hidden": "true" }, h("div", { class: "rays" }), ...sparks);
+    this.banner.before(el);
+    window.setTimeout(() => el.remove(), 2200);
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {

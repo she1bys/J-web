@@ -1166,6 +1166,7 @@ export class Game {
         const pk = POCKETS[e.pocket];
         // heard from its side of the table
         sfxPocket(e.speed, (pk.x / W - 0.5) * 0.8);
+        if (this.interactive || this.replaying) this.table3d.potGlow(pk, e.speed);
         if (!this.replaying) buzzPot();
         const ball = balls.find(b => b.n === e.ball)!;
         if (this.replaying) this.trails.get(e.ball)?.push({ ...e.at });

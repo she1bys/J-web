@@ -384,6 +384,36 @@ button, input { font: inherit; color: inherit; }
 }
 .win-banner.sad { background: linear-gradient(180deg, #f2f4fa 0%, #b9c2d8 60%, #8b96b0 100%); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 4px 0 #161a26) drop-shadow(0 10px 24px rgba(0,0,0,.6)); }
 .win-banner.show { animation: banner 1.9s var(--ui-ease) both; }
+/* a happy one: a shine runs across it once it has landed */
+.win-banner:not(.sad) {
+  background-image: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.9) 50%, transparent 60%), linear-gradient(180deg, #fff6d6 0%, #e8a593 48%, #f0a830 100%);
+  background-size: 300% 100%, 100% 100%; background-repeat: no-repeat; background-position: 0% 0, 0 0;
+}
+.win-banner.show:not(.sad) { animation: banner 1.9s var(--ui-ease) both, co-shine .9s .45s ease-in-out both; }
+/* and behind it, slow rays of warm light turning, and gold sparks thrown out and falling away */
+.win-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 5; pointer-events: none; }
+.win-burst .rays {
+  position: absolute; left: -60vmin; top: -60vmin; width: 120vmin; height: 120vmin; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 214, 140, .26) 0deg 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 0%, rgba(0,0,0,.55) 32%, transparent 68%); mask: radial-gradient(circle, #000 0%, rgba(0,0,0,.55) 32%, transparent 68%);
+  animation: rays 2.1s ease-out both;
+}
+@keyframes rays {
+  0% { opacity: 0; transform: scale(.35) rotate(0deg); }
+  20% { opacity: 1; transform: scale(1) rotate(9deg); }
+  75% { opacity: .85; }
+  100% { opacity: 0; transform: scale(1.12) rotate(38deg); }
+}
+.win-burst .spark {
+  position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle, #fffbe6 0%, #ffd36b 42%, rgba(240,168,48,0) 72%); box-shadow: 0 0 12px 3px rgba(255, 196, 90, .55);
+  animation: spark 1.35s calc(120ms + var(--d)) cubic-bezier(.12, .75, .3, 1) both;
+}
+@keyframes spark {
+  0% { opacity: 0; transform: translate(0, 0) scale(var(--s)); }
+  8%, 65% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 70px)) scale(calc(var(--s) * .3)); }
+}
 @keyframes banner {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.55); }
   16% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
@@ -649,6 +679,32 @@ button, input { font: inherit; color: inherit; }
 .callout.l1 { font-size: clamp(24px, 4vw, 46px); }
 .callout.l3 { font-size: clamp(38px, 7vw, 84px); background: linear-gradient(180deg, #fff6d6 0%, #ffd36b 45%, #f0a830 100%); -webkit-background-clip: text; background-clip: text; }
 .callout.show { animation: callout 1.6s var(--ui-ease) both; }
+/* letter by letter: each drops in, overshoots and lands, a beat after the one before; then a
+   shine runs across them (each letter wears the gradient itself, with the shine over it) */
+.callout:has(.co-ch) { background: none; --co-grad: var(--rose-grad); }
+.callout.l3:has(.co-ch) { --co-grad: linear-gradient(180deg, #fff6d6 0%, #ffd36b 45%, #f0a830 100%); }
+.callout.show:has(.co-ch) { animation-name: callout-k; }
+.co-word { display: inline-block; white-space: nowrap; }
+.co-ch {
+  display: inline-block;
+  background-image: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.95) 50%, transparent 62%), var(--co-grad);
+  background-size: 300% 100%, 100% 100%; background-repeat: no-repeat; background-position: 0% 0, 0 0;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.callout.show .co-ch { animation: co-drop .52s calc(var(--i) * 34ms) cubic-bezier(.2, 1.5, .4, 1) both, co-shine .7s calc(380ms + var(--i) * 45ms) ease-in-out both; }
+@keyframes co-drop {
+  0% { opacity: 0; transform: translateY(-.8em) scale(1.7) rotate(-10deg); }
+  55% { opacity: 1; transform: translateY(.06em) scale(.94) rotate(1deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes co-shine { from { background-position: 100% 0, 0 0; } to { background-position: 0% 0, 0 0; } }
+@keyframes callout-k {
+  0% { opacity: 1; transform: translate(-50%, -50%); }
+  75% { opacity: 1; transform: translate(-50%, -58%); }
+  100% { opacity: 0; transform: translate(-50%, -75%) scale(.96); }
+}
+/* there for screen readers only */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes callout {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
   14% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
@@ -814,3 +870,28 @@ button, input { font: inherit; color: inherit; }
   .showcase-acts { grid-column: 1; grid-row: auto; margin-top: 8px; }
   .showcase-acts .ui-btn { flex: 1; }
 }
+
+/* a new page of the menu: the header bar wipes in, then the rows slide in one after another */
+.ui-screen.cascade .ui-head { animation: head-wipe .42s var(--ui-ease) both; }
+.ui-screen.cascade .ui-row { animation: row-in .4s calc(60ms + var(--i, 0) * 32ms) var(--ui-ease) both; }
+@keyframes head-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes row-in { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
+
+/* the results come in: the two players slide in from their sides, the VS slams down between
+   them, the numbers pop in one by one, and WINNER stamps down over the winner, a shine across it */
+.res-card { animation: res-in-l .6s cubic-bezier(.2, .9, .25, 1) both; }
+.res-card.right { animation-name: res-in-r; }
+@keyframes res-in-l { from { opacity: 0; transform: translateX(-80px) scale(.95); } }
+@keyframes res-in-r { from { opacity: 0; transform: translateX(80px) scale(.95); } }
+.res-vs { animation: res-slam .5s .2s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes res-slam { from { opacity: 0; transform: scale(2.2); } 60% { opacity: 1; transform: scale(.92); } to { transform: none; } }
+.res-stats div { animation: res-pop .4s .4s var(--ui-ease) both; }
+.res-stats div:nth-child(2) { animation-delay: .48s; }
+.res-stats div:nth-child(3) { animation-delay: .56s; }
+@keyframes res-pop { from { opacity: 0; transform: translateY(8px) scale(.9); } }
+.res-card.won .res-label {
+  background-image: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.95) 50%, transparent 60%), linear-gradient(180deg, #fff6d6, #e8a593 55%, #f0a830);
+  background-size: 300% 100%, 100% 100%; background-repeat: no-repeat; background-position: 0% 0, 0 0;
+  animation: res-stamp .5s .55s cubic-bezier(.2, 1.5, .4, 1) both, co-shine .8s 1.15s ease-in-out both;
+}
+@keyframes res-stamp { from { opacity: 0; transform: scale(2.4) rotate(-7deg); } 60% { opacity: 1; transform: scale(.94) rotate(1deg); } to { transform: none; } }

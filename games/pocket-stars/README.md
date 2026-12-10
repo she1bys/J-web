@@ -363,7 +363,10 @@ pockets). Sound, in Settings and help, is On or Off.
 **Callouts** (`src/core/callouts.ts`): a great legal pot is called across the table with a bright
 flourish: a double, triple or more, a combination (the ball was sent in by another ball), a bank
 (it came off a cushion on its way in), a kick (the cue ball went off a cushion before it reached a
-ball), or a long pot (a metre and a half or more to the pocket).
+ball), or a long pot (a metre and a half or more to the pocket). The words drop in letter by
+letter, each overshooting and landing a beat after the one before, then a shine runs across them
+(`showCallout` in `App.ts`; read out whole by screen readers). A happy "You win!" gets a shine too,
+and behind it slow rays of warm light turn and gold sparks burst out and fall away (`celebrate`).
 
 **Vibration** (`src/ui/haptics.ts`): on phones that can, a light tap as you strike (firmer the
 harder the shot), a bump as a ball drops, a double knock on your foul and a long buzz on a win.
@@ -448,12 +451,15 @@ rose-gold rule), the chosen menu row (lit from the left with a rose-gold bar and
 instead of a white block), the keys, the main buttons (solid rose gold with a passing glint; the
 others rose-gold-edged), the chat, and the winner on the results screen and the "You win!"
 banner. The title is a white-to-silver gradient with the subtitle in rose-gold small capitals
-after a short rule. The turn pill and messages are plain glass with just their words. The menus
+after a short rule. The turn pill and messages are plain glass with just their words. A new page of the
+menus comes in with its header bar wiping across and its rows sliding in one after another (the
+same page shown again stays still). The menus
 share their layout with the other games (`packages/shared/ui/ui.css`); this finish is Pocket
 Stars' own.
 
 **The end of a game**: "You win!" swells across the table, then the results: both players face to
-face, "Winner" over the winner's picture, VS and the pot between them (what you won, or the bet
+face (they slide in from their own sides, VS slams down between them, their numbers pop in and
+count up, and "Winner" stamps down over the winner with a shine across it; not with reduced motion), "Winner" over the winner's picture, VS and the pot between them (what you won, or the bet
 you lost, or your record against that opponent), and buttons for the main menu (Esc), Play again
 (Enter) and, against the computer, Change opponent. Pausing stops everything: the balls, the cue and the computer's turn wait until you go back
 to the game (`paused` on the game, set while a menu is over it). Quitting (or closing the page) in
@@ -545,7 +551,12 @@ over a hole (one can still rest on the lip, as on a real table).
   ball off a pocket's jaw sets the jaw shaking for a moment (`cushionHit` in `table3d.ts`, moved in
   the table model's vertex shader; the model's long cushions are split into short triangles for
   it, by `three/refine.ts`, without opening any cracks, and that finer table, ten times the
-  vertices, is drawn only while a cushion is giving). Cloth, ball and cushion values are measured ones (rolling resistance
+  vertices, is drawn only while a cushion is giving). A fast ball leaves a short soft streak of its
+  own colour behind it (white for the cue ball), longer and brighter the faster it goes, gone below
+  about 1.7 m/s (`three/streaks.ts`). A ball dropping into a pocket sends a ring of warm light out
+  across the cloth from it, brighter for a firm pot (`potGlow` in `table3d.ts`), and a hard break
+  gives the camera a quick, small shake that dies away in a third of a second (`shake`; none of
+  these with reduced motion). Cloth, ball and cushion values are measured ones (rolling resistance
   0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the
   speeds and that more pull always means a faster, longer shot.
 - **Aiming lines.** Thin white lines (under 2 px) with a fine black outline (`three/ribbon.ts`, sized in screen
@@ -556,6 +567,9 @@ over a hole (one can still rest on the lip, as on a real table).
   the bounce (none into a pocket's mouth). Each stops at the first ball or cushion in its way;
   nothing bends. The Aiming lines setting (pause menu) makes the two after-lines long or short, or,
   on Basic, leaves them off: only the line to the ring, for players who'd rather judge the rest.
+  As you aim, a soft pulse of light runs down the line to the ring, which lights up and swells a
+  little as it arrives, then the next (`three/aimFlow.ts`); a few seconds after the aim last moved
+  it stops, so a still table isn't redrawn (not on a foul aim, nor with reduced motion).
 - **Gravity.** Standard gravity, 9.80665 m/s² (`G` in `src/core/physics.ts`), for the cloth's
   friction and for balls falling into pockets.
 - **Pockets.** A potted ball isn't animated along a fixed path: `three/pocketDrop.ts` carries on
