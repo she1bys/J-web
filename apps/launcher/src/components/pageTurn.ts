@@ -73,15 +73,15 @@ export function turnPage(main: HTMLElement, from: HTMLElement | null, to: HTMLEl
   });
 }
 
-/** The tab row's underline glides to the tab that's on. */
+/** The glow behind the tab that's on glides along to it, a little wider than the word. */
 export function placeTabBar(nav: HTMLElement, bar: HTMLElement): void {
   const on = nav.querySelector<HTMLElement>('[aria-current="page"]');
   if (!on || !on.offsetWidth) {
     bar.style.opacity = "0";
     return;
   }
-  const pad = parseFloat(getComputedStyle(on).paddingLeft) || 0;
+  const spread = 36;
   bar.style.opacity = "1";
-  bar.style.width = `${on.offsetWidth - pad * 2}px`;
-  bar.style.transform = `translateX(${on.offsetLeft + pad}px)`;
+  bar.style.width = `${on.offsetWidth + spread * 2}px`;
+  bar.style.transform = `translateX(${on.offsetLeft - spread}px)`;
 }

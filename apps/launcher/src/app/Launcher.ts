@@ -43,14 +43,13 @@ export class Launcher {
   private chipSlot = h("div", { class: "chip-slot" });
   private topbar = h("header", { class: "topbar" });
   private soundBtn = h("button", { type: "button", class: "icon-btn sound-btn", "data-sfx": "" });
-  private statusEl = h("span", { class: "status" }, h("i"), h("span"));
   private prefs: Prefs = loadPrefs();
   private acct: AccountState = account.state;
   private lastKey = "";
   private askedRecovery = false;
   private drawn = false;
   private visited: string[] = [location.hash];
-  /** Under the tab that's on: a bar that glides along to the next one. */
+  /** Behind the tab that's on: a soft glow that glides along to the next one. */
   private tabBar = h("span", { class: "tab-bar", "aria-hidden": "true" });
   /** Where the page shown sits in the strip of pages (the tabs' order; a game's page just after Games). */
   private place = -1;
@@ -60,7 +59,7 @@ export class Launcher {
     // the whole launcher is a light dashboard (index.html paints the first frame the same)
     document.documentElement.classList.add("dash");
     // a pale room with soft white ribbons behind every page
-    root.replaceChildren(h("div", { class: "space", "aria-hidden": "true" }), this.frame());
+    root.replaceChildren(h("div", { class: "space", "aria-hidden": "true" }, h("i", { class: "glow glow-a" }), h("i", { class: "glow glow-b" }), h("i", { class: "glow glow-c" }), h("i", { class: "wave wave-a" }), h("i", { class: "wave wave-b" }), h("i", { class: "wave wave-c" })), this.frame());
     wireSounds(document.body);
     this.drawSound();
     startGamepad({
@@ -85,8 +84,8 @@ export class Launcher {
     const onScroll = () => this.topbar.classList.toggle("scrolled", window.scrollY > 8);
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
-    window.addEventListener("online", () => this.drawStatus());
-    window.addEventListener("offline", () => this.drawStatus());
+    window.addEventListener("offline", () => toast("Offline: games still work"));
+    window.addEventListener("online", () => toast("Back online", "good"));
     document.addEventListener("keydown", e => {
       const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
       // [ and ] (like a controller's shoulder buttons): the tab before or after this one
@@ -105,7 +104,6 @@ export class Launcher {
     account.subscribe(s => {
       this.acct = s;
       this.drawChip();
-      this.drawStatus();
       if (s.recovering && !this.askedRecovery) {
         this.askedRecovery = true;
         openAuth("recover");
@@ -142,9 +140,6 @@ export class Launcher {
       h("a", { class: "skip-link", href: "#main", onclick: (e: Event) => { e.preventDefault(); this.main.focus(); } }, "Skip to content"),
       this.topbar,
       this.main,
-      h("footer", { class: "foot" },
-        h("span", null, `${PLATFORM.name} ${PLATFORM.version}`),
-        this.statusEl),
       tabbar,
     );
   }
@@ -178,12 +173,6 @@ export class Launcher {
       this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Playing as a guest", "data-sfx": "nav" },
         avatar(myAvatar(), "sm"), h("span", { class: "who hide-phone" }, "Guest")));
     }
-  }
-
-  private drawStatus(): void {
-    const online = navigator.onLine;
-    this.statusEl.dataset.state = online ? "online" : "offline";
-    this.statusEl.lastElementChild!.textContent = !online ? "Offline: games still work" : this.acct.status === "disabled" ? "Online · guest mode" : "Online";
   }
 
   private setPrefs = (patch: Partial<Prefs>): void => {

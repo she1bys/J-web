@@ -55,15 +55,6 @@
 .main { position: relative; }
 .turning-out { position: absolute; left: 0; right: 0; z-index: 0; pointer-events: none; }
 
-.foot {
-  display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center;
-  padding: 22px 24px 30px; color: var(--muted); font: 600 13px/1.4 var(--display); letter-spacing: 0.12em; text-transform: uppercase;
-  border-top: 1px solid var(--line-soft); background: var(--solid);
-}
-.status { display: inline-flex; align-items: center; gap: 8px; }
-.status i { width: 8px; height: 8px; border-radius: 0; background: var(--muted); }
-.status[data-state="online"] i { background: var(--good); }
-.status[data-state="offline"] i { background: var(--bad); }
 
 .tabbar { display: none; }
 
@@ -80,7 +71,6 @@
   .top-right { margin-left: auto; }
   .account-chip { height: 44px; padding: 0 4px; }
   .page { padding: 8px 16px calc(var(--tabs-h) + 24px + env(safe-area-inset-bottom)); }
-  .foot { padding-bottom: calc(var(--tabs-h) + 22px + env(safe-area-inset-bottom)); }
   .tabbar {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;

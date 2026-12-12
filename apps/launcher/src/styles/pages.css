@@ -134,3 +134,47 @@ html.dash .danger-zone { box-shadow: inset 0 3px 0 var(--bad), var(--tile-shadow
 
 /* ——— not found ——— */
 html.dash .notfound h1 { font-size: 160px; font-weight: 300; }
+
+/* ——— spacing: the same steps everywhere, and room under thin headings for their tails ——— */
+html.dash .page { padding-top: 30px; }
+html.dash .page-head { align-items: flex-end; gap: 16px 32px; margin: 0 0 32px; }
+html.dash .page-head h1 { line-height: 1.08; }
+html.dash .page-head p { margin-top: 8px; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
+html.dash .big-search { margin-bottom: 4px; }
+html.dash .filters { gap: 10px; margin-bottom: 32px; }
+html.dash .filters .chips { gap: 10px; }
+html.dash .tiles { gap: 28px; }
+html.dash .tile-body { padding: 18px 22px 22px; gap: 8px; }
+html.dash .tile-meta { gap: 16px; margin-top: 4px; }
+html.dash .section { margin-top: 48px; }
+html.dash .section-head { margin-bottom: 18px; }
+html.dash .section-head h2 { line-height: 1.15; }
+html.dash .card-pad { padding: 26px 28px; }
+html.dash .card-title { gap: 12px; margin-bottom: 20px; line-height: 1.2; }
+html.dash .setting { gap: 12px 24px; padding: 16px 0; }
+html.dash .setting small { margin-top: 5px; line-height: 1.45; }
+html.dash .settings { gap: 24px; }
+html.dash .back { gap: 6px; margin: 0 0 18px; }
+html.dash .hero-body { gap: 16px; }
+html.dash .hero h1 { line-height: 1; padding-bottom: 6px; }
+html.dash .game-layout { gap: 36px; margin-top: 40px; }
+html.dash .about p + p { margin-top: 14px; }
+html.dash .me-side { gap: 22px; padding: 32px 34px; }
+html.dash .me-name { display: grid; gap: 8px; }
+html.dash .me-name h1 { line-height: 1.08; }
+html.dash .me-name p { line-height: 1.4; }
+html.dash .avatar-row h3 { margin-bottom: 12px; }
+html.dash .me-avatar-wrap { gap: 16px; }
+html.dash .profile-grid, html.dash .join-card { margin-top: 28px; }
+html.dash .stats { gap: 14px; margin-bottom: 20px; }
+html.dash .stat { padding: 18px 20px; }
+html.dash .stat b { margin-bottom: 8px; }
+html.dash .empty { gap: 12px; padding: 44px 24px; }
+html.dash .notfound { gap: 20px; }
+@media (max-width: 720px) {
+  html.dash .page { padding-top: 16px; }
+  html.dash .page-head { margin-bottom: 24px; }
+  html.dash .card-pad { padding: 22px 20px; }
+  html.dash .me-side { padding: 24px 22px; }
+  html.dash .tiles { gap: 20px; }
+}

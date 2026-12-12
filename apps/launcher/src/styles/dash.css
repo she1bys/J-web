@@ -12,8 +12,9 @@ html.dash {
   --dash-green: #3f9a1f;
   --dash-green-hi: #6fd23c;
   --dash-tile: #4a4f56;
-  --u: clamp(104px, min(calc((100vw - 120px) / 6.3), calc((100dvh - 250px) / 2.95)), 196px);
-  --gap: clamp(8px, calc(var(--u) * 0.07), 14px);
+  /* a tile: six across (and five gaps) fill the page's width, three down fit the screen */
+  --gap: 14px;
+  --u: clamp(104px, min(calc((min(100vw, var(--max)) - 48px - 5 * var(--gap)) / 6), calc((100dvh - 260px) / 2.95)), 186px);
   color-scheme: light;
   background: #e4e7ea;
   /* the shared tokens, made light (most of the old dark parts follow from these) */
@@ -32,30 +33,44 @@ html.dash {
 html.dash body { color: var(--dash-ink); }
 html.dash ::selection { background: var(--dash-green); color: #fff; }
 
-/* the room: pale grey, lighter at the top, with two broad white ribbons that drift very slowly */
+/* the room: pale grey, lighter at the top. Soft lights wander across it and broad white ribbons
+   swell and flow, slowly, like the old console's dashboard. Only transforms move, so it stays cheap. */
 html.dash .space {
-  background:
-    radial-gradient(ellipse 70% 55% at 78% 8%, rgb(255 255 255 / 0.95), transparent 70%),
-    radial-gradient(ellipse 60% 50% at 8% 96%, rgb(255 255 255 / 0.6), transparent 70%),
-    linear-gradient(180deg, #f3f4f5 0%, #e2e5e8 55%, #cdd2d7 100%);
+  background: linear-gradient(180deg, #eef0f2 0%, #dadee2 50%, #c4cad0 100%);
   overflow: hidden;
 }
-html.dash .space::before, html.dash .space::after {
-  content: ""; position: absolute; left: -20%; width: 140%; height: 46%; border-radius: 50%;
-  border-top: 34px solid rgb(255 255 255 / 0.55); filter: blur(10px);
-  animation: dash-ribbon 38s ease-in-out infinite alternate;
+html.dash .space i { position: absolute; display: block; pointer-events: none; will-change: transform; }
+html.dash .space .glow { border-radius: 50%; }
+html.dash .glow-a { width: 80vmax; height: 60vmax; left: 40%; top: -30vmax; background: radial-gradient(closest-side, rgb(255 255 255 / 0.95), transparent); animation: dash-wander-a 19s ease-in-out infinite alternate; }
+html.dash .glow-b { width: 70vmax; height: 50vmax; left: -25vmax; bottom: -25vmax; background: radial-gradient(closest-side, rgb(255 255 255 / 0.7), transparent); animation: dash-wander-b 23s ease-in-out infinite alternate; }
+html.dash .glow-c { width: 50vmax; height: 40vmax; left: 30%; top: 35%; background: radial-gradient(closest-side, rgb(111 210 60 / 0.16), transparent); animation: dash-wander-c 16s ease-in-out infinite alternate; }
+html.dash .space .wave {
+  left: -30%; width: 160%; height: 50%; border-radius: 50%;
+  border-top: 40px solid rgb(255 255 255 / 0.8); filter: blur(9px);
+  animation: dash-flow 13s ease-in-out infinite alternate;
 }
-html.dash .space::before { top: 34%; transform: rotate(-7deg); }
-html.dash .space::after { top: 52%; border-top-width: 18px; border-top-color: rgb(255 255 255 / 0.4); transform: rotate(-3deg); animation-duration: 47s; animation-direction: alternate-reverse; }
-@keyframes dash-ribbon { to { translate: 6% -4%; } }
+html.dash .wave-a { top: 30%; rotate: -7deg; }
+html.dash .wave-b { top: 50%; rotate: -3deg; border-top-width: 22px; border-top-color: rgb(255 255 255 / 0.65); animation-duration: 17s; animation-direction: alternate-reverse; }
+html.dash .wave-c { top: 64%; rotate: 4deg; border-top-width: 10px; border-top-color: rgb(140 220 90 / 0.28); filter: blur(4px); animation-duration: 11s; animation-delay: -6s; }
+@keyframes dash-flow {
+  0% { transform: translate(-10%, 4%) scaleY(0.75); }
+  50% { transform: translate(1%, -8%) scaleY(1.25); }
+  100% { transform: translate(12%, 2%) scaleY(0.9); }
+}
+@keyframes dash-wander-a { to { transform: translate(-30vw, 14vh) scale(1.15); } }
+@keyframes dash-wander-b { to { transform: translate(40vw, -18vh) scale(0.9); } }
+@keyframes dash-wander-c { 0% { transform: translate(-25vw, 10vh); } 100% { transform: translate(25vw, -14vh) scale(1.3); } }
+@media (prefers-reduced-motion: reduce) { html.dash .space i { animation: none !important; } }
 
-/* the top: the brand and you quiet on the sides, the tabs as big thin lowercase words */
-html.dash .topbar.scrolled { background: rgb(236 238 240 / 0.94); border-bottom-color: rgb(0 0 0 / 0.08); }
+/* the top: the brand and you quiet on the sides, the tabs as big thin lowercase words. Its edges
+   line up with the page's (the brand over the first tile, you over the last). */
+html.dash .topbar { padding-left: max(24px, calc((100% - var(--max)) / 2 + 24px)); padding-right: max(24px, calc((100% - var(--max)) / 2 + 24px)); }
+html.dash .topbar.scrolled { background: #eceef0; border-bottom-color: rgb(0 0 0 / 0.08); }
 html.dash .brand-name { color: var(--dash-ink); }
 html.dash .brand-name b { color: var(--dash-green); }
-html.dash .pills { margin: 0 auto 0 28px; gap: 6px; }
+html.dash .pills { margin: 0 auto 0 clamp(28px, 4vw, 56px); gap: clamp(20px, 2.6vw, 36px); align-items: center; }
 html.dash .pill {
-  height: 56px; padding: 0 12px; background: none; color: var(--dash-quiet);
+  position: relative; z-index: 1; height: 56px; padding: 0 2px; background: none; color: var(--dash-quiet);
   font: 300 clamp(26px, 2.6vw, 36px)/1 var(--font); letter-spacing: -0.01em; text-transform: lowercase;
   transition: color 0.2s linear;
 }
@@ -63,18 +78,19 @@ html.dash .pill svg { display: none; }
 html.dash .pill:not([aria-current="page"]):hover { background: none; color: var(--dash-ink-2); }
 html.dash .pill[aria-current="page"] { background: none; color: var(--dash-ink); }
 html.dash .pill:focus-visible { outline: 2px solid var(--dash-green); outline-offset: 2px; }
-/* the bar under the tab that's on glides to the next one */
+/* behind the tab that's on, a soft green glow fading out at its edges; it glides to the next one */
 .tab-bar { display: none; }
 html.dash .tab-bar {
-  display: block; position: absolute; left: 0; bottom: -2px; height: 3px; width: 0; background: var(--dash-ink); pointer-events: none;
-  transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), width 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.2s linear;
+  display: block; position: absolute; z-index: 0; left: 0; top: 50%; height: 64px; margin-top: -30px; width: 0; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(111 210 60 / 0.26), rgb(111 210 60 / 0.1) 55%, transparent);
+  filter: blur(3px);
+  transition: transform 0.45s cubic-bezier(0.25, 0.8, 0.25, 1), width 0.45s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.3s linear;
 }
 html.dash .icon-btn { color: var(--dash-ink-2); background: rgb(255 255 255 / 0.55); border-color: transparent; }
 html.dash .icon-btn:hover { color: var(--dash-ink); background: #fff; }
 html.dash .account-chip { background: rgb(255 255 255 / 0.7); color: var(--dash-ink); text-transform: none; font: 500 17px/1 var(--font); letter-spacing: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
 html.dash .account-chip:hover { background: #fff; }
 html.dash .btn-ghost { color: var(--dash-ink); border-color: rgb(0 0 0 / 0.25); }
-html.dash .foot { background: transparent; border-top-color: rgb(0 0 0 / 0.08); color: var(--dash-quiet); }
 html.dash :focus-visible { outline-color: var(--dash-green); }
 html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
 
@@ -183,7 +199,8 @@ html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
 html[data-pad="xbox"] .dash-legend .cap-a { color: #6fd23c; }
 
 /* the page around it: no room left over under the tiles on a big screen */
-html.dash .page.home { max-width: none; padding-bottom: 28px; }
+html.dash .page.home { padding-bottom: 28px; }
+html.dash .dash-home { justify-content: start; }
 
 /* a narrower screen: four columns, the news under the row */
 @media (max-width: 1100px) and (min-width: 721px) {
@@ -207,7 +224,7 @@ html.dash .page.home { max-width: none; padding-bottom: 28px; }
   html.dash .tabbar { background: rgb(240 242 244 / 0.96); border-top-color: rgb(0 0 0 / 0.08); }
   html.dash .tab-link { color: var(--dash-quiet); text-transform: lowercase; font: 500 13px/1 var(--font); letter-spacing: 0; }
   html.dash .tab-link[aria-current="page"] { color: var(--dash-ink); background: none; box-shadow: inset 0 3px 0 var(--dash-green); }
-  .dash-home { justify-content: stretch; }
+  html.dash .dash-home { justify-content: stretch; }
   .dash-grid {
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto calc(var(--u) * 0.78) var(--u) var(--u) auto;
