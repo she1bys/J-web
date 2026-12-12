@@ -149,6 +149,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
       h("span", { class: "dt-kicker" }, "what's new"),
       h("span", { class: "dt-news-title" }, news.title),
       h("span", { class: "dt-news-text" }, news.text),
+      h("span", { class: "dt-news-art", style: bg(news.game.coverUrl) }),
       h("span", { class: "dt-label" }, news.game.title.toLowerCase(), h("small", null, formatDate(news.date))))
     : h("a", { class: "dt dt-news", href: link("games"), "data-sfx": "nav" }, h("span", { class: "dt-kicker" }, "what's new"), h("span", { class: "dt-label" }, "all games"));
 
