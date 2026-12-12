@@ -1014,6 +1014,10 @@ export class Table3D {
   /** When the aiming lines last came on (ms), and whether they're still fading in. */
   private aidsFrom: number | null = null;
   private aidsFading = false;
+  /** The pocket last called, when, and whether its ring is still popping. */
+  private calledShown: number | null = null;
+  private calledAt = 0;
+  private callPopping = false;
   /** The camera gliding from the circling view down to the view from above (`fly`). */
   private flight: { t0: number; from: { p: THREE.Vector3; q: THREE.Quaternion; fov: number }; to: { p: THREE.Vector3; q: THREE.Quaternion; fov: number } } | null = null;
 
@@ -1423,6 +1427,8 @@ export class Table3D {
       this.targetMat.opacity = s.target.in ? 1 : this.calm ? 0.9 : 0.8 + 0.2 * Math.sin(s.time * 3);
       this.targetFill.opacity = s.target.in ? 0.25 : 0.14;
     }
+    this.callPopping = false;
+    if (!s.pocketCall || s.pocketCall.called === null) this.calledShown = null;
     for (let i = 0; i < this.rings.length; i++) {
       const ring = this.rings[i];
       ring.visible = !!s.pocketCall && (!s.pocketCall.only || s.pocketCall.called === i);
@@ -1430,11 +1436,18 @@ export class Table3D {
       // the called pocket in bright gold; the one the aim suggests (not called yet) brighter
       // white; the rest faint
       const on = s.pocketCall.called === i;
+      if (on && this.calledShown !== i) { this.calledShown = i; this.calledAt = now; }
       const mat = ring.material as THREE.MeshBasicMaterial;
       mat.color.set(on && s.pocketCall.sure ? "#ffd23f" : "#ffffff");
       const sure = on && s.pocketCall.sure;
       mat.opacity = sure ? 1 : on ? 0.7 : 0.32;
       ring.scale.setScalar(sure ? 1.08 + (this.calm ? 0 : Math.sin(s.time * 5) * 0.06) : 1);
+      // just called: it pops out a little and settles
+      if (on && !this.calm) {
+        const k = Math.min(1, (now - this.calledAt) / 280);
+        ring.scale.multiplyScalar(1 + 0.4 * (1 - k) * (1 - k));
+        if (k < 1) this.callPopping = true;
+      }
     }
     this.hand.visible = !!s.hand;
     if (s.hand) {
@@ -1444,7 +1457,7 @@ export class Table3D {
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
     // (circling, a frame every 50 ms is smooth enough, and kinder to a phone's battery)
-    const animated = (show && now - this.circledAt >= 50) || !!tv || !!this.flight || this.aidsFading || !!this.shaking || this.streaks.active || this.aimFlow.active || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+    const animated = (show && now - this.circledAt >= 50) || !!tv || !!this.flight || this.aidsFading || this.callPopping || !!this.shaking || this.streaks.active || this.aimFlow.active || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     if (show) this.circledAt = now;

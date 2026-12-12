@@ -261,12 +261,19 @@ export class Menu {
         if (svg) text.insertAdjacentHTML("afterbegin", svg);
       };
       paint();
-      left.addEventListener("click", e => { e.stopPropagation(); this.select(i, false); this.flick(item, -1, paint); });
-      right.addEventListener("click", e => { e.stopPropagation(); this.select(i, false); this.flick(item, 1, paint); });
+      // (the value text is marked with the way it went, for a game that wants to slide it in)
+      const turn = (d: 1 | -1) => {
+        this.flick(item, d, paint);
+        text.classList.remove("ui-flick-l", "ui-flick-r");
+        void text.offsetWidth;
+        text.classList.add(d > 0 ? "ui-flick-r" : "ui-flick-l");
+      };
+      left.addEventListener("click", e => { e.stopPropagation(); this.select(i, false); turn(-1); });
+      right.addEventListener("click", e => { e.stopPropagation(); this.select(i, false); turn(1); });
       value.append(left, text, right);
       r.append(value);
-      r.addEventListener("click", () => { this.select(i, false); this.flick(item, 1, paint); });
-      (r as HTMLElement & { flick?: (d: 1 | -1) => void }).flick = d => this.flick(item, d, paint);
+      r.addEventListener("click", () => { this.select(i, false); turn(1); });
+      (r as HTMLElement & { flick?: (d: 1 | -1) => void }).flick = d => turn(d);
     } else if (item.kind === "input") {
       const input = el("input", "ui-input");
       input.value = item.value;

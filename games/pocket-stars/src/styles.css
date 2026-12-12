@@ -979,3 +979,17 @@ button, input { font: inherit; color: inherit; }
 /* after a shot the power bar drains back down, and its cue slides back up, rather than jumping */
 @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
 .power:not(.pulled) { transition: --p .4s var(--ui-ease); }
+/* a menu option changed: its new value slides in from the side it was flicked to */
+.ui-value-text.ui-flick-r { animation: flick-r .22s var(--ui-ease); }
+.ui-value-text.ui-flick-l { animation: flick-l .22s var(--ui-ease); }
+@keyframes flick-r { from { opacity: 0; translate: 10px 0; } }
+@keyframes flick-l { from { opacity: 0; translate: -10px 0; } }
+/* spin set: the spin button gives a small pulse */
+.spin-btn.pulse { animation: spin-pulse .35s var(--ui-ease); }
+@keyframes spin-pulse { 40% { scale: 1.12; } }
+/* the groups decided: the balls deal into the rack one by one */
+.rack.deal > * { animation: deal-in .3s calc(var(--i, 0) * 55ms + var(--t0, 0ms)) var(--ui-ease) both; }
+@keyframes deal-in { from { opacity: 0; translate: 0 -8px; scale: .6; } }
+/* the ball to hit changed (9-ball, 10-ball): it pops */
+.rack .socket.next[style*="--t0"] { animation: next-pop .45s var(--t0, 0ms) cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes next-pop { 0% { scale: 1; } 40% { scale: 1.3; } 100% { scale: 1; } }

@@ -371,7 +371,12 @@ warm light turn and little gold stars burst out, twinkle and fall away (`celebra
 the edges of the screen pulse red twice. Smaller touches: a new message in the turn pill slides up
 into place, the race score pops as a rack is won, a HUD button that comes on (undo, hint, replay)
 pops in, and after a shot the power bar drains back down and its cue slides back up rather than
-jumping (`--p`, a registered CSS property, so it can be eased). Going from the menu into a game, the camera glides down
+jumping (`--p`, a registered CSS property, so it can be eased). A menu option's new value slides in
+from the side it was flicked to (the shared menu marks the way, `ui-flick-l`/`-r`); setting spin
+gives the spin button a small pulse; a called pocket's ring pops out a little and settles; when the
+groups are decided each player's balls deal into their rack one after another; and in 9-ball and
+10-ball the lit ball to hit pops when it changes (the HUD is redrawn often, so these carry a
+negative start time, `--t0`, and run on where the last redraw left off). Going from the menu into a game, the camera glides down
 from the circling view in the room into its place over the table, turning to look straight down,
 the room fading only as it arrives (`fly` in `table3d.ts`).
 

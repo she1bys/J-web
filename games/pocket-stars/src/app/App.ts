@@ -503,10 +503,23 @@ export class App {
     this.power.classList.toggle("pulled", p > 0.005);
   }
 
+  /** The groups each player's rack last showed, and when they were decided (ms; for the deal). */
+  private readonly groupShown: [unknown, unknown] = [null, null];
+  private readonly dealtAt: [number, number] = [-1e9, -1e9];
+  /** The ball to hit (9-ball, 10-ball) the rack last lit, and when it changed. */
+  private nextShown: number | undefined = undefined;
+  private nextAt = -1e9;
+
   private paintSpinBtn(): void {
     const s = this.game.spin;
     const key = `${s.x.toFixed(3)},${s.y.toFixed(3)}`;
     if (this.spinPic.dataset.key === key) return;
+    // spin set: the button gives a small pulse (not the first time it's drawn)
+    if (this.spinPic.dataset.key !== undefined) {
+      this.spinBtn.classList.remove("pulse");
+      void this.spinBtn.offsetWidth;
+      this.spinBtn.classList.add("pulse");
+    }
     this.spinPic.dataset.key = key;
     drawSpin(this.spinPic, s.x, s.y);
     if (this.spinPic.parentNode !== this.spinBtn) this.spinBtn.replaceChildren(this.spinPic);
@@ -527,6 +540,7 @@ export class App {
     const game = rules.game ?? "eight";
     for (const seat of [0, 1] as Seat[]) {
       const group = rules.groups[seat];
+      if (group !== this.groupShown[seat]) { this.groupShown[seat] = group; this.dealtAt[seat] = group ? performance.now() : -1e9; }
       const chips = h("div", { class: "rack" });
       if (game === "straight") {
         // the points, against the goal
@@ -538,6 +552,10 @@ export class App {
         chips.classList.add("nine");
         const up = g.match.balls.filter(b => b.n !== 0 && b.pocket === null).map(b => b.n).sort((a, b) => a - b);
         up.forEach((n, i) => chips.append(this.chip(n, false, false, i === 0)));
+        // the ball to hit changed: it gives a little pop (carried on across the HUD's redraws)
+        if (up[0] !== this.nextShown) { this.nextShown = up[0]; this.nextAt = performance.now(); }
+        const since = performance.now() - this.nextAt;
+        if (since < 600) chips.querySelector(".socket.next")?.setAttribute("style", `--t0:${-Math.round(since)}ms`);
       } else if (game === "challenge") {
         // the balls to clear, each in its socket; the ones to leave up dimmed at the end
         const avoid = rules.avoid ?? [];
@@ -557,6 +575,14 @@ export class App {
         for (const b of g.groupBalls(seat)) chips.append(this.chip(b.n, b.down));
         const all = g.groupBalls(seat).every(b => b.down);
         chips.append(this.chip(8, !g.ballLeft(8), !all));
+        // the groups just decided: the balls deal into the rack one after another (each redraw of
+        // the HUD carries on where the last left off)
+        const since = performance.now() - this.dealtAt[seat];
+        if (since < 1200) {
+          chips.classList.add("deal");
+          chips.style.setProperty("--t0", `${-Math.round(since)}ms`);
+          [...chips.children].forEach((c, i) => (c as HTMLElement).style.setProperty("--i", String(i)));
+        }
       } else {
         chips.classList.add("open");
         chips.append(h("span", { class: "rack-note" }, rules.breakShot ? "Break" : "Open table"));
