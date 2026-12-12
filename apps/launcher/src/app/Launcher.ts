@@ -289,6 +289,8 @@ export class Launcher {
   private render(navigated: boolean): void {
     const route = currentRoute();
     const section = route.parts[0] ?? "";
+    // (on phones the top bar is only on the home page: styles/layout.css)
+    document.documentElement.dataset.section = section || "home";
     for (const a of this.navLinks) {
       const p = a.dataset.path ?? "";
       if (p === section) a.setAttribute("aria-current", "page");

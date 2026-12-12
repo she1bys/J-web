@@ -49,7 +49,9 @@ fetched ahead as soon as you point at it or move to it. The other games' big pic
 the page is idle, unless the browser says data is short, so moving along the row is instant.
 Holding a direction on a controller repeats after 0.32 s, then every 0.095 s.
 
-**On phones (iPhones first).** Tabs move to a bar along the bottom, clear of the home indicator,
+**On phones (iPhones first).** Tabs move to a bar along the bottom, clear of the home indicator;
+the top bar (logo, sound, your picture) is on the home page only, and the other pages start with
+their own heading,
 and pages keep clear of the notch when the phone is held sideways (where the top bar gets shorter).
 Everything you can tap is at least 44 points tall, or has an invisible edge that big around it;
 taps act at once, and holding a button doesn't select its words. Boxes you type in use 16 px text,
