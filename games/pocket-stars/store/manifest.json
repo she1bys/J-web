@@ -29,13 +29,13 @@
     { "icon": "offline", "title": "Play anywhere", "text": "Touch, mouse or keyboard, standing up or sideways. Works offline." }
   ],
   "screenshots": [
-    { "file": "shot-aim.jpg", "caption": "Lining up a cut into the corner" },
-    { "file": "shot-break.jpg", "caption": "The break, from behind the line" },
-    { "file": "shot-spin.jpg", "caption": "Pick where the cue hits the cue ball" },
-    { "file": "shot-black.jpg", "caption": "On the black: call your pocket" },
-    { "file": "shot-tables.jpg", "caption": "Two players on a plum cloth with the pink cue" }
+    { "file": "shot-aim.webp", "caption": "Lining up a cut into the corner" },
+    { "file": "shot-break.webp", "caption": "The break, from behind the line" },
+    { "file": "shot-spin.webp", "caption": "Pick where the cue hits the cue ball" },
+    { "file": "shot-black.webp", "caption": "On the black: call your pocket" },
+    { "file": "shot-tables.webp", "caption": "Two players on a plum cloth with the pink cue" }
   ],
-  "cover": "cover.jpg",
+  "cover": "cover.webp",
   "howToPlay": [
     { "action": "Aim", "keyboard": "[←] [→], or drag on the table", "touch": "Drag on the table, or tap where to aim", "gamepad": "" },
     { "action": "Fine aim", "keyboard": "[↑] [↓], or the mouse wheel", "touch": "Drag the ridged wheel", "gamepad": "" },

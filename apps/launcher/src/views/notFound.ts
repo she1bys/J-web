@@ -11,4 +11,4 @@ export const NotFoundView: View = () =>
     h("p", { class: "muted", style: { marginTop: "36px" } }, "or jump into a game"),
     h("div", { class: "nf-games" }, GAMES.map(g =>
       h("a", { class: "nf-game", href: link(`games/${g.id}`), style: tint(g), "data-sfx": "nav" },
-        h("span", { style: bg(g.coverUrl) }), h("b", null, g.title)))));
+        h("span", { style: bg(g.coverSmall) }), h("b", null, g.title)))));

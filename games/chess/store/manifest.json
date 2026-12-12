@@ -29,12 +29,12 @@
     { "icon": "offline", "title": "Play anywhere", "text": "Touch, mouse or keyboard, on a phone or a computer. Works offline." }
   ],
   "screenshots": [
-    { "file": "shot-play.jpg", "caption": "Against Orion: the knight picked up, its moves showing" },
-    { "file": "shot-check.jpg", "caption": "Check! Seen from black's chair" },
-    { "file": "shot-promote.jpg", "caption": "A pawn reaches the far end: pick its new piece" },
-    { "file": "shot-menu.jpg", "caption": "Pick your opponent and your colour" }
+    { "file": "shot-play.webp", "caption": "Against Orion: the knight picked up, its moves showing" },
+    { "file": "shot-check.webp", "caption": "Check! Seen from black's chair" },
+    { "file": "shot-promote.webp", "caption": "A pawn reaches the far end: pick its new piece" },
+    { "file": "shot-menu.webp", "caption": "Pick your opponent and your colour" }
   ],
-  "cover": "cover.jpg",
+  "cover": "cover.webp",
   "howToPlay": [
     { "action": "Move a piece", "keyboard": "Click a piece, then a square, or drag it", "touch": "Tap a piece, then a square, or drag it", "gamepad": "" },
     { "action": "Put a piece back down", "keyboard": "Click it again, or [Esc]", "touch": "Tap it again", "gamepad": "" },

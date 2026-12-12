@@ -80,27 +80,27 @@
   ],
   "screenshots": [
     {
-      "file": "shot-meadow.jpg",
+      "file": "shot-meadow.webp",
       "caption": "Meadow: rolling hills, woods and a little brick cabin"
     },
     {
-      "file": "shot-desert.jpg",
+      "file": "shot-desert.webp",
       "caption": "Desert: dunes, cactus and a stepped pyramid"
     },
     {
-      "file": "shot-peaks.jpg",
+      "file": "shot-peaks.webp",
       "caption": "Snowy peaks above the pine forest"
     },
     {
-      "file": "shot-islands.jpg",
+      "file": "shot-islands.webp",
       "caption": "Sunset islands: palms, beaches and open sea"
     },
     {
-      "file": "shot-inventory.jpg",
+      "file": "shot-inventory.webp",
       "caption": "Creative inventory with every block, tool and food"
     }
   ],
-  "cover": "cover.jpg",
+  "cover": "cover.webp",
   "howToPlay": [
     {
       "action": "Move",

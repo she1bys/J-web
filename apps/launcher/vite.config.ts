@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { serviceWorker } from "@joanagame/shared/vite";
+import { preloadMain, serviceWorker } from "@joanagame/shared/vite";
 
 export default defineConfig({
   // Relative paths, so the site works at a domain root or in a sub-folder (GitHub Pages).
@@ -12,5 +12,5 @@ export default defineConfig({
     outDir: "../../dist",
     emptyOutDir: true,
   },
-  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the J Web launcher" })],
+  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the J Web launcher" }), preloadMain()],
 });

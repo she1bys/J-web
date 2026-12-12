@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { serviceWorker } from "@joanagame/shared/vite";
+import { preloadMain, serviceWorker } from "@joanagame/shared/vite";
 
 export default defineConfig({
   // Relative asset paths: Gracia is served from games/gracia/ inside the J Web site.
@@ -13,5 +13,5 @@ export default defineConfig({
     outDir: "../../dist/games/gracia",
     emptyOutDir: true,
   },
-  plugins: [serviceWorker({ cachePrefix: "gracia", label: "Gracia" })],
+  plugins: [serviceWorker({ cachePrefix: "gracia", label: "Gracia" }), preloadMain()],
 });

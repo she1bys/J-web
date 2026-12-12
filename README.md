@@ -34,9 +34,20 @@ spotlit floor on the Me page. Little sounds play on every move and press, calm a
 the browser (no audio files): soft felt-mallet notes in one key, a small "tup" as you move, two notes
 up when you choose and down when you go back, a slow breath between pages, a warm chord that blooms
 for the guide and for starting a game, all softened and in a dark, quiet room (`components/sound.ts`). The type is Barlow and
-Barlow Condensed (SIL Open Font Licence). The top bar shows just the logo (no name beside it). There's no footer: if the connection drops, a note says the games still
+Barlow Condensed (SIL Open Font Licence). The top bar shows just the logo (no name beside it). A light grey bar along the foot of the home page has the
+name and a Discord button (see [Discord](#discord)). If the connection drops, a note says the games still
 work, and another says when it's back. (`apps/launcher/src/styles/dash.css` for the frame and
 the home page, `pages.css` for the other pages.)
+
+It's built to feel quick. The page asks for all its code and styles at once, instead of one
+after another (`preloadMain()` in `packages/shared/vite`, used by the launcher and every game).
+Game pictures are WebP: tiles get a 640-wide copy, and only the big tile and the game page get
+the full 1280 one (`scripts/store-images.py` makes both). The first page shows at once, with no
+entrance animation. Turning between pages takes about a third of a second, and you can use the
+new page straight away. Pressing Play starts loading the game at once, and a game's page is
+fetched ahead as soon as you point at it or move to it. The other games' big pictures load while
+the page is idle, unless the browser says data is short, so moving along the row is instant.
+Holding a direction on a controller repeats after 0.32 s, then every 0.095 s.
 
 The controls are the Xbox 360 dashboard's: silver gradient buttons, chips, choices and keyboard
 keys that turn glossy green when you're on one, cards and dialogs in silver under a grey

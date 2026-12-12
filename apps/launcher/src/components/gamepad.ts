@@ -237,8 +237,8 @@ export function focusEl(el: HTMLElement): void {
 // ---------------------------------------------------------------------------------------------
 // Reading the pads
 
-const REPEAT_FIRST = 380;
-const REPEAT_NEXT = 110;
+const REPEAT_FIRST = 320;
+const REPEAT_NEXT = 95;
 const DEAD = 0.5;
 
 export function startGamepad(hooks: Hooks): void {

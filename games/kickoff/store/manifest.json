@@ -30,11 +30,11 @@
     { "icon": "gear", "title": "Fits your computer", "text": "High, Medium, Low or Auto graphics that keep the frame rate smooth." }
   ],
   "screenshots": [
-    { "file": "shot-kickoff.jpg", "caption": "Lined up for the kickoff" },
-    { "file": "shot-title.jpg", "caption": "The stadium on the edge of the city" },
-    { "file": "shot-match.jpg", "caption": "Pick a team size and the computer's level" }
+    { "file": "shot-kickoff.webp", "caption": "Lined up for the kickoff" },
+    { "file": "shot-title.webp", "caption": "The stadium on the edge of the city" },
+    { "file": "shot-match.webp", "caption": "Pick a team size and the computer's level" }
   ],
-  "cover": "cover.jpg",
+  "cover": "cover.webp",
   "howToPlay": [
     { "action": "Drive, brake and reverse", "keyboard": "[W], [S]", "touch": "", "gamepad": "Right trigger, left trigger" },
     { "action": "Steer, and aim in the air", "keyboard": "[A], [D] ([W] [S] in the air)", "touch": "", "gamepad": "Left stick" },

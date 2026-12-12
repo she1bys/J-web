@@ -3,11 +3,13 @@
  * strip, in the order of the tabs, and changing page slides the strip. The page you leave goes off
  * one side as the new one comes in from the other, together, and the new page's tiles arrive a
  * beat after it, column by column, so it settles rather than stops. Going to a tab further right
- * slides everything left; going back slides it right. Nothing moves with reduced motion.
+ * slides everything left; going back slides it right. Nothing moves with reduced motion, and the
+ * first page shows at once (opening the launcher shouldn't wait on an entrance). Turns are kept
+ * short: the next page is there to use straight away, the motion only says where it came from.
  */
 
 import { reducedMotion as reduced } from "./motion";
-const TURN_MS = 420;
+const TURN_MS = 300;
 const EASE = "cubic-bezier(0.25, 0.8, 0.25, 1)";
 /** What counts as a tile of a page: these lag the slide a little, column by column. */
 const PIECES = ".dt, .dash-feature, .tile, .card, .page-head, .filters, .hero, .back, .about, .section-head, .gallery, .features, .notfound > *, .empty";
@@ -27,25 +29,21 @@ function finish(): void {
  */
 export function turnPage(main: HTMLElement, from: HTMLElement | null, to: HTMLElement, dir: number, scrolled: number): void {
   finish();
-  if (reduced() || !to.animate) {
+  if (!from || reduced() || !to.animate) {
     main.replaceChildren(to);
     return;
   }
-  if (from) {
-    // The old page stays where it was on the screen, laid over the new one, and slides away.
-    from.classList.add("turning-out");
-    from.inert = true;
-    from.setAttribute("aria-hidden", "true");
-    from.style.top = `${-scrolled}px`;
-    main.append(to);
-  } else {
-    main.replaceChildren(to);
-  }
+  // The old page stays where it was on the screen, laid over the new one, and slides away.
+  from.classList.add("turning-out");
+  from.inert = true;
+  from.setAttribute("aria-hidden", "true");
+  from.style.top = `${-scrolled}px`;
+  main.append(to);
   // (where the new page's tiles are, before anything moves)
   const all = [...to.querySelectorAll<HTMLElement>(PIECES)];
   const pieces = all.filter(el => !all.some(o => o !== el && o.contains(el)));
   const boxes = pieces.map(el => el.getBoundingClientRect());
-  if (from) {
+  {
     const width = main.clientWidth || innerWidth;
     const out = from.animate(
       [{ transform: "translateX(0)", opacity: 1 }, { transform: `translateX(${-dir * width * 0.6}px)`, opacity: 0 }],
@@ -66,10 +64,10 @@ export function turnPage(main: HTMLElement, from: HTMLElement | null, to: HTMLEl
     if (r.bottom <= 0 || r.top >= innerHeight || !r.width) return;
     el.classList.remove("reveal");
     const behind = Math.abs((dir > 0 ? r.left : r.right) - lead);
-    const delay = Math.min(260, Math.round(behind / 180) * 40 + (r.top / innerHeight) * 40);
+    const delay = Math.min(150, Math.round(behind / 180) * 25 + (r.top / innerHeight) * 25);
     running.push(el.animate(
       [{ transform: `translateX(${dir * (60 + behind * 0.12)}px)`, opacity: 0 }, { transform: "translateX(0)", opacity: 1 }],
-      { duration: TURN_MS + 120, delay, easing: EASE, fill: "backwards" }));
+      { duration: TURN_MS + 80, delay, easing: EASE, fill: "backwards" }));
   });
 }
 

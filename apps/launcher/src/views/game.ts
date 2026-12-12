@@ -108,7 +108,7 @@ export const GameView: View = ctx => {
           game.shots.length
             ? h("div", { class: "gallery" }, game.shots.map((s, i) =>
               h("button", { type: "button", class: "shot", "aria-label": `View screenshot: ${s.caption}`, "data-sfx": "open", onclick: () => openLightbox(game.shots, i) },
-                h("img", { src: s.url, alt: s.caption, loading: "lazy" }), h("span", null, s.caption))))
+                h("img", { src: s.small, srcset: `${s.small} 640w, ${s.url} 1280w`, sizes: "(min-width: 900px) 50vw, 100vw", alt: s.caption, loading: "lazy", decoding: "async" }), h("span", null, s.caption))))
             : empty("eye", "No screenshots yet", "Screenshots will appear here.")),
         h("section", { class: "section" }, sectionHead("Features"),
           h("div", { class: "features" }, game.features.map(f =>

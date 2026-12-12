@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { serviceWorker } from "@joanagame/shared/vite";
+import { preloadMain, serviceWorker } from "@joanagame/shared/vite";
 
 export default defineConfig({
   // Relative asset paths: served from games/pocket-stars/ inside the J Web site.
@@ -18,5 +18,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [serviceWorker({ cachePrefix: "pocket-stars", label: "Pocket Stars" })],
+  plugins: [serviceWorker({ cachePrefix: "pocket-stars", label: "Pocket Stars" }), preloadMain()],
 });

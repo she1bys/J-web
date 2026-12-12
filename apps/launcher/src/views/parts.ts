@@ -63,7 +63,7 @@ export function gameTile(game: Game, prefs: Prefs): HTMLElement {
   const tile = h("article", { class: "tile", style: tint(game) },
     h("a", { class: "tile-link", href: link(`games/${game.id}`), "aria-label": `${game.title}: details`, "data-sfx": "nav" },
       h("div", { class: `tile-cover${game.coverUrl ? "" : " no-art"}` },
-        h("div", { class: "tile-img", style: bg(game.coverUrl) }), tag),
+        h("div", { class: "tile-img", style: bg(game.coverSmall) }), tag),
       h("div", { class: "tile-body" },
         h("h3", null, game.title),
         h("p", null, game.tagline),

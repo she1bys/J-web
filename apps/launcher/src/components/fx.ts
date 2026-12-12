@@ -25,9 +25,27 @@ export function confetti(x: number, y: number, count = 28): void {
   }
 }
 
-/** Play links celebrate first (sound and a little confetti), then go. Ctrl/middle clicks behave normally. */
+/** Ask the browser to fetch a page ahead, in idle time, so it opens quicker when it's picked. */
+const fetched = new Set<string>();
+export function prefetch(url: string): void {
+  if (fetched.has(url) || new URL(url, location.href).pathname === location.pathname) return;
+  fetched.add(url);
+  const l = document.createElement("link");
+  l.rel = "prefetch";
+  l.href = url;
+  document.head.append(l);
+}
+
+/**
+ * Play links celebrate (sound and a little confetti) and go almost at once: the game starts
+ * loading while the confetti flies. The game's page is fetched ahead as soon as the link is
+ * pointed at or chosen. Ctrl/middle clicks behave normally.
+ */
 export function celebrateLink(a: HTMLAnchorElement): HTMLAnchorElement {
   a.dataset.sfx = "";
+  const ahead = () => prefetch(a.href);
+  a.addEventListener("pointerenter", ahead);
+  a.addEventListener("focus", ahead);
   a.addEventListener("click", e => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -39,14 +57,14 @@ export function celebrateLink(a: HTMLAnchorElement): HTMLAnchorElement {
     setTimeout(() => {
       a.classList.remove("launching");
       go();
-    }, reduced() ? 0 : 520);
+    }, reduced() ? 0 : 160);
   });
   return a;
 }
 
 /**
  * Cards rise softly into view the first time they scroll onto the screen, one after another.
- * Anything already on screen shows straight away (with a small stagger).
+ * Anything already on screen when the page opens shows straight away.
  */
 export function reveal(root: ParentNode, selector = ".tile, .news-card, .resume, .feature, .shot, .game-stat"): void {
   const items = [...root.querySelectorAll<HTMLElement>(selector)];
@@ -67,12 +85,13 @@ export function reveal(root: ParentNode, selector = ".tile, .news-card, .resume,
       if (!e.isIntersecting) continue;
       const el = e.target as HTMLElement;
       io.unobserve(el);
-      el.style.setProperty("--d", `${Math.min(n++, 6) * 0.07}s`);
+      el.style.setProperty("--d", `${Math.min(n++, 6) * 0.05}s`);
       el.classList.add("in");
       done(el);
     }
   }, { rootMargin: "0px 0px -6% 0px" });
   for (const el of items) {
+    if (el.getBoundingClientRect().top < innerHeight * 0.94) continue;
     el.classList.add("reveal");
     io.observe(el);
   }

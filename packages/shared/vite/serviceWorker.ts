@@ -87,3 +87,41 @@ self.addEventListener("fetch", event => {
   );
 });
 `;
+
+/**
+ * Each app starts from src/boot.ts, which brings a signed-in player's data first and then imports
+ * src/main.ts. Left alone, the browser only learns about main (and its styles and fonts) once boot
+ * has run: a chain of round trips before anything shows. This puts them in the page's head as
+ * preloads, so they all download at once, alongside boot. (Fonts are left out on purpose: they swap in
+ * without holding text back, and preloading them slowed a phone on 4G by competing with the code.)
+ */
+export function preloadMain(): Plugin {
+  return {
+    name: "preload-main",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        const bundle = ctx.bundle;
+        if (!bundle) return html;
+        const main = Object.values(bundle).find(c => c.type === "chunk" && c.isDynamicEntry && /\/src\/main\.ts$/.test(c.facadeModuleId ?? ""));
+        if (!main || main.type !== "chunk") return html;
+        const js = new Set<string>(), css = new Set<string>();
+        const walk = (file: string) => {
+          const c = bundle[file];
+          if (!c || c.type !== "chunk" || js.has(file)) return;
+          js.add(file);
+          c.viteMetadata?.importedCss.forEach(f => css.add(f));
+          c.imports.forEach(walk);
+        };
+        walk(main.fileName);
+        const href = (f: string) => `./${f}`;
+        const tags = [
+          ...[...css].map(f => ({ tag: "link", attrs: { rel: "preload", as: "style", href: href(f) }, injectTo: "head" as const })),
+          ...[...js].filter(f => !html.includes(f)).map(f => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: href(f) }, injectTo: "head" as const })),
+        ];
+        return { html, tags };
+      },
+    },
+  };
+}

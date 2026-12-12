@@ -17,7 +17,7 @@ function gameStatsList(stats: Record<string, GameStats>): HTMLElement {
   return h("div", null, rows.map(s => {
     const g = gameById(s.game)!;
     return h("a", { class: "game-stat", href: link(`games/${g.id}`), "data-sfx": "nav" },
-      h("span", { class: "thumb", style: bg(g.coverUrl) }),
+      h("span", { class: "thumb", style: bg(g.coverSmall) }),
       h("span", null, h("b", null, g.title),
         h("small", null, `${s.sessions} ${s.sessions === 1 ? "session" : "sessions"}${s.last_played ? ` · ${timeAgo(new Date(s.last_played).getTime())}` : ""}`)),
       h("b", { class: "stat-time" }, formatPlayTime(s.play_seconds)));

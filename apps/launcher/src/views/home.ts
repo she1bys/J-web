@@ -73,7 +73,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
     const a = celebrateLink(h("a", {
       class: "dt dt-game", href: playUrl(game), style: tint(game), "aria-label": `Play ${game.title}`, target: newTab ? "_blank" : null,
     },
-    h("span", { class: "dt-art", style: bg(game.coverUrl) }),
+    h("span", { class: "dt-art", style: bg(game.coverSmall) }),
     isNew(game) && h("span", { class: "dt-new" }, "new"),
     h("span", { class: "dt-label" }, game.title.toLowerCase())));
     a.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") select(i); });
@@ -122,7 +122,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
   if (last) {
     const game = gameById(last.game)!;
     back = celebrateLink(h("a", { class: "dt dt-back", href: playUrl(game, last.resume ?? ""), style: tint(game), target: newTab ? "_blank" : null, "aria-label": `Jump back in: ${last.title}, ${game.title}` },
-      h("span", { class: "dt-art", style: bg(game.coverUrl) }),
+      h("span", { class: "dt-art", style: bg(game.coverSmall) }),
       h("span", { class: "dt-kicker" }, "jump back in"),
       h("span", { class: "dt-label" }, last.title.toLowerCase(), h("small", null, `${game.title.toLowerCase()} · ${timeAgo(last.at)}`))));
   } else {
@@ -150,7 +150,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
       h("span", { class: "dt-kicker" }, "what's new"),
       h("span", { class: "dt-news-title" }, news.title),
       h("span", { class: "dt-news-text" }, news.text),
-      h("span", { class: "dt-news-art", style: bg(news.game.coverUrl) }),
+      h("span", { class: "dt-news-art", style: bg(news.game.coverSmall) }),
       h("span", { class: "dt-label" }, news.game.title.toLowerCase(), h("small", null, formatDate(news.date))))
     : h("a", { class: "dt dt-news", href: link("games"), "data-sfx": "nav" }, h("span", { class: "dt-kicker" }, "what's new"), h("span", { class: "dt-label" }, "all games"));
 
@@ -250,6 +250,11 @@ function dashboard(ctx: ViewContext): HTMLElement {
   });
 
   layers[0].style.backgroundImage = games[at]?.coverUrl ? `url("${games[at].coverUrl}")` : "none";
+  // The big picture is the first thing you look at: ask for it now, ahead of everything else, and
+  // the other games' big pictures once the page is idle, so moving along the row shows them at once.
+  warm(games[at]?.coverUrl, "high");
+  const later = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1200));
+  if (!slowLink()) later(() => games.forEach(g => warm(g.coverUrl, "low")));
   cards[at]?.classList.add("on");
   drawFeature();
   drawLegend();
@@ -262,3 +267,20 @@ function dashboard(ctx: ViewContext): HTMLElement {
 }
 
 export const HomeView: View = ctx => h("div", { class: "page home" }, dashboard(ctx));
+
+/** The browser says data is precious (Data Saver on, or a 2G/3G link): fetch only what's shown. */
+function slowLink(): boolean {
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !!c && (!!c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType ?? ""));
+}
+
+/** Start fetching a picture (kept in the browser's cache for when it's shown). */
+const warmed = new Set<string>();
+function warm(url: string | undefined, priority: "high" | "low"): void {
+  if (!url || warmed.has(url)) return;
+  warmed.add(url);
+  const img = new Image();
+  img.fetchPriority = priority;
+  img.decoding = "async";
+  img.src = url;
+}

@@ -33,7 +33,9 @@ export interface GameManifest {
 
 export interface Game extends GameManifest {
   coverUrl: string;
-  shots: { url: string; caption: string }[];
+  /** The cover at tile size (scripts/store-images.py makes it), else the full one. */
+  coverSmall: string;
+  shots: { url: string; small: string; caption: string }[];
 }
 
 const manifests = import.meta.glob<GameManifest>("../../../../games/*/store/manifest.json", { eager: true, import: "default" });
@@ -42,12 +44,16 @@ const images = import.meta.glob<string>("../../../../games/*/store/*.{jpg,jpeg,p
 function imageFor(manifestPath: string, file: string): string {
   return images[manifestPath.replace(/manifest\.json$/, file)] ?? "";
 }
+/** The tile-size copy of a picture (name.small.webp), if there is one. */
+const smallFor = (manifestPath: string, file: string): string =>
+  imageFor(manifestPath, file.replace(/\.[a-z]+$/, ".small.webp")) || imageFor(manifestPath, file);
 
 export const GAMES: Game[] = Object.entries(manifests)
   .map(([path, m]) => ({
     ...m,
     coverUrl: imageFor(path, m.cover),
-    shots: m.screenshots.map(s => ({ url: imageFor(path, s.file), caption: s.caption })).filter(s => s.url),
+    coverSmall: smallFor(path, m.cover),
+    shots: m.screenshots.map(s => ({ url: imageFor(path, s.file), small: smallFor(path, s.file), caption: s.caption })).filter(s => s.url),
   }))
   .sort((a, b) => b.updated.localeCompare(a.updated) || a.title.localeCompare(b.title));
 

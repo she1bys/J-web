@@ -14,9 +14,16 @@ games/skyrace/
 ├── src/
 └── store/
     ├── manifest.json
-    ├── cover.jpg       16:10, about 1600 × 1000
-    └── shot-*.jpg      screenshots, same size
+    ├── cover.webp        16:10, 1280 × 800
+    ├── cover.small.webp  the same at 640 wide, for tiles
+    ├── shot-*.webp       screenshots, same sizes
+    └── shot-*.small.webp
 ```
+
+Put your pictures in `store/` as `.jpg` or `.png` (16:10, at least 1280 wide), then run
+`python3 scripts/store-images.py` (it needs Pillow: `pip install pillow`). It makes both WebP sizes,
+removes the originals and updates the names in `manifest.json`. The launcher shows the small one
+on tiles and the big one only where it's large, so the home page stays quick on a phone.
 
 The quickest start is to copy `package.json`, `tsconfig.json` and `vite.config.ts` from
 `games/gracia` and change the names. The important part of `vite.config.ts`:
@@ -26,7 +33,7 @@ export default defineConfig({
   base: "./",
   envDir: "../..",
   build: { outDir: "../../dist/games/skyrace", emptyOutDir: true },
-  plugins: [serviceWorker({ cachePrefix: "skyrace", label: "Skyrace" })],
+  plugins: [serviceWorker({ cachePrefix: "skyrace", label: "Skyrace" }), preloadMain()],
 });
 ```
 
@@ -52,7 +59,7 @@ The launcher must stay first: it clears `dist/`.
 | `accent` | A colour for the game's dot in the side menu |
 | `genres`, `modes`, `players`, `controls`, `offline`, `saves` | Shown on the game page; genres also power the library filters |
 | `features` | `icon` is one of the launcher's icon names (see `apps/launcher/src/components/icons.ts`) |
-| `cover`, `screenshots` | File names in `store/` |
+| `cover`, `screenshots` | File names in `store/` (the `.webp` ones; the `.small.webp` beside each is found by itself) |
 | `howToPlay` | One row per action, with `keyboard`, `touch` and `gamepad` columns. Write keys in brackets to show them as keys: `"[Space]"` |
 | `news` | Dated updates, newest first. They also appear in *What's new* on the home page |
 
