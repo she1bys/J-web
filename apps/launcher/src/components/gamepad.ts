@@ -28,6 +28,8 @@ interface Hooks {
   settings(): void;
   /** Go back. */
   back(): void;
+  /** The Xbox / PS button: open or close the guide. */
+  guide(): void;
 }
 
 type MoveHandler = (dir: Dir) => boolean;
@@ -280,6 +282,9 @@ export function startGamepad(hooks: Hooks): void {
       case 5: // RB / R1
         if (!dialog) hooks.page(1);
         return;
+      case 16: // Xbox / PS button: the guide, from anywhere
+        hooks.guide();
+        return;
       case 9: // Start / Options: Settings, or (in a window that wants it, the keyboard) done
         if (!dialog) hooks.settings();
         else dialog.dispatchEvent(new CustomEvent("pad", { detail: "start" }));
@@ -316,7 +321,7 @@ export function startGamepad(hooks: Hooks): void {
     }
 
     // Buttons: on the press, not while held.
-    for (const b of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) if (down[b] && !wasDown[b]) press(b);
+    for (const b of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16]) if (down[b] && !wasDown[b]) press(b);
 
     // The right stick scrolls, faster the further it's pushed.
     if (Math.abs(ry) > 0.2 && !topDialog()) window.scrollBy(0, Math.sign(ry) * (Math.abs(ry) - 0.2) * 28);

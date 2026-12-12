@@ -3,6 +3,7 @@ import { openAuth } from "../components/authDialog";
 import { avatar } from "../components/avatar";
 import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
 import { buttonCap } from "../components/buttonHint";
+import { toggleGuide } from "../components/guide";
 import { h } from "../components/dom";
 import { reveal } from "../components/fx";
 import { placeTabBar, turnPage } from "../components/pageTurn";
@@ -68,9 +69,20 @@ export class Launcher {
     root.replaceChildren(h("div", { class: "space", "aria-hidden": "true" }, h("i", { class: "glow glow-a" }), h("i", { class: "glow glow-b" }), h("i", { class: "glow glow-c" }), h("i", { class: "wave wave-a" }), h("i", { class: "wave wave-b" }), h("i", { class: "wave wave-c" })), this.frame());
     wireSounds(document.body);
     this.drawSound();
+    // G opens the guide too (not while typing, and not over another window).
+    window.addEventListener("keydown", e => {
+      if (e.key.toLowerCase() !== "g" || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable]")) return;
+      const top = document.querySelector("dialog[open]");
+      if (top && !top.classList.contains("guide")) return;
+      e.preventDefault();
+      this.guide();
+    });
     startGamepad({
       page: step => this.step(step),
       settings: () => { sfx("nav"); navigate("settings"); },
+      guide: () => this.guide(),
       back: () => {
         // Back to the page you came from in the launcher; from the first page, back to Home.
         if (this.visited.length > 1) history.back();
@@ -195,6 +207,15 @@ export class Launcher {
       this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Playing as a guest", "data-sfx": "nav" },
         avatar(myAvatar(), "sm"), h("span", { class: "who hide-phone" }, "Guest")));
     }
+  }
+
+  /** The guide over any page (the controller's Xbox button, or G). */
+  private guide(): void {
+    toggleGuide({
+      soundOn: () => this.prefs.sound,
+      toggleSound: () => { this.setPrefs({ sound: !this.prefs.sound }); if (this.prefs.sound) sfx("on"); },
+      newTab: () => this.prefs.openIn === "new",
+    });
   }
 
   /** Put the preferences into effect: sound, how much moves, the background, the controller's buttons. */

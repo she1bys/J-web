@@ -1,0 +1,64 @@
+import { account, myAvatar, recentActivity, timeAgo } from "@joanagame/shared";
+import { link } from "../app/router";
+import { gameById, playUrl } from "../catalog/catalog";
+import { avatar } from "./avatar";
+import { buttonCap } from "./buttonHint";
+import { Dialog } from "./dialog";
+import { h } from "./dom";
+import { focusEl } from "./gamepad";
+import { icon } from "./icons";
+
+export interface GuideHooks {
+  soundOn(): boolean;
+  toggleSound(): void;
+  newTab(): boolean;
+}
+
+let open: Dialog | null = null;
+
+/**
+ * The guide: a panel that comes up over any page with the controller's Xbox button (or G), like
+ * the console's. You at the top, then the pages, the games you played last and the sound; A picks,
+ * B (or the button again) closes it.
+ */
+export function toggleGuide(hooks: GuideHooks): void {
+  if (open) return void open.close();
+  const d = new Dialog("Guide", "guide");
+  open = d;
+  const row = (ic: string, label: string, href: string, note = "", target: string | null = null) =>
+    h("a", { class: "guide-row", href, target, "data-sfx": "nav", onclick: () => d.close() },
+      icon(ic, 20), h("span", null, label), note && h("small", null, note));
+  const sound = h("button", { type: "button", class: "guide-row", "data-sfx": "" },
+    icon("soundOn", 20), h("span", null, "Sounds"), h("small", null, ""));
+  const drawSound = () => {
+    const on = hooks.soundOn();
+    sound.replaceChildren(icon(on ? "soundOn" : "soundOff", 20), h("span", null, "Sounds"), h("small", null, on ? "on" : "off"));
+    sound.setAttribute("aria-pressed", String(on));
+  };
+  sound.addEventListener("click", () => { hooks.toggleSound(); drawSound(); });
+  drawSound();
+
+  const recent = recentActivity().filter(a => gameById(a.game)).slice(0, 3);
+  const name = account.state.status === "signed-in" ? account.displayName : "Guest";
+  d.set(
+    h("header", { class: "guide-top" }, avatar(myAvatar(), "sm"), h("span", null, h("b", null, name), h("small", null, "J Web"))),
+    h("nav", { class: "guide-list", "aria-label": "Guide" },
+      row("home", "Home", link("")),
+      row("grid", "Games", link("games")),
+      row("user", "Me", link("profile")),
+      recent.length > 0 && h("p", { class: "guide-label" }, "jump back in"),
+      recent.map(a => {
+        const g = gameById(a.game)!;
+        return row("play", g.title, playUrl(g, a.resume ?? ""), timeAgo(a.at), hooks.newTab() ? "_blank" : null);
+      }),
+      h("p", { class: "guide-label" }, "this device"),
+      sound,
+      row("gear", "Settings", link("settings"))),
+    h("footer", { class: "guide-prompts", "aria-hidden": "true" },
+      buttonCap("a", "pad"), h("span", null, "select"), buttonCap("b", "pad"), h("span", null, "back")));
+  d.open(() => { open = null; });
+  requestAnimationFrame(() => {
+    const first = d.el.querySelector<HTMLElement>(".guide-row");
+    if (first) focusEl(first);
+  });
+}

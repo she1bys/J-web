@@ -39,6 +39,7 @@ function shortcuts(): void {
         [key("Enter"), "Choose, play"],
         [key("I"), "The chosen game's page (Home)"],
         [key("/"), "Search games"],
+        [key("G"), "The guide: pages, recent games, sound"],
         [key("Esc"), "Close"],
       ])),
       h("section", null, h("h3", null, icon("gamepad", 18), "Controller"), table([
@@ -49,6 +50,7 @@ function shortcuts(): void {
         [pad("y"), "The chosen game's page (Home)"],
         [pad("rs"), "Scroll (or the triggers)"],
         [pad("start"), "Settings"],
+        [h("span", { class: "keys" }, h("kbd", null, "Xbox / PS button")), "The guide"],
       ]))));
   d.open();
 }
