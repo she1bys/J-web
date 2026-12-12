@@ -294,9 +294,29 @@ button, input { font: inherit; color: inherit; }
   position: absolute; left: -10%; right: -10%; top: 50%; height: calc(var(--vs-face) * 1.75); translate: 0 -50%; rotate: -4deg;
   background: linear-gradient(90deg, color-mix(in srgb, var(--c0) 38%, transparent), rgba(10,12,22,.35) 46%, rgba(10,12,22,.35) 54%, color-mix(in srgb, var(--c1) 38%, transparent));
   border-block: 1px solid rgba(255,255,255,.14); box-shadow: 0 0 60px rgba(0,0,0,.5);
-  animation: vs-band .45s var(--ui-ease) both;
+  animation: vs-band .45s var(--ui-ease) both, vs-shake .32s linear .38s;
+  overflow: hidden;
 }
 @keyframes vs-band { from { scale: 0 1; opacity: 0; } }
+/* speed lines rushing in towards the middle as the two arrive, then gone */
+.vs-band::before {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.16) 46px 48px, transparent 48px 130px),
+    repeating-linear-gradient(90deg, transparent 0 90px, rgba(255,255,255,.09) 90px 91px, transparent 91px 170px);
+  -webkit-mask: linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent); mask: linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent);
+  animation: vs-lines .7s linear both;
+}
+@keyframes vs-lines { from { background-position: -600px 0, -400px 0; opacity: 1; } 70% { opacity: .8; } to { background-position: 0 0, 0 0; opacity: 0; } }
+/* a sheen running across the band once VS has landed */
+.vs-band::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.18) 50%, transparent);
+  animation: vs-sheen .9s cubic-bezier(.4,0,.2,1) .55s both;
+}
+@keyframes vs-sheen { from { translate: -110% 0; } to { translate: 280% 0; } }
+/* the impact: a short jolt as VS lands */
+@keyframes vs-shake { 0%, 100% { transform: none; } 20% { transform: translate(-5px, 3px); } 45% { transform: translate(4px, -2px); } 70% { transform: translate(-2px, 1px); } }
+.vs-mid { animation: vs-shake .32s linear .38s; }
 .vs-side { position: absolute; top: 50%; display: flex; flex-direction: column; align-items: center; gap: 12px; translate: 0 -50%; }
 .vs-l { right: calc(50% + var(--vs-gap)); --seat: var(--c0); animation: vs-in-l .5s cubic-bezier(.2,1.25,.35,1) .05s both; }
 .vs-r { left: calc(50% + var(--vs-gap)); --seat: var(--c1); animation: vs-in-r .5s cubic-bezier(.2,1.25,.35,1) .12s both; }
@@ -394,7 +414,9 @@ button, input { font: inherit; color: inherit; }
 .win-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 5; pointer-events: none; }
 .win-burst .rays {
   position: absolute; left: -60vmin; top: -60vmin; width: 120vmin; height: 120vmin; border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 214, 140, .26) 0deg 5deg, transparent 5deg 15deg);
+  /* each ray feathered at its edges, and the rays of uneven strength, as light through haze */
+  background: repeating-conic-gradient(from 0deg, transparent 0deg, rgba(255, 214, 140, .22) 4deg, transparent 9deg, transparent 13deg, rgba(255, 224, 170, .12) 16deg, transparent 19deg, transparent 24deg),
+    radial-gradient(circle, rgba(255, 220, 150, .35), rgba(255, 190, 110, .08) 30%, transparent 55%);
   -webkit-mask: radial-gradient(circle, #000 0%, rgba(0,0,0,.55) 32%, transparent 68%); mask: radial-gradient(circle, #000 0%, rgba(0,0,0,.55) 32%, transparent 68%);
   animation: rays 2.1s ease-out both;
 }
@@ -404,16 +426,37 @@ button, input { font: inherit; color: inherit; }
   75% { opacity: .85; }
   100% { opacity: 0; transform: scale(1.12) rotate(38deg); }
 }
+/* the sparks: little four-pointed stars that fly out, slow, twinkle and fall away */
 .win-burst .spark {
-  position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%;
-  background: radial-gradient(circle, #fffbe6 0%, #ffd36b 42%, rgba(240,168,48,0) 72%); box-shadow: 0 0 12px 3px rgba(255, 196, 90, .55);
-  animation: spark 1.35s calc(120ms + var(--d)) cubic-bezier(.12, .75, .3, 1) both;
+  position: absolute; left: -7px; top: -7px; width: 14px; height: 14px;
+  animation: spark 1.5s calc(120ms + var(--d)) cubic-bezier(.12, .75, .3, 1) both;
 }
+.win-burst .spark::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(circle, #fffdf2 0%, #ffe29a 30%, #f0a830 60%);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: twinkle .32s calc(var(--d) * 2) ease-in-out infinite alternate;
+}
+.win-burst .spark::after {
+  content: ""; position: absolute; inset: 3px; border-radius: 50%; box-shadow: 0 0 10px 3px rgba(255, 200, 100, .5);
+}
+.win-burst .spark.dot::before { clip-path: circle(30%); }
+@keyframes twinkle { from { scale: 1; rotate: 0deg; } to { scale: .55; rotate: 45deg; } }
 @keyframes spark {
-  0% { opacity: 0; transform: translate(0, 0) scale(var(--s)); }
-  8%, 65% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 70px)) scale(calc(var(--s) * .3)); }
+  0% { opacity: 0; transform: translate(0, 0) scale(calc(var(--s) * .4)); }
+  8%, 60% { opacity: 1; }
+  45% { transform: translate(calc(var(--dx) * .85), calc(var(--dy) * .85)) scale(var(--s)); }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 90px)) scale(calc(var(--s) * .5)); }
 }
+/* a callout's flare: a thin streak of light across it as the letters land */
+.co-flare {
+  position: absolute; left: 50%; top: 42%; width: min(80vw, 900px); height: 3px; translate: -50% -50%; z-index: 5; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 236, 200, .9) 45%, #fff 50%, rgba(255, 236, 200, .9) 55%, transparent);
+  box-shadow: 0 0 18px 4px rgba(255, 210, 150, .35);
+  animation: co-flare .9s cubic-bezier(.2, .8, .3, 1) .28s both;
+}
+.co-flare.l1 { width: min(55vw, 600px); }
+@keyframes co-flare { 0% { opacity: 0; transform: scaleX(.05); } 25% { opacity: 1; } 100% { opacity: 0; transform: scaleX(1); } }
 @keyframes banner {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.55); }
   16% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
@@ -895,3 +938,30 @@ button, input { font: inherit; color: inherit; }
   animation: res-stamp .5s .55s cubic-bezier(.2, 1.5, .4, 1) both, co-shine .8s 1.15s ease-in-out both;
 }
 @keyframes res-stamp { from { opacity: 0; transform: scale(2.4) rotate(-7deg); } 60% { opacity: 1; transform: scale(.94) rotate(1deg); } to { transform: none; } }
+
+/* the menu's chosen row: one highlight that glides from row to row (App.glide), with the row's
+   own light handed over to it */
+.ui-list:has(> .sel-glide) { position: relative; }
+.ui-list:has(> .sel-glide) > .ui-row { position: relative; }
+.ui-list:has(> .sel-glide) > .ui-row[aria-selected="true"] { background: transparent; box-shadow: none; }
+.sel-glide {
+  position: absolute; left: 0; right: 0; top: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(242,182,166,.34) 0%, rgba(232,165,147,.12) 50%, rgba(232,165,147,.03) 100%);
+  box-shadow: inset 3px 0 0 var(--rose), inset 0 1px 0 rgba(232,165,147,.18), inset 0 -1px 0 rgba(232,165,147,.18);
+  transition: transform .26s cubic-bezier(.25, .9, .3, 1), height .26s cubic-bezier(.25, .9, .3, 1), background .2s, box-shadow .2s;
+}
+.sel-glide.still { transition: none; }
+.sel-glide.off { background: rgba(255,255,255,.06); box-shadow: inset 3px 0 0 rgba(255,255,255,.3); }
+
+/* a coin on its way from the pot to the wallet (coinsFly in screens/results.ts) */
+.coin-fly {
+  position: fixed; z-index: 30; width: 22px; height: 22px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #fffbe0 0%, #ffd86b 35%, #e0a12c 70%, #a8701a 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 240, 190, .55), inset 0 -2px 3px rgba(120, 70, 10, .5), 0 0 12px rgba(255, 196, 90, .55);
+}
+.coin-fly::after { content: "$"; position: absolute; inset: 0; display: grid; place-items: center; font: 900 13px/1 var(--ui-display); color: #8a5a10; }
+
+/* a foul: the edges of the screen pulse red, twice, and fade */
+.vignette::after { content: ""; position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 16vmin 2vmin rgba(255, 46, 76, .42), inset 0 0 3px 1px rgba(255, 90, 110, .5); }
+.vignette.foul::after { animation: foul-pulse 1.1s ease-out both; }
+@keyframes foul-pulse { 0% { opacity: 0; } 12% { opacity: 1; } 38% { opacity: .3; } 52% { opacity: .85; } 100% { opacity: 0; } }

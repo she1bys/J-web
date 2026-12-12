@@ -365,8 +365,12 @@ flourish: a double, triple or more, a combination (the ball was sent in by anoth
 (it came off a cushion on its way in), a kick (the cue ball went off a cushion before it reached a
 ball), or a long pot (a metre and a half or more to the pocket). The words drop in letter by
 letter, each overshooting and landing a beat after the one before, then a shine runs across them
-(`showCallout` in `App.ts`; read out whole by screen readers). A happy "You win!" gets a shine too,
-and behind it slow rays of warm light turn and gold sparks burst out and fall away (`celebrate`).
+(`showCallout` in `App.ts`; read out whole by screen readers), and a thin streak of light flares out
+across them as they land. A happy "You win!" gets a shine too, and behind it soft, feathered rays of
+warm light turn and little gold stars burst out, twinkle and fall away (`celebrate`). A foul makes
+the edges of the screen pulse red twice. Going from the menu into a game, the camera glides down
+from the circling view in the room into its place over the table, turning to look straight down,
+the room fading only as it arrives (`fly` in `table3d.ts`).
 
 **Vibration** (`src/ui/haptics.ts`): on phones that can, a light tap as you strike (firmer the
 harder the shot), a bump as a ball drops, a double knock on your foul and a long buzz on a win.
@@ -434,7 +438,8 @@ The square buttons have a fine frame and give a little when pressed. At the star
 scoreboard drops in and the side tools slide in from the edges. A new game between two opens
 with the players squaring up (`versus` in `App.ts`): a band in their two colours opens across the
 table, their pictures and names sweep in from either side, VS slams down between them with a flash,
-the game and the prize under it, then they part and the HUD comes in (under two seconds; the game
+the game and the prize under it (speed lines rush in along the band, the card jolts as VS lands, and a
+sheen runs across the band), then they part and the HUD comes in (under two seconds; the game
 waits for it, a tap or a key skips it; not with reduced motion). On a phone held upright the scoreboard takes two rows (pictures and pot, then
 names and racks), the table takes the whole width, and the power bar and the aiming tools sit on
 its long rails between the side pockets and the bottom corners, so they cover no cloth. The player's view on a tall screen draws the lower part
@@ -453,13 +458,16 @@ others rose-gold-edged), the chat, and the winner on the results screen and the 
 banner. The title is a white-to-silver gradient with the subtitle in rose-gold small capitals
 after a short rule. The turn pill and messages are plain glass with just their words. A new page of the
 menus comes in with its header bar wiping across and its rows sliding in one after another (the
-same page shown again stays still). The menus
+same page shown again stays still), and the chosen row's light glides from row to row as the
+choice moves (`glide` in `App.ts`). The menus
 share their layout with the other games (`packages/shared/ui/ui.css`); this finish is Pocket
 Stars' own.
 
 **The end of a game**: "You win!" swells across the table, then the results: both players face to
 face (they slide in from their own sides, VS slams down between them, their numbers pop in and
-count up, and "Winner" stamps down over the winner with a shine across it; not with reduced motion), "Winner" over the winner's picture, VS and the pot between them (what you won, or the bet
+count up, and "Winner" stamps down over the winner with a shine across it, and money won flies
+out of the pot as gold coins arcing up into the wallet while the sum counts; not with reduced
+motion), "Winner" over the winner's picture, VS and the pot between them (what you won, or the bet
 you lost, or your record against that opponent), and buttons for the main menu (Esc), Play again
 (Enter) and, against the computer, Change opponent. Pausing stops everything: the balls, the cue and the computer's turn wait until you go back
 to the game (`paused` on the game, set while a menu is over it). Quitting (or closing the page) in
@@ -551,10 +559,13 @@ over a hole (one can still rest on the lip, as on a real table).
   ball off a pocket's jaw sets the jaw shaking for a moment (`cushionHit` in `table3d.ts`, moved in
   the table model's vertex shader; the model's long cushions are split into short triangles for
   it, by `three/refine.ts`, without opening any cracks, and that finer table, ten times the
-  vertices, is drawn only while a cushion is giving). A fast ball leaves a short soft streak of its
-  own colour behind it (white for the cue ball), longer and brighter the faster it goes, gone below
-  about 1.7 m/s (`three/streaks.ts`). A ball dropping into a pocket sends a ring of warm light out
-  across the cloth from it, brighter for a firm pot (`potGlow` in `table3d.ts`), and a hard break
+  vertices, is drawn only while a cushion is giving). A fast ball leaves a soft trail of its own
+  colour behind it (white for the cue ball) that follows the way it really came, round a cushion
+  or along a curve, tapering to nothing, longer and brighter the faster it goes; as the ball slows
+  below about 1.7 m/s the trail draws in after it (`three/streaks.ts`). A ball dropping into a
+  pocket sends two soft waves of warm light out across the cloth from it, the second a beat
+  behind, and a firm pot throws a few gold sparks up out of the pocket that arc and fall back
+  (`potGlow` in `table3d.ts`, `ring` in `three/effects.ts`), and a hard break
   gives the camera a quick, small shake that dies away in a third of a second (`shake`; none of
   these with reduced motion). Cloth, ball and cushion values are measured ones (rolling resistance
   0.015, a medium-slow cloth); `tests/stroke.test.ts` and `tests/physics.test.ts` check the

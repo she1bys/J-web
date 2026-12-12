@@ -193,6 +193,7 @@ export class App {
       const fresh = page.head !== shown || !this.menu.open;
       shown = page.head;
       show(page);
+      this.glide();
       if (!fresh) return;
       this.menu.el.classList.add("cascade");
       this.menu.el.querySelectorAll<HTMLElement>(".ui-row").forEach((r, i) => r.style.setProperty("--i", String(Math.min(i, 9))));
@@ -1277,6 +1278,11 @@ export class App {
     const w = out.state.winner;
     if (w !== null ? (this.mode.kind === "local" && !this.mode.watch) || w === 0 : false) buzzWin();
     else if (out.foul && human) buzzFoul();
+    // a foul: the edges of the screen pulse red
+    if (out.foul && w === null) {
+      const v = this.hud.parentElement?.querySelector(".vignette");
+      if (v) { v.classList.remove("foul"); void (v as HTMLElement).offsetWidth; v.classList.add("foul"); }
+    }
     countShot(this.stats, shooter, this.game.potted.filter(n => n !== 0).length, !!out.foul, out.again && out.state.turn === shooter);
     // every shot of the rack, to watch it all back from the results
     const shot = this.game.lastStrike;
@@ -1674,6 +1680,12 @@ export class App {
     this.shout.replaceChildren(h("span", { class: "sr" }, text),
       h("span", { "aria-hidden": "true" }, ...words.flatMap((w, k) => k ? [" ", w] : [w])));
     this.shout.className = `callout l${level}`;
+    if (!document.documentElement.classList.contains("calm")) {
+      this.shout.parentElement?.querySelector(".co-flare")?.remove();
+      const flare = h("div", { class: `co-flare l${level}`, "aria-hidden": "true" });
+      this.shout.before(flare);
+      window.setTimeout(() => flare.remove(), 1300);
+    }
     void this.shout.offsetWidth; // restart the animation
     this.shout.classList.add("show");
     sfxCallout(level);
@@ -1689,13 +1701,35 @@ export class App {
     if (happy && !document.documentElement.classList.contains("calm")) this.celebrate();
   }
 
+  /**
+   * The menu's chosen row is lit by one highlight that glides from row to row as the choice moves,
+   * rather than jumping (on a new page it starts where the choice is, unmoving).
+   */
+  private glide(): void {
+    const list = this.menu.el.querySelector<HTMLElement>(".ui-list");
+    if (!list) return;
+    const bar = h("div", { class: "sel-glide still", "aria-hidden": "true" });
+    list.prepend(bar);
+    const place = () => {
+      const row = list.querySelector<HTMLElement>('.ui-row[aria-selected="true"]');
+      bar.hidden = !row;
+      if (!row) return;
+      bar.style.transform = `translateY(${row.offsetTop}px)`;
+      bar.style.height = `${row.offsetHeight}px`;
+      bar.classList.toggle("off", row.getAttribute("aria-disabled") === "true");
+    };
+    place();
+    requestAnimationFrame(() => bar.classList.remove("still"));
+    new MutationObserver(place).observe(list, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
+  }
+
   /** Behind a happy banner: slow rays of light turning, and gold sparks bursting out from it. */
   private celebrate(): void {
     this.banner.parentElement?.querySelector(".win-burst")?.remove();
     const sparks = Array.from({ length: 28 }, (_, i) => {
       const a = (i / 28) * Math.PI * 2 + Math.random() * 0.3;
       const d = 160 + Math.random() * 260;
-      const s = h("i", { class: "spark" });
+      const s = h("i", { class: i % 3 === 2 ? "spark dot" : "spark" });
       s.style.cssText = `--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d * 0.7).toFixed(0)}px;--d:${(Math.random() * 180).toFixed(0)}ms;--s:${(0.6 + Math.random() * 0.8).toFixed(2)}`;
       return s;
     });

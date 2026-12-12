@@ -19,6 +19,7 @@ export async function open(page: Page, settings: Record<string, unknown> = {}): 
   if (process.env.CI) {
     page.on("console", m => { if (m.type() === "error" || m.type() === "warning") console.log("page", m.type(), m.text()); });
     page.on("crash", () => console.log("page crashed"));
+    watchdog(page);
   }
   await page.addInitScript(() => {
     let now = 0;
@@ -47,6 +48,44 @@ export async function open(page: Page, settings: Record<string, unknown> = {}): 
   });
   await run(page, 0.5);
   return errors;
+}
+
+/**
+ * In CI, where a page has hung for minutes on end (a test's evaluate never coming back): every
+ * 20 s check the page still answers, and the first time it doesn't, pause its script and log
+ * where it is, or that it never paused (stuck outside JavaScript, in the browser itself).
+ */
+function watchdog(page: Page): void {
+  let told = false;
+  // (the debugger is switched on now: switching it on needs the page's thread, which a hung page
+  // doesn't give; pausing it doesn't)
+  let paused = false;
+  const cdp = page.context().newCDPSession(page).then(async s => {
+    s.on("Debugger.paused", e => {
+      paused = true;
+      const frames = (e as { callFrames: { functionName: string; url: string; location: { lineNumber: number; columnNumber?: number } }[] }).callFrames;
+      console.log("watchdog: paused in\n" + frames.slice(0, 25).map(f => `  ${f.functionName || "(anon)"} ${f.url.replace(/^.*\//, "")}:${f.location.lineNumber + 1}:${(f.location.columnNumber ?? 0) + 1}`).join("\n"));
+      void s.send("Debugger.resume").catch(() => {});
+    });
+    await s.send("Debugger.enable");
+    return s;
+  }).catch(() => null);
+  const timer = setInterval(async () => {
+    if (told || page.isClosed()) return;
+    const ok = await Promise.race([page.evaluate(() => true).catch(() => true), new Promise<false>(r => setTimeout(() => r(false), 15_000))]);
+    if (ok || told || page.isClosed()) return;
+    told = true;
+    console.log("watchdog: the page has stopped answering; pausing it");
+    try {
+      const s = await cdp;
+      if (!s) { console.log("watchdog: no debugger"); return; }
+      void s.send("Debugger.pause").catch(e => console.log("watchdog: could not pause:", String(e)));
+      setTimeout(() => { if (!paused) console.log("watchdog: no pause in 20 s: stuck outside the page's script"); }, 20_000);
+    } catch (e) {
+      console.log("watchdog: could not pause:", String(e));
+    }
+  }, 20_000);
+  page.on("close", () => clearInterval(timer));
 }
 
 /** Turn the page's clock on by `sec` seconds, a frame (1/20 s) at a time. */

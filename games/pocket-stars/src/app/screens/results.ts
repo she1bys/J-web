@@ -94,13 +94,14 @@ export function showOver(app: App, out: Outcome): void {
     potSum.textContent = sumText(n);
     purse.replaceChildren(app.purse(balance() - prize + n));
   }, () => { purse.classList.remove("bump"); void purse.offsetWidth; purse.classList.add("bump"); });
+  const potEl = h("div", { class: `res-pot${bet > 0 || (cup !== null && won) ? (won ? " money" : " lost") : ""}` }, ...potIn);
   app.results.replaceChildren(
     bet > 0 ? purse : "",
     h("div", { class: "res-stage" },
       card(0),
       h("div", { class: "res-mid" },
         app.raceOf() > 1 ? h("div", { class: "res-vs res-frames" }, `${app.frames[0]}–${app.frames[1]}`) : h("div", { class: "res-vs" }, "VS"),
-        h("div", { class: `res-pot${bet > 0 || (cup !== null && won) ? (won ? " money" : " lost") : ""}` }, ...potIn),
+        potEl,
         note ? h("div", { class: "res-note" }, note) : "",
         news ? h("div", { class: "res-reason" }, news.reason) : reason ? h("div", { class: "res-reason" }, reason) : "",
         cpu ? xpRow(app) : ""),
@@ -108,6 +109,35 @@ export function showOver(app: App, out: Outcome): void {
     h("div", { class: "res-actions" }, ...buttons));
   app.results.hidden = false;
   resultKeys(app, buttons, playAgain);
+  if (prize > 0 && bet > 0 && !document.documentElement.classList.contains("calm")) {
+    window.setTimeout(() => { if (potEl.isConnected) coinsFly(potEl, purse, Math.min(14, 4 + Math.round(prize / 8))); }, 450);
+  }
+}
+
+/**
+ * Winnings on their way: gold coins spring out of the pot one after another and arc up into the
+ * wallet in the corner while the sum counts up.
+ */
+function coinsFly(from: HTMLElement, to: HTMLElement, n: number): void {
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const x0 = a.left + a.width / 2, y0 = a.top + a.height * 0.4;
+  const x1 = b.left + b.width * 0.25, y1 = b.top + b.height / 2;
+  for (let i = 0; i < n; i++) {
+    window.setTimeout(() => {
+      const coin = h("i", { class: "coin-fly", "aria-hidden": "true" });
+      coin.style.left = `${x0}px`;
+      coin.style.top = `${y0}px`;
+      document.body.append(coin);
+      const dx = x1 - x0, dy = y1 - y0, spread = (Math.random() - 0.5) * 120;
+      const flight = coin.animate([
+        { transform: "translate(-50%, -50%) scale(.4) rotateY(0deg)", opacity: 0 },
+        { transform: `translate(calc(-50% + ${spread}px), calc(-50% - ${40 + Math.random() * 40}px)) scale(1.1) rotateY(180deg)`, opacity: 1, offset: 0.3 },
+        { transform: `translate(calc(-50% + ${dx * 0.6 + spread * 0.5}px), calc(-50% + ${dy * 0.75}px)) scale(.9) rotateY(400deg)`, opacity: 1, offset: 0.75 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.45) rotateY(540deg)`, opacity: 0.2 },
+      ], { duration: 820 + Math.random() * 160, easing: "cubic-bezier(.45, 0, .55, 1)", fill: "forwards" });
+      flight.onfinish = () => coin.remove();
+    }, i * 85);
+  }
 }
 
 /** Your level, how far through it, and the XP this game brought. */

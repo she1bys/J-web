@@ -33,6 +33,8 @@ import { FrameGate } from "./frameGate";
 
 /** How high a ball in hand is held off the cloth (cm). */
 const LIFT = 2.5;
+/** How long the camera takes to glide from the menu's circling view down over the table. */
+const FLIGHT_MS = 1300;
 
 export interface Cloth { cloth: string; dark: string }
 
@@ -1009,6 +1011,32 @@ export class Table3D {
   private readonly tvCam = new TvCamera();
   /** Streaks behind fast balls. */
   private readonly streaks = new Streaks();
+  /** The camera gliding from the circling view down to the view from above (`fly`). */
+  private flight: { t0: number; from: { p: THREE.Vector3; q: THREE.Quaternion; fov: number }; to: { p: THREE.Vector3; q: THREE.Quaternion; fov: number } } | null = null;
+
+  /** The camera on its glide at `now` (ms): rising in an arc and turning to look straight down. */
+  private fly(now: number): void {
+    const f = this.flight!;
+    const k = Math.min(1, (now - f.t0) / FLIGHT_MS);
+    const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2; // ease in and out
+    const cam = this.camera;
+    cam.position.lerpVectors(f.from.p, f.to.p, e);
+    // (lifted a little on the way, so it swings up over the rail rather than through it)
+    cam.position.y += Math.sin(Math.PI * e) * 60;
+    cam.quaternion.slerpQuaternions(f.from.q, f.to.q, e);
+    cam.fov = f.from.fov + (f.to.fov - f.from.fov) * e;
+    cam.clearViewOffset();
+    cam.aspect = this.size.w / this.size.h;
+    cam.near = 2;
+    cam.far = 3000;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    if (k >= 1) {
+      this.flight = null;
+      this.topCamera();
+      this.dressRoom();
+    }
+  }
   private tvOn = false;
   private circledAt = -Infinity;
 
@@ -1197,6 +1225,7 @@ export class Table3D {
     const tv = !show && !this.calm && s.tv ? s.tv : null;
     const player = !show && !tv && this.cameraMode === "player" && s.shot !== null;
     if (!tv) this.tvOn = false;
+    if (show || tv || player) this.flight = null;
     if (show) {
       if (this.onTop) { this.onTop = false; this.dressRoom(); }
       if (!this.wasCircling) { this.wasCircling = true; this.playerLens(); }
@@ -1211,12 +1240,19 @@ export class Table3D {
       if (this.onTop) { this.onTop = false; this.playerLens(); this.dressRoom(); }
       this.playerCam.update(this.camera, s.shot!, dt);
     } else if (!this.onTop) {
+      // from the menu's circling view the camera glides down into place over the table, the room
+      // fading away only as it arrives (not when calm: then it cuts, as ever)
+      const from = this.wasCircling && !this.calm
+        ? { p: this.camera.position.clone(), q: this.camera.quaternion.clone(), fov: this.camera.fov } : null;
       this.onTop = true;
       this.wasCircling = false;
       this.playerCam.reset();
       this.topCamera();
-      this.dressRoom();
-    }
+      if (from) {
+        this.flight = { t0: now, from, to: { p: this.camera.position.clone(), q: this.camera.quaternion.clone(), fov: this.camera.fov } };
+        this.fly(now);
+      } else this.dressRoom();
+    } else if (this.flight) this.fly(now);
     // Balls on the table
     const shown = new Set<number>();
     for (const b of s.balls) {
@@ -1237,7 +1273,7 @@ export class Table3D {
       }
       shown.add(b.n);
     }
-    this.streaks.update(s.balls, this.calm);
+    this.streaks.update(s.balls, this.calm, dt);
     // Balls dropping: each one carries on as it went in, rolls over the lip of the hole, falls,
     // knocks against the inside of the pocket and sinks into the dark (dropStep).
     const live = new Set<number>();
@@ -1399,7 +1435,7 @@ export class Table3D {
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
     // (circling, a frame every 50 ms is smooth enough, and kinder to a phone's battery)
-    const animated = (show && now - this.circledAt >= 50) || !!tv || !!this.shaking || this.streaks.active || this.aimFlow.active || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+    const animated = (show && now - this.circledAt >= 50) || !!tv || !!this.flight || !!this.shaking || this.streaks.active || this.aimFlow.active || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     if (show) this.circledAt = now;
