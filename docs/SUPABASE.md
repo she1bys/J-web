@@ -74,6 +74,21 @@ The build bakes them in.
   Supabase's library is only downloaded when it's needed.
 - `packages/shared/src/saves.ts`: cloud saves any game can use (`putSave`, `getSave`, `listSaves`, `deleteSave`).
 - `packages/shared/src/activity.ts`: play time (`addPlayTime`) and *Continue playing* (`recordActivity`).
+- `packages/shared/src/deviceSync.ts`: **everything else a player keeps** goes to their account too.
+  Each page starts from a small `src/boot.ts` that names its keys, and those localStorage keys are
+  mirrored to one `game_saves` row per game (slot `device-data`):
+  - the launcher: settings, *Continue playing* and the avatar
+  - Pocket Stars: progress, wallet, shop, achievements, missions, stats, highlights and settings
+  - Midnight Chess: settings, stats and the game in progress
+  - KICKOFF: settings, controls, your car and the music choices (not the graphics level Auto picked
+    for that device)
+  - Gracia: settings (its worlds have their own rows, one per world)
+
+  On start, a signed-in player's page waits a moment for the account's copy, and the newer of each
+  key wins, either way; every change after that is sent a moment later. The first sign-in on a
+  device sends what was played there as a guest up to a new account. Data another account left on
+  a shared device is never sent into yours. Guests, and sites without Supabase, never wait.
+  Songs added to Gracia stay on the device (they're audio files).
 - The launcher and the games are on the same website, so signing in once (in the launcher) signs you
   in everywhere: the session is kept in the browser and shared by every page.
 
@@ -84,3 +99,5 @@ The build bakes them in.
 3. In **Table Editor → profiles**, your row is there. Change your avatar on the **Profile** page and
    watch `avatar` change.
 4. Play a world in Gracia, quit, and look at `game_saves` and `game_stats`.
+5. Change a setting in the launcher, or win some coins in Pocket Stars: a moment later its
+   `device-data` row in `game_saves` has it. Sign in on another device or browser and it's there.

@@ -1,0 +1,10 @@
+import { syncDeviceData } from "@joanagame/shared/sync";
+
+/**
+ * Start here: with a signed-in account, bring its saved data to this device first (a moment at
+ * most), so everything is read the way you left it on any device; then start the game.
+ */
+// Settings, controls, your car and the music choices (not the graphics tier Auto picked for this device).
+const DEVICE_ONLY = new Set(["carball.auto.v3", "carball.autoTier"]);
+await syncDeviceData({ game: "kickoff", keys: k => (k.startsWith("carball.") && !DEVICE_ONLY.has(k)) || k.startsWith("kickoff.music."), late: "reload" });
+await import("./main");

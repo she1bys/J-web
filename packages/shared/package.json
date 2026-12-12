@@ -10,6 +10,7 @@
     "./vite": "./vite/serviceWorker.ts",
     "./menu": "./src/menu.ts",
     "./padNotice": "./src/padNotice.ts",
+    "./sync": "./src/deviceSync.ts",
     "./ui.css": "./ui/ui.css"
   },
   "scripts": {

@@ -1,4 +1,4 @@
-import { AVATAR_EVENT, PLATFORM, account, accountsEnabled, linkError, myAvatar, type AccountState } from "@joanagame/shared";
+import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, linkError, myAvatar, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { avatar } from "../components/avatar";
 import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
@@ -78,6 +78,13 @@ export class Launcher {
       if (top && !top.classList.contains("guide")) return;
       e.preventDefault();
       this.guide();
+    });
+    // Your account's settings and history arrived after the launcher started (or you just signed in).
+    window.addEventListener(CLOUD_DATA_EVENT, () => {
+      this.prefs = loadPrefs();
+      this.applyPrefs();
+      this.drawSound();
+      this.render(false);
     });
     startGamepad({
       page: step => this.step(step),

@@ -35,6 +35,16 @@ Barlow Condensed (SIL Open Font Licence). The top bar shows just the logo (no na
 work, and another says when it's back. (`apps/launcher/src/styles/dash.css` for the frame and
 the home page, `pages.css` for the other pages.)
 
+The controls are the Xbox 360 dashboard's: silver gradient buttons, chips, choices and keyboard
+keys that turn glossy green when you're on one, cards and dialogs in silver under a grey
+gradient title bar, white fields with a thin grey edge, and dark grey notes and button bars
+(`styles/x360.css`; the gradients are adapted from [360CSS](https://github.com/tarmo1/360css) by
+Tarmo1, MIT licence).
+
+**The guide**: the Xbox / PS button on a controller, or `G` on the keyboard, opens a square panel
+in the middle of the screen, like the console's guide: who's signed in, Home, Games and Me, the
+last three games you played, the sound switch and Settings (`components/guide.ts`).
+
 **Changing page** slides like a dashboard: the pages sit side by side in a strip in the order of
 the tabs (a game's page just after Games), so going to a tab further right slides the page you're
 on off to the left as the new one comes in from the right, and going back slides the other way.
@@ -61,7 +71,8 @@ dark curved bumpers and a silver Start. They're drawn in `components/buttonHint.
 Microsoft's artwork. If the controller in use is unplugged or switched off, in the launcher or
 in any game, a card slides up at the bottom with a crossed-out controller and "Controller
 disconnected", until it comes back or the keyboard, mouse or touch takes over
-(`packages/shared/src/padNotice.ts`, picture in `packages/shared/assets`).
+(`packages/shared/src/padNotice.ts`, picture in `packages/shared/assets`). The card sits above
+everything, an open dialog included.
 
 Signing in is optional. Guests can play everything; their progress stays on their device and moves
 into their account the first time they sign in.
@@ -120,6 +131,13 @@ npm run dev:kickoff    # KICKOFF at http://127.0.0.1:5580
 Accounts use **[Supabase](https://supabase.com)** (email and password sign-in, a Postgres database).
 Until it's set up, the site runs in guest mode and everything still works. Setup takes about ten
 minutes: see **[docs/SUPABASE.md](docs/SUPABASE.md)**.
+
+Once you're signed in, everything each app keeps for you is kept in your account too: the
+launcher's settings, history and avatar, Pocket Stars' wallet, progress, shop, stats and settings,
+Midnight Chess's game in progress, record and settings, Kickoff's car, character and settings, and
+Gracia's settings. Each app starts by bringing your account's copy to the device (newer wins, key by key),
+then every change goes up a moment later, so you carry on where you left off on any device
+(`packages/shared/src/deviceSync.ts`, started from each app's `src/boot.ts`).
 
 ## More
 

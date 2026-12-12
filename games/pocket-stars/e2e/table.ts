@@ -38,7 +38,9 @@ export async function open(page: Page, settings: Record<string, unknown> = {}): 
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(s));
   }, [SETTINGS, { graphics: "smooth", coached: true, ...settings }] as const);
   await page.goto("./");
-  await page.waitForFunction(() => !!(window as unknown as { pocketStars?: { game?: unknown } }).pocketStars?.game);
+  // (on a timer: the page's animation frames are ours, and the game can start after the page's
+  // load, once a signed-in player's data has come)
+  await page.waitForFunction(() => !!(window as unknown as { pocketStars?: { game?: unknown } }).pocketStars?.game, undefined, { polling: 100 });
   // Software WebGL is most of a test's time: the table is still drawn, but one frame in eight
   // (the game itself runs every frame).
   await page.evaluate(() => {
