@@ -492,12 +492,28 @@ export class App {
     new ResizeObserver(() => paintRoller()).observe(this.fine);
   }
 
+  /** What the power bar shows, and (after a shot) when it began to drain back to empty. */
+  private powerShown = 0;
+  private drainFrom = 0;
+  private drainAt = -1;
+
   private paintPower(): void {
     const p = this.game.power;
     const hp = this.game.hintPower;
     this.power.classList.toggle("has-hint", hp !== null);
     if (hp !== null) this.power.style.setProperty("--hint", String(hp));
-    this.power.style.setProperty("--p", String(p));
+    // the bar follows the pull exactly; let go (a shot) and it drains back over 0.4 s, eased
+    // here, frame by frame (not a CSS transition: phones didn't always redraw one)
+    let shown = p;
+    if (p <= 0.005 && this.powerShown > 0.005 && !document.documentElement.classList.contains("calm")) {
+      const now = performance.now();
+      if (this.drainAt < 0) { this.drainAt = now; this.drainFrom = this.powerShown; }
+      const k = Math.min(1, (now - this.drainAt) / 400);
+      shown = k < 1 ? this.drainFrom * (1 - k) ** 3 : 0;
+    }
+    if (shown <= 0.005 || p > 0.005) this.drainAt = -1;
+    this.powerShown = shown;
+    this.power.style.setProperty("--p", shown.toFixed(4));
     const pct = `${Math.round(p * 100)}%`;
     if (this.powerPct.textContent !== pct) this.powerPct.textContent = pct;
     this.power.classList.toggle("pulled", p > 0.005);
@@ -1670,6 +1686,9 @@ export class App {
     this.game.pace = this.game.pace === 1 ? 2 : 1;
     this.speedBtn.textContent = this.game.pace === 1 ? "1×" : "2×";
     this.speedBtn.classList.toggle("on", this.game.pace > 1);
+    this.speedBtn.classList.remove("pop");
+    void this.speedBtn.offsetWidth; // (so the pop starts again)
+    this.speedBtn.classList.add("pop");
     sfxTap();
   }
 

@@ -976,9 +976,6 @@ button, input { font: inherit; color: inherit; }
 /* a HUD button that comes on (undo, hint, replay…) pops in rather than appearing */
 .hud .hud-actions > :not([hidden]) { animation: btn-in .25s var(--ui-ease); }
 @keyframes btn-in { from { opacity: 0; scale: .7; } }
-/* after a shot the power bar drains back down, and its cue slides back up, rather than jumping */
-@property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
-.power:not(.pulled) { transition: --p .4s var(--ui-ease); }
 /* a menu option changed: its new value slides in from the side it was flicked to */
 .ui-value-text.ui-flick-r { animation: flick-r .22s var(--ui-ease); }
 .ui-value-text.ui-flick-l { animation: flick-l .22s var(--ui-ease); }
@@ -993,3 +990,23 @@ button, input { font: inherit; color: inherit; }
 /* the ball to hit changed (9-ball, 10-ball): it pops */
 .rack .socket.next[style*="--t0"] { animation: next-pop .45s var(--t0, 0ms) cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes next-pop { 0% { scale: 1; } 40% { scale: 1.3; } 100% { scale: 1; } }
+
+/* the charts (recent form, the cut trainer): the columns grow up from the axis one after another,
+   then the numbers come in */
+.form-plot path.form-won, .form-plot path.form-lost, .form-plot path.cut-now {
+  transform-box: fill-box; transform-origin: 50% 100%; animation: bar-grow .5s calc(80ms + var(--i, 0) * 35ms) var(--ui-ease) both;
+}
+.form-plot .form-value { animation: fade .3s .6s both; }
+@keyframes bar-grow { from { transform: scaleY(0); } }
+/* the spin picker opens with a small pop */
+.spin-sheet { animation: sheet-pop .26s var(--ui-ease) both; }
+@keyframes sheet-pop { from { opacity: 0; scale: .94; } }
+/* the shot clock slides out from the left as a turn begins */
+.clock-bar { transform-origin: 0 50%; animation: clock-in .4s var(--ui-ease) both; }
+@keyframes clock-in { from { transform: scaleX(0); } }
+/* watching: the speed button's 1× / 2× pops as it changes */
+.speed-btn.pop { animation: spin-pulse .35s var(--ui-ease); }
+/* a highlight's card and the free-table bar rise into place as well as fading in */
+.showcase { animation: fade .3s var(--ui-ease), rise .35s var(--ui-ease); }
+.arrange-bar { animation: fade .25s var(--ui-ease), rise .3s var(--ui-ease); }
+@keyframes rise { from { translate: 0 10px; } }

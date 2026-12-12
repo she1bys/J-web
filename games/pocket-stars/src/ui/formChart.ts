@@ -50,7 +50,7 @@ export function formChart(games: FormGame[]): HTMLElement {
     const x = LEFT + i * slot + (slot - bar) / 2;
     const p = pct(g);
     const h = Math.max(2, (p / 100) * tall);
-    plot.append(svg("path", { d: column(x, bar, base, h), class: g.won ? "form-won" : "form-lost" }));
+    plot.append(svg("path", { d: column(x, bar, base, h), class: g.won ? "form-won" : "form-lost", style: `--i:${i}` }));
     // the newest game gets its number on top
     if (i === games.length - 1) {
       const t = svg("text", { x: x + bar / 2, y: base - h - 4, "text-anchor": "middle", class: "form-value" });

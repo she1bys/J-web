@@ -38,7 +38,7 @@ export function cutChart(session: CutRecord, all: CutRecord): HTMLElement {
     const mark = ever === null ? Infinity : base - ever * tall;
     if (now !== null) {
       const h = Math.max(2, now * tall), top = base - h, r = Math.min(4, h);
-      plot.append(svg("path", { class: "cut-now", d: `M${x},${base}V${top + r}Q${x},${top} ${x + r},${top}H${x + bar - r}Q${x + bar},${top} ${x + bar},${top + r}V${base}Z` }));
+      plot.append(svg("path", { class: "cut-now", style: `--i:${i}`, d: `M${x},${base}V${top + r}Q${x},${top} ${x + r},${top}H${x + bar - r}Q${x + bar},${top} ${x + bar},${top + r}V${base}Z` }));
       // (above the every-session mark when that's close over the column)
       const t = svg("text", { x: x + bar / 2, y: (Math.abs(mark - top) < 12 ? Math.min(top, mark) : top) - 4, "text-anchor": "middle", class: "form-value" });
       t.textContent = `${s.made}/${s.tries}`;
