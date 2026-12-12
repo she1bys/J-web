@@ -129,6 +129,21 @@ npm run dev:kickoff    # KICKOFF at http://127.0.0.1:5580
 | `npm run check` | All of the above: run this before pushing |
 | `npm run server` | Gracia's multiplayer server on this computer |
 
+## Discord
+
+A light grey bar along the foot of Home holds the platform's name and a Discord button: a glossy
+blurple badge in the controller buttons' style. It opens a window over the page with your server's
+live Discord widget (channels, who's online, a Join button) and a button that opens Discord in a
+new tab. Discord's own website can't be shown inside another site (it refuses to be framed), so
+the widget is what shows here. Set when building (Vercel: Settings → Environment Variables):
+
+- `VITE_DISCORD_SERVER_ID`: your server's ID. In Discord, turn on Server Settings → Widget →
+  Enable Server Widget, and copy the Server ID shown there. Without it, the window says the
+  server is opening soon.
+- `VITE_DISCORD_INVITE`: an invite link (`https://discord.gg/…`) for the Join button.
+
+(`apps/launcher/src/components/discord.ts`; the Discord mark is from Simple Icons, CC0.)
+
 ## Accounts and saves
 
 Accounts use **[Supabase](https://supabase.com)** (email and password sign-in, a Postgres database).

@@ -1,11 +1,12 @@
-import { account, accountStats, myAvatar, recentActivity, timeAgo, type GameStats } from "@joanagame/shared";
+import { PLATFORM, account, accountStats, myAvatar, recentActivity, timeAgo, type GameStats } from "@joanagame/shared";
 import { CONTROL_LABELS, GAMES, formatDate, gameById, playUrl } from "../catalog/catalog";
 import { link, navigate } from "../app/router";
 import { avatar } from "../components/avatar";
 import { h } from "../components/dom";
 import { celebrateLink } from "../components/fx";
 import { currentInput, focusEl, moveFocus, onInputChange, onPadButton, onPadMove, type Dir } from "../components/gamepad";
-import { icon } from "../components/icons";
+import { discordMark, icon, logoMark } from "../components/icons";
+import { openDiscord } from "../components/discord";
 import { sfx } from "../components/sound";
 import { buttonCap } from "../components/buttonHint";
 import { bg, greetingWord, isNew, shortTime, tint, type View, type ViewContext } from "./parts";
@@ -169,7 +170,12 @@ function dashboard(ctx: ViewContext): HTMLElement {
 
   const grid = h("div", { class: "dash-grid" },
     me, back, featureBox, all, settings, whatsNew, row);
-  const el = h("section", { class: "dash-home", "aria-label": "Home" }, grid, legend);
+  // ——— The bar along the foot: the platform, and the community on Discord.
+  const foot = h("footer", { class: "dash-foot" },
+    h("span", { class: "dash-foot-brand" }, logoMark(22), h("b", null, PLATFORM.name), h("span", null, PLATFORM.tagline)),
+    h("button", { type: "button", class: "foot-btn foot-discord", "aria-label": "Discord: chat with other players", "data-sfx": "", onclick: openDiscord },
+      h("span", { class: "foot-orb", "aria-hidden": "true" }, discordMark(20)), h("span", null, "discord")));
+  const el = h("section", { class: "dash-home", "aria-label": "Home" }, grid, legend, foot);
 
   // Moving with the arrow keys or a controller: the general nearest-in-that-direction, with a few
   // turns of the dashboard's own. Up from the big tile is the tabs (not the tile beside its top),
