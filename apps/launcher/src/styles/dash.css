@@ -78,13 +78,19 @@ html.dash .pill svg { display: none; }
 html.dash .pill:not([aria-current="page"]):hover { background: none; color: var(--dash-ink-2); }
 html.dash .pill[aria-current="page"] { background: none; color: var(--dash-ink); }
 html.dash .pill:focus-visible { outline: 2px solid var(--dash-green); outline-offset: 2px; }
-/* behind the tab that's on, a soft green glow fading out at its edges; it glides to the next one */
+/* under the tab that's on, a green line that glows and fades out at its ends; it glides to the next one */
 .tab-bar { display: none; }
 html.dash .tab-bar {
-  display: block; position: absolute; z-index: 0; left: 0; top: 50%; height: 64px; margin-top: -30px; width: 0; pointer-events: none;
-  background: radial-gradient(closest-side, rgb(111 210 60 / 0.26), rgb(111 210 60 / 0.1) 55%, transparent);
-  filter: blur(3px);
+  display: block; position: absolute; z-index: 0; left: 0; top: 50%; height: 3px; margin-top: 23px; width: 0; pointer-events: none;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, var(--dash-green-hi) 18%, var(--dash-green) 50%, var(--dash-green-hi) 82%, transparent);
   transition: transform 0.45s cubic-bezier(0.25, 0.8, 0.25, 1), width 0.45s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.3s linear;
+}
+/* its glow: a soft green haze around the line */
+html.dash .tab-bar::after {
+  content: ""; position: absolute; left: 8%; right: 8%; top: -7px; bottom: -7px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(111 210 60 / 0.55), rgb(111 210 60 / 0.18) 60%, transparent);
+  filter: blur(4px);
 }
 html.dash .icon-btn { color: var(--dash-ink-2); background: rgb(255 255 255 / 0.55); border-color: transparent; }
 html.dash .icon-btn:hover { color: var(--dash-ink); background: #fff; }

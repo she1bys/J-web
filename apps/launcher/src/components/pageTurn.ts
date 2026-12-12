@@ -73,14 +73,14 @@ export function turnPage(main: HTMLElement, from: HTMLElement | null, to: HTMLEl
   });
 }
 
-/** The glow behind the tab that's on glides along to it, a little wider than the word. */
+/** The glowing line under the tab that's on glides along to it, as wide as the word. */
 export function placeTabBar(nav: HTMLElement, bar: HTMLElement): void {
   const on = nav.querySelector<HTMLElement>('[aria-current="page"]');
   if (!on || !on.offsetWidth) {
     bar.style.opacity = "0";
     return;
   }
-  const spread = 36;
+  const spread = 4;
   bar.style.opacity = "1";
   bar.style.width = `${on.offsetWidth + spread * 2}px`;
   bar.style.transform = `translateX(${on.offsetLeft - spread}px)`;

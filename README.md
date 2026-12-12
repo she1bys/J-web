@@ -25,10 +25,11 @@ Everything (code, art, sounds, music) is original and made for this project.
 
 The look is a light console dashboard, on every page: a pale grey room where soft lights
 wander and broad white ribbons swell and flow behind everything (still if you ask for reduced
-motion), the tabs along the top in big thin lowercase with a faint green glow behind the one that's on,
+motion), the tabs along the top in big thin lowercase with a glowing green line under the one that's on,
 and flat square tiles and white cards. Whatever you point at or move to grows a little and gets a
 white frame and a green glow; the main action (Play) is green, and each game's own colour is a
-thin mark on its tiles and page. Headings are thin and lowercase. Your character stands on a pale,
+thin mark on its tiles and page. The games page's tiles are console tiles: the picture fills
+the tile with the name low on it, and the one you're on sweeps with light and shows its line and Play. Headings are thin and lowercase. Your character stands on a pale,
 spotlit floor on the Me page. Little sounds play on every point and press. The type is Barlow and
 Barlow Condensed (SIL Open Font Licence). There's no footer: if the connection drops, a note says the games still
 work, and another says when it's back. (`apps/launcher/src/styles/dash.css` for the frame and
@@ -37,7 +38,7 @@ the home page, `pages.css` for the other pages.)
 **Changing page** slides like a dashboard: the pages sit side by side in a strip in the order of
 the tabs (a game's page just after Games), so going to a tab further right slides the page you're
 on off to the left as the new one comes in from the right, and going back slides the other way.
-The new page's tiles arrive a beat behind it, column by column, and the glow behind the tabs glides
+The new page's tiles arrive a beat behind it, column by column, and the line under the tabs glides
 along to the new one (`components/pageTurn.ts`). `[` and `]` switch to the tab before or after,
 like a controller's shoulder buttons.
 
