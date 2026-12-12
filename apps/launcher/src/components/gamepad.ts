@@ -245,9 +245,11 @@ export function startGamepad(hooks: Hooks): void {
   window.addEventListener("pointerdown", () => setInput("pointer"), { passive: true });
   window.addEventListener("keydown", e => { if (!e.repeat) setInput("keys"); });
 
-  const move = (dir: Dir) => {
+  // (a quiet knock when there's nowhere further that way, only on the first push, not while held)
+  const move = (dir: Dir, first = false) => {
     if (moveHandler(dir)) return;
     if (moveFocus(dir)) sfx("hover");
+    else if (first) sfx("bump");
   };
 
   const press = (b: number) => {
@@ -332,7 +334,7 @@ export function startGamepad(hooks: Hooks): void {
     if (dir !== held) {
       held = dir;
       if (dir) {
-        move(dir);
+        move(dir, true);
         nextRepeat = now + REPEAT_FIRST;
       }
     } else if (dir && now >= nextRepeat) {

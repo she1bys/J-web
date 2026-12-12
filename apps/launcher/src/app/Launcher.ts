@@ -95,7 +95,7 @@ export class Launcher {
         if (this.visited.length > 1) history.back();
         else if ((currentRoute().parts[0] ?? "") !== "") navigate("");
         else return;
-        sfx("nav");
+        sfx("back");
       },
     });
 
@@ -186,7 +186,7 @@ export class Launcher {
   }
 
   private navLink(path: string, label: string, ic: string, cls: string): HTMLAnchorElement {
-    const a = h("a", { class: cls, href: link(path), dataset: { path, sfx: "nav" } }, icon(ic, 22), h("span", null, label));
+    const a = h("a", { class: cls, href: link(path), dataset: { path, sfx: "tab" } }, icon(ic, 22), h("span", null, label));
     this.navLinks.push(a);
     return a;
   }
@@ -295,7 +295,7 @@ export class Launcher {
   private step(by: -1 | 1): void {
     const section = currentRoute().parts[0] ?? "";
     const i = Math.max(0, NAV.findIndex(n => n.path === section));
-    sfx("nav");
+    sfx("tab");
     navigate(NAV[(i + by + NAV.length) % NAV.length].path);
   }
 }

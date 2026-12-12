@@ -1,12 +1,15 @@
 import { h, type Child } from "./dom";
 import { icon } from "./icons";
-import { sfx } from "./sound";
+import { sfx, type Sfx } from "./sound";
 
 /** A modal window. Closes with Esc, the close button, or a click outside. */
 export class Dialog {
   readonly el: HTMLDialogElement;
   readonly body: HTMLDivElement;
   private onClose: (() => void) | null = null;
+  /** The sounds it comes and goes with. */
+  openSfx: Sfx = "open";
+  closeSfx: Sfx = "close";
 
   constructor(label: string, className = "") {
     this.body = h("div", { class: "dialog-body" });
@@ -20,7 +23,7 @@ export class Dialog {
       if (e.target === this.el) this.close();
     });
     this.el.addEventListener("close", () => {
-      sfx("close");
+      sfx(this.closeSfx);
       this.el.remove();
       this.onClose?.();
     });
@@ -35,7 +38,7 @@ export class Dialog {
   open(onClose?: () => void): this {
     this.onClose = onClose ?? null;
     this.el.showModal();
-    sfx("open");
+    sfx(this.openSfx);
     return this;
   }
 

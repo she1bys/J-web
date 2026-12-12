@@ -24,6 +24,8 @@ let open: Dialog | null = null;
 export function toggleGuide(hooks: GuideHooks): void {
   if (open) return void open.close();
   const d = new Dialog("Guide", "guide");
+  d.openSfx = "guide";
+  d.closeSfx = "guideClose";
   open = d;
   const row = (ic: string, label: string, href: string, note = "", target: string | null = null) =>
     h("a", { class: "guide-row", href, target, "data-sfx": "nav", onclick: () => d.close() },

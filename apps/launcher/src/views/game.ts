@@ -98,7 +98,7 @@ export const GameView: View = ctx => {
   top.querySelector(".hero-actions a")?.setAttribute("data-pad-first", "");
 
   return h("div", { class: "page game-page", style: tint(game) },
-    h("a", { class: "back", href: link("games"), "data-sfx": "nav" }, icon("chevronLeft", 18), "All games"),
+    h("a", { class: "back", href: link("games"), "data-sfx": "back" }, icon("chevronLeft", 18), "All games"),
     top,
     h("div", { class: "game-layout" },
       h("div", null,
