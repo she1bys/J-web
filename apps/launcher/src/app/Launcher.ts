@@ -7,7 +7,7 @@ import { toggleGuide } from "../components/guide";
 import { h } from "../components/dom";
 import { reveal } from "../components/fx";
 import { placeTabBar, turnPage } from "../components/pageTurn";
-import { icon, logoWord } from "../components/icons";
+import { icon, logoWord, waveOnHover } from "../components/icons";
 import { setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
 import { GameView } from "../views/game";
@@ -147,8 +147,10 @@ export class Launcher {
   }
 
   private frame(): HTMLElement {
+    const brand = h("a", { class: "brand", href: link(""), "aria-label": `${PLATFORM.name} home`, title: PLATFORM.name, "data-sfx": "nav" }, logoWord(30, true));
+    waveOnHover(brand);
     this.topbar.append(
-      h("a", { class: "brand", href: link(""), "aria-label": `${PLATFORM.name} home`, title: PLATFORM.name, "data-sfx": "nav" }, logoWord(34)),
+      brand,
       this.pills,
       h("div", { class: "top-right" }, this.soundBtn, this.chipSlot));
     this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")), this.tabBar);

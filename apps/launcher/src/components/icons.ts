@@ -1,4 +1,5 @@
 import { trusted } from "./dom";
+import { WORDMARK } from "./wordmark";
 
 /** Line icons drawn for the launcher (24 × 24, stroke = currentColor). */
 const PATHS: Record<string, string> = {
@@ -55,17 +56,45 @@ export function icon(name: keyof typeof PATHS | string, size = 20): DocumentFrag
 }
 
 /**
- * The tuckzed wordmark: the name in black, lowercase, with its full stop. `size` is the height of
- * the letters in CSS pixels. (Drawn as text in the site's font; replace with the logo picture when
- * there is one.)
+ * The tuckzed wordmark, "tuckzed." in rounded black letters (Quicksand Bold, drawn as shapes by
+ * scripts/wordmark.mjs), `size` CSS pixels tall. It's alive: the letters rise in one by one when
+ * it appears, a gentle wave runs through them now and then (`idle`), and pointing at it or
+ * choosing it with a controller sets the wave off at once.
  */
-export function logoWord(size = 28): HTMLElement {
-  const el = document.createElement("span");
-  el.className = "wordmark";
-  el.style.fontSize = `${size}px`;
-  el.setAttribute("aria-hidden", "true");
-  el.textContent = "tuckzed.";
-  return el;
+export function logoWord(size = 28, idle = false): SVGSVGElement {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", idle ? "wordmark wm-idle" : "wordmark");
+  svg.setAttribute("viewBox", WORDMARK.viewBox);
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("width", String(Math.round(size * WORDMARK.aspect)));
+  svg.setAttribute("aria-hidden", "true");
+  WORDMARK.letters.forEach((l, i) => {
+    // three layers, one movement each: arriving, the idle wave, the wave you set off
+    const arrive = document.createElementNS(NS, "g");
+    arrive.setAttribute("class", l.ch === "." ? "wm-l wm-dot" : "wm-l");
+    arrive.style.setProperty("--i", String(i));
+    const wave = document.createElementNS(NS, "g");
+    wave.setAttribute("class", "wm-w");
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", l.d);
+    wave.append(path);
+    arrive.append(wave);
+    svg.append(arrive);
+  });
+  return svg;
+}
+
+/** Set the wordmarks inside `el` waving when it's pointed at or chosen. */
+export function waveOnHover(el: HTMLElement): void {
+  const go = () => {
+    const svg = el.querySelector<SVGSVGElement>(".wordmark");
+    if (!svg || svg.classList.contains("wm-hop")) return;
+    svg.classList.add("wm-hop");
+    setTimeout(() => svg.classList.remove("wm-hop"), 900);
+  };
+  el.addEventListener("pointerenter", go);
+  el.addEventListener("focus", go);
 }
 
 /** The Discord mark (from Simple Icons, CC0), in the current text colour. */

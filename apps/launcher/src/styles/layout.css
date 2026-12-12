@@ -20,9 +20,25 @@
 }
 .topbar.scrolled { background: var(--solid); border-bottom-color: var(--line-soft); }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; flex: none; }
-/* the wordmark: the name in black, tight and a little heavy */
-.wordmark { display: inline-block; font-family: var(--font); font-weight: 600; line-height: 1; letter-spacing: -0.03em; color: #111214; white-space: nowrap; }
-.brand .wordmark { transition: transform var(--mid) var(--ease); }
+/* ——— the wordmark: "tuckzed." in rounded black letters, alive.
+   Arriving, the letters rise in one after another with a little overshoot and the full stop drops
+   in last with a bounce. In the top bar a soft wave runs through them every few seconds, the dot
+   hopping highest; pointing at it (or choosing it with a controller) sets the wave off at once.
+   Reduced motion stops all of it (the rules for that cover everything). */
+.wordmark { display: block; flex: none; overflow: visible; fill: #111214; }
+.wordmark .wm-l, .wordmark .wm-w, .wordmark path { transform-box: fill-box; transform-origin: 50% 100%; }
+.wordmark .wm-l { animation: wm-in 0.7s cubic-bezier(0.3, 1.45, 0.5, 1) calc(var(--i) * 55ms) both; }
+.wordmark .wm-dot { animation: wm-dot-in 0.8s cubic-bezier(0.3, 1.2, 0.5, 1) calc(var(--i) * 55ms + 120ms) both; }
+.wordmark.wm-idle .wm-w { animation: wm-wave 7s ease-in-out calc(2.4s + var(--i) * 70ms) infinite; }
+.wordmark.wm-idle .wm-dot .wm-w { animation-name: wm-wave-dot; }
+.wordmark.wm-hop path { animation: wm-hop 0.6s ease-in-out calc(var(--i) * 45ms) both; }
+.wordmark.wm-hop .wm-dot path { animation-name: wm-hop-dot; }
+@keyframes wm-in { from { opacity: 0; transform: translateY(55%) scale(0.85); } 60% { opacity: 1; } }
+@keyframes wm-dot-in { 0% { opacity: 0; transform: translateY(-260%); } 45% { opacity: 1; transform: translateY(0) scale(1.25, 0.7); } 70% { transform: translateY(-60%) scale(0.9, 1.1); } 85% { transform: translateY(0) scale(1.08, 0.92); } 100% { transform: none; } }
+@keyframes wm-wave { 0%, 9%, 100% { transform: none; } 3% { transform: translateY(-9%); } 6% { transform: translateY(1.5%); } }
+@keyframes wm-wave-dot { 0%, 12%, 100% { transform: none; } 3% { transform: translateY(-70%); } 6% { transform: translateY(0) scale(1.2, 0.8); } 8.5% { transform: translateY(-18%); } 10.5% { transform: none; } }
+@keyframes wm-hop { 0%, 100% { transform: none; } 35% { transform: translateY(-14%) rotate(-3deg); } 70% { transform: translateY(2%); } }
+@keyframes wm-hop-dot { 0%, 100% { transform: none; } 30% { transform: translateY(-110%); } 55% { transform: translateY(0) scale(1.25, 0.75); } 75% { transform: translateY(-25%); } }
 
 /* The tabs: plain capitals; the current page is a white block. */
 .pills { position: relative; display: flex; gap: 2px; margin: 0 auto; }
