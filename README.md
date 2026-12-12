@@ -30,10 +30,10 @@ and flat square tiles and white cards. Whatever you point at or move to grows a 
 white frame and a green glow; the main action (Play) is green, and each game's own colour is a
 thin mark on its tiles and page. The games page's tiles are console tiles: the picture fills
 the tile with the name low on it, and the one you're on sweeps with light and shows its line and Play. Headings are thin and lowercase. Your character stands on a pale,
-spotlit floor on the Me page. Little sounds play on every move and press, made in the browser (no audio files) in a small, soft
-room: a glassy tick as you move, a bell-like chime when you choose, a falling pair when you go back,
-an airy whoosh between pages, a shimmer for the guide and a quiet knock when there's nowhere further
-to go (`components/sound.ts`). The type is Barlow and
+spotlit floor on the Me page. Little sounds play on every move and press, calm and warm like an old console dashboard, made in
+the browser (no audio files): soft felt-mallet notes in one key, a small "tup" as you move, two notes
+up when you choose and down when you go back, a slow breath between pages, a warm chord that blooms
+for the guide and for starting a game, all softened and in a dark, quiet room (`components/sound.ts`). The type is Barlow and
 Barlow Condensed (SIL Open Font Licence). The top bar shows just the logo (no name beside it). There's no footer: if the connection drops, a note says the games still
 work, and another says when it's back. (`apps/launcher/src/styles/dash.css` for the frame and
 the home page, `pages.css` for the other pages.)
