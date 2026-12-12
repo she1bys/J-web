@@ -35,9 +35,10 @@ In **Authentication**:
 1. **Sign In / Providers → Email**: make sure Email is enabled. Leave **Confirm email** on: new
    players get an email with a link before they can sign in.
 2. **URL Configuration**:
-   - **Site URL**: the site's Vercel address, like `https://your-project.vercel.app/` (change it to `https://joanagame.com/` once the domain is set up)
-   - **Redirect URLs**: add that address followed by `**` and, for development, `http://localhost:5173/**`
-     (and `https://joanagame.com/**` later).
+   - **Site URL**: `https://tuckzed.com`
+   - **Redirect URLs**: `https://tuckzed.com/**`, `https://www.tuckzed.com/**` and, for development,
+     `http://localhost:5173/**`. (After signing up or resetting a password, players are sent back to
+     the page they came from; `**` allows any page of the site.)
 3. Supabase's built-in email sender only sends a few emails an hour, which is fine for trying
    things out. Before inviting lots of players, add your own email provider under
    **Project Settings → Authentication → SMTP**, and adjust the email texts under **Emails**.

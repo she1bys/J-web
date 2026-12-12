@@ -1,11 +1,11 @@
 # How J Web is put together
 
 ```
- joanagame.com/                     ← apps/launcher       (the main menu)
- joanagame.com/games/gracia/        ← games/gracia        (a game)
- joanagame.com/games/pocket-stars/  ← games/pocket-stars  (a game)
- joanagame.com/games/kickoff/       ← games/kickoff       (a game, by Patch, MIT)
- joanagame.com/games/<next-game>/   ← games/<next-game>
+ tuckzed.com/                     ← apps/launcher       (the main menu)
+ tuckzed.com/games/gracia/        ← games/gracia        (a game)
+ tuckzed.com/games/pocket-stars/  ← games/pocket-stars  (a game)
+ tuckzed.com/games/kickoff/       ← games/kickoff       (a game, by Patch, MIT)
+ tuckzed.com/games/<next-game>/   ← games/<next-game>
                      │
                      └── all of them use packages/shared ──► Supabase (accounts, saves, stats)
 ```

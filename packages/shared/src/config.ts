@@ -5,7 +5,7 @@ export const PLATFORM = {
   name: "J Web",
   /** Shown under the name on the home page. */
   tagline: "Play together, right in your browser",
-  domain: "joanagame.com",
+  domain: "tuckzed.com",
   version: "0.1.0",
   /** Prefix for everything the launcher keeps in the browser. */
   storagePrefix: "joanagame",

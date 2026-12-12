@@ -4,7 +4,7 @@
 make one free account, and play every game with it. Your name, your avatar, your saves and your play
 time follow you from game to game and from device to device.
 
-- Hosted on [Vercel](vercel.json), which builds `main` on every push (later at **joanagame.com**)
+- Hosted on [Vercel](vercel.json), which builds `main` on every push and served at **tuckzed.com**
 - Games so far:
   - **[Gracia](games/gracia/README.md)**, a pixel-art block world (survival, creative, online with friends)
   - **[Pocket Stars](games/pocket-stars/README.md)**, 8-ball pool against the computer or a friend
