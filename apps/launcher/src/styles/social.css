@@ -321,7 +321,19 @@ html.dash .bg-play { justify-self: start; margin-top: 6px; }
   .social.has-chat .friends-blade { display: none; }
   .social:not(.has-chat) .chat-side { display: none; }
   .fl-body { max-height: none; }
-  html.dash .chat-blade { height: calc(100dvh - 250px); min-height: 380px; }
+  /* a conversation is a screen of its own: no tab bar or heading, the chat down to the foot of the
+     screen (its height measured in views/social.ts, fitToScreen), the box clear of the home indicator */
+  html.dash .chat-blade { height: var(--chat-h, calc(100dvh - 120px - env(safe-area-inset-bottom))); min-height: 280px; }
+  html:has(.page:not(.turning-out) .social.has-chat) .tabbar { display: none; }
+  html:has(.page:not(.turning-out) .social.has-chat) .toasts { bottom: calc(110px + env(safe-area-inset-bottom)); }
+  .social-page:has(.social.has-chat) { padding-bottom: 0; }
+  .social-page:has(.social.has-chat) .page-head { display: none; }
+  html.dash .social.has-chat .chat-compose { padding-bottom: max(10px, calc(env(safe-area-inset-bottom) - 10px)); }
+  .social.has-chat .chat-tray { bottom: calc(56px + max(10px, calc(env(safe-area-inset-bottom) - 10px))); }
+  .social.has-chat .chat-jump { bottom: calc(64px + max(10px, calc(env(safe-area-inset-bottom) - 10px))); }
+  html.dash .social.has-chat .chat-blade.typing .chat-compose { padding-bottom: 10px; }
+  .social.has-chat .chat-blade.typing .chat-tray { bottom: 66px; }
+  .social.has-chat .chat-blade.typing .chat-jump { bottom: 74px; }
   /* typing: the chat fills the screen above the keyboard (views/social.ts, fullWhileTyping) */
   html.dash .chat-blade.typing {
     position: fixed; z-index: 60; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); min-height: 0;
@@ -349,3 +361,6 @@ html.dash .bg-play { justify-self: start; margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .social *, .social *::before, .social *::after, .nav-badge, .sg-pics > span, .af-row { animation: none !important; }
 }
+
+/* the foot of the screen, as the tab bar sees it (views/social.ts, fitToScreen) */
+.screen-foot { position: fixed; left: 0; bottom: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; }

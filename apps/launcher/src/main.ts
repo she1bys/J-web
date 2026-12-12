@@ -20,6 +20,9 @@ import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
 import { watchControllers } from "@joanagame/shared/padNotice";
 
+// iPhones only show what you're pressing (:active, styles/touch.css) once the page listens for touches.
+document.addEventListener("touchstart", () => {}, { passive: true });
+
 // Errors from email links can arrive in the hash ("#error=…"); keep them out of the router.
 if (/^#(error|access_token)=/.test(location.hash)) {
   const params = new URLSearchParams(location.hash.slice(1));

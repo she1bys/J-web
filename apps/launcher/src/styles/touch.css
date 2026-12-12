@@ -51,3 +51,20 @@ button, .btn, .pill, .tab-link, .tab, .chip-btn, .segmented, .icon-btn, .tile, .
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   :root { --top-h: 60px; }
 }
+
+/* touch screens: what you press gives under your finger (hover is for mice, see above). iPhones only
+   show :active once the page listens for touches (main.ts). */
+@media (hover: none) {
+  .btn:active, .chip-btn:active, .tab:active, .segmented button:active, .icon-btn:active, .account-chip:active,
+  .tray-game:active, .foot-btn:active, .df-details:active, .guide-row:active, .avatar-option:active { transform: scale(0.95); }
+  .tile:active, .dt:active, .shot:active, .fl-friend:active, .nf-game:active { transform: scale(0.98); }
+  .tab-link:active { background: rgb(0 0 0 / 0.05); }
+}
+
+/* rows that scroll sideways settle on a whole tile, like a phone's own carousels */
+@media (max-width: 720px) and (pointer: coarse) {
+  .dash-row { scroll-snap-type: x mandatory; scroll-padding: 0 16px; }
+  .dash-slot { scroll-snap-align: start; }
+  html.dash .filters .chips { scroll-snap-type: x proximity; }
+  html.dash .filters .chip { scroll-snap-align: start; }
+}

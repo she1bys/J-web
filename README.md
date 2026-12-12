@@ -56,7 +56,12 @@ taps act at once, and holding a button doesn't select its words. Boxes you type 
 so the iPhone doesn't zoom in on them. Hover effects only happen with a mouse: on a touch screen
 they'd stay lit after a tap (`hoverOnly()` in `packages/shared/vite` moves every `:hover` rule into
 `@media (hover: hover)` when the CSS is built). The moving room behind the pages is lighter on
-phones: two ribbons drawn as soft shadows instead of three live blurs, moving more slowly. In a
+phones: two ribbons drawn as soft shadows instead of three live blurs, moving more slowly. On a phone a conversation is a screen of its own,
+like a messaging app: the tab bar and the page's heading step aside (the back arrow brings them back)
+and the chat reaches down to the foot of the screen with its box clear of the home indicator; its
+height is measured, so it fits any iPhone, in Safari or from the home screen. Pressing a button or a
+tile makes it give a little under your finger, and the home page's row of games settles on a whole
+tile when you swipe it. In a
 chat, the box keeps the keyboard up when you tap Send, an emoji or a tool, and while you type the
 chat fills the screen above the keyboard like a messaging app (sized from what you can see, since an
 iPhone doesn't shrink the page for its keyboard); tap the messages to put the keyboard away. A

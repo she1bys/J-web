@@ -296,6 +296,37 @@ function keepKeyboard(btn: HTMLElement, input: HTMLInputElement): HTMLElement {
 }
 
 /**
+ * On a phone a conversation is a screen of its own: the tab bar and the page's heading step aside
+ * (social.css) and the chat reaches down to the bottom of the screen, its box clear of the home
+ * indicator. The height is measured, not guessed: what's left differs from phone to phone (a home
+ * indicator, Safari's toolbar, an app on the home screen, bigger text). The bottom is found the
+ * way the tab bar finds it, with an invisible line fixed to the foot of the screen.
+ */
+function fitToScreen(el: HTMLElement): () => void {
+  const phone = matchMedia("(max-width: 760px)");
+  let foot = document.querySelector<HTMLElement>(".screen-foot");
+  if (!foot) {
+    foot = h("i", { class: "screen-foot", "aria-hidden": "true" });
+    document.body.append(foot);
+  }
+  const line = foot;
+  const fit = () => {
+    if (!el.isConnected || !phone.matches) return void el.style.removeProperty("--chat-h");
+    if (el.classList.contains("typing")) return;
+    const top = el.getBoundingClientRect().top + scrollY;
+    const bottom = line.getBoundingClientRect().bottom;
+    el.style.setProperty("--chat-h", `${Math.max(280, Math.floor(bottom - top - 12))}px`);
+  };
+  const soon = () => requestAnimationFrame(fit);
+  addEventListener("resize", soon);
+  soon();
+  // (again once the page has turned and the fonts are in)
+  const later = window.setTimeout(fit, 450);
+  void document.fonts?.ready.then(fit);
+  return () => { removeEventListener("resize", soon); clearTimeout(later); };
+}
+
+/**
  * While you type on a phone the chat fills the screen above the keyboard, like a messaging app.
  * iPhones don't shrink the page for the keyboard, only the part you can see (visualViewport),
  * so the chat is sized and placed from that. Gives back a function that undoes it.
@@ -548,7 +579,8 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   };
   document.addEventListener("pointerdown", outside);
   const stopTyping = fullWhileTyping(el, input, log);
-  const stop = () => { stopMsgs(); stopRead(); stopTyping(); document.removeEventListener("pointerdown", outside); };
+  const stopFit = fitToScreen(el);
+  const stop = () => { stopMsgs(); stopRead(); stopTyping(); stopFit(); document.removeEventListener("pointerdown", outside); };
 
   // Emoji, and inviting them to a game: two small trays that open above the box.
   const tray = h("div", { class: "chat-tray", hidden: true, role: "dialog", "aria-label": "Add to your message" });
