@@ -32,152 +32,272 @@
     {
       "id": 1,
       "name": "Max",
-      "pack": "Toon"
+      "pack": "Toon",
+      "colors": [
+        "#3d6fb6",
+        "#1f3f78"
+      ]
     },
     {
       "id": 2,
       "name": "Ruby",
-      "pack": "Toon"
+      "pack": "Toon",
+      "colors": [
+        "#3f8f5a",
+        "#1f5233"
+      ]
     },
     {
       "id": 3,
       "name": "Kai",
-      "pack": "Toon"
+      "pack": "Toon",
+      "colors": [
+        "#d98a2b",
+        "#8a4d12"
+      ]
     },
     {
       "id": 4,
       "name": "Zara",
-      "pack": "Toon"
+      "pack": "Toon",
+      "colors": [
+        "#c9a12e",
+        "#7c5c0c"
+      ]
     },
     {
       "id": 5,
       "name": "Leo",
-      "pack": "Toon"
+      "pack": "Toon",
+      "colors": [
+        "#c8443f",
+        "#7a1f1c"
+      ]
     },
     {
       "id": 6,
       "name": "Mia",
-      "pack": "Toon"
+      "pack": "Toon",
+      "colors": [
+        "#7b55c7",
+        "#3f2a7a"
+      ]
     },
     {
       "id": 7,
       "name": "Theo",
-      "pack": "Toon"
+      "pack": "Toon",
+      "colors": [
+        "#9a5a3a",
+        "#5a2f1a"
+      ]
     },
     {
       "id": 8,
       "name": "Ivy",
-      "pack": "Toon"
+      "pack": "Toon",
+      "colors": [
+        "#d0608f",
+        "#7a2a4f"
+      ]
     },
     {
       "id": 9,
       "name": "Sam",
-      "pack": "Toon"
+      "pack": "Toon",
+      "colors": [
+        "#6f7f8c",
+        "#36414a"
+      ]
     },
     {
       "id": 10,
       "name": "Juno",
-      "pack": "Toon"
+      "pack": "Toon",
+      "colors": [
+        "#2aa3a3",
+        "#145a5a"
+      ]
     },
     {
       "id": 11,
       "name": "Ari",
-      "pack": "Ink"
+      "pack": "Ink",
+      "colors": [
+        "#3d6fb6",
+        "#1f3f78"
+      ]
     },
     {
       "id": 12,
       "name": "Lena",
-      "pack": "Ink"
+      "pack": "Ink",
+      "colors": [
+        "#3f8f5a",
+        "#1f5233"
+      ]
     },
     {
       "id": 13,
       "name": "Jax",
-      "pack": "Ink"
+      "pack": "Ink",
+      "colors": [
+        "#d98a2b",
+        "#8a4d12"
+      ]
     },
     {
       "id": 14,
       "name": "Mei",
-      "pack": "Ink"
+      "pack": "Ink",
+      "colors": [
+        "#c9a12e",
+        "#7c5c0c"
+      ]
     },
     {
       "id": 15,
       "name": "Noor",
-      "pack": "Ink"
+      "pack": "Ink",
+      "colors": [
+        "#c8443f",
+        "#7a1f1c"
+      ]
     },
     {
       "id": 16,
       "name": "Omar",
-      "pack": "Ink"
+      "pack": "Ink",
+      "colors": [
+        "#7b55c7",
+        "#3f2a7a"
+      ]
     },
     {
       "id": 17,
       "name": "Rosa",
-      "pack": "Ink"
+      "pack": "Ink",
+      "colors": [
+        "#9a5a3a",
+        "#5a2f1a"
+      ]
     },
     {
       "id": 18,
       "name": "Dev",
-      "pack": "Ink"
+      "pack": "Ink",
+      "colors": [
+        "#d0608f",
+        "#7a2a4f"
+      ]
     },
     {
       "id": 19,
       "name": "Kira",
-      "pack": "Ink"
+      "pack": "Ink",
+      "colors": [
+        "#6f7f8c",
+        "#36414a"
+      ]
     },
     {
       "id": 20,
       "name": "Lola",
-      "pack": "Ink"
+      "pack": "Ink",
+      "colors": [
+        "#2aa3a3",
+        "#145a5a"
+      ]
     },
     {
       "id": 21,
       "name": "Alma",
-      "pack": "Pop"
+      "pack": "Pop",
+      "colors": [
+        "#3d6fb6",
+        "#1f3f78"
+      ]
     },
     {
       "id": 22,
       "name": "Marco",
-      "pack": "Pop"
+      "pack": "Pop",
+      "colors": [
+        "#3f8f5a",
+        "#1f5233"
+      ]
     },
     {
       "id": 23,
       "name": "Eli",
-      "pack": "Pop"
+      "pack": "Pop",
+      "colors": [
+        "#d98a2b",
+        "#8a4d12"
+      ]
     },
     {
       "id": 24,
       "name": "Pip",
-      "pack": "Pop"
+      "pack": "Pop",
+      "colors": [
+        "#c9a12e",
+        "#7c5c0c"
+      ]
     },
     {
       "id": 25,
       "name": "Yuki",
-      "pack": "Pop"
+      "pack": "Pop",
+      "colors": [
+        "#c8443f",
+        "#7a1f1c"
+      ]
     },
     {
       "id": 26,
       "name": "Tess",
-      "pack": "Pop"
+      "pack": "Pop",
+      "colors": [
+        "#7b55c7",
+        "#3f2a7a"
+      ]
     },
     {
       "id": 27,
       "name": "Nia",
-      "pack": "Pop"
+      "pack": "Pop",
+      "colors": [
+        "#9a5a3a",
+        "#5a2f1a"
+      ]
     },
     {
       "id": 28,
       "name": "Skye",
-      "pack": "Pop"
+      "pack": "Pop",
+      "colors": [
+        "#d0608f",
+        "#7a2a4f"
+      ]
     },
     {
       "id": 29,
       "name": "Dani",
-      "pack": "Pop"
+      "pack": "Pop",
+      "colors": [
+        "#6f7f8c",
+        "#36414a"
+      ]
     },
     {
       "id": 30,
       "name": "Finn",
-      "pack": "Pop"
+      "pack": "Pop",
+      "colors": [
+        "#2aa3a3",
+        "#145a5a"
+      ]
     }
   ]
 }

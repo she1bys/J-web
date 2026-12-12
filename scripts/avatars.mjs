@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Make the avatar pictures in packages/shared/avatars/ (avatar-01.svg … avatar-30.svg) and the list
- * the site reads (avatars.json: each picture's name and pack, and each pack's credit).
+ * the site reads (avatars.json: each picture's name, pack and background colours, and each pack's
+ * credit).
  *
  * The characters are drawn by illustrators, through DiceBear (https://www.dicebear.com): three
  * packs of ten, one style each. Every character is fixed here (a seed, and for some a skin tone),
@@ -98,7 +99,7 @@ for (const pack of PACKS) {
     const options = { seed, ...pack.options, ...(skin ? { skinColor: [skin] } : {}) };
     const svg = gamerpic(name, createAvatar(pack.style, options).toString(), BACKGROUNDS[i]);
     writeFileSync(join(OUT, `avatar-${String(id).padStart(2, "0")}.svg`), svg);
-    list.avatars.push({ id, name, pack: pack.name });
+    list.avatars.push({ id, name, pack: pack.name, colors: BACKGROUNDS[i].map(c => `#${c}`) });
   });
 }
 writeFileSync(join(OUT, "avatars.json"), JSON.stringify(list, null, 2) + "\n");

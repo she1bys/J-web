@@ -16,17 +16,21 @@ const FILES = import.meta.glob("../avatars/avatar-*.{png,webp,jpg,jpeg,svg}", {
 export interface AvatarCredit { work: string; by: string; url: string; license: string }
 export interface AvatarPack { name: string; credit: AvatarCredit; avatars: AvatarPic[] }
 
-export interface AvatarPic { id: number; name: string; pack: string; url: string }
+export interface AvatarPic {
+  id: number; name: string; pack: string; url: string;
+  /** The picture's background, top-left to bottom-right (to light things around it in its colour). */
+  colors: readonly [string, string];
+}
 
 /** A picture beats the placeholder drawing. */
 const RANK: Record<string, number> = { png: 0, webp: 0, jpg: 0, jpeg: 0, svg: 1 };
 
-export const AVATARS: AvatarPic[] = LIST.avatars.map(({ id, name, pack }) => {
+export const AVATARS: AvatarPic[] = LIST.avatars.map(({ id, name, pack, colors }) => {
   const tag = `avatar-${String(id).padStart(2, "0")}.`;
   const found = Object.keys(FILES)
     .filter(path => path.slice(path.lastIndexOf("/") + 1).startsWith(tag))
     .sort((a, b) => (RANK[a.split(".").pop()!.toLowerCase()] ?? 2) - (RANK[b.split(".").pop()!.toLowerCase()] ?? 2));
-  return { id, name, pack, url: found.length ? FILES[found[0]!]! : "" };
+  return { id, name, pack, url: found.length ? FILES[found[0]!]! : "", colors: [colors[0]!, colors[1]!] as const };
 });
 
 /** The packs, in order, each with its pictures. */

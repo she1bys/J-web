@@ -40,57 +40,79 @@ function statsCard(load: Promise<Record<string, GameStats>>, title: string): HTM
   return h("section", { class: "card card-pad" }, h("h2", { class: "card-title" }, icon("trophy", 20), title), tiles, list);
 }
 
-/** Your avatar, big, with the packs to choose from beside it. A choice saves by itself. */
+/**
+ * Your avatar, big, with the packs to choose from beside it, like a console's gamercard. The stage
+ * is lit in your picture's own colour; changing picture flips the card over to the new one. A
+ * choice saves by itself.
+ */
 function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
   let pic = myAvatar();
-  const big = h("div", { class: "me-avatar" });
+  const card = h("div", { class: "me-avatar" });
   const caption = h("span", { class: "me-avatar-name" });
+  const packLabel = h("span", { class: "me-avatar-pack" });
+  const stage = h("div", { class: "me-stage" });
   const saved = h("span", { class: "saved", "aria-live": "polite" });
   const grid = h("div", { class: "avatar-packs", role: "radiogroup", "aria-label": "Your avatar" });
-  let timer = 0;
+  let timer = 0, fade = 0;
   const show = () => {
-    big.replaceChildren(avatarImg(pic, 240, "avatar-pic"));
-    caption.textContent = avatarInfo(pic).name;
-    for (const b of grid.querySelectorAll(".avatar-option")) {
-      const on = (b as HTMLElement).dataset.pic === String(pic);
+    const a = avatarInfo(pic);
+    card.replaceChildren(avatarImg(pic, 240, "avatar-pic"));
+    caption.textContent = a.name;
+    packLabel.textContent = `${a.pack} pack`;
+    stage.style.setProperty("--pic-a", a.colors[0]);
+    stage.style.setProperty("--pic-b", a.colors[1]);
+    for (const b of grid.querySelectorAll<HTMLElement>(".avatar-option")) {
+      const on = b.dataset.pic === String(pic);
       b.setAttribute("aria-checked", String(on));
       b.toggleAttribute("data-pad-first", on); // (with a controller, the page starts on yours)
     }
   };
+  const say = (text: string, cls = "") => {
+    clearTimeout(fade);
+    saved.className = `saved ${cls}`.trim();
+    saved.replaceChildren(...(cls === "done" ? [icon("check", 16)] : []), text);
+    if (cls === "done") fade = window.setTimeout(() => saved.classList.add("gone"), 2600);
+  };
   const choose = (next: number) => {
     if (next === pic) return;
     pic = next;
-    openPack(AVATAR_PACKS.findIndex(p => p.avatars.some(a => a.id === next)));
+    openPack(AVATAR_PACKS.findIndex(p => p.avatars.some(a => a.id === next)), false);
     show();
-    big.classList.remove("pop");
-    void big.offsetWidth; // (restart the little pop)
-    big.classList.add("pop");
+    card.classList.remove("flip");
+    void card.offsetWidth; // (restart the flip)
+    card.classList.add("flip");
     clearTimeout(timer);
-    saved.textContent = "Saving…";
+    say("Saving…");
     timer = window.setTimeout(async () => {
       try {
         await saveMyAvatar(pic);
-        saved.textContent = "Saved! It's the same in every game.";
+        say("Saved in every game", "done");
       } catch (e) {
-        saved.textContent = "";
+        say("");
         toast((e as Error).message, "bad");
       }
     }, 400);
   };
   // One pack shows at a time, picked with the tabs above it; it opens on the pack yours is in.
   const packs = AVATAR_PACKS.map(pack => h("div", { class: "avatar-grid", role: "group", "aria-label": `${pack.name} pack` },
-    ...pack.avatars.map(a => h("button", {
+    ...pack.avatars.map((a, i) => h("button", {
       type: "button", class: "avatar-option", role: "radio", "aria-label": a.name, title: a.name, "data-pic": String(a.id), "data-sfx": "pick",
-      onclick: () => choose(a.id),
-    }, avatarImg(a.id, 72), h("span", null, a.name)))));
+      style: { "--i": String(i) }, onclick: () => choose(a.id),
+    }, avatarImg(a.id, 120), h("span", { class: "avatar-option-name" }, a.name), h("span", { class: "avatar-tick" }, icon("check", 14))))));
   const tabs = AVATAR_PACKS.map((pack, i) => h("button", {
-    type: "button", "aria-pressed": "false", "data-sfx": "tab", onclick: () => openPack(i),
+    type: "button", "aria-pressed": "false", "data-sfx": "tab", onclick: () => openPack(i, true),
   }, pack.name));
-  const openPack = (i: number) => {
-    packs.forEach((g, k) => { g.hidden = k !== i; });
+  let open = -1;
+  const openPack = (i: number, ripple: boolean) => {
+    if (i === open) return;
+    open = i;
+    packs.forEach((g, k) => {
+      g.hidden = k !== i;
+      g.classList.toggle("ripple", ripple && k === i);
+    });
     tabs.forEach((t, k) => t.setAttribute("aria-pressed", String(k === i)));
   };
-  openPack(Math.max(0, AVATAR_PACKS.findIndex(p => p.avatars.some(a => a.id === pic))));
+  openPack(Math.max(0, AVATAR_PACKS.findIndex(p => p.avatars.some(a => a.id === pic))), false);
   grid.append(...packs);
   const packTabs = h("div", { class: "segmented avatar-tabs", "aria-label": "Avatar packs", "data-pad-row": "" }, ...tabs);
   const shuffle = h("button", {
@@ -101,11 +123,15 @@ function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
     },
   }, icon("dice", 18), "Surprise me");
   show();
+  stage.append(h("div", { class: "me-spot" }), h("div", { class: "me-avatar-wrap" }, h("div", { class: "me-avatar-frame" }, card), h("div", { class: "me-floor" }),
+    h("div", { class: "me-avatar-caption" }, caption, packLabel)));
   return h("section", { class: "card me-card" },
-    h("div", { class: "me-stage" }, h("div", { class: "plinth" }, h("div", { class: "me-avatar-wrap" }, big, caption))),
+    stage,
     h("div", { class: "me-side" },
       h("div", { class: "me-name" }, h("h1", null, title), subtitle),
-      h("div", { class: "avatar-row" }, h("div", { class: "avatar-head" }, h("h3", null, "Your avatar"), packTabs), grid),
+      h("div", { class: "avatar-row" },
+        h("div", { class: "avatar-head" }, h("h3", null, "Your avatar"), h("span", { class: "avatar-count" }, `${AVATARS.length} to choose from`), packTabs),
+        grid),
       h("div", { class: "me-foot", "data-pad-row": "" }, shuffle, saved)));
 }
 
