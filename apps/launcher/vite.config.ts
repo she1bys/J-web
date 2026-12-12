@@ -12,5 +12,5 @@ export default defineConfig({
     outDir: "../../dist",
     emptyOutDir: true,
   },
-  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the J Web launcher" }), preloadMain()],
+  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the tuckzed launcher" }), preloadMain()],
 });

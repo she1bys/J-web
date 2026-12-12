@@ -19,7 +19,7 @@ Everything else (textures, sound effects, the character, the maps) is made in co
 
 ## Getting started
 
-Gracia is one of the games on [J Web](../../README.md). From the repository root:
+Gracia is one of the games on [tuckzed](../../README.md). From the repository root:
 
 ```bash
 npm install
@@ -39,7 +39,7 @@ npm run dev             # the launcher, at http://localhost:5173 (run both to cl
 
 ## Accounts
 
-When a player is signed in to J Web (see [docs/SUPABASE.md](../../docs/SUPABASE.md)):
+When a player is signed in to tuckzed (see [docs/SUPABASE.md](../../docs/SUPABASE.md)):
 
 - **Worlds go to the cloud.** Each world is one cloud save. Changes upload about 20 seconds after
   you build something, and straight away when you pause or quit. Worlds made as a guest move into
@@ -60,7 +60,7 @@ games/gracia/
 ├── src/
 │   ├── main.ts                Entry point: styles + starts the App
 │   ├── app/App.ts             The flow: title → menus → intro → game → pause
-│   ├── app/cloud.ts           Keeps worlds in the player's J Web account
+│   ├── app/cloud.ts           Keeps worlds in the player's tuckzed account
 │   ├── app/platform.ts        Play time and the link back to the launcher
 │   ├── config/
 │   │   ├── game.ts            Title text and credits  ← rename the game here
@@ -233,7 +233,7 @@ T or / commands · Q drop (Ctrl+Q whole stack) · V camera · Esc pause.
 ←/→ change slot · Y inventory · X drop · View/Back camera · d-pad ↑ fly · d-pad ↓ commands ·
 Start pause. In menus: d-pad or stick to move, A to choose, B to go back.
 
-**Character:** *Settings → Character* picks the skin, hair, outfit and heart colours of the figure you walk around as. Your picture in the menu is your J Web avatar, chosen on the launcher's Me page.
+**Character:** *Settings → Character* picks the skin, hair, outfit and heart colours of the figure you walk around as. Your picture in the menu is your tuckzed avatar, chosen on the launcher's Me page.
 
 **Phone / tablet (landscape):** left thumb anywhere for the joystick (push to the edge to sprint) ·
 drag on the right to look · hold MINE · tap USE to build or eat · JUMP (double-tap to fly in creative) ·

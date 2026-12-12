@@ -2,7 +2,7 @@
  * Platform-wide settings. Rename the platform here.
  */
 export const PLATFORM = {
-  name: "J Web",
+  name: "tuckzed",
   /** Shown under the name on the home page. */
   tagline: "Play together, right in your browser",
   domain: "tuckzed.com",

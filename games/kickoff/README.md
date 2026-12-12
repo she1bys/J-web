@@ -16,9 +16,9 @@ Their original README is kept as [UPSTREAM-README.md](UPSTREAM-README.md).
 
 ## What's different here
 
-- It lives in the J Web workspace as `@joanagame/kickoff`, builds into `dist/games/kickoff/`
+- It lives in the tuckzed workspace as `@joanagame/kickoff`, builds into `dist/games/kickoff/`
   with relative paths, and has a service worker (from `@joanagame/shared/vite`) so it plays offline.
-- The title menu has one more item, **J Web**, which goes back to the launcher
+- The title menu has one more item, **tuckzed**, which goes back to the launcher
   (`src/ui/ui.ts`).
 - Left out: Fantasy mode's panda (`public/panda/`), which isn't offered under an open licence, so
   there's no Fantasy mode; the asset sources (`assets-src/`) and Patch's development scripts.

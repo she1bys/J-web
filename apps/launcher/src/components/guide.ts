@@ -43,7 +43,7 @@ export function toggleGuide(hooks: GuideHooks): void {
   const recent = recentActivity().filter(a => gameById(a.game)).slice(0, 3);
   const name = account.state.status === "signed-in" ? account.displayName : "Guest";
   d.set(
-    h("header", { class: "guide-top" }, avatar(myAvatar(), "sm"), h("span", null, h("b", null, name), h("small", null, "J Web"))),
+    h("header", { class: "guide-top" }, avatar(myAvatar(), "sm"), h("span", null, h("b", null, name), h("small", null, "tuckzed"))),
     h("nav", { class: "guide-list", "aria-label": "Guide" },
       row("home", "Home", link("")),
       row("grid", "Games", link("games")),

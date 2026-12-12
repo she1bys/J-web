@@ -1,6 +1,6 @@
 {
-  "name": "J Web",
-  "short_name": "J Web",
+  "name": "tuckzed",
+  "short_name": "tuckzed",
   "description": "Play games together, right in your browser.",
   "start_url": "./",
   "scope": "./",

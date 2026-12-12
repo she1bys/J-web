@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import { preloadMain, serviceWorker } from "@joanagame/shared/vite";
 
 export default defineConfig({
-  // Relative asset paths: served from games/chess/ inside the J Web site.
+  // Relative asset paths: served from games/chess/ inside the tuckzed site.
   base: "./",
   // One .env.local at the repository root serves every app.
   envDir: "../..",

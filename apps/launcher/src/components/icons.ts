@@ -54,11 +54,18 @@ export function icon(name: keyof typeof PATHS | string, size = 20): DocumentFrag
   );
 }
 
-/** The J Web mark: a white pixel J in an outlined square. */
-export function logoMark(size = 32): DocumentFragment {
-  return trusted(
-    `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" fill="#ff2f7d"/><path shape-rendering="crispEdges" transform="translate(3 2.5)" fill="#0a0a0c" d="M2 0h4v4H6v2H5v1H1V6H0V4h2v2h2V1H2z"/></svg>`,
-  );
+/**
+ * The tuckzed wordmark: the name in black, lowercase, with its full stop. `size` is the height of
+ * the letters in CSS pixels. (Drawn as text in the site's font; replace with the logo picture when
+ * there is one.)
+ */
+export function logoWord(size = 28): HTMLElement {
+  const el = document.createElement("span");
+  el.className = "wordmark";
+  el.style.fontSize = `${size}px`;
+  el.setAttribute("aria-hidden", "true");
+  el.textContent = "tuckzed.";
+  return el;
 }
 
 /** The Discord mark (from Simple Icons, CC0), in the current text colour. */

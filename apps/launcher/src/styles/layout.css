@@ -20,7 +20,9 @@
 }
 .topbar.scrolled { background: var(--solid); border-bottom-color: var(--line-soft); }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; flex: none; }
-.brand .logo-mark { transition: transform var(--mid) var(--ease); }
+/* the wordmark: the name in black, tight and a little heavy */
+.wordmark { display: inline-block; font-family: var(--font); font-weight: 600; line-height: 1; letter-spacing: -0.03em; color: #111214; white-space: nowrap; }
+.brand .wordmark { transition: transform var(--mid) var(--ease); }
 
 /* The tabs: plain capitals; the current page is a white block. */
 .pills { position: relative; display: flex; gap: 2px; margin: 0 auto; }

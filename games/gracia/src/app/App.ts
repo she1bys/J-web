@@ -63,7 +63,7 @@ export class App {
   private net: NetSession | null = null;
   private readonly touch = isTouchDevice();
   private readonly reduce = prefersReducedMotion();
-  /** J Web account: worlds in the cloud, play time, and your name and look in every game. */
+  /** tuckzed account: worlds in the cloud, play time, and your name and look in every game. */
   private readonly cloud = new CloudSync();
   private readonly clock = new PlayClock(GAME_ID);
   private acct: AccountState = account.state;
@@ -162,7 +162,7 @@ export class App {
     await this.openDeepLink();
   }
 
-  /* ---------- J Web account ---------- */
+  /* ---------- tuckzed account ---------- */
 
   private bindAccount(): void {
     account.subscribe(s => {

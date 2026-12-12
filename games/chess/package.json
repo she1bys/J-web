@@ -2,7 +2,7 @@
   "name": "@joanagame/chess",
   "version": "0.1.0",
   "private": true,
-  "description": "Midnight Chess: chess on a carved 3D set. Runs inside J Web at /games/chess/.",
+  "description": "Midnight Chess: chess on a carved 3D set. Runs inside tuckzed at /games/chess/.",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5176",

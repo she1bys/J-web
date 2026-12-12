@@ -5,7 +5,7 @@ import { avatar } from "../components/avatar";
 import { h } from "../components/dom";
 import { celebrateLink } from "../components/fx";
 import { currentInput, focusEl, moveFocus, onInputChange, onPadButton, onPadMove, type Dir } from "../components/gamepad";
-import { discordMark, icon, logoMark } from "../components/icons";
+import { discordMark, icon, logoWord } from "../components/icons";
 import { openDiscord } from "../components/discord";
 import { sfx } from "../components/sound";
 import { buttonCap } from "../components/buttonHint";
@@ -172,7 +172,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
     me, back, featureBox, all, settings, whatsNew, row);
   // ——— The bar along the foot: the platform, and the community on Discord.
   const foot = h("footer", { class: "dash-foot" },
-    h("span", { class: "dash-foot-brand" }, logoMark(22), h("b", null, PLATFORM.name), h("span", null, PLATFORM.tagline)),
+    h("span", { class: "dash-foot-brand" }, logoWord(20), h("span", null, PLATFORM.tagline)),
     h("button", { type: "button", class: "foot-btn foot-discord", "aria-label": "Discord: chat with other players", "data-sfx": "", onclick: openDiscord },
       h("span", { class: "foot-orb", "aria-hidden": "true" }, discordMark(20)), h("span", null, "discord")));
   const el = h("section", { class: "dash-home", "aria-label": "Home" }, grid, legend, foot);

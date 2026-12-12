@@ -156,7 +156,7 @@ html.dash[data-input="pad"] .tile .tile-link:focus, html.dash[data-input="pad"] 
 }
 .dash-foot-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .dash-foot-brand b { font: 600 16px/1 var(--font); color: var(--dash-ink); white-space: nowrap; }
-.dash-foot-brand > span { color: #6f767c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: lowercase; }
+.dash-foot-brand > span:not(.wordmark) { color: #6f767c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: lowercase; }
 /* a silver button with a glossy round badge, green when you're on it */
 .foot-btn {
   display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 16px 0 4px; border: 0; border-radius: 19px; cursor: pointer; flex: none;
@@ -176,7 +176,7 @@ html.dash[data-input="pad"] .tile .tile-link:focus, html.dash[data-input="pad"] 
 }
 .foot-orb::before { content: ""; position: absolute; left: 14%; right: 14%; top: 4%; height: 44%; border-radius: 50% / 60% 60% 40% 40%; background: linear-gradient(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.05)); }
 .foot-orb svg { position: relative; width: 18px; height: 18px; filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.25)); }
-@media (max-width: 720px) { .dash-foot-brand > span { display: none; } }
+@media (max-width: 720px) { .dash-foot-brand > span:not(.wordmark) { display: none; } }
 
 /* ——— the Discord window ——— */
 html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }

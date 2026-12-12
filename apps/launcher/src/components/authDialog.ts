@@ -3,7 +3,7 @@ import {
 } from "@joanagame/shared";
 import { Dialog } from "./dialog";
 import { h } from "./dom";
-import { icon, logoMark } from "./icons";
+import { icon, logoWord } from "./icons";
 import { toast } from "./toast";
 
 export type AuthView = "signin" | "signup" | "forgot" | "recover";
@@ -51,7 +51,7 @@ function field(o: {
 }
 
 function header(title: string, sub: string): HTMLElement {
-  return h("div", { class: "auth-head" }, logoMark(40), h("h2", null, title), h("p", { class: "muted" }, sub));
+  return h("div", { class: "auth-head" }, logoWord(34), h("h2", null, title), h("p", { class: "muted" }, sub));
 }
 
 /** Sign in, create an account, reset a forgotten password, or choose a new one. */

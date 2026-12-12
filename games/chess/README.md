@@ -1,6 +1,6 @@
 # Midnight Chess
 
-Chess on a carved 3D wooden set, inside J Web at `/games/chess/`.
+Chess on a carved 3D wooden set, inside tuckzed at `/games/chess/`.
 
 ```bash
 npm run dev:chess        # from the repository root: http://localhost:5176/

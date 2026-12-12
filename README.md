@@ -1,6 +1,6 @@
-# J Web
+# tuckzed
 
-**Play together, right in your browser.** J Web is a small game platform: open the launcher,
+**Play together, right in your browser.** tuckzed is a small game platform: open the launcher,
 make one free account, and play every game with it. Your name, your avatar, your saves and your play
 time follow you from game to game and from device to device.
 
@@ -34,7 +34,7 @@ spotlit floor on the Me page. Little sounds play on every move and press, calm a
 the browser (no audio files): soft felt-mallet notes in one key, a small "tup" as you move, two notes
 up when you choose and down when you go back, a slow breath between pages, a warm chord that blooms
 for the guide and for starting a game, all softened and in a dark, quiet room (`components/sound.ts`). The type is Barlow and
-Barlow Condensed (SIL Open Font Licence). The top bar shows just the logo (no name beside it). A light grey bar along the foot of the home page has the
+Barlow Condensed (SIL Open Font Licence). The top bar shows the logo, the name **tuckzed.** in black (`logoWord()` in `components/icons.ts`; the tab and app icons are a black **t.** on white). A light grey bar along the foot of the home page has the
 name and a Discord button (see [Discord](#discord)). If the connection drops, a note says the games still
 work, and another says when it's back. (`apps/launcher/src/styles/dash.css` for the frame and
 the home page, `pages.css` for the other pages.)

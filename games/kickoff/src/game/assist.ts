@@ -1,4 +1,4 @@
-// Driver assists for the player's own car (J Web). They only change what the player asks of the car, the same
+// Driver assists for the player's own car (tuckzed). They only change what the player asks of the car, the same
 // way a hand on the pad would, so the simulation underneath stays exactly as it was: bots, replays and online play see
 // ordinary inputs. Each one can be turned off in Settings, Controls.
 //

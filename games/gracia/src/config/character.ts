@@ -1,5 +1,5 @@
 // Your character in Gracia: the colours of the blocky figure you walk around as (kept with this
-// game's settings). Your picture in every J Web game is your avatar, chosen in the launcher.
+// game's settings). Your picture in every tuckzed game is your avatar, chosen in the launcher.
 export interface Swatch { name: string; color: number }
 
 export const SKIN: Swatch[] = [

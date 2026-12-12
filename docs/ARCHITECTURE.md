@@ -1,4 +1,4 @@
-# How J Web is put together
+# How tuckzed is put together
 
 ```
  tuckzed.com/                     ← apps/launcher       (the main menu)

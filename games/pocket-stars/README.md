@@ -2,7 +2,7 @@
 
 Pool in the browser, on a 3D table in a deep blue room: 8-ball or 9-ball against one of three
 computer players or a friend on the same device, star challenges, and practice on your own. It
-runs inside J Web at `/games/pocket-stars/`.
+runs inside tuckzed at `/games/pocket-stars/`.
 
 The physics, rules, computer players and menus are original and made in code. The table model and
 the table sounds come from other people, used under their licences and credited below.

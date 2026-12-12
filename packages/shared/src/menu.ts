@@ -1,5 +1,5 @@
 /**
- * The J Web menu: a big title, a coloured header bar and a list of rows, one of them
+ * The tuckzed menu: a big title, a coloured header bar and a list of rows, one of them
  * selected (white). Up and down (or the mouse) pick a row, Enter or a tap runs it, left and right
  * flick through a row's values, and Esc goes back. Below the list, a line about the selected row.
  * Styles: ui/ui.css.

@@ -2,7 +2,7 @@
   "name": "joanagame",
   "version": "0.3.0",
   "private": true,
-  "description": "J Web: a web game platform. A launcher with accounts, and games that run in the browser.",
+  "description": "tuckzed: a web game platform. A launcher with accounts, and games that run in the browser.",
   "type": "module",
   "workspaces": [
     "packages/*",
