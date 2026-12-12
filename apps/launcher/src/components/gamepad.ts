@@ -180,26 +180,34 @@ export function moveFocus(dir: Dir): boolean {
   let bestScore = Infinity;
   // Up to the tabs only from the top of the page: further down, Up goes up the page first.
   const skipTop = dir === "up" && window.scrollY > 40 && !current.closest(".topbar");
+  // Sideways stays where it is: within the page, or along the top (or bottom) bar, never across.
+  const bar = (el: Element) => el.closest(".topbar, .tabbar");
+  const sideways = dir === "left" || dir === "right";
+  const here = bar(current);
   for (const el of all) {
     if (el === current || el.contains(current) || current.contains(el)) continue;
     if (skipTop && el.closest(".topbar")) continue;
+    if (sideways && bar(el) !== here) continue;
     const b = el.getBoundingClientRect();
     // Distances between the facing edges, so wide and narrow things compare fairly.
     let along: number, across: number;
     if (dir === "left" || dir === "right") {
       along = dir === "right" ? b.left - a.right : a.left - b.right;
-      if (along < -a.width * 0.5) continue;
+      if (along < -Math.min(a.width, b.width) * 0.5) continue;
       const overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
       across = overlap > 0 ? 0 : Math.abs(b.top + b.height / 2 - ay);
       // Sideways means roughly on this row: don't jump up to the top bar or down the page.
       if (across > Math.max(0, along) * 1.2 + a.height) continue;
     } else {
       along = dir === "down" ? b.top - a.bottom : a.top - b.bottom;
-      if (along < -a.height * 0.5) continue;
+      if (along < -Math.min(a.height, b.height) * 0.5) continue;
       const overlap = Math.min(a.right, b.right) - Math.max(a.left, b.left);
       across = overlap > 0 ? 0 : Math.abs(b.left + b.width / 2 - ax);
+      // of two things both straight above (or below), the one more in line with this one
+      if (overlap > 0) across = -Math.min(1, overlap / a.width) * 12;
     }
-    const score = Math.max(0, along) + across * 2.2;
+    // Up and down reach the top (or bottom) bar only when nothing on the page lies that way.
+    const score = Math.max(0, along) + across * 2.2 + (bar(el) !== here ? 1e5 : 0);
     if (score < bestScore) {
       bestScore = score;
       best = el;

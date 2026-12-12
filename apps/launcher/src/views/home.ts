@@ -42,7 +42,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
   const info = h("span", { class: "df-info", "aria-live": "polite" });
   const feature = celebrateLink(h("a", { class: "dt dt-feature", href: "#", target: newTab ? "_blank" : null },
     layers, h("span", { class: "df-shade" }), info));
-  const details = h("a", { class: "df-details", href: "#", "data-sfx": "nav" }, icon("info", 18), h("span", null, "details"));
+  const details = h("a", { class: "df-details", href: "#", "data-sfx": "nav", "data-pad-skip": "" }, icon("info", 18), h("span", null, "details"));
   const featureBox = h("div", { class: "dash-feature" }, feature, details);
 
   const drawFeature = () => {
@@ -192,10 +192,24 @@ function dashboard(ctx: ViewContext): HTMLElement {
       focusEl(next);
       return true;
     }
+    // the bar at the foot: up goes back to the game you were on; there's nothing beside its button
+    if (active?.closest(".dash-foot")) {
+      if (dir === "up" && cards[at] && active.getBoundingClientRect().top - cards[at].getBoundingClientRect().bottom < 120) { focusEl(cards[at]); return true; }
+      if (dir === "left" || dir === "right") { sfx("bump"); return true; }
+      return false;
+    }
+    // up from any tile along the top goes to the tabs, as it does from the big tile
+    const current = document.querySelector<HTMLElement>('.pills .pill[aria-current="page"]');
+    if (dir === "up" && current?.offsetParent && active?.matches(".dash-grid .dt") && active.getBoundingClientRect().top - grid.getBoundingClientRect().top < 12) {
+      focusEl(current);
+      return true;
+    }
     if (active === details) feature.focus({ preventScroll: true });
     if (document.activeElement === feature) {
-      const current = document.querySelector<HTMLElement>('.pills .pill[aria-current="page"]');
-      if (dir === "up" && current?.offsetParent) { focusEl(current); return true; }
+      // (only where the layout puts them there: on narrower screens the tiles sit differently)
+      const f = feature.getBoundingClientRect();
+      if (dir === "right" && all.getBoundingClientRect().left < f.right - 4) return false;
+      if (dir === "down" && cards[at] && cards[at].getBoundingClientRect().top - f.bottom > 48) return false;
       if (dir === "right") { focusEl(all); return true; }
       if (dir === "down" && cards[at]) { focusEl(cards[at]); return true; }
     }
