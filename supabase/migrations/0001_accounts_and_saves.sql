@@ -158,3 +158,13 @@ $$;
 
 revoke all on function public.delete_own_account() from public, anon;
 grant execute on function public.delete_own_account() to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- What the website's public key may touch. New Supabase projects can be made without giving the
+-- website access to new tables, so it's given here, table by table, and no more than the rules
+-- above allow anyway: anyone can read profiles; a signed-in player can change their profile and
+-- read and write their own saves; play time is only read (it's added through add_play_time).
+grant select on public.profiles to anon, authenticated;
+grant update on public.profiles to authenticated;
+grant select, insert, update, delete on public.game_saves to authenticated;
+grant select on public.game_stats to authenticated;
