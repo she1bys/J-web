@@ -7,9 +7,9 @@ import type { Vec } from "../../core/table";
  * runs for a few seconds after the aim last moved, then the table goes still again (so a table
  * left alone isn't redrawn: see FrameGate).
  */
-const SPEED = 140; // cm/s along the line
-const GAP = 45; // cm of quiet after each pulse arrives
-const RUN = 3.2; // s it keeps going after the aim moves
+const SPEED = 50; // cm/s along the line: an unhurried glide, a few seconds down a long line
+const GAP = 25; // cm of quiet after each pulse arrives (half a second)
+const RUN = 6; // s it keeps going after the aim moves (long enough to reach the end of a long line)
 
 const VERT = `
 varying vec2 vUv;

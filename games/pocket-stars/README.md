@@ -581,9 +581,9 @@ over a hole (one can still rest on the lip, as on a real table).
   the bounce (none into a pocket's mouth). Each stops at the first ball or cushion in its way;
   nothing bends. The Aiming lines setting (pause menu) makes the two after-lines long or short, or,
   on Basic, leaves them off: only the line to the ring, for players who'd rather judge the rest.
-  As you aim, a soft pulse of light runs down the line to the ring, which lights up and swells a
-  little as it arrives, then the next (`three/aimFlow.ts`); a few seconds after the aim last moved
-  it stops, so a still table isn't redrawn (not on a foul aim, nor with reduced motion). At the
+  As you aim, a soft pulse of light glides slowly down the line to the ring (half a metre a
+  second), which lights up and swells a little as it arrives, then the next after a short pause
+  (`three/aimFlow.ts`); six seconds after the aim last moved it stops, so a still table isn't redrawn (not on a foul aim, nor with reduced motion). At the
   start of each turn the lines fade in over a quarter of a second rather than popping on.
 - **Gravity.** Standard gravity, 9.80665 m/s² (`G` in `src/core/physics.ts`), for the cloth's
   friction and for balls falling into pockets.
