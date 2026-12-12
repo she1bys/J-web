@@ -1,0 +1,135 @@
+/*
+ * The controls in the Xbox 360 dashboard's way: silver gradient buttons and panels that turn a
+ * glossy green when chosen, grey gradient title bars, white fields with a thin grey edge.
+ * The gradients are adapted from 360CSS by Tarmo1 (MIT licence, github.com/tarmo1/360css).
+ * Loaded last, so it sits over the rest of the launcher's look.
+ */
+html.dash {
+  --x-silver: linear-gradient(180deg, #ececec 0%, #e3e3e3 45%, #d4d4d4 92%);
+  --x-silver-hi: linear-gradient(180deg, #f7f7f7 0%, #ececec 45%, #dedede 92%);
+  --x-green: linear-gradient(0deg, #738f32 0%, #8edb46 100%);
+  --x-green-hi: linear-gradient(0deg, #7fa236 0%, #a3e85a 100%);
+  --x-dark: linear-gradient(0deg, #707070 7%, #999999 63%, #a3a3a3 80%);
+  --x-red: linear-gradient(0deg, #a3262f 0%, #e2515b 100%);
+  --x-ink: #525252;
+  --x-edge: inset 0 1px 0 rgb(255 255 255 / 0.65), 0 1px 2px rgb(0 0 0 / 0.18);
+  --x-gloss: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 1px 2px rgb(0 0 0 / 0.2);
+}
+
+/* ——— buttons: silver; green when you're on one; the main ones always green ——— */
+html.dash .btn { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); }
+html.dash .btn:hover, html.dash .btn:focus-visible, html.dash[data-input="pad"] .btn:focus {
+  background: var(--x-green); color: #fff; box-shadow: var(--x-gloss), 0 0 0 2px #fff, 0 0 16px 2px rgb(142 219 70 / 0.55);
+}
+html.dash .btn-accent, html.dash .btn-primary { background: var(--x-green); color: #fff; box-shadow: var(--x-gloss); text-shadow: 0 1px 1px rgb(0 0 0 / 0.25); }
+html.dash .btn-accent:hover, html.dash .btn-primary:hover, html.dash .btn-accent:focus-visible, html.dash .btn-primary:focus-visible,
+html.dash[data-input="pad"] .btn-accent:focus, html.dash[data-input="pad"] .btn-primary:focus { background: var(--x-green-hi); color: #fff; }
+html.dash .btn-danger { background: var(--x-red); color: #fff; box-shadow: var(--x-gloss); }
+html.dash .btn-danger:hover, html.dash .btn-danger:focus-visible { background: var(--x-red); filter: brightness(1.1); color: #fff; }
+html.dash .btn-ghost { background: none; box-shadow: none; color: var(--x-ink); }
+html.dash .btn:disabled { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); filter: none; }
+html.dash .sound-btn, html.dash .icon-btn { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); }
+html.dash .icon-btn:hover, html.dash .icon-btn:focus-visible { background: var(--x-green); color: #fff; }
+html.dash .account-chip { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); }
+html.dash .account-chip:hover, html.dash .account-chip:focus-visible { background: var(--x-green); color: #fff; }
+
+/* ——— choices: a row of silver buttons, the chosen one green ——— */
+html.dash .segmented { gap: 3px; background: none; }
+html.dash .segmented button { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); }
+html.dash .segmented button:hover { background: var(--x-silver-hi); color: var(--dash-ink); }
+html.dash .segmented button[aria-pressed="true"] { background: var(--x-green); color: #fff; box-shadow: var(--x-gloss); text-shadow: 0 1px 1px rgb(0 0 0 / 0.2); }
+html.dash .chip-btn, html.dash .tab { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); }
+html.dash .chip-btn:hover, html.dash .tab:hover { background: var(--x-silver-hi); color: var(--dash-ink); }
+html.dash .chip-btn[aria-pressed="true"], html.dash .chip-btn[style][aria-pressed="true"], html.dash .tab[aria-selected="true"] {
+  background: var(--x-green); color: #fff; box-shadow: var(--x-gloss); text-shadow: 0 1px 1px rgb(0 0 0 / 0.2);
+}
+
+/* ——— fields: white with a thin grey edge; the sort is a silver button ——— */
+html.dash .field input, html.dash .big-search { background: #fff; border: 1px solid #8c8c8c; box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.12); }
+html.dash .select {
+  border: 0; color: var(--x-ink); box-shadow: var(--x-edge);
+  background-image: linear-gradient(45deg, transparent 50%, var(--x-ink) 50%), linear-gradient(135deg, var(--x-ink) 50%, transparent 50%), var(--x-silver);
+  background-position: calc(100% - 22px) 52%, calc(100% - 16px) 52%, 0 0; background-size: 6px 6px, 6px 6px, 100% 100%; background-repeat: no-repeat;
+}
+
+/* ——— panels: a silver body under a grey title bar, like the console's windows ——— */
+html.dash .card { background: var(--x-silver); box-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 12px 26px -14px rgb(0 0 0 / 0.35); }
+html.dash .card-pad { --cp-y: 26px; --cp-x: 28px; padding: var(--cp-y) var(--cp-x); }
+html.dash .card-pad > .card-title:first-child {
+  margin: calc(var(--cp-y) * -1) calc(var(--cp-x) * -1) 18px; padding: 0 var(--cp-x); height: 46px;
+  background: var(--x-dark); color: #fff; font-size: 19px; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+}
+html.dash .card-pad > .card-title:first-child svg { color: #fff; }
+html.dash .card .setting { border-color: rgb(0 0 0 / 0.1); }
+html.dash .card .setting small, html.dash .card .facts dt { color: #6b6b6b; }
+html.dash .card .note { background: rgb(255 255 255 / 0.55); }
+html.dash .danger-zone > .card-title:first-child { background: var(--x-red); }
+html.dash .play-card { background: var(--x-silver); }
+@media (max-width: 720px) { html.dash .card-pad { --cp-y: 22px; --cp-x: 20px; } }
+/* the stat boxes on Me */
+html.dash .stat { background: var(--x-silver); border-top: 0; box-shadow: inset 0 3px 0 #8edb46, var(--x-edge); }
+html.dash .feature { background: var(--x-silver); }
+
+/* ——— dialogs: a silver window with the grey bar along its top ——— */
+html.dash .dialog { background: var(--x-silver); border-top: 0; }
+html.dash .dialog-body::before { content: ""; display: block; height: 10px; margin: -32px -28px 22px; background: var(--x-dark); }
+html.dash .lightbox .dialog-body::before { display: none; }
+html.dash .lightbox { background: #101215; }
+
+/* ——— notes that come and go, and the controller's hints: the dark panel ——— */
+html.dash .toast { background: var(--x-dark); color: #fff; border-bottom: 3px solid #8edb46; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25); }
+html.dash .toast svg { color: #fff; }
+html.dash .pad-hints { background: var(--x-dark); color: #fff; text-shadow: 0 1px 1px rgb(0 0 0 / 0.3); backdrop-filter: none; }
+
+/* ——— the guide: a square panel in the middle, with dark bars top and bottom, the row you're on green ——— */
+html.dash .dialog.guide {
+  width: min(360px, calc(100vw - 24px)); margin: auto;
+  border: 3px solid #6c7880; border-radius: 0; background: linear-gradient(#e8ecef, #b8c2c8); overflow: hidden;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.55);
+}
+html.dash .dialog.guide[open] { animation: guide-in 0.28s var(--ease); }
+@keyframes guide-in { from { opacity: 0; transform: scale(0.96); } }
+html.dash .dialog.guide::backdrop { background: rgb(20 24 27 / 0.45); backdrop-filter: blur(2px); }
+html.dash .dialog.guide .dialog-close { display: none; }
+html.dash .dialog.guide .dialog-body { padding: 0; }
+html.dash .dialog.guide .dialog-body::before { display: none; }
+.guide-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #2c3539; color: #fff; }
+.guide-top .avatar { width: 40px; height: 40px; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85); }
+.guide-top > span { display: grid; gap: 3px; }
+.guide-top b { font: 600 17px/1.1 var(--font); }
+.guide-top small { font: 500 12px/1 var(--font); color: #aab4ba; text-transform: lowercase; letter-spacing: 0.04em; }
+.guide-list { display: grid; gap: 4px; padding: 8px; max-height: min(62vh, 520px); overflow-y: auto; }
+.guide-label { margin: 8px 6px 2px; font: 600 12px/1 var(--font); color: #56636b; text-transform: lowercase; letter-spacing: 0.05em; }
+.guide-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; border-radius: 0;
+  background: rgb(255 255 255 / 0.6); color: #222; font: 500 16px/1.1 var(--font); text-align: left; text-decoration: none; cursor: pointer;
+}
+.guide-row svg { flex: none; color: #56636b; }
+.guide-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: lowercase; }
+.guide-row small { color: #56636b; font: 500 12px/1 var(--font); }
+.guide-row:hover, .guide-row:focus-visible, html[data-input="pad"] .guide-row:focus {
+  outline: 0; background: linear-gradient(#8ce038, #57a616); color: #fff; font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6); text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+}
+.guide-row:hover svg, .guide-row:focus-visible svg, html[data-input="pad"] .guide-row:focus svg,
+.guide-row:hover small, .guide-row:focus-visible small, html[data-input="pad"] .guide-row:focus small { color: #fff; }
+.guide-prompts { display: flex; align-items: center; gap: 8px; padding: 9px 16px; background: #2c3539; color: #ddd; font: 500 13px/1 var(--font); text-transform: lowercase; }
+.guide-prompts span + .cap { margin-left: 10px; }
+.guide-prompts .cap-x360 svg { width: 20px; height: 20px; }
+
+/* ——— the on-screen keyboard: silver keys, the one you're on green ——— */
+html.dash .kb-key { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); border-radius: 0; }
+html.dash .kb-key:hover, html.dash .kb-key:focus {
+  background: var(--x-green); color: #fff; outline: 0; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+  box-shadow: var(--x-gloss), 0 0 0 2px #fff, 0 0 14px 2px rgb(142 219 70 / 0.6);
+}
+html.dash .kb-done { background: var(--x-green); color: #fff; box-shadow: var(--x-gloss); }
+html.dash .kb-done:hover, html.dash .kb-done:focus { background: var(--x-green-hi); }
+html.dash .kb-key[aria-pressed="true"] { background: var(--x-dark); color: #fff; box-shadow: var(--x-gloss); }
+html.dash .kb-text { border: 1px solid #8c8c8c; box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.15); }
+html.dash .kb-help { margin: 18px -28px -28px; padding: 10px 28px; background: var(--x-dark); color: #fff; text-shadow: 0 1px 1px rgb(0 0 0 / 0.3); }
+html.dash .kb-help .cap:not(.cap-x360) { background: #fff; color: #333; text-shadow: none; }
+
+/* ——— the controls legend under the home screen: bumpers as dark gradient pills ——— */
+html.dash .dash-legend { color: var(--x-ink); }
+html.dash .dash-legend .cap:not(.cap-x360) { background: var(--x-dark); color: #fff; box-shadow: var(--x-gloss); text-shadow: 0 1px 1px rgb(0 0 0 / 0.3); }

@@ -43,7 +43,10 @@ export function watchControllers(): void {
     line.textContent = "Turn it back on or plug it in to carry on.";
     words.append(title, line);
     card.append(img, words);
+    // a manual popover sits in the top layer, so the card shows over an open dialog too
+    card.popover = "manual";
     document.body.append(card);
+    try { card.showPopover(); } catch { /* an older browser: the fixed card is enough */ }
   });
   window.addEventListener("gamepadconnected", hide);
   for (const type of ["keydown", "pointerdown"] as const) window.addEventListener(type, () => card && hide(), { passive: true });
@@ -58,10 +61,11 @@ function addStyle(): void {
   const s = document.createElement("style");
   s.textContent = `
 .jw-pad {
-  position: fixed; z-index: 2147483000; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom));
+  position: fixed; z-index: 2147483000; inset: auto auto calc(28px + env(safe-area-inset-bottom)) 50%; margin: 0; overflow: visible;
   display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 32px);
-  padding: 14px 26px 14px 16px; border-radius: 4px;
-  background: #fff; color: #26292d; box-shadow: 0 14px 40px rgb(0 0 0 / 0.28), 0 0 0 1px rgb(0 0 0 / 0.06);
+  padding: 14px 26px 14px 16px; border-radius: 0;
+  background: linear-gradient(180deg, #4a5257 0%, #2c3539 55%, #1f2629 100%); color: #fff;
+  border: 2px solid #8a969d; box-shadow: 0 14px 40px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.18);
   font: 400 15px/1.35 Barlow, system-ui, sans-serif; text-align: left;
   transform: translateX(-50%); animation: jw-pad-in 0.38s cubic-bezier(.2,.9,.3,1.25) both;
   pointer-events: none;
@@ -69,7 +73,8 @@ function addStyle(): void {
 .jw-pad img { flex: none; width: 56px; height: 56px; }
 .jw-pad div { display: grid; gap: 3px; }
 .jw-pad strong { font-weight: 600; font-size: 17px; }
-.jw-pad span { color: #5b6168; }
+.jw-pad span { color: #c3ccd1; }
+.jw-pad img { border-radius: 50%; background: #e9ecee; box-shadow: 0 0 0 2px #8ce038; }
 .jw-pad.jw-pad-out { animation: jw-pad-out 0.3s ease-in both; }
 @keyframes jw-pad-in { from { opacity: 0; transform: translate(-50%, 24px) scale(0.94); } }
 @keyframes jw-pad-out { to { opacity: 0; transform: translate(-50%, 16px); } }

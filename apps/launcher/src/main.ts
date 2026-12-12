@@ -11,6 +11,8 @@ import "./styles/console.css";
 import "@fontsource/barlow/300.css";
 import "./styles/dash.css";
 import "./styles/pages.css";
+// the controls in the Xbox 360 way (adapted from 360CSS, MIT)
+import "./styles/x360.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
 import { watchControllers } from "@joanagame/shared/padNotice";
