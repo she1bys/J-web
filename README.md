@@ -21,7 +21,7 @@ Everything (code, art, sounds, music) is original and made for this project.
 | **Games** | The whole library: search (press `/`), genre filters, sorting |
 | **Game page** | Cover, Play, about, screenshots (click to enlarge), features, how to play for keyboard / touch / controller, updates, your progress, details |
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
-| **Settings** | Email, password, sign out, delete account, sounds on / off, music on / off, open games in this tab or a new one, install as an app, clear history |
+| **Settings** | Email, password, sign out, delete account, sounds on / off, open games in this tab or a new one, install as an app, clear history |
 
 The look is a light console dashboard, on every page: a pale grey room where soft lights
 wander and broad white ribbons swell and flow behind everything (still if you ask for reduced
@@ -29,12 +29,7 @@ motion), the tabs along the top in big thin lowercase with a faint green glow be
 and flat square tiles and white cards. Whatever you point at or move to grows a little and gets a
 white frame and a green glow; the main action (Play) is green, and each game's own colour is a
 thin mark on its tiles and page. Headings are thin and lowercase. Your character stands on a pale,
-spotlit floor on the Me page. Little sounds play on every point and press, and relaxing music plays quietly behind the
-dashboard: "Hypnotic Chill" by cynicmusic (CC0, from OpenGameArt), the same track Kickoff uses. It
-fades in on the first click, key or touch (browsers keep sound off until then), loops, goes quiet
-while the tab is hidden and fades out when a game starts. The speaker in the top bar silences it
-with the other sounds, and Settings has its own switch (`components/music.ts`,
-`public/audio/hypnotic_chill.opus`). The type is Barlow and
+spotlit floor on the Me page. Little sounds play on every point and press. The type is Barlow and
 Barlow Condensed (SIL Open Font Licence). There's no footer: if the connection drops, a note says the games still
 work, and another says when it's back. (`apps/launcher/src/styles/dash.css` for the frame and
 the home page, `pages.css` for the other pages.)

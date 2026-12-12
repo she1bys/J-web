@@ -1,4 +1,3 @@
-import { fadeOutMusic } from "./music";
 import { sfx } from "./sound";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -37,8 +36,6 @@ export function celebrateLink(a: HTMLAnchorElement): HTMLAnchorElement {
     confetti(r.left + r.width / 2, r.top + r.height / 2, 24);
     a.classList.add("launching");
     const go = () => (a.target === "_blank" ? window.open(a.href, "_blank", "noopener") : location.assign(a.href));
-    // leaving for a game in this tab: the dashboard's music bows out
-    if (a.target !== "_blank") fadeOutMusic();
     setTimeout(() => {
       a.classList.remove("launching");
       go();
