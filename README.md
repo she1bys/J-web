@@ -23,15 +23,25 @@ Everything (code, art, sounds, music) is original and made for this project.
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
 | **Settings** | Email, password, sign out, delete account, sounds on / off, open games in this tab or a new one, install as an app, clear history |
 
-The home page is the exception: light, with white frames and a green glow on the tile you're on
-(`apps/launcher/src/styles/dash.css`, switched on by `<html class="dash">`). Everywhere else the look is minimal, square and bold: near-black backgrounds, big white condensed capitals, thin
-quiet lines, a white bar for whatever is selected, one bright accent for the main action (Play),
-and each game's own colour as a small mark on its tiles and page. No rounded corners. Your character
-stands on a spotlit floor on the Me page. Little sounds play on every point and press. The type is
-Barlow and Barlow Condensed (SIL Open Font Licence). The games' menus share the same kit
-(`@joanagame/shared/menu` and `ui.css`): a title, a coloured header bar and a list of rows, worked
-with the mouse, touch, arrow keys or WASD, Enter and Esc. Everything
-respects the system's *reduce motion* setting.
+The look is a light console dashboard, on every page: a pale grey room with soft white ribbons
+drifting behind, the tabs along the top in big thin lowercase with a bar under the one that's on,
+and flat square tiles and white cards. Whatever you point at or move to grows a little and gets a
+white frame and a green glow; the main action (Play) is green, and each game's own colour is a
+thin mark on its tiles and page. Headings are thin and lowercase. Your character stands on a pale,
+spotlit floor on the Me page. Little sounds play on every point and press. The type is Barlow and
+Barlow Condensed (SIL Open Font Licence). (`apps/launcher/src/styles/dash.css` for the frame and
+the home page, `pages.css` for the other pages.)
+
+**Changing page** slides like a dashboard: the pages sit side by side in a strip in the order of
+the tabs (a game's page just after Games), so going to a tab further right slides the page you're
+on off to the left as the new one comes in from the right, and going back slides the other way.
+The new page's tiles arrive a beat behind it, column by column, and the bar under the tabs glides
+along to the new one (`components/pageTurn.ts`). `[` and `]` switch to the tab before or after,
+like a controller's shoulder buttons.
+
+The games' menus share their own kit (`@joanagame/shared/menu` and `ui.css`): a title, a coloured
+header bar and a list of rows, worked with the mouse, touch, arrow keys or WASD, Enter and Esc.
+Everything respects the system's *reduce motion* setting.
 
 **Controllers**: the whole launcher works with a DualSense, DualShock, Xbox or any standard
 controller. The d-pad or left stick moves, A / Cross presses, B / Circle goes back, LB RB / L1 R1

@@ -10,6 +10,7 @@ import "./styles/console.css";
 // the home screen's dashboard: thin Barlow for its lowercase tabs and titles
 import "@fontsource/barlow/300.css";
 import "./styles/dash.css";
+import "./styles/pages.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
 

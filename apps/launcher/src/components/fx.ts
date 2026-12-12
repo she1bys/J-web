@@ -1,7 +1,8 @@
 import { sfx } from "./sound";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const COLORS = ["#ffffff", "#ff5fa2"];
+// (green and white bits, with dark ones to show on the light dashboard)
+const COLORS = ["#6fd23c", "#ffffff", "#26292d"];
 
 /** A small burst of paper bits from a point on the screen. */
 export function confetti(x: number, y: number, count = 28): void {

@@ -4,6 +4,7 @@ import { avatar } from "../components/avatar";
 import { startGamepad } from "../components/gamepad";
 import { h } from "../components/dom";
 import { reveal } from "../components/fx";
+import { placeTabBar, turnPage } from "../components/pageTurn";
 import { icon, logoMark } from "../components/icons";
 import { setSoundEnabled, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
@@ -49,20 +50,21 @@ export class Launcher {
   private askedRecovery = false;
   private drawn = false;
   private visited: string[] = [location.hash];
+  /** Under the tab that's on: a bar that glides along to the next one. */
+  private tabBar = h("span", { class: "tab-bar", "aria-hidden": "true" });
+  /** Where the page shown sits in the strip of pages (the tabs' order; a game's page just after Games). */
+  private place = -1;
 
   constructor(root: HTMLElement) {
     setSoundEnabled(this.prefs.sound);
-    // a quiet dark backdrop behind every page
+    // the whole launcher is a light dashboard (index.html paints the first frame the same)
+    document.documentElement.classList.add("dash");
+    // a pale room with soft white ribbons behind every page
     root.replaceChildren(h("div", { class: "space", "aria-hidden": "true" }), this.frame());
     wireSounds(document.body);
     this.drawSound();
     startGamepad({
-      page: step => {
-        const section = currentRoute().parts[0] ?? "";
-        const i = Math.max(0, NAV.findIndex(n => n.path === section));
-        sfx("nav");
-        navigate(NAV[(i + step + NAV.length) % NAV.length].path);
-      },
+      page: step => this.step(step),
       settings: () => { sfx("nav"); navigate("settings"); },
       back: () => {
         // Back to the page you came from in the launcher; from the first page, back to Home.
@@ -87,6 +89,11 @@ export class Launcher {
     window.addEventListener("offline", () => this.drawStatus());
     document.addEventListener("keydown", e => {
       const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
+      // [ and ] (like a controller's shoulder buttons): the tab before or after this one
+      if ((e.key === "[" || e.key === "]") && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        this.step(e.key === "]" ? 1 : -1);
+      }
       if (e.key === "/" && !typing && !document.querySelector("dialog[open]")) {
         e.preventDefault();
         if (currentRoute().parts[0] !== "games" || currentRoute().parts[1]) navigate("games");
@@ -122,7 +129,9 @@ export class Launcher {
         h("span", { class: "brand-name" }, "J ", h("b", null, "Web"))),
       this.pills,
       h("div", { class: "top-right" }, this.soundBtn, this.chipSlot));
-    this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")));
+    this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")), this.tabBar);
+    window.addEventListener("resize", () => placeTabBar(this.pills, this.tabBar));
+    void document.fonts?.ready.then(() => placeTabBar(this.pills, this.tabBar));
     const tabbar = h("nav", { class: "tabbar", "aria-label": "Main" }, NAV.map(n => this.navLink(n.path, n.label, n.icon, "tab-link")));
     this.soundBtn.addEventListener("click", () => {
       this.setPrefs({ sound: !this.prefs.sound });
@@ -197,26 +206,38 @@ export class Launcher {
       else a.removeAttribute("aria-current");
     }
     document.title = PLATFORM.name;
-    // the home screen is a light dashboard; every other page keeps the dark room
-    const dash = section === "";
-    document.documentElement.classList.toggle("dash", dash);
-    // (index.html paints <html> dark inline, for the first frame)
-    document.documentElement.style.background = dash ? "#e4e7ea" : "#0a0b0f";
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dash ? "#eceef0" : "#0a0b0f");
+    placeTabBar(this.pills, this.tabBar);
     const ctx: ViewContext = { route, account: this.acct, prefs: this.prefs, setPrefs: this.setPrefs };
     const scroll = window.scrollY;
     const page = viewFor(section)(ctx);
     // Arrive with motion on a new page; redraws of the same page (sign-in, settings) stay still.
     const animate = navigated || !this.drawn;
     this.drawn = true;
-    if (!animate) page.classList.add("still");
-    this.main.replaceChildren(page);
-    if (animate) reveal(this.main);
-    if (navigated) {
-      window.scrollTo(0, 0);
-      this.main.focus({ preventScroll: true });
-    } else {
+    // Pages sit side by side in the order of the tabs, a game's page just after Games: going to
+    // one further along slides the strip left, going back slides it right.
+    const place = Math.max(0, NAV.findIndex(n => n.path === section)) + (route.parts[1] ? 0.5 : 0);
+    const dir = this.place < 0 || place === this.place ? 1 : Math.sign(place - this.place);
+    this.place = place;
+    if (!animate) {
+      page.classList.add("still");
+      this.main.replaceChildren(page);
       window.scrollTo(0, scroll);
+      return;
     }
+    // (the page shown now: the last in main, past any still sliding away)
+    const last = this.main.lastElementChild as HTMLElement | null;
+    const old = last && !last.classList.contains("turning-out") ? last : null;
+    if (navigated) window.scrollTo(0, 0);
+    turnPage(this.main, old, page, dir, navigated ? scroll : 0);
+    reveal(page);
+    if (navigated) this.main.focus({ preventScroll: true });
+  }
+
+  /** The tab before or after the one that's on, round in a loop. */
+  private step(by: -1 | 1): void {
+    const section = currentRoute().parts[0] ?? "";
+    const i = Math.max(0, NAV.findIndex(n => n.path === section));
+    sfx("nav");
+    navigate(NAV[(i + by + NAV.length) % NAV.length].path);
   }
 }

@@ -12,12 +12,6 @@ import { bg, greetingWord, isNew, shortTime, tint, type View, type ViewContext }
 
 const SELECTED_KEY = "jg.home.selected";
 
-/** Tiles come in one after another, from the right. */
-const order = (el: HTMLElement, i: number): HTMLElement => {
-  el.style.setProperty("--i", String(i));
-  return el;
-};
-
 /**
  * The home screen, a dashboard of tiles: the chosen game big in the middle (press it to play), your
  * games in a row under it (point at one, tap it or move to it to choose it), and around them you,
@@ -40,7 +34,6 @@ function dashboard(ctx: ViewContext): HTMLElement {
     if (i >= 0) at = i;
   } catch { /* private mode: start at the first */ }
   const newTab = ctx.prefs.openIn === "new";
-  let n = 0;
 
   // ——— The big tile: the chosen game. Two pictures, so one can fade into the next.
   const layers = [h("span", { class: "df-art on" }), h("span", { class: "df-art" })];
@@ -49,7 +42,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
   const feature = celebrateLink(h("a", { class: "dt dt-feature", href: "#", target: newTab ? "_blank" : null },
     layers, h("span", { class: "df-shade" }), info));
   const details = h("a", { class: "df-details", href: "#", "data-sfx": "nav" }, icon("info", 18), h("span", null, "details"));
-  const featureBox = order(h("div", { class: "dash-feature" }, feature, details), n++);
+  const featureBox = h("div", { class: "dash-feature" }, feature, details);
 
   const drawFeature = () => {
     const game = games[at];
@@ -96,7 +89,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
     }, { capture: true });
     return a;
   });
-  const row = h("div", { class: "dash-row", role: "list", "aria-label": "Your games" }, cards.map(c => h("div", { class: "dash-slot", role: "listitem" }, order(c, n++))));
+  const row = h("div", { class: "dash-row", role: "list", "aria-label": "Your games" }, cards.map(c => h("div", { class: "dash-slot", role: "listitem" }, c)));
 
   const select = (i: number) => {
     i = Math.max(0, Math.min(games.length - 1, i));
@@ -165,7 +158,8 @@ function dashboard(ctx: ViewContext): HTMLElement {
     const pad = currentInput() === "pad";
     const hint = (cap: HTMLElement | HTMLElement[], text: string) => h("span", { class: "hint" }, cap, h("span", null, text));
     legend.replaceChildren(...[
-      pad ? hint([buttonCap("lb"), buttonCap("rb")], "tabs") : hint([h("span", { class: "cap cap-key" }, icon("chevronLeft", 14)), h("span", { class: "cap cap-key" }, icon("chevronRight", 14))], "move"),
+      pad ? hint([buttonCap("lb"), buttonCap("rb")], "tabs") : hint([h("span", { class: "cap cap-key" }, "["), h("span", { class: "cap cap-key" }, "]")], "tabs"),
+      pad ? null : hint([h("span", { class: "cap cap-key" }, icon("chevronLeft", 14)), h("span", { class: "cap cap-key" }, icon("chevronRight", 14))], "move"),
       hint(buttonCap("a"), "select"),
       hint(buttonCap("y"), "details"),
       pad ? hint(buttonCap("b"), "back") : null,
@@ -173,8 +167,8 @@ function dashboard(ctx: ViewContext): HTMLElement {
   }
 
   const grid = h("div", { class: "dash-grid" },
-    order(me, n++), order(back, n++), featureBox, order(all, n++), order(settings, n++), order(whatsNew, n++), row);
-  const el = h("section", { class: "dash", "aria-label": "Home" }, grid, legend);
+    me, back, featureBox, all, settings, whatsNew, row);
+  const el = h("section", { class: "dash-home", "aria-label": "Home" }, grid, legend);
 
   // Moving with the arrow keys or a controller: the general nearest-in-that-direction, with a few
   // turns of the dashboard's own. Up from the big tile is the tabs (not the tile beside its top),

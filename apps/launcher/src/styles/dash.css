@@ -1,8 +1,9 @@
 /*
- * The home screen as a dashboard: a light, airy room with soft white ribbons drifting behind,
- * the launcher's tabs in big thin lowercase along the top, and flat square tiles. The tile you're on
- * grows a little, gets a white frame and a green glow; the chosen game fills the big tile.
- * (Only on the home page: <html class="dash">. The other pages keep the dark look.)
+ * The launcher as a dashboard: a light, airy room with soft white ribbons drifting behind, the
+ * tabs in big thin lowercase along the top with a bar under the one that's on, and flat square
+ * tiles. Whatever you're on grows a little, gets a white frame and a green glow. On the home page
+ * the chosen game fills the big tile. (<html class="dash">, on every page; the other pages'
+ * parts are redrawn to match in pages.css.)
  */
 html.dash {
   --dash-ink: #26292d;
@@ -15,6 +16,18 @@ html.dash {
   --gap: clamp(8px, calc(var(--u) * 0.07), 14px);
   color-scheme: light;
   background: #e4e7ea;
+  /* the shared tokens, made light (most of the old dark parts follow from these) */
+  --bg: #e4e7ea;
+  --fill: #ffffff;
+  --fill-2: #d7dbdf;
+  --solid: #f6f7f8;
+  --ink: #26292d;
+  --ink-2: #4f555c;
+  --muted: #7a8189;
+  --line-soft: rgb(0 0 0 / 0.1);
+  --accent: #3f9a1f;
+  --good: #2f8a17;
+  --bad: #c62f3e;
 }
 html.dash body { color: var(--dash-ink); }
 html.dash ::selection { background: var(--dash-green); color: #fff; }
@@ -50,6 +63,12 @@ html.dash .pill svg { display: none; }
 html.dash .pill:not([aria-current="page"]):hover { background: none; color: var(--dash-ink-2); }
 html.dash .pill[aria-current="page"] { background: none; color: var(--dash-ink); }
 html.dash .pill:focus-visible { outline: 2px solid var(--dash-green); outline-offset: 2px; }
+/* the bar under the tab that's on glides to the next one */
+.tab-bar { display: none; }
+html.dash .tab-bar {
+  display: block; position: absolute; left: 0; bottom: -2px; height: 3px; width: 0; background: var(--dash-ink); pointer-events: none;
+  transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), width 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.2s linear;
+}
 html.dash .icon-btn { color: var(--dash-ink-2); background: rgb(255 255 255 / 0.55); border-color: transparent; }
 html.dash .icon-btn:hover { color: var(--dash-ink); background: #fff; }
 html.dash .account-chip { background: rgb(255 255 255 / 0.7); color: var(--dash-ink); text-transform: none; font: 500 17px/1 var(--font); letter-spacing: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
@@ -60,7 +79,7 @@ html.dash :focus-visible { outline-color: var(--dash-green); }
 html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
 
 /* ——— the tiles ——— */
-.dash { display: grid; justify-content: center; gap: 14px; padding: clamp(4px, 2vh, 22px) 0 4px; }
+.dash-home { display: grid; justify-content: center; gap: 14px; padding: clamp(4px, 2vh, 22px) 0 4px; }
 .dash-grid {
   display: grid; gap: var(--gap);
   grid-template-columns: repeat(6, var(--u));
@@ -87,13 +106,9 @@ html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
   background: var(--dash-tile); color: #fff; text-decoration: none; font: inherit;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25);
   transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease);
-  animation: dash-in 0.5s var(--ease) calc(60ms + var(--i, 0) * 38ms) both;
   outline: none; cursor: pointer;
 }
-.dash-feature > .dt { width: 100%; height: 100%; animation: none; }
-.dash-feature { animation: dash-in 0.5s var(--ease) calc(60ms + var(--i, 0) * 38ms) both; }
-.page.still .dt, .page.still .dash-feature { animation: none; }
-@keyframes dash-in { from { opacity: 0; translate: 48px 0; } }
+.dash-feature > .dt { width: 100%; height: 100%; }
 /* the frame: white inside, a green glow outside */
 .dt::after { content: ""; position: absolute; inset: 0; border: 3px solid transparent; pointer-events: none; transition: border-color 0.15s linear; }
 .dt:not(.dt-game):hover, .dt:not(.dt-game):focus-visible, .dt-game.on {
@@ -103,7 +118,7 @@ html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
 .dt:not(.dt-game):hover::after, .dt:not(.dt-game):focus-visible::after, .dt-game.on::after { border-color: #fff; }
 /* (a game tile is lit by being the chosen one: you move to it, point at it or tap it to choose it.
    While you're on another tile, the chosen game keeps just its white frame.) */
-.dash:has(.dt:not(.dt-game):focus-visible, .dt:not(.dt-game):hover) .dt-game.on { transform: none; box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25); }
+.dash-home:has(.dt:not(.dt-game):focus-visible, .dt:not(.dt-game):hover) .dt-game.on { transform: none; box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25); }
 .dt:active { transform: scale(1.01); }
 .dt.launching { animation: dash-launch 0.5s var(--ease) both; }
 @keyframes dash-launch { 40% { transform: scale(1.09); } 100% { transform: scale(1.02); opacity: 0.85; } }
@@ -192,7 +207,7 @@ html.dash .page.home { max-width: none; padding-bottom: 28px; }
   html.dash .tabbar { background: rgb(240 242 244 / 0.96); border-top-color: rgb(0 0 0 / 0.08); }
   html.dash .tab-link { color: var(--dash-quiet); text-transform: lowercase; font: 500 13px/1 var(--font); letter-spacing: 0; }
   html.dash .tab-link[aria-current="page"] { color: var(--dash-ink); background: none; box-shadow: inset 0 3px 0 var(--dash-green); }
-  .dash { justify-content: stretch; }
+  .dash-home { justify-content: stretch; }
   .dash-grid {
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto calc(var(--u) * 0.78) var(--u) var(--u) auto;

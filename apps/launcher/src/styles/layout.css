@@ -51,12 +51,9 @@
 
 .main { flex: 1; min-width: 0; outline: none; }
 .page { max-width: var(--max); margin: 0 auto; padding: 18px 24px 64px; }
-/* Sections arrive one after another. */
-.page > * { animation: rise 0.5s var(--ease) both; }
-.page > :nth-child(2) { animation-delay: 0.05s; }
-.page > :nth-child(3) { animation-delay: 0.1s; }
-.page > :nth-child(n+4) { animation-delay: 0.15s; }
-.page.still > * { animation: none; }
+/* (pages arrive by sliding in from the side, tiles a beat behind: components/pageTurn.ts) */
+.main { position: relative; }
+.turning-out { position: absolute; left: 0; right: 0; z-index: 0; pointer-events: none; }
 
 .foot {
   display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center;

@@ -1,0 +1,136 @@
+/*
+ * The launcher's other pages (games, a game's page, me, settings) drawn like the dashboard: thin
+ * lowercase headings, white cards and flat tiles on the pale room, light grey buttons with green
+ * for the main action, and the same white frame and green glow on whatever you point at.
+ * (The dark rules these replace are in components.css and views.css.)
+ */
+html.dash {
+  --tile-shadow: 0 1px 2px rgb(0 0 0 / 0.14), 0 10px 22px -12px rgb(0 0 0 / 0.3);
+  --tile-on: 0 0 0 3px var(--dash-green-hi), 0 0 22px 2px rgb(111 210 60 / 0.5), 0 16px 30px -10px rgb(0 0 0 / 0.35);
+}
+
+/* ——— words: thin and lowercase, like the tabs ——— */
+html.dash h1, html.dash h2, html.dash h3 { font-family: var(--font); font-weight: 300; text-transform: lowercase; letter-spacing: -0.01em; line-height: 1; }
+html.dash .page-head h1 { font-size: clamp(48px, 6vw, 76px); color: var(--dash-ink); }
+html.dash .page-head p { color: var(--ink-2); }
+html.dash .section-head h2 { font-size: 30px; }
+html.dash .section-head h2::before { display: none; }
+html.dash .section-head .more, html.dash .back { font: 500 16px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
+html.dash .card-title { font: 400 22px/1 var(--font); text-transform: lowercase; }
+html.dash .card-title svg { color: var(--dash-green); }
+html.dash ::-webkit-scrollbar-thumb { background: #b9bfc5; border-color: var(--bg); }
+
+/* ——— buttons: light grey squares; the main one green; on hover the frame and glow ——— */
+html.dash .btn {
+  border: 0; background: #d5d9dd; color: var(--dash-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
+  font: 500 17px/1 var(--font); letter-spacing: 0; text-transform: lowercase;
+  transition: background var(--fast) linear, color var(--fast) linear, box-shadow 0.2s var(--ease), transform 0.2s var(--ease);
+}
+html.dash .btn-lg { font-size: 20px; }
+html.dash .btn-sm { font-size: 15px; }
+html.dash .btn:hover, html.dash .btn:focus-visible { background: #fff; color: var(--dash-ink); box-shadow: var(--tile-on); outline: none; }
+html.dash .btn:active { transform: scale(0.98); }
+html.dash .btn-accent, html.dash .btn-primary { background: var(--dash-green); color: #fff; }
+html.dash .btn-accent:hover, html.dash .btn-primary:hover, html.dash .btn-accent:focus-visible, html.dash .btn-primary:focus-visible { background: #49b022; color: #fff; }
+html.dash .btn-danger { background: var(--bad); color: #fff; }
+html.dash .btn-danger:hover, html.dash .btn-danger:focus-visible { background: #d93a4a; color: #fff; box-shadow: 0 0 0 3px #ff9aa5, 0 10px 24px -10px rgb(0 0 0 / 0.35); }
+html.dash .btn-ghost { background: none; box-shadow: none; }
+html.dash .btn-ghost:hover { background: rgb(255 255 255 / 0.7); box-shadow: none; }
+html.dash .btn:disabled { opacity: 0.5; background: #d5d9dd; color: var(--dash-ink); box-shadow: none; transform: none; }
+html.dash[data-input="pad"] .btn:focus { background: #fff; color: var(--dash-ink); box-shadow: var(--tile-on); outline: none; }
+html.dash[data-input="pad"] .btn-accent:focus, html.dash[data-input="pad"] .btn-primary:focus { background: #49b022; color: #fff; }
+html.dash .sound-btn { background: rgb(255 255 255 / 0.55); }
+
+/* ——— chips, stickers, choices ——— */
+html.dash .chip { border: 0; background: rgb(255 255 255 / 0.75); color: var(--ink-2); font: 500 14px/1 var(--font); letter-spacing: 0; text-transform: lowercase; box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
+html.dash .chip-btn { height: 38px; padding: 0 16px; font-size: 16px; color: var(--dash-ink); transition: background var(--fast), color var(--fast), box-shadow 0.2s var(--ease); }
+html.dash .chip-btn:hover { background: #fff; box-shadow: var(--tile-on); }
+html.dash .chip-btn[aria-pressed="true"], html.dash .chip-btn[style][aria-pressed="true"] { background: var(--dash-green); color: #fff; }
+html.dash .chip-btn[aria-pressed="true"]::before { background: #fff; }
+html.dash .sticker { background: var(--dash-green); color: #fff; font: 600 12px/1 var(--font); letter-spacing: 0.06em; text-transform: lowercase; height: 22px; padding: 0 8px; }
+html.dash .segmented { background: rgb(0 0 0 / 0.07); }
+html.dash .segmented button { font: 500 16px/1 var(--font); letter-spacing: 0; text-transform: lowercase; color: var(--ink-2); }
+html.dash .segmented button[aria-pressed="true"] { background: var(--dash-green); color: #fff; }
+html.dash .tab { font: 500 16px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
+html.dash .tab[aria-selected="true"] { background: var(--dash-green); color: #fff; }
+
+/* ——— cards: white, flat, a soft shadow ——— */
+html.dash .card { border: 0; background: rgb(255 255 255 / 0.86); box-shadow: var(--tile-shadow); }
+html.dash .note, html.dash .auth-note, html.dash .perks { background: rgb(255 255 255 / 0.6); }
+html.dash .empty { background: rgb(255 255 255 / 0.5); }
+html.dash .empty-ic { background: rgb(0 0 0 / 0.06); }
+html.dash .empty b { font: 300 28px/1 var(--font); text-transform: lowercase; letter-spacing: -0.01em; }
+html.dash .skeleton { background: linear-gradient(90deg, #dde1e4 0%, #eef0f2 50%, #dde1e4 100%); background-size: 200% 100%; }
+html.dash .facts dd { font-weight: 600; }
+html.dash .stat { background: rgb(255 255 255 / 0.7); border-top-color: var(--dash-green); box-shadow: var(--tile-shadow); }
+html.dash .stat b { font: 300 44px/1 var(--font); letter-spacing: -0.02em; }
+html.dash .stat span { font: 500 14px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
+
+/* ——— fields ——— */
+html.dash .field label { font: 500 15px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
+html.dash .field input, html.dash .select, html.dash .big-search { background: #fff; border-color: rgb(0 0 0 / 0.16); color: var(--dash-ink); }
+html.dash .field input:focus, html.dash .select:focus, html.dash .big-search:focus-within { border-color: var(--dash-green); box-shadow: 0 0 0 3px rgb(111 210 60 / 0.35); }
+html.dash .select { font: 500 16px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
+html.dash .big-search kbd { background: var(--dash-ink); color: #fff; }
+html.dash .howto kbd, html.dash .cap { background: var(--dash-ink); color: #fff; }
+
+/* ——— dialogs and toasts ——— */
+html.dash .dialog { background: #fff; border-top-color: var(--dash-green); box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.5); }
+html.dash .dialog::backdrop { background: rgb(38 41 45 / 0.55); backdrop-filter: blur(3px); }
+html.dash .auth-head h2 { font-size: 40px; }
+html.dash .toast { background: #fff; color: var(--dash-ink); border-bottom-color: var(--dash-green); font: 500 16px/1.2 var(--font); letter-spacing: 0; text-transform: none; box-shadow: 0 12px 30px -10px rgb(0 0 0 / 0.35); }
+/* the screenshot viewer stays dark: pictures look best on black */
+html.dash .lightbox { background: #101215; color: #fff; }
+html.dash .lightbox img { background: #101215; }
+html.dash .lightbox .dialog-close, html.dash .lb-nav { background: #101215; color: #fff; }
+
+/* ——— the games page: flat tiles that grow, frame and glow ——— */
+html.dash .tile { background: #fff; outline: 0; box-shadow: var(--tile-shadow); transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease); }
+html.dash .tile:hover, html.dash .tile:focus-within { outline: 0; z-index: 2; transform: scale(1.03); box-shadow: var(--tile-on); }
+html.dash .tile::after { content: ""; position: absolute; inset: 0; border: 3px solid transparent; pointer-events: none; transition: border-color 0.15s linear; z-index: 2; }
+html.dash .tile:hover::after, html.dash .tile:focus-within::after { border-color: #fff; }
+html.dash .tile h3 { font: 400 28px/1.05 var(--font); text-transform: lowercase; }
+html.dash .tile-meta { font: 500 13px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
+html.dash .tile-soon { background: rgb(255 255 255 / 0.45); box-shadow: none; }
+html.dash .tile-soon:hover { transform: none; box-shadow: none; }
+html.dash .tile-soon:hover::after { border-color: transparent; }
+html.dash .tile-soon b { font: 300 26px/1 var(--font); text-transform: lowercase; letter-spacing: -0.01em; }
+html.dash .soon-q { background: rgb(0 0 0 / 0.06); font: 300 44px/1 var(--font); }
+
+/* ——— a game's page ——— */
+html.dash .hero { box-shadow: var(--tile-shadow); }
+html.dash .hero h1 { font-weight: 300; color: #fff; letter-spacing: -0.02em; }
+html.dash .hero-meta { font: 500 14px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
+html.dash .hero .chip { background: rgb(0 0 0 / 0.45); color: #fff; box-shadow: none; }
+html.dash .shot { box-shadow: var(--tile-shadow); outline: 0; transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease); }
+html.dash .shot:hover, html.dash .shot:focus-visible { z-index: 2; transform: scale(1.03); box-shadow: var(--tile-on); }
+html.dash .feature { background: rgb(255 255 255 / 0.75); box-shadow: var(--tile-shadow); }
+html.dash .feature b { font: 500 18px/1.1 var(--font); letter-spacing: 0; text-transform: lowercase; }
+html.dash .controls-list span { background: rgb(0 0 0 / 0.06); }
+html.dash .news-item h3 { font-weight: 500; font-size: 18px; }
+
+/* ——— me: your character on a pale, spotlit floor ——— */
+html.dash .me-stage { background: #eef0f2; }
+html.dash .plinth {
+  background:
+    radial-gradient(ellipse 46% 9% at 50% 82%, rgb(0 0 0 / 0.12), transparent 70%),
+    radial-gradient(ellipse 60% 70% at 50% 20%, #ffffff, transparent 70%),
+    linear-gradient(180deg, #f4f5f6 0%, #d9dde1 100%);
+}
+html.dash .plinth::after { border-top-color: rgb(0 0 0 / 0.08); }
+html.dash .me-avatar { border: 4px solid #fff; box-shadow: 0 20px 44px -12px rgb(0 0 0 / 0.4); }
+html.dash .me-avatar-name { font: 400 22px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
+html.dash .me-name h1 { font-size: 56px; }
+html.dash .avatar-row h3 { font: 500 14px/1 var(--font); letter-spacing: 0; color: var(--muted); }
+html.dash .avatar-option { border: 0; background: rgb(255 255 255 / 0.7); color: var(--ink-2); font: 500 12px/1 var(--font); letter-spacing: 0; text-transform: lowercase; box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
+html.dash .avatar-option:hover { box-shadow: var(--tile-on); color: var(--dash-ink); }
+html.dash .avatar-option[aria-checked="true"] { box-shadow: 0 0 0 3px var(--dash-green); color: var(--dash-ink); background: #fff; }
+html.dash .game-stat:hover .thumb { outline-color: var(--dash-green-hi); }
+html.dash .join-card h2 { font-size: 34px; }
+
+/* ——— settings ——— */
+html.dash .setting b { font: 500 18px/1.15 var(--font); letter-spacing: 0; text-transform: lowercase; }
+html.dash .danger-zone { box-shadow: inset 0 3px 0 var(--bad), var(--tile-shadow); }
+
+/* ——— not found ——— */
+html.dash .notfound h1 { font-size: 160px; font-weight: 300; }
