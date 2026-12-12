@@ -21,13 +21,13 @@ Everything (code, art, sounds, music) is original and made for this project.
 | **Games** | The whole library: search (press `/`), genre filters, sorting |
 | **Game page** | Cover, Play, about, screenshots (click to enlarge), features, how to play for keyboard / touch / controller, updates, your progress, details |
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
-| **Settings** | Email, password, sign out, delete account; sounds on / off and their volume; motion (full or less) and a moving or still background; controller button icons (auto, Xbox or PlayStation), button hints on or off and a card of every shortcut; open games in this tab or a new one; install as an app; clear history; reset the launcher settings |
+| **Settings** | Email, password, sign out, delete account; sounds on / off and their volume; motion (full or less); a theme for the scene behind every page (Ribbons, Meadow, Sky, Dusk, Orbs or Silver, picked from little pictures of each) and whether it moves; controller button icons (auto, Xbox or PlayStation), button hints on or off and a card of every shortcut; open games in this tab or a new one; install as an app; clear history; reset the launcher settings |
 
 The look is a light console dashboard, on every page: a pale grey room where soft lights
 wander and broad white ribbons swell and flow behind everything (still if you ask for reduced
 motion), the tabs along the top in big thin lowercase with a glowing green line under the one that's on,
 and flat square tiles and white cards. Whatever you point at or move to grows a little and gets a
-white frame and a green glow; the main action (Play) is green, and each game's own colour is a
+soft green glow that fades out around it (no hard frame); the main action (Play) is green, and each game's own colour is a
 thin mark on its tiles and page. The games page's tiles are console tiles: the picture fills
 the tile with the name low on it, and the one you're on sweeps with light and shows its line and Play. Headings are thin and lowercase. Your character stands on a pale,
 spotlit floor on the Me page. Little sounds play on every move and press, calm and warm like an old console dashboard, made in

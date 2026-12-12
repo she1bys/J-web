@@ -12,14 +12,27 @@ export interface Prefs {
   motion: "auto" | "less";
   /** The lights and ribbons drifting behind every page, or holding still. */
   background: "moving" | "still";
+  /** The scene behind every page. */
+  theme: Theme;
   /** Which buttons the hints show: the pad you're holding, or always one kind. */
   buttons: "auto" | "xbox" | "ps";
   /** The strip of controller hints at the foot of the page (and the legend on Home). */
   hints: boolean;
 }
 
+/** The scenes to choose from, and what they're called. */
+export const THEMES = [
+  ["ribbons", "Ribbons"],
+  ["meadow", "Meadow"],
+  ["sky", "Sky"],
+  ["dusk", "Dusk"],
+  ["orbs", "Orbs"],
+  ["silver", "Silver"],
+] as const;
+export type Theme = (typeof THEMES)[number][0];
+
 const KEY = `${PLATFORM.storagePrefix}.prefs`;
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: "medium", openIn: "same", motion: "auto", background: "moving", buttons: "auto", hints: true };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: "medium", openIn: "same", motion: "auto", background: "moving", theme: "ribbons", buttons: "auto", hints: true };
 
 const pick = <T>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
 
@@ -32,6 +45,7 @@ export function loadPrefs(): Prefs {
     openIn: pick(s.openIn, ["same", "new"] as const, d.openIn),
     motion: pick(s.motion, ["auto", "less"] as const, d.motion),
     background: pick(s.background, ["moving", "still"] as const, d.background),
+    theme: pick(s.theme, THEMES.map(t => t[0]), d.theme),
     buttons: pick(s.buttons, ["auto", "xbox", "ps"] as const, d.buttons),
     hints: typeof s.hints === "boolean" ? s.hints : d.hints,
   };

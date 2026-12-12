@@ -233,6 +233,7 @@ export class Launcher {
     setSoundVolume({ low: 0.22, medium: 0.5, high: 0.85 }[p.volume]);
     root.dataset.motion = p.motion;
     root.dataset.bg = p.background;
+    root.dataset.scene = p.theme;
     root.dataset.hints = p.hints ? "on" : "off";
     setPadStyle(p.buttons === "auto" ? null : p.buttons);
   }

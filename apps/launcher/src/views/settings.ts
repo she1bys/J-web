@@ -1,6 +1,6 @@
 import { PLATFORM, account, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
 import { canInstall, install, installed, isIOS } from "../app/install";
-import { DEFAULT_PREFS, type Prefs } from "../app/prefs";
+import { DEFAULT_PREFS, THEMES, type Prefs, type Theme } from "../app/prefs";
 import { buttonCap } from "../components/buttonHint";
 import { openAuth } from "../components/authDialog";
 import { Dialog } from "../components/dialog";
@@ -19,6 +19,17 @@ function segmented<T extends string>(label: string, value: T, options: [T, strin
   const box = h("div", { class: "segmented", role: "group", "aria-label": label });
   const draw = (cur: T) => box.replaceChildren(...options.map(([v, text]) =>
     h("button", { type: "button", "aria-pressed": String(v === cur), "data-sfx": "pick", onclick: () => { onPick(v); draw(v); } }, text)));
+  draw(value);
+  return box;
+}
+
+/** The themes as little pictures of themselves, the chosen one framed in green. */
+function themePicker(value: Theme, onPick: (v: Theme) => void): HTMLElement {
+  const box = h("div", { class: "scene-pick", role: "radiogroup", "aria-label": "Theme" });
+  const draw = (cur: Theme) => box.replaceChildren(...THEMES.map(([v, name]) =>
+    h("button", { type: "button", class: "scene-opt", role: "radio", "aria-checked": String(v === cur), "data-sfx": "pick", onclick: () => { onPick(v); draw(v); } },
+      h("span", { class: "scene-swatch", "data-scene": v, "aria-hidden": "true" }, h("i"), h("i")),
+      h("span", { class: "scene-name" }, name))));
   draw(value);
   return box;
 }
@@ -162,7 +173,10 @@ export const SettingsView: View = ctx => {
         h("h2", { class: "card-title" }, icon("eye", 18), "Look and motion"),
         setting("Motion", "Less: pages swap without sliding, tiles don't sweep or pop in, and nothing bounces.",
           segmented<Prefs["motion"]>("Motion", ctx.prefs.motion, [["auto", "Full"], ["less", "Less"]], motion => ctx.setPrefs({ motion }))),
-        setting("Background", "The soft lights and ribbons drifting behind every page.",
+        h("div", { class: "setting setting-wide" },
+          h("div", null, h("b", null, "Theme"), h("small", null, "The scene behind every page.")),
+          themePicker(ctx.prefs.theme, theme => ctx.setPrefs({ theme }))),
+        setting("Background", "Whether the theme's lights and ribbons drift slowly, or hold still.",
           segmented<Prefs["background"]>("Background", ctx.prefs.background, [["moving", "Moving"], ["still", "Still"]], background => ctx.setPrefs({ background })))),
       h("section", { class: "card card-pad" },
         h("h2", { class: "card-title" }, icon("gamepad", 18), "Controller"),

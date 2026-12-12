@@ -10,6 +10,7 @@ import "./styles/console.css";
 // the home screen's dashboard: thin Barlow for its lowercase tabs and titles
 import "@fontsource/barlow/300.css";
 import "./styles/dash.css";
+import "./styles/scenes.css";
 import "./styles/pages.css";
 // the controls in the Xbox 360 way (adapted from 360CSS, MIT)
 import "./styles/x360.css";
