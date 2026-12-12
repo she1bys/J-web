@@ -1011,6 +1011,9 @@ export class Table3D {
   private readonly tvCam = new TvCamera();
   /** Streaks behind fast balls. */
   private readonly streaks = new Streaks();
+  /** When the aiming lines last came on (ms), and whether they're still fading in. */
+  private aidsFrom: number | null = null;
+  private aidsFading = false;
   /** The camera gliding from the circling view down to the view from above (`fly`). */
   private flight: { t0: number; from: { p: THREE.Vector3; q: THREE.Quaternion; fov: number }; to: { p: THREE.Vector3; q: THREE.Quaternion; fov: number } } | null = null;
 
@@ -1366,6 +1369,12 @@ export class Table3D {
     // Aiming aids: the line to the ghost ball, its ring, and from there where the object ball and
     // the cue ball go (straight lines, from shotGuide)
     const g = s.guide;
+    // the aiming lines fade in at the start of a turn rather than popping on (not when calm)
+    if (!g) this.aidsFrom = null;
+    else if (this.aidsFrom === null) this.aidsFrom = now;
+    const aidsK = g && !this.calm ? Math.min(1, (now - this.aidsFrom!) / 260) : 1;
+    for (const r of [this.aimLine, this.objLine, this.cueLine, this.ghostRing]) r.setOpacity(aidsK);
+    this.aidsFading = aidsK < 1;
     this.aimLine.visible = this.objLine.visible = this.cueLine.visible = this.ghostRing.visible = this.ghostX.visible = false;
     if (!g) this.aimFlow.update(null, 0, 0);
     if (g) {
@@ -1435,7 +1444,7 @@ export class Table3D {
     }
     // Nothing changed since the last frame drawn: the canvas keeps showing it.
     // (circling, a frame every 50 ms is smooth enough, and kinder to a phone's battery)
-    const animated = (show && now - this.circledAt >= 50) || !!tv || !!this.flight || !!this.shaking || this.streaks.active || this.aimFlow.active || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
+    const animated = (show && now - this.circledAt >= 50) || !!tv || !!this.flight || this.aidsFading || !!this.shaking || this.streaks.active || this.aimFlow.active || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     if (show) this.circledAt = now;

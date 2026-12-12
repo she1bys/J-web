@@ -19,7 +19,7 @@ class Strip {
     // per segment two triangles; per point a round cap of CAP triangles
     this.pos = new Float32Array(((MAX_POINTS - 1) * 6 + MAX_POINTS * CAP * 3) * 3);
     this.geo.setAttribute("position", new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    const mat = new THREE.MeshBasicMaterial({ color, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ color, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, transparent: true });
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.position.y = y;
     this.mesh.renderOrder = order;
@@ -77,6 +77,11 @@ export class Ribbon {
 
   setColor(color: THREE.ColorRepresentation): void {
     this.core.material.color.set(color);
+  }
+
+  /** How solid it is, 0–1 (for fading in). */
+  setOpacity(k: number): void {
+    this.core.material.opacity = this.outline.material.opacity = k;
   }
 
   /**

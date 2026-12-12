@@ -607,7 +607,12 @@ export class App {
       else if (g.onBlack) text = g.calledByHand ? `${who} shot · pocket called` : `${who} shot · tap a pocket to call it`;
       else text = `${who} shot`;
     }
-    this.status.textContent = text;
+    if (this.status.textContent !== text) {
+      // a new message slides up into the pill
+      const fresh = this.status.textContent !== "";
+      this.status.textContent = text;
+      if (fresh) { this.status.classList.remove("swap"); void this.status.offsetWidth; this.status.classList.add("swap"); }
+    }
     this.paintPotted();
     const mine = g.phase === "aim" && g.humanTurn;
     this.hud.classList.toggle("their-turn", !mine);
@@ -1065,6 +1070,8 @@ export class App {
   }
 
   /** The pot between the pictures: the money on the game, or what kind of game it is. */
+  private framesShown = 0;
+
   paintStake(): void {
     const m = this.mode;
     if (m.kind === "practice" || m.kind === "challenge") {
@@ -1112,7 +1119,10 @@ export class App {
     if (race > 1) {
       // the racks won, first to `race`, and what it's for
       const [a, b] = this.frames;
-      this.stake.replaceChildren(h("em", {}, `Race to ${race}`), h("strong", { class: "frames" }, `${a}–${b}`),
+      // a rack won: the score gives a little pop
+      const won = a + b > this.framesShown;
+      this.framesShown = a + b;
+      this.stake.replaceChildren(h("em", {}, `Race to ${race}`), h("strong", { class: won ? "frames pop" : "frames" }, `${a}–${b}`),
         h("span", {}, bet ? money(this.bet * PAYOUT) : this.mode.kind === "cpu" ? "Friendly" : "VS"));
       this.stake.title = `First to ${race} racks wins${bet ? `: ${money(this.bet * PAYOUT)}` : ""}`;
       return;

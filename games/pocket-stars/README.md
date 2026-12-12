@@ -368,7 +368,10 @@ letter, each overshooting and landing a beat after the one before, then a shine 
 (`showCallout` in `App.ts`; read out whole by screen readers), and a thin streak of light flares out
 across them as they land. A happy "You win!" gets a shine too, and behind it soft, feathered rays of
 warm light turn and little gold stars burst out, twinkle and fall away (`celebrate`). A foul makes
-the edges of the screen pulse red twice. Going from the menu into a game, the camera glides down
+the edges of the screen pulse red twice. Smaller touches: a new message in the turn pill slides up
+into place, the race score pops as a rack is won, a HUD button that comes on (undo, hint, replay)
+pops in, and after a shot the power bar drains back down and its cue slides back up rather than
+jumping (`--p`, a registered CSS property, so it can be eased). Going from the menu into a game, the camera glides down
 from the circling view in the room into its place over the table, turning to look straight down,
 the room fading only as it arrives (`fly` in `table3d.ts`).
 
@@ -580,7 +583,8 @@ over a hole (one can still rest on the lip, as on a real table).
   on Basic, leaves them off: only the line to the ring, for players who'd rather judge the rest.
   As you aim, a soft pulse of light runs down the line to the ring, which lights up and swells a
   little as it arrives, then the next (`three/aimFlow.ts`); a few seconds after the aim last moved
-  it stops, so a still table isn't redrawn (not on a foul aim, nor with reduced motion).
+  it stops, so a still table isn't redrawn (not on a foul aim, nor with reduced motion). At the
+  start of each turn the lines fade in over a quarter of a second rather than popping on.
 - **Gravity.** Standard gravity, 9.80665 m/s² (`G` in `src/core/physics.ts`), for the cloth's
   friction and for balls falling into pockets.
 - **Pockets.** A potted ball isn't animated along a fixed path: `three/pocketDrop.ts` carries on
