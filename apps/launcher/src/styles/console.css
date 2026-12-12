@@ -3,11 +3,9 @@
 .hint > .cap + .cap { margin-left: -4px; }
 .cap { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border: 0; font: 700 13px/1 var(--display); letter-spacing: 0.04em; color: var(--on-light); background: #fff; }
 .cap-face { width: 28px; padding: 0; border-radius: 0; }
-/* Xbox face buttons wear their colours; PlayStation ones are drawn as shapes. */
-html[data-pad="xbox"] .cap-a { border-color: #5bd35b; color: #5bd35b; }
-html[data-pad="xbox"] .cap-b { border-color: #ff6b6b; color: #ff6b6b; }
-html[data-pad="xbox"] .cap-x { border-color: #5aa9ff; color: #5aa9ff; }
-html[data-pad="xbox"] .cap-y { border-color: #ffd23f; color: #ffd23f; }
+/* Xbox buttons are drawn whole, in the Xbox 360 look (buttonHint.ts); PlayStation ones as shapes. */
+.cap.cap-x360, .dash-legend .cap.cap-x360 { min-width: 0; height: auto; padding: 0; background: none; line-height: 0; text-transform: none; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.25)); }
+.hint > .cap-x360 + .cap-x360 { margin-left: 0; }
 html[data-pad="ps"] .cap-a { color: #8fb4ff; }
 html[data-pad="ps"] .cap-b { color: #ff7b8a; }
 html[data-pad="ps"] .cap-x { color: #f49bd6; }

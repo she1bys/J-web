@@ -196,7 +196,6 @@ html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
 /* what the buttons do, quiet at the foot */
 .dash-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 20px; min-height: 26px; color: var(--dash-ink-2); font: 500 14px/1 var(--font); text-transform: lowercase; }
 .dash-legend .cap { background: var(--dash-ink); color: #fff; }
-html[data-pad="xbox"] .dash-legend .cap-a { color: #6fd23c; }
 
 /* the page around it: no room left over under the tiles on a big screen */
 html.dash .page.home { padding-bottom: 28px; }

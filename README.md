@@ -48,7 +48,10 @@ Everything respects the system's *reduce motion* setting.
 **Controllers**: the whole launcher works with a DualSense, DualShock, Xbox or any standard
 controller. The d-pad or left stick moves, A / Cross presses, B / Circle goes back, LB RB / L1 R1
 switch pages, Y / Triangle opens a game's details, Start / Options opens Settings. The button hints
-on the home screen show the symbols of the controller in use (or the keys, without one).
+on the home screen show the symbols of the controller in use (or the keys, without one). Xbox
+buttons are drawn in the Xbox 360 look: glossy round A, B, X and Y in green, red, blue and yellow,
+dark curved bumpers and a silver Start. They're drawn in `components/buttonHint.ts`, not
+Microsoft's artwork.
 
 Signing in is optional. Guests can play everything; their progress stays on their device and moves
 into their account the first time they sign in.
