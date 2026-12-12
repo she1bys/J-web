@@ -158,8 +158,6 @@ html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
 .dt-icon { position: absolute; top: 50%; left: 50%; translate: -50% -62%; opacity: 0.95; transition: transform 0.3s var(--ease); }
 .dt:hover .dt-icon, .dt:focus-visible .dt-icon { transform: scale(1.1); }
 .dt-new { position: absolute; top: 8px; right: 8px; padding: 3px 7px; background: var(--dash-green); color: #fff; font: 600 11px/1 var(--font); letter-spacing: 0.06em; }
-/* each game's colour, as a thin bar along the top of its tile */
-.dt-game::before, .dt-back::before, .dt-news::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 4px; background: var(--tint, transparent); }
 
 .dt-me { background: linear-gradient(160deg, #5c636b, #3b4046); align-items: center; justify-content: center; }
 .dt-me .avatar { width: 46%; height: auto; aspect-ratio: 1; background: rgb(255 255 255 / 0.15); box-shadow: 0 0 0 3px rgb(255 255 255 / 0.85); translate: 0 -4%; }
