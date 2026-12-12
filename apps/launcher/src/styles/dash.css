@@ -262,3 +262,6 @@ html.dash .dash-home { justify-content: start; }
   /* (five tabs: you're just your picture here, and Join leads to signing in too) */
   html.dash .account-chip .who, html.dash .chip-slot .btn-ghost { display: none; }
 }
+/* the settings cog turns by one tooth when you're on its tile */
+.dt-settings .dt-icon svg { transition: transform 0.5s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.dt-settings:hover .dt-icon svg, .dt-settings:focus-visible .dt-icon svg, html[data-input="pad"] .dt-settings:focus .dt-icon svg { transform: rotate(45deg); }

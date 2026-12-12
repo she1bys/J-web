@@ -33,7 +33,7 @@ the tile with the name low on it, and the one you're on sweeps with light and sh
 spotlit floor on the Me page. Little sounds play on every move and press, calm and warm like an old console dashboard, made in
 the browser (no audio files): soft felt-mallet notes in one key, a small "tup" as you move, two notes
 up when you choose and down when you go back, a slow breath between pages, a warm chord that blooms
-for the guide and for starting a game, all softened and in a dark, quiet room (`components/sound.ts`). The type is Barlow and
+for the guide and for starting a game, all softened and in a dark, quiet room (`components/sound.ts`). Settings has a cog, which turns by one tooth when you're on its home tile. The type is Barlow and
 Barlow Condensed (SIL Open Font Licence). The top bar shows the logo: **tuckzed.** in rounded black letters (Quicksand Bold, SIL Open Font Licence, drawn as shapes by `scripts/wordmark.mjs`, so no font is loaded for it). It's alive: the letters rise in one after another when the page opens and the full stop drops in with a bounce; every few seconds a soft wave runs through them, and pointing at it or choosing it with a controller sets the wave off (`logoWord()` in `components/icons.ts`, motion in `layout.css`; none of it with reduced motion). The tab and app icons are a black **t.** on white, made by the same script. A light grey bar along the foot of the home page has the
 name and a Discord button (see [Discord](#discord)). If the connection drops, a note says the games still
 work, and another says when it's back. (`apps/launcher/src/styles/dash.css` for the frame and
