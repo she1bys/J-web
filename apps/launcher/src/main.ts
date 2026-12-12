@@ -13,6 +13,7 @@ import "./styles/dash.css";
 import "./styles/pages.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
+import { watchControllers } from "@joanagame/shared/padNotice";
 
 // Errors from email links can arrive in the hash ("#error=…"); keep them out of the router.
 if (/^#(error|access_token)=/.test(location.hash)) {
@@ -25,6 +26,7 @@ if (/^#(error|access_token)=/.test(location.hash)) {
 }
 
 listenForInstall();
+watchControllers();
 new Launcher(document.getElementById("app")!);
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {

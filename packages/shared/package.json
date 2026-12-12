@@ -9,6 +9,7 @@
     "./avatar": "./src/avatar.ts",
     "./vite": "./vite/serviceWorker.ts",
     "./menu": "./src/menu.ts",
+    "./padNotice": "./src/padNotice.ts",
     "./ui.css": "./ui/ui.css"
   },
   "scripts": {

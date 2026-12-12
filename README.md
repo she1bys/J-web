@@ -51,7 +51,10 @@ switch pages, Y / Triangle opens a game's details, Start / Options opens Setting
 on the home screen show the symbols of the controller in use (or the keys, without one). Xbox
 buttons are drawn in the Xbox 360 look: glossy round A, B, X and Y in green, red, blue and yellow,
 dark curved bumpers and a silver Start. They're drawn in `components/buttonHint.ts`, not
-Microsoft's artwork.
+Microsoft's artwork. If the controller in use is unplugged or switched off, in the launcher or
+in any game, a card slides up at the bottom with a crossed-out controller and "Controller
+disconnected", until it comes back or the keyboard, mouse or touch takes over
+(`packages/shared/src/padNotice.ts`, picture in `packages/shared/assets`).
 
 Signing in is optional. Guests can play everything; their progress stays on their device and moves
 into their account the first time they sign in.

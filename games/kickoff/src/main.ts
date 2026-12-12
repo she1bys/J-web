@@ -1,6 +1,9 @@
 import type * as THREE from 'three';
 import { Game } from './game/game.ts';
+import { watchControllers } from '@joanagame/shared/padNotice';
 import type { PandaLibrary } from './render/panda.ts';
+
+watchControllers();
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const hud = document.getElementById('hud') as HTMLElement;
