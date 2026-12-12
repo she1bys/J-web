@@ -52,29 +52,35 @@ export async function open(page: Page, settings: Record<string, unknown> = {}): 
 
 /**
  * In CI, where a page has hung for minutes on end (a test's evaluate never coming back): every
- * 20 s check the page still answers, and the first time it doesn't, pause its script and log
- * where it is, or that it never paused (stuck outside JavaScript, in the browser itself).
+ * 20 s check the page still answers, and each time it has stopped (up to six), pause its script
+ * and log where it is, or that it never paused (stuck outside JavaScript, in the browser itself).
+ * (A page that has only been slow to load answers again and is watched afresh.)
  */
 function watchdog(page: Page): void {
-  let told = false;
+  let told = false, times = 0;
   // (the debugger is switched on now: switching it on needs the page's thread, which a hung page
   // doesn't give; pausing it doesn't)
   let paused = false;
+  const urls = new Map<string, string>();
   const cdp = page.context().newCDPSession(page).then(async s => {
+    s.on("Debugger.scriptParsed", e => { urls.set((e as { scriptId: string }).scriptId, (e as { url: string }).url); });
     s.on("Debugger.paused", e => {
       paused = true;
-      const frames = (e as { callFrames: { functionName: string; url: string; location: { lineNumber: number; columnNumber?: number } }[] }).callFrames;
-      console.log("watchdog: paused in\n" + frames.slice(0, 25).map(f => `  ${f.functionName || "(anon)"} ${f.url.replace(/^.*\//, "")}:${f.location.lineNumber + 1}:${(f.location.columnNumber ?? 0) + 1}`).join("\n"));
+      const frames = (e as { callFrames: { functionName: string; url: string; location: { scriptId: string; lineNumber: number; columnNumber?: number } }[] }).callFrames;
+      console.log("watchdog: paused in\n" + frames.slice(0, 25).map(f => `  ${f.functionName || "(anon)"} ${(f.url || urls.get(f.location.scriptId) || "?").replace(/^.*\//, "")}:${f.location.lineNumber + 1}:${(f.location.columnNumber ?? 0) + 1}`).join("\n"));
       void s.send("Debugger.resume").catch(() => {});
     });
     await s.send("Debugger.enable");
     return s;
   }).catch(() => null);
   const timer = setInterval(async () => {
-    if (told || page.isClosed()) return;
-    const ok = await Promise.race([page.evaluate(() => true).catch(() => true), new Promise<false>(r => setTimeout(() => r(false), 15_000))]);
-    if (ok || told || page.isClosed()) return;
+    if (told || page.isClosed() || times >= 6) return;
     told = true;
+    const ok = await Promise.race([page.evaluate(() => true).catch(() => true), new Promise<false>(r => setTimeout(() => r(false), 15_000))]);
+    if (ok || page.isClosed()) { told = false; return; }
+    times++;
+    // (watched again once it answers)
+    void page.evaluate(() => true).then(() => { told = false; }, () => {});
     console.log("watchdog: the page has stopped answering; pausing it");
     try {
       const s = await cdp;
