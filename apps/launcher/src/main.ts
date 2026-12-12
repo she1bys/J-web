@@ -7,6 +7,9 @@ import "./styles/components.css";
 import "./styles/views.css";
 import "./styles/alive.css";
 import "./styles/console.css";
+// the home screen's dashboard: thin Barlow for its lowercase tabs and titles
+import "@fontsource/barlow/300.css";
+import "./styles/dash.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
 

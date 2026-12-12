@@ -197,6 +197,12 @@ export class Launcher {
       else a.removeAttribute("aria-current");
     }
     document.title = PLATFORM.name;
+    // the home screen is a light dashboard; every other page keeps the dark room
+    const dash = section === "";
+    document.documentElement.classList.toggle("dash", dash);
+    // (index.html paints <html> dark inline, for the first frame)
+    document.documentElement.style.background = dash ? "#e4e7ea" : "#0a0b0f";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dash ? "#eceef0" : "#0a0b0f");
     const ctx: ViewContext = { route, account: this.acct, prefs: this.prefs, setPrefs: this.setPrefs };
     const scroll = window.scrollY;
     const page = viewFor(section)(ctx);

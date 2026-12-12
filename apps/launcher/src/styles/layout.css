@@ -5,7 +5,7 @@
 .shell { position: relative; overflow-x: clip; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 
 .skip-link {
-  position: absolute; left: 12px; top: -60px; z-index: 50;
+  position: absolute; left: 12px; top: -80px; z-index: 50;
   background: #fff; color: var(--on-light); padding: 10px 14px; border-radius: 0; text-decoration: none; font-weight: 700;
 }
 .skip-link:focus { top: 12px; }

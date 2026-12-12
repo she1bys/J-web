@@ -17,13 +17,14 @@ Everything (code, art, sounds, music) is original and made for this project.
 
 | Page | What's on it |
 | --- | --- |
-| **Home** | Laid out like a games console: a row of game cards; the one you point at, tap or move to lifts up, and everything about it shows above (time played, last played, year, players, controls, features) over a dimmed picture of it. Press it to play. Then *Jump back in* and what's new |
+| **Home** | A dashboard of flat tiles on a light, airy backdrop, with the tabs along the top in big thin lowercase (home, games, me, settings). The chosen game fills the big tile in the middle (time played, players, controls; press it to play, or *details*). Your games sit in a row under it: point at one, tap it or move to it and it fills the big tile. Around them: you, the game you played last (*jump back in*, or *surprise me* before you've played), all games, settings and what's new. The arrow keys and a controller move between the tiles |
 | **Games** | The whole library: search (press `/`), genre filters, sorting |
 | **Game page** | Cover, Play, about, screenshots (click to enlarge), features, how to play for keyboard / touch / controller, updates, your progress, details |
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
 | **Settings** | Email, password, sign out, delete account, sounds on / off, open games in this tab or a new one, install as an app, clear history |
 
-The look is minimal, square and bold: near-black backgrounds, big white condensed capitals, thin
+The home page is the exception: light, with white frames and a green glow on the tile you're on
+(`apps/launcher/src/styles/dash.css`, switched on by `<html class="dash">`). Everywhere else the look is minimal, square and bold: near-black backgrounds, big white condensed capitals, thin
 quiet lines, a white bar for whatever is selected, one bright accent for the main action (Play),
 and each game's own colour as a small mark on its tiles and page. No rounded corners. Your character
 stands on a spotlit floor on the Me page. Little sounds play on every point and press. The type is

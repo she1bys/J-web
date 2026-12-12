@@ -1,59 +1,90 @@
-import { account, accountStats, recentActivity, timeAgo, type GameStats } from "@joanagame/shared";
-import { CONTROL_LABELS, GAMES, formatDate, gameById, playUrl, type Game } from "../catalog/catalog";
+import { account, accountStats, myAvatar, recentActivity, timeAgo, type GameStats } from "@joanagame/shared";
+import { CONTROL_LABELS, GAMES, formatDate, gameById, playUrl } from "../catalog/catalog";
 import { link, navigate } from "../app/router";
+import { avatar } from "../components/avatar";
 import { h } from "../components/dom";
 import { celebrateLink } from "../components/fx";
-import { currentInput, focusEl, onInputChange, onPadButton, onPadMove } from "../components/gamepad";
+import { currentInput, focusEl, moveFocus, onInputChange, onPadButton, onPadMove, type Dir } from "../components/gamepad";
 import { icon } from "../components/icons";
 import { sfx } from "../components/sound";
 import { buttonCap } from "../components/buttonHint";
-import { bg, genreChip, greetingWord, isNew, playLink, sectionHead, shortTime, tint, type View, type ViewContext } from "./parts";
-
+import { bg, greetingWord, isNew, shortTime, tint, type View, type ViewContext } from "./parts";
 
 const SELECTED_KEY = "jg.home.selected";
 
+/** Tiles come in one after another, from the right. */
+const order = (el: HTMLElement, i: number): HTMLElement => {
+  el.style.setProperty("--i", String(i));
+  return el;
+};
+
 /**
- * The home screen, laid out like a games console: a row of game cards, and above it everything about
- * the one you're on (pointed at, tapped, or moved to with the keys or a controller), over a dimmed
- * picture of it. Pressing a card plays it.
+ * The home screen, a dashboard of tiles: the chosen game big in the middle (press it to play), your
+ * games in a row under it (point at one, tap it or move to it to choose it), and around them you,
+ * the game you played last, every game, settings and what's new. The tabs along the top
+ * (home, games, me, settings) are the launcher's own, drawn to match on this page.
  */
-function consoleHome(ctx: ViewContext): HTMLElement {
+function dashboard(ctx: ViewContext): HTMLElement {
   const games = [...GAMES].sort((a, b) => b.updated.localeCompare(a.updated) || a.title.localeCompare(b.title));
   // Most recently played first, then the rest.
-  const recent = recentActivity().map(a => a.game);
+  const recent = recentActivity().filter(a => gameById(a.game));
+  const played = recent.map(a => a.game);
   games.sort((a, b) => {
-    const ra = recent.indexOf(a.id), rb = recent.indexOf(b.id);
+    const ra = played.indexOf(a.id), rb = played.indexOf(b.id);
     return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb);
   });
   let stats: Record<string, GameStats> = {};
   let at = 0;
   try {
-    const saved = sessionStorage.getItem(SELECTED_KEY);
-    const i = games.findIndex(g => g.id === saved);
+    const i = games.findIndex(g => g.id === sessionStorage.getItem(SELECTED_KEY));
     if (i >= 0) at = i;
   } catch { /* private mode: start at the first */ }
+  const newTab = ctx.prefs.openIn === "new";
+  let n = 0;
 
-  const s = ctx.account;
-  const signedIn = s.status === "signed-in" || (s.status === "loading" && !!s.profile);
-  const greeting = h("p", { class: "cx-hello" }, signedIn ? `${greetingWord()}, ${account.displayName}!` : `${greetingWord()}! Pick a game.`);
-
-  // Two picture layers, so one can fade into the next.
-  const layers = [h("div", { class: "cx-bg on" }), h("div", { class: "cx-bg" })];
+  // ——— The big tile: the chosen game. Two pictures, so one can fade into the next.
+  const layers = [h("span", { class: "df-art on" }), h("span", { class: "df-art" })];
   let front = 0;
-  const backdrop = h("div", { class: "cx-backdrop", "aria-hidden": "true" }, layers, h("div", { class: "cx-shade" }));
-  const info = h("div", { class: "cx-info", "aria-live": "polite" });
+  const info = h("span", { class: "df-info", "aria-live": "polite" });
+  const feature = celebrateLink(h("a", { class: "dt dt-feature", href: "#", target: newTab ? "_blank" : null },
+    layers, h("span", { class: "df-shade" }), info));
+  const details = h("a", { class: "df-details", href: "#", "data-sfx": "nav" }, icon("info", 18), h("span", null, "details"));
+  const featureBox = order(h("div", { class: "dash-feature" }, feature, details), n++);
 
-  const cards: HTMLElement[] = games.map((game, i) => {
+  const drawFeature = () => {
+    const game = games[at];
+    if (!game) return;
+    const st = stats[game.id];
+    const last = recent.find(r => r.game === game.id);
+    const time = st && st.play_seconds >= 60 ? `${shortTime(st.play_seconds)} played` : last ? `played ${timeAgo(last.at)}` : "not played yet";
+    const resume = last?.resume ?? "";
+    feature.href = playUrl(game, resume);
+    feature.setAttribute("aria-label", `Play ${game.title}`);
+    feature.style.setProperty("--tint", game.accent);
+    details.href = link(`games/${game.id}`);
+    details.setAttribute("aria-label", `${game.title}: details`);
+    info.replaceChildren(
+      h("span", { class: "df-kicker" }, isNew(game) ? "new · " : "", game.genres.slice(0, 2).join(" · ").toLowerCase()),
+      h("span", { class: "df-title" }, game.title.toLowerCase()),
+      h("span", { class: "df-tag" }, game.tagline),
+      h("span", { class: "df-meta" },
+        h("span", null, icon("clock", 15), time),
+        h("span", null, icon("users", 15), game.players.label.toLowerCase()),
+        h("span", { "aria-label": game.controls.map(c => CONTROL_LABELS[c].label).join(", ") }, game.controls.map(c => icon(CONTROL_LABELS[c].icon, 15)))),
+      h("span", { class: "df-play" }, icon("play", 18), resume && last ? `continue ${last.title}`.toLowerCase().slice(0, 34) : "play"));
+  };
+
+  // ——— Your games, in a row under the big tile.
+  const cards: HTMLAnchorElement[] = games.map((game, i) => {
     const a = celebrateLink(h("a", {
-      class: "cx-card", href: playUrl(game), style: tint(game), "aria-label": `Play ${game.title}`, tabindex: i === at ? "0" : "-1",
-      target: ctx.prefs.openIn === "new" ? "_blank" : null,
+      class: "dt dt-game", href: playUrl(game), style: tint(game), "aria-label": `Play ${game.title}`, target: newTab ? "_blank" : null,
     },
-    h("span", { class: "cx-art", style: bg(game.coverUrl) }),
-    isNew(game) && h("span", { class: "sticker" }, "New"),
-    h("span", { class: "cx-name" }, game.title)));
+    h("span", { class: "dt-art", style: bg(game.coverUrl) }),
+    isNew(game) && h("span", { class: "dt-new" }, "new"),
+    h("span", { class: "dt-label" }, game.title.toLowerCase())));
     a.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") select(i); });
-    a.addEventListener("focus", () => select(i, false));
-    // On a touch screen the first tap picks the game and shows it; the next one plays it.
+    a.addEventListener("focus", () => select(i));
+    // On a touch screen the first tap picks the game and shows it big; the next one plays it.
     a.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") a.dataset.wasOn = String(at === i); });
     a.addEventListener("click", e => {
       if (a.dataset.wasOn === "false") {
@@ -65,133 +96,127 @@ function consoleHome(ctx: ViewContext): HTMLElement {
     }, { capture: true });
     return a;
   });
-  const more = h("a", { class: "cx-card cx-more", href: link("games"), tabindex: "-1", "data-sfx": "nav", "aria-label": "All games" },
-    h("span", { class: "cx-more-q", "aria-hidden": "true" }, icon("grid", 34)), h("span", { class: "cx-name" }, "All games"));
-  more.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") select(games.length); });
-  more.addEventListener("focus", () => select(games.length, false));
-  cards.push(more);
-  const shelf = h("div", { class: "cx-shelf", role: "list", "aria-label": "Your games" }, cards.map(c => h("div", { class: "cx-slot", role: "listitem" }, c)));
+  const row = h("div", { class: "dash-row", role: "list", "aria-label": "Your games" }, cards.map(c => h("div", { class: "dash-slot", role: "listitem" }, order(c, n++))));
 
-  const legend = h("div", { class: "cx-legend", "aria-hidden": "true" });
-  const drawLegend = () => {
-    const pad = currentInput() === "pad";
-    const hint = (cap: HTMLElement | HTMLElement[], text: string) => h("span", { class: "hint" }, cap, h("span", null, text));
-    const arrows = [h("span", { class: "cap cap-key" }, icon("chevronLeft", 14)), h("span", { class: "cap cap-key" }, icon("chevronRight", 14))];
-    legend.replaceChildren(...[
-      pad ? hint([buttonCap("lb"), buttonCap("rb")], "Pages") : hint(arrows, "Choose"),
-      hint(buttonCap("a"), at < games.length ? "Play" : "Open"),
-      at < games.length ? hint(buttonCap("y"), "Details") : null,
-      pad ? hint(buttonCap("b"), "Back") : null,
-      pad ? hint(buttonCap("start"), "Settings") : null,
-    ].filter((x): x is HTMLElement => !!x));
-  };
-
-  const drawInfo = () => {
-    const game: Game | undefined = games[at];
-    if (!game) {
-      info.style.removeProperty("--tint");
-      info.replaceChildren(
-        h("h1", { class: "cx-title" }, "All games"),
-        h("p", { class: "cx-tag" }, "Every game here, with search and filters. More are on the way."),
-        h("div", { class: "cx-actions" }, h("a", { class: "btn btn-lg btn-primary", href: link("games"), "data-sfx": "nav" }, icon("grid", 20), "See all games")));
-      return;
-    }
-    info.style.setProperty("--tint", game.accent);
-    const st = stats[game.id];
-    const last = recentActivity().find(r => r.game === game.id);
-    const played = st && st.play_seconds >= 60 ? `${shortTime(st.play_seconds)} played` : last ? "Played" : "Not played yet";
-    const resume = last?.resume ?? "";
-    info.replaceChildren(
-      h("div", { class: "chips" }, isNew(game) && h("span", { class: "sticker" }, "New"), game.genres.slice(0, 3).map(genreChip)),
-      h("h1", { class: "cx-title" }, game.title),
-      h("div", { class: "cx-meta" },
-        h("span", null, icon("clock", 16), played),
-        last && h("span", null, icon("history", 16), timeAgo(last.at)),
-        h("span", null, icon("calendar", 16), game.released.slice(0, 4)),
-        h("span", null, icon("users", 16), game.players.label),
-        game.offline && h("span", null, icon("offline", 16), "Offline"),
-        h("span", { class: "cx-controls", "aria-label": game.controls.map(c => CONTROL_LABELS[c].label).join(", ") }, game.controls.map(c => icon(CONTROL_LABELS[c].icon, 16)))),
-      h("p", { class: "cx-tag" }, game.tagline),
-      h("ul", { class: "cx-features" }, game.features.slice(0, 4).map(f => h("li", null, h("span", { class: "cx-ic" }, icon(f.icon, 16)), f.title))),
-      h("div", { class: "cx-actions" },
-        playLink(game, ctx.prefs, { resume, label: resume && last ? `Continue ${last.title}`.slice(0, 32) : `Play` }),
-        h("a", { class: "btn btn-lg", href: link(`games/${game.id}`), "data-sfx": "nav" }, icon("info", 20), "Details")));
-  };
-
-  const select = (i: number, withFocus = true) => {
-    i = Math.max(0, Math.min(cards.length - 1, i));
+  const select = (i: number) => {
+    i = Math.max(0, Math.min(games.length - 1, i));
     const changed = i !== at;
     at = i;
-    cards.forEach((c, k) => {
-      c.classList.toggle("on", k === i);
-      c.tabIndex = k === i ? 0 : -1;
-    });
-    if (withFocus && document.activeElement && shelf.contains(document.activeElement) && document.activeElement !== cards[i]) focusEl(cards[i]);
+    cards.forEach((c, k) => c.classList.toggle("on", k === i));
     if (!changed && info.childElementCount) return;
     if (info.childElementCount) sfx("hover");
-    try { sessionStorage.setItem(SELECTED_KEY, games[i]?.id ?? ""); } catch { /* fine */ }
-    // Keep the chosen card in view inside the row.
-    const slot = cards[i].parentElement!;
-    const r = slot.getBoundingClientRect(), sr = shelf.getBoundingClientRect();
-    if (r.left < sr.left + 8 || r.right > sr.right - 8) shelf.scrollBy({ left: r.left < sr.left + 8 ? r.left - sr.left - 24 : r.right - sr.right + 24, behavior: "smooth" });
-    // The picture behind.
-    const url = games[i]?.coverUrl ?? "";
+    try { sessionStorage.setItem(SELECTED_KEY, games[i].id); } catch { /* fine */ }
     const next = layers[1 - front];
-    next.style.backgroundImage = url ? `url("${url}")` : "none";
+    next.style.backgroundImage = games[i].coverUrl ? `url("${games[i].coverUrl}")` : "none";
     next.classList.add("on");
     layers[front].classList.remove("on");
     front = 1 - front;
-    drawInfo();
+    drawFeature();
     drawLegend();
   };
 
-  // Keys: left and right along the row.
-  shelf.addEventListener("keydown", e => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (e.key === "Home" || e.key === "End") {
-      e.preventDefault();
-      select(e.key === "Home" ? 0 : cards.length - 1);
-      focusEl(cards[at]);
-    } else if (step) {
-      e.preventDefault();
-      select(at + step);
-      focusEl(cards[at]);
-    } else if (e.key.toLowerCase() === "i" && games[at]) {
-      navigate(`games/${games[at].id}`);
-    }
-  });
+  // ——— Around them.
+  const s = ctx.account;
+  const signedIn = s.status === "signed-in" || (s.status === "loading" && !!s.profile);
+  const me = h("a", { class: "dt dt-me", href: link("profile"), "data-sfx": "nav" },
+    h("span", { class: "dt-kicker" }, greetingWord().toLowerCase()),
+    avatar(myAvatar(), "md"),
+    h("span", { class: "dt-label" }, signedIn ? account.displayName.toLowerCase() : "guest"));
 
-  const el = h("section", { class: "cx", "aria-label": "Your games" },
-    backdrop,
-    h("div", { class: "cx-top" }, greeting, info),
-    shelf,
-    legend);
+  const last = recent[0];
+  let back: HTMLElement;
+  if (last) {
+    const game = gameById(last.game)!;
+    back = celebrateLink(h("a", { class: "dt dt-back", href: playUrl(game, last.resume ?? ""), style: tint(game), target: newTab ? "_blank" : null, "aria-label": `Jump back in: ${last.title}, ${game.title}` },
+      h("span", { class: "dt-art", style: bg(game.coverUrl) }),
+      h("span", { class: "dt-kicker" }, "jump back in"),
+      h("span", { class: "dt-label" }, last.title.toLowerCase(), h("small", null, `${game.title.toLowerCase()} · ${timeAgo(last.at)}`))));
+  } else {
+    // nothing played yet: a game picked for you
+    back = h("button", { class: "dt dt-dice", type: "button", "aria-label": "Surprise me: play a game picked for you" },
+      h("span", { class: "dt-icon" }, icon("dice", 40)),
+      h("span", { class: "dt-label" }, "surprise me"));
+    back.addEventListener("click", () => {
+      const game = games[Math.floor(Math.random() * games.length)];
+      sfx("play");
+      location.assign(playUrl(game));
+    });
+  }
 
-  // Controller: left and right along the row, up to the buttons, down to the row again.
-  const offMove = onPadMove(dir => {
-    if (!el.isConnected) { offMove(); return false; }
+  const all = h("a", { class: "dt dt-all", href: link("games"), "data-sfx": "nav" },
+    h("span", { class: "dt-icon" }, icon("grid", 40)),
+    h("span", { class: "dt-label" }, "all games", h("small", null, `${GAMES.length} to play`)));
+  const settings = h("a", { class: "dt dt-settings", href: link("settings"), "data-sfx": "nav" },
+    h("span", { class: "dt-icon" }, icon("gear", 36)),
+    h("span", { class: "dt-label" }, "settings"));
+
+  const news = GAMES.flatMap(g => g.news.map(item => ({ ...item, game: g }))).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const whatsNew = news
+    ? h("a", { class: "dt dt-news", href: link(`games/${news.game.id}`), "data-sfx": "nav", style: tint(news.game) },
+      h("span", { class: "dt-kicker" }, "what's new"),
+      h("span", { class: "dt-news-title" }, news.title),
+      h("span", { class: "dt-news-text" }, news.text),
+      h("span", { class: "dt-label" }, news.game.title.toLowerCase(), h("small", null, formatDate(news.date))))
+    : h("a", { class: "dt dt-news", href: link("games"), "data-sfx": "nav" }, h("span", { class: "dt-kicker" }, "what's new"), h("span", { class: "dt-label" }, "all games"));
+
+  // ——— What the buttons do.
+  const legend = h("div", { class: "dash-legend", "aria-hidden": "true" });
+  function drawLegend(): void {
+    const pad = currentInput() === "pad";
+    const hint = (cap: HTMLElement | HTMLElement[], text: string) => h("span", { class: "hint" }, cap, h("span", null, text));
+    legend.replaceChildren(...[
+      pad ? hint([buttonCap("lb"), buttonCap("rb")], "tabs") : hint([h("span", { class: "cap cap-key" }, icon("chevronLeft", 14)), h("span", { class: "cap cap-key" }, icon("chevronRight", 14))], "move"),
+      hint(buttonCap("a"), "select"),
+      hint(buttonCap("y"), "details"),
+      pad ? hint(buttonCap("b"), "back") : null,
+    ].filter((x): x is HTMLElement => !!x));
+  }
+
+  const grid = h("div", { class: "dash-grid" },
+    order(me, n++), order(back, n++), featureBox, order(all, n++), order(settings, n++), order(whatsNew, n++), row);
+  const el = h("section", { class: "dash", "aria-label": "Home" }, grid, legend);
+
+  // Moving with the arrow keys or a controller: the general nearest-in-that-direction, with a few
+  // turns of the dashboard's own. Up from the big tile is the tabs (not the tile beside its top),
+  // right from it is all games, down from it the chosen game in the row, and down from the tabs is the big tile again; along the tabs,
+  // left and right. (The details button on the big tile is for the pointer, Tab and Y: arrows go
+  // from the tile itself.)
+  const turn = (dir: Dir): boolean => {
     const active = document.activeElement as HTMLElement | null;
-    const inShelf = !!active && shelf.contains(active);
-    const inInfo = !!active && info.contains(active);
-    if (!active || active === document.body || active.tagName === "MAIN") {
-      focusEl(cards[at]);
+    const tab = active?.closest<HTMLElement>(".pills .pill");
+    if (tab) {
+      const tabs = [...document.querySelectorAll<HTMLElement>(".pills .pill")];
+      const next = dir === "down" ? feature : dir === "up" ? null : tabs[tabs.indexOf(tab) + (dir === "right" ? 1 : -1)];
+      if (!next) return false;
+      focusEl(next);
       return true;
     }
-    if (inShelf && (dir === "left" || dir === "right")) {
-      select(at + (dir === "right" ? 1 : -1));
-      focusEl(cards[at]);
-      return true;
-    }
-    if (inShelf && dir === "up") {
-      const btn = info.querySelector<HTMLElement>(".btn");
-      if (btn) { focusEl(btn); window.scrollTo({ top: 0, behavior: "smooth" }); sfx("hover"); return true; }
-    }
-    if (inInfo && dir === "down") {
-      focusEl(cards[at]);
-      sfx("hover");
-      return true;
+    if (active === details) feature.focus({ preventScroll: true });
+    if (document.activeElement === feature) {
+      const current = document.querySelector<HTMLElement>('.pills .pill[aria-current="page"]');
+      if (dir === "up" && current?.offsetParent) { focusEl(current); return true; }
+      if (dir === "right") { focusEl(all); return true; }
+      if (dir === "down" && cards[at]) { focusEl(cards[at]); return true; }
     }
     return false;
+  };
+  const keys = (e: KeyboardEvent) => {
+    if (!el.isConnected) return void window.removeEventListener("keydown", keys);
+    const active = document.activeElement as HTMLElement | null;
+    const here = !!active && (el.contains(active) || !!active.closest(".pills"));
+    const dir = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" } as Record<string, Dir>)[e.key];
+    if (dir && here) {
+      if (turn(dir) || (el.contains(active) && moveFocus(dir))) { e.preventDefault(); sfx("hover"); }
+    } else if (e.key.toLowerCase() === "i" && here && games[at] && !active?.closest("input, textarea")) {
+      navigate(`games/${games[at].id}`);
+    }
+  };
+  window.addEventListener("keydown", keys);
+  const offMove = onPadMove(dir => {
+    if (!el.isConnected) { offMove(); return false; }
+    if (!turn(dir)) return false;
+    sfx("hover");
+    return true;
   });
   const offButton = onPadButton(b => {
     if (!el.isConnected) { offButton(); return false; }
@@ -204,58 +229,21 @@ function consoleHome(ctx: ViewContext): HTMLElement {
   const offInput = onInputChange(() => {
     if (!el.isConnected) return void offInput();
     drawLegend();
-    // A controller just woke up: start on the chosen game.
+    // A controller just woke up: start on the big tile.
     const active = document.activeElement;
-    if (currentInput() === "pad" && (!active || active === document.body || active.tagName === "MAIN")) focusEl(cards[at]);
+    if (currentInput() === "pad" && (!active || active === document.body || active.tagName === "MAIN")) focusEl(feature);
   });
 
-  select(at, false);
-  cards[at].classList.add("on");
-  if (currentInput() === "pad") requestAnimationFrame(() => focusEl(cards[at]));
-  void accountStats().then(all => {
-    stats = all;
-    if (el.isConnected) drawInfo();
+  layers[0].style.backgroundImage = games[at]?.coverUrl ? `url("${games[at].coverUrl}")` : "none";
+  cards[at]?.classList.add("on");
+  drawFeature();
+  drawLegend();
+  if (currentInput() === "pad") requestAnimationFrame(() => focusEl(feature));
+  void accountStats().then(got => {
+    stats = got;
+    if (el.isConnected) drawFeature();
   });
   return el;
 }
 
-function continuePlaying(ctx: ViewContext): HTMLElement | null {
-  const items = recentActivity().filter(a => gameById(a.game)).slice(0, 6);
-  if (!items.length) return null;
-  return h("section", { class: "section" },
-    sectionHead("Jump back in"),
-    h("div", { class: "rail" }, items.map(a => {
-      const game = gameById(a.game)!;
-      const card = h("a", { class: "resume", href: playUrl(game, a.resume ?? ""), style: tint(game) },
-        h("span", { class: "resume-thumb", style: bg(game.coverUrl) }, h("span", { class: "resume-play" }, icon("play", 20))),
-        h("span", { class: "resume-text" },
-          h("b", null, a.title),
-          h("small", null, a.detail),
-          h("small", { class: "muted" }, `${game.title} · ${timeAgo(a.at)}`)));
-      if (ctx.prefs.openIn === "new") card.target = "_blank";
-      return celebrateLink(card);
-    })),
-  );
-}
-
-function whatsNew(): HTMLElement | null {
-  const items = GAMES.flatMap(g => g.news.map(n => ({ ...n, game: g }))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
-  if (!items.length) return null;
-  return h("section", { class: "section" },
-    sectionHead("What's new"),
-    h("div", { class: "news" }, items.map(n =>
-      h("a", { class: "news-card", href: link(`games/${n.game.id}`), "data-sfx": "nav", style: tint(n.game) },
-        h("time", { datetime: n.date }, formatDate(n.date)),
-        h("b", null, n.title),
-        h("p", null, n.text),
-        h("small", null, n.game.title)))),
-  );
-}
-
-export const HomeView: View = ctx => {
-  return h("div", { class: "page home" },
-    consoleHome(ctx),
-    continuePlaying(ctx),
-    whatsNew(),
-  );
-};
+export const HomeView: View = ctx => h("div", { class: "page home" }, dashboard(ctx));

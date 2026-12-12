@@ -1,0 +1,222 @@
+/*
+ * The home screen as a dashboard: a light, airy room with soft white ribbons drifting behind,
+ * the launcher's tabs in big thin lowercase along the top, and flat square tiles. The tile you're on
+ * grows a little, gets a white frame and a green glow; the chosen game fills the big tile.
+ * (Only on the home page: <html class="dash">. The other pages keep the dark look.)
+ */
+html.dash {
+  --dash-ink: #26292d;
+  --dash-ink-2: #5b6168;
+  --dash-quiet: #8d939a;
+  --dash-green: #3f9a1f;
+  --dash-green-hi: #6fd23c;
+  --dash-tile: #4a4f56;
+  --u: clamp(104px, min(calc((100vw - 120px) / 6.3), calc((100dvh - 250px) / 2.95)), 196px);
+  --gap: clamp(8px, calc(var(--u) * 0.07), 14px);
+  color-scheme: light;
+  background: #e4e7ea;
+}
+html.dash body { color: var(--dash-ink); }
+html.dash ::selection { background: var(--dash-green); color: #fff; }
+
+/* the room: pale grey, lighter at the top, with two broad white ribbons that drift very slowly */
+html.dash .space {
+  background:
+    radial-gradient(ellipse 70% 55% at 78% 8%, rgb(255 255 255 / 0.95), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 8% 96%, rgb(255 255 255 / 0.6), transparent 70%),
+    linear-gradient(180deg, #f3f4f5 0%, #e2e5e8 55%, #cdd2d7 100%);
+  overflow: hidden;
+}
+html.dash .space::before, html.dash .space::after {
+  content: ""; position: absolute; left: -20%; width: 140%; height: 46%; border-radius: 50%;
+  border-top: 34px solid rgb(255 255 255 / 0.55); filter: blur(10px);
+  animation: dash-ribbon 38s ease-in-out infinite alternate;
+}
+html.dash .space::before { top: 34%; transform: rotate(-7deg); }
+html.dash .space::after { top: 52%; border-top-width: 18px; border-top-color: rgb(255 255 255 / 0.4); transform: rotate(-3deg); animation-duration: 47s; animation-direction: alternate-reverse; }
+@keyframes dash-ribbon { to { translate: 6% -4%; } }
+
+/* the top: the brand and you quiet on the sides, the tabs as big thin lowercase words */
+html.dash .topbar.scrolled { background: rgb(236 238 240 / 0.94); border-bottom-color: rgb(0 0 0 / 0.08); }
+html.dash .brand-name { color: var(--dash-ink); }
+html.dash .brand-name b { color: var(--dash-green); }
+html.dash .pills { margin: 0 auto 0 28px; gap: 6px; }
+html.dash .pill {
+  height: 56px; padding: 0 12px; background: none; color: var(--dash-quiet);
+  font: 300 clamp(26px, 2.6vw, 36px)/1 var(--font); letter-spacing: -0.01em; text-transform: lowercase;
+  transition: color 0.2s linear;
+}
+html.dash .pill svg { display: none; }
+html.dash .pill:not([aria-current="page"]):hover { background: none; color: var(--dash-ink-2); }
+html.dash .pill[aria-current="page"] { background: none; color: var(--dash-ink); }
+html.dash .pill:focus-visible { outline: 2px solid var(--dash-green); outline-offset: 2px; }
+html.dash .icon-btn { color: var(--dash-ink-2); background: rgb(255 255 255 / 0.55); border-color: transparent; }
+html.dash .icon-btn:hover { color: var(--dash-ink); background: #fff; }
+html.dash .account-chip { background: rgb(255 255 255 / 0.7); color: var(--dash-ink); text-transform: none; font: 500 17px/1 var(--font); letter-spacing: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+html.dash .account-chip:hover { background: #fff; }
+html.dash .btn-ghost { color: var(--dash-ink); border-color: rgb(0 0 0 / 0.25); }
+html.dash .foot { background: transparent; border-top-color: rgb(0 0 0 / 0.08); color: var(--dash-quiet); }
+html.dash :focus-visible { outline-color: var(--dash-green); }
+html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
+
+/* ——— the tiles ——— */
+.dash { display: grid; justify-content: center; gap: 14px; padding: clamp(4px, 2vh, 22px) 0 4px; }
+.dash-grid {
+  display: grid; gap: var(--gap);
+  grid-template-columns: repeat(6, var(--u));
+  grid-template-rows: var(--u) var(--u) calc(var(--u) * 0.82);
+  grid-template-areas:
+    "me   feat feat feat all  news"
+    "back feat feat feat set  news"
+    "row  row  row  row  row  row";
+}
+.dt-me { grid-area: me; }
+.dt-back, .dt-dice { grid-area: back; }
+.dash-feature { grid-area: feat; position: relative; }
+.dt-all { grid-area: all; }
+.dt-settings { grid-area: set; }
+.dt-news { grid-area: news; }
+.dash-row { grid-area: row; display: flex; gap: var(--gap); min-width: 0; overflow-x: auto; scrollbar-width: none; margin: -12px; padding: 12px; }
+.dash-row::-webkit-scrollbar { display: none; }
+.dash-slot { flex: none; width: calc(var(--u) * 1.22); }
+.dash-slot > .dt { width: 100%; height: 100%; }
+
+.dt {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
+  min-width: 0; padding: 0; border: 0; text-align: left;
+  background: var(--dash-tile); color: #fff; text-decoration: none; font: inherit;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25);
+  transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease);
+  animation: dash-in 0.5s var(--ease) calc(60ms + var(--i, 0) * 38ms) both;
+  outline: none; cursor: pointer;
+}
+.dash-feature > .dt { width: 100%; height: 100%; animation: none; }
+.dash-feature { animation: dash-in 0.5s var(--ease) calc(60ms + var(--i, 0) * 38ms) both; }
+.page.still .dt, .page.still .dash-feature { animation: none; }
+@keyframes dash-in { from { opacity: 0; translate: 48px 0; } }
+/* the frame: white inside, a green glow outside */
+.dt::after { content: ""; position: absolute; inset: 0; border: 3px solid transparent; pointer-events: none; transition: border-color 0.15s linear; }
+.dt:not(.dt-game):hover, .dt:not(.dt-game):focus-visible, .dt-game.on {
+  z-index: 2; transform: scale(1.045);
+  box-shadow: 0 0 0 3px var(--dash-green-hi), 0 0 22px 2px rgb(111 210 60 / 0.55), 0 16px 30px -8px rgb(0 0 0 / 0.4);
+}
+.dt:not(.dt-game):hover::after, .dt:not(.dt-game):focus-visible::after, .dt-game.on::after { border-color: #fff; }
+/* (a game tile is lit by being the chosen one: you move to it, point at it or tap it to choose it.
+   While you're on another tile, the chosen game keeps just its white frame.) */
+.dash:has(.dt:not(.dt-game):focus-visible, .dt:not(.dt-game):hover) .dt-game.on { transform: none; box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25); }
+.dt:active { transform: scale(1.01); }
+.dt.launching { animation: dash-launch 0.5s var(--ease) both; }
+@keyframes dash-launch { 40% { transform: scale(1.09); } 100% { transform: scale(1.02); opacity: 0.85; } }
+
+/* a picture filling the tile, darkened at the foot so the label reads */
+.dt-art { position: absolute; inset: 0; background: center / cover no-repeat var(--dash-tile); transition: transform 0.6s var(--ease); }
+.dt-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgb(0 0 0 / 0.72)); }
+.dt:hover .dt-art, .dt-game.on .dt-art { transform: scale(1.06); }
+.dt-label {
+  position: relative; display: grid; gap: 2px; padding: 0 12px 9px;
+  font: 400 clamp(14px, calc(var(--u) * 0.1), 18px)/1.15 var(--font); letter-spacing: 0; text-transform: lowercase;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+.dt-label small { font-size: 0.78em; opacity: 0.82; text-transform: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-kicker { position: absolute; top: 9px; left: 12px; right: 12px; font: 500 12px/1 var(--font); letter-spacing: 0.06em; text-transform: lowercase; opacity: 0.85; text-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
+.dt-icon { position: absolute; top: 50%; left: 50%; translate: -50% -62%; opacity: 0.95; transition: transform 0.3s var(--ease); }
+.dt:hover .dt-icon, .dt:focus-visible .dt-icon { transform: scale(1.1); }
+.dt-new { position: absolute; top: 8px; right: 8px; padding: 3px 7px; background: var(--dash-green); color: #fff; font: 600 11px/1 var(--font); letter-spacing: 0.06em; }
+/* each game's colour, as a thin bar along the top of its tile */
+.dt-game::before, .dt-back::before, .dt-news::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 4px; background: var(--tint, transparent); }
+
+.dt-me { background: linear-gradient(160deg, #5c636b, #3b4046); align-items: center; justify-content: center; }
+.dt-me .avatar { width: 46%; height: auto; aspect-ratio: 1; background: rgb(255 255 255 / 0.15); box-shadow: 0 0 0 3px rgb(255 255 255 / 0.85); translate: 0 -4%; }
+.dt-me .dt-label { position: absolute; left: 0; right: 0; bottom: 0; }
+.dt-all { background: linear-gradient(150deg, #58b52c, #2f8115); }
+.dt-settings { background: linear-gradient(150deg, #6b7178, #4a4f56); }
+.dt-dice { background: linear-gradient(150deg, #3d8fd0, #1f5f99); }
+.dt-news { background: linear-gradient(170deg, #ffffff, #eef0f2); color: var(--dash-ink); justify-content: flex-start; padding: 32px 14px 0; gap: 8px; }
+.dt-news .dt-kicker { color: var(--dash-green); opacity: 1; text-shadow: none; font-weight: 600; }
+.dt-news-title { font: 600 clamp(16px, calc(var(--u) * 0.12), 22px)/1.1 var(--font); }
+.dt-news-text { font-size: 14px; line-height: 1.35; color: var(--dash-ink-2); display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.dt-news .dt-label { position: absolute; left: 0; right: 0; bottom: 0; text-shadow: none; color: var(--dash-ink-2); }
+
+/* the big tile: the chosen game's picture fading into the next, and all about it at the foot */
+.df-art { position: absolute; inset: 0; background: center 35% / cover no-repeat #3a3f45; opacity: 0; transform: scale(1.05); transition: opacity 0.6s var(--ease), transform 1.2s var(--ease); }
+.df-art.on { opacity: 1; transform: none; }
+.dt-feature:hover .df-art.on, .dt-feature:focus-visible .df-art.on { transform: scale(1.03); }
+.df-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 0.05) 30%, rgb(0 0 0 / 0.82) 100%), linear-gradient(90deg, rgb(0 0 0 / 0.35), transparent 60%); }
+.df-info { position: relative; display: grid; justify-items: start; gap: 6px; padding: 0 22px 20px; animation: dash-info 0.35s var(--ease); }
+@keyframes dash-info { from { opacity: 0; translate: 0 8px; } }
+.df-kicker { font: 500 13px/1 var(--font); letter-spacing: 0.08em; color: var(--dash-green-hi); text-transform: lowercase; }
+.df-title { font: 300 clamp(34px, calc(var(--u) * 0.36), 64px)/0.95 var(--font); letter-spacing: -0.02em; text-shadow: 0 2px 16px rgb(0 0 0 / 0.5); }
+.df-tag { font-size: clamp(14px, calc(var(--u) * 0.095), 17px); line-height: 1.3; max-width: 46ch; color: rgb(255 255 255 / 0.9); }
+.df-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 500 13px/1 var(--font); color: rgb(255 255 255 / 0.8); }
+.df-meta > span { display: inline-flex; align-items: center; gap: 6px; }
+.df-play {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; height: 38px; padding: 0 18px 0 14px;
+  background: var(--dash-green); color: #fff; font: 500 17px/1 var(--font); text-transform: lowercase;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); transition: background 0.15s linear;
+}
+.dt-feature:hover .df-play, .dt-feature:focus-visible .df-play { background: #49b022; }
+.df-details {
+  position: absolute; z-index: 3; top: 12px; right: 12px; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+  background: rgb(0 0 0 / 0.45); color: #fff; text-decoration: none; font: 500 14px/1 var(--font); backdrop-filter: blur(6px);
+  transition: background 0.15s linear, color 0.15s linear;
+}
+.df-details:hover, .df-details:focus-visible { background: #fff; color: var(--dash-ink); outline: none; }
+
+/* what the buttons do, quiet at the foot */
+.dash-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 20px; min-height: 26px; color: var(--dash-ink-2); font: 500 14px/1 var(--font); text-transform: lowercase; }
+.dash-legend .cap { background: var(--dash-ink); color: #fff; }
+html[data-pad="xbox"] .dash-legend .cap-a { color: #6fd23c; }
+
+/* the page around it: no room left over under the tiles on a big screen */
+html.dash .page.home { max-width: none; padding-bottom: 28px; }
+
+/* a narrower screen: four columns, the news under the row */
+@media (max-width: 1100px) and (min-width: 721px) {
+  html.dash { --u: clamp(104px, calc((100vw - 96px) / 4.3), 190px); }
+  .dash-grid {
+    grid-template-columns: repeat(4, var(--u));
+    grid-template-rows: var(--u) var(--u) var(--u) calc(var(--u) * 0.82);
+    grid-template-areas:
+      "feat feat feat me"
+      "feat feat feat back"
+      "all  set  news news"
+      "row  row  row  row";
+  }
+  .dt-news { padding-top: 30px; }
+  .dt-news-text { -webkit-line-clamp: 3; }
+}
+
+/* a phone: two columns, the big tile on top and the row of games under it */
+@media (max-width: 720px) {
+  html.dash { --u: calc((100vw - 32px - var(--gap)) / 2); --gap: 10px; }
+  html.dash .tabbar { background: rgb(240 242 244 / 0.96); border-top-color: rgb(0 0 0 / 0.08); }
+  html.dash .tab-link { color: var(--dash-quiet); text-transform: lowercase; font: 500 13px/1 var(--font); letter-spacing: 0; }
+  html.dash .tab-link[aria-current="page"] { color: var(--dash-ink); background: none; box-shadow: inset 0 3px 0 var(--dash-green); }
+  .dash { justify-content: stretch; }
+  .dash-grid {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto calc(var(--u) * 0.78) var(--u) var(--u) auto;
+    grid-template-areas:
+      "feat feat"
+      "row  row"
+      "me   all"
+      "back set"
+      "news news";
+  }
+  .dash-feature { aspect-ratio: 4 / 3.4; }
+  .dash-row { margin: -12px -16px; padding: 12px 16px; }
+  .dash-slot { width: calc(var(--u) * 0.9); }
+  .df-info { padding: 0 16px 16px; }
+  .df-tag { display: none; }
+  .dt-news { min-height: 150px; padding-bottom: 46px; }
+  .dt-news-text { -webkit-line-clamp: 3; }
+  .dash-legend { display: none; }
+}
+@media (hover: none) and (pointer: coarse) { .dash-legend { display: none; } }
+
+/* (the dark top bar keeps only icons below 900px; here the words are the tabs) */
+@media (max-width: 900px) and (min-width: 721px) {
+  html.dash .pill span { display: inline; }
+  html.dash .pill { font-size: 26px; padding: 0 8px; }
+  html.dash .pills { margin-left: 14px; }
+}
