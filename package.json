@@ -26,6 +26,10 @@
     "node": ">=20.19"
   },
   "devDependencies": {
+    "@dicebear/adventurer": "9.4.3",
+    "@dicebear/core": "9.4.3",
+    "@dicebear/lorelei": "9.4.3",
+    "@dicebear/micah": "9.4.3",
     "@types/node": "^22.20.7",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",

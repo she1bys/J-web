@@ -1,5 +1,5 @@
 import {
-  AVATARS, DISPLAY_NAME_MAX, account, accountStats, accountsEnabled, avatarImg, avatarInfo, cleanDisplayName, formatPlayTime,
+  AVATARS, AVATAR_PACKS, DISPLAY_NAME_MAX, account, accountStats, accountsEnabled, avatarImg, avatarInfo, cleanDisplayName, formatPlayTime,
   localStats, myAvatar, saveMyAvatar, timeAgo, type GameStats,
 } from "@joanagame/shared";
 import { GAMES, formatDate, gameById } from "../catalog/catalog";
@@ -40,18 +40,18 @@ function statsCard(load: Promise<Record<string, GameStats>>, title: string): HTM
   return h("section", { class: "card card-pad" }, h("h2", { class: "card-title" }, icon("trophy", 20), title), tiles, list);
 }
 
-/** Your avatar, big, with the ten to choose from beside it. A choice saves by itself. */
+/** Your avatar, big, with the packs to choose from beside it. A choice saves by itself. */
 function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
   let pic = myAvatar();
   const big = h("div", { class: "me-avatar" });
   const caption = h("span", { class: "me-avatar-name" });
   const saved = h("span", { class: "saved", "aria-live": "polite" });
-  const grid = h("div", { class: "avatar-grid", role: "radiogroup", "aria-label": "Your avatar" });
+  const grid = h("div", { class: "avatar-packs", role: "radiogroup", "aria-label": "Your avatar" });
   let timer = 0;
   const show = () => {
     big.replaceChildren(avatarImg(pic, 240, "avatar-pic"));
     caption.textContent = avatarInfo(pic).name;
-    for (const b of grid.children) {
+    for (const b of grid.querySelectorAll(".avatar-option")) {
       const on = (b as HTMLElement).dataset.pic === String(pic);
       b.setAttribute("aria-checked", String(on));
       b.toggleAttribute("data-pad-first", on); // (with a controller, the page starts on yours)
@@ -60,6 +60,7 @@ function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
   const choose = (next: number) => {
     if (next === pic) return;
     pic = next;
+    openPack(AVATAR_PACKS.findIndex(p => p.avatars.some(a => a.id === next)));
     show();
     big.classList.remove("pop");
     void big.offsetWidth; // (restart the little pop)
@@ -76,10 +77,22 @@ function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
       }
     }, 400);
   };
-  grid.append(...AVATARS.map(a => h("button", {
-    type: "button", class: "avatar-option", role: "radio", "aria-label": a.name, title: a.name, "data-pic": String(a.id), "data-sfx": "pick",
-    onclick: () => choose(a.id),
-  }, avatarImg(a.id, 72), h("span", null, a.name))));
+  // One pack shows at a time, picked with the tabs above it; it opens on the pack yours is in.
+  const packs = AVATAR_PACKS.map(pack => h("div", { class: "avatar-grid", role: "group", "aria-label": `${pack.name} pack` },
+    ...pack.avatars.map(a => h("button", {
+      type: "button", class: "avatar-option", role: "radio", "aria-label": a.name, title: a.name, "data-pic": String(a.id), "data-sfx": "pick",
+      onclick: () => choose(a.id),
+    }, avatarImg(a.id, 72), h("span", null, a.name)))));
+  const tabs = AVATAR_PACKS.map((pack, i) => h("button", {
+    type: "button", "aria-pressed": "false", "data-sfx": "tab", onclick: () => openPack(i),
+  }, pack.name));
+  const openPack = (i: number) => {
+    packs.forEach((g, k) => { g.hidden = k !== i; });
+    tabs.forEach((t, k) => t.setAttribute("aria-pressed", String(k === i)));
+  };
+  openPack(Math.max(0, AVATAR_PACKS.findIndex(p => p.avatars.some(a => a.id === pic))));
+  grid.append(...packs);
+  const packTabs = h("div", { class: "segmented avatar-tabs", "aria-label": "Avatar packs", "data-pad-row": "" }, ...tabs);
   const shuffle = h("button", {
     class: "btn btn-sm", type: "button", "data-sfx": "yay",
     onclick: () => {
@@ -92,8 +105,8 @@ function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
     h("div", { class: "me-stage" }, h("div", { class: "plinth" }, h("div", { class: "me-avatar-wrap" }, big, caption))),
     h("div", { class: "me-side" },
       h("div", { class: "me-name" }, h("h1", null, title), subtitle),
-      h("div", { class: "avatar-row" }, h("h3", null, "Your avatar"), grid),
-      h("div", { class: "me-foot" }, shuffle, saved)));
+      h("div", { class: "avatar-row" }, h("div", { class: "avatar-head" }, h("h3", null, "Your avatar"), packTabs), grid),
+      h("div", { class: "me-foot", "data-pad-row": "" }, shuffle, saved)));
 }
 
 function nameEditor(current: string): HTMLElement {

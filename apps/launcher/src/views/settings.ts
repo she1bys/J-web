@@ -1,4 +1,4 @@
-import { PLATFORM, account, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
+import { AVATAR_PACKS, PLATFORM, account, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
 import { canInstall, install, installed, isIOS } from "../app/install";
 import { DEFAULT_PREFS, THEMES, type Prefs, type Theme } from "../app/prefs";
 import { buttonCap } from "../components/buttonHint";
@@ -213,6 +213,10 @@ export const SettingsView: View = ctx => {
           h("p", null, h("b", null, PLATFORM.name), ` ${PLATFORM.version} · ${PLATFORM.domain}`),
           h("p", null, `${GAMES.length} ${GAMES.length === 1 ? "game" : "games"}: ${GAMES.map(g => `${g.title} ${g.version}`).join(", ")}`),
           h("p", null, "Most games, music and sounds are made for this site. Some games and 3D models come from other creators and are used under their licences, credited on each game's page."),
+          h("p", null, "Avatars: ", ...AVATAR_PACKS.flatMap((p, i) => [
+            i ? "; " : "",
+            h("a", { href: p.credit.url, target: "_blank", rel: "noopener" }, p.credit.work), ` by ${p.credit.by} (${p.credit.license})`,
+          ]), ", put together with DiceBear, on coloured backgrounds."),
           h("p", { class: "muted" }, `Accounts: ${s.status === "disabled" ? "not set up" : "on"} · ${navigator.onLine ? "Online" : "Offline"}`))),
     ),
   );

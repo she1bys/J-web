@@ -180,14 +180,16 @@ export function moveFocus(dir: Dir): boolean {
   let bestScore = Infinity;
   // Up to the tabs only from the top of the page: further down, Up goes up the page first.
   const skipTop = dir === "up" && window.scrollY > 40 && !current.closest(".topbar");
-  // Sideways stays where it is: within the page, or along the top (or bottom) bar, never across.
+  // Sideways stays where it is: within the page, or along the top (or bottom) bar, or along a row
+  // marked data-pad-row (a set of tabs, say), never across.
   const bar = (el: Element) => el.closest(".topbar, .tabbar");
+  const row = (el: Element) => el.closest(".topbar, .tabbar, [data-pad-row]");
   const sideways = dir === "left" || dir === "right";
-  const here = bar(current);
+  const here = bar(current), hereRow = row(current);
   for (const el of all) {
     if (el === current || el.contains(current) || current.contains(el)) continue;
     if (skipTop && el.closest(".topbar")) continue;
-    if (sideways && bar(el) !== here) continue;
+    if (sideways && row(el) !== hereRow) continue;
     const b = el.getBoundingClientRect();
     // Distances between the facing edges, so wide and narrow things compare fairly.
     let along: number, across: number;

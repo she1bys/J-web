@@ -1,0 +1,183 @@
+{
+  "packs": [
+    {
+      "name": "Toon",
+      "credit": {
+        "work": "Adventurer",
+        "by": "Lisa Wischofsky",
+        "url": "https://www.dicebear.com/styles/adventurer/",
+        "license": "CC BY 4.0"
+      }
+    },
+    {
+      "name": "Ink",
+      "credit": {
+        "work": "Lorelei",
+        "by": "Lisa Wischofsky",
+        "url": "https://www.dicebear.com/styles/lorelei/",
+        "license": "CC0 1.0"
+      }
+    },
+    {
+      "name": "Pop",
+      "credit": {
+        "work": "Avatar Illustration System",
+        "by": "Micah Lanier",
+        "url": "https://www.dicebear.com/styles/micah/",
+        "license": "CC BY 4.0"
+      }
+    }
+  ],
+  "avatars": [
+    {
+      "id": 1,
+      "name": "Max",
+      "pack": "Toon"
+    },
+    {
+      "id": 2,
+      "name": "Ruby",
+      "pack": "Toon"
+    },
+    {
+      "id": 3,
+      "name": "Kai",
+      "pack": "Toon"
+    },
+    {
+      "id": 4,
+      "name": "Zara",
+      "pack": "Toon"
+    },
+    {
+      "id": 5,
+      "name": "Leo",
+      "pack": "Toon"
+    },
+    {
+      "id": 6,
+      "name": "Mia",
+      "pack": "Toon"
+    },
+    {
+      "id": 7,
+      "name": "Theo",
+      "pack": "Toon"
+    },
+    {
+      "id": 8,
+      "name": "Ivy",
+      "pack": "Toon"
+    },
+    {
+      "id": 9,
+      "name": "Sam",
+      "pack": "Toon"
+    },
+    {
+      "id": 10,
+      "name": "Juno",
+      "pack": "Toon"
+    },
+    {
+      "id": 11,
+      "name": "Ari",
+      "pack": "Ink"
+    },
+    {
+      "id": 12,
+      "name": "Lena",
+      "pack": "Ink"
+    },
+    {
+      "id": 13,
+      "name": "Jax",
+      "pack": "Ink"
+    },
+    {
+      "id": 14,
+      "name": "Mei",
+      "pack": "Ink"
+    },
+    {
+      "id": 15,
+      "name": "Noor",
+      "pack": "Ink"
+    },
+    {
+      "id": 16,
+      "name": "Omar",
+      "pack": "Ink"
+    },
+    {
+      "id": 17,
+      "name": "Rosa",
+      "pack": "Ink"
+    },
+    {
+      "id": 18,
+      "name": "Dev",
+      "pack": "Ink"
+    },
+    {
+      "id": 19,
+      "name": "Kira",
+      "pack": "Ink"
+    },
+    {
+      "id": 20,
+      "name": "Lola",
+      "pack": "Ink"
+    },
+    {
+      "id": 21,
+      "name": "Alma",
+      "pack": "Pop"
+    },
+    {
+      "id": 22,
+      "name": "Marco",
+      "pack": "Pop"
+    },
+    {
+      "id": 23,
+      "name": "Eli",
+      "pack": "Pop"
+    },
+    {
+      "id": 24,
+      "name": "Pip",
+      "pack": "Pop"
+    },
+    {
+      "id": 25,
+      "name": "Yuki",
+      "pack": "Pop"
+    },
+    {
+      "id": 26,
+      "name": "Tess",
+      "pack": "Pop"
+    },
+    {
+      "id": 27,
+      "name": "Nia",
+      "pack": "Pop"
+    },
+    {
+      "id": 28,
+      "name": "Skye",
+      "pack": "Pop"
+    },
+    {
+      "id": 29,
+      "name": "Dani",
+      "pack": "Pop"
+    },
+    {
+      "id": 30,
+      "name": "Finn",
+      "pack": "Pop"
+    }
+  ]
+}

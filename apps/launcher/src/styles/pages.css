@@ -111,6 +111,10 @@ html.dash .me-avatar { border: 4px solid #fff; box-shadow: 0 20px 44px -12px rgb
 html.dash .me-avatar-name { font: 400 22px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
 html.dash .me-name h1 { font-size: 56px; }
 html.dash .avatar-row h3 { font: 500 14px/1 var(--font); letter-spacing: 0; color: var(--muted); }
+html.dash .avatar-grid[hidden] { display: none; }
+html.dash .avatar-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+html.dash .avatar-row .avatar-head h3 { margin: 0; }
+html.dash .avatar-tabs button { height: 34px; padding: 0 16px; }
 html.dash .avatar-option { border: 0; background: rgb(255 255 255 / 0.7); color: var(--ink-2); font: 500 12px/1 var(--font); letter-spacing: 0; text-transform: lowercase; box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
 html.dash .avatar-option:hover { box-shadow: var(--tile-on); color: var(--dash-ink); }
 html.dash .avatar-option[aria-checked="true"] { box-shadow: 0 0 0 3px var(--dash-green); color: var(--dash-ink); background: #fff; }
