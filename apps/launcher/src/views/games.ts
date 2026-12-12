@@ -32,6 +32,8 @@ export const GamesView: View = ctx => {
       ? [...list.map(g => gameTile(g, ctx.prefs)), ...(q || genre ? [] : [soonTile()])]
       : [empty("search", "Nothing here... yet!", "Try another word or pick a different genre.",
         h("button", { class: "btn btn-sm", type: "button", onclick: () => { genre = ""; q = ""; input.value = ""; drawChips(); draw(); } }, "Show everything"))]));
+    // With a controller, the page starts on the first game.
+    grid.querySelector(".tile-link")?.setAttribute("data-pad-first", "");
   };
   const drawChips = () => chips.replaceChildren(
     ...["", ...genres].map(g => h("button", {

@@ -3,8 +3,8 @@ import picture from "../assets/controller-disconnected.png";
 /**
  * When a controller that was in use is unplugged or switched off, a card slides up at the bottom
  * of the screen: the crossed-out controller and a line on what to do. It goes when the controller
- * comes back, when the keyboard, mouse or a finger is used instead, or after a while. Works the
- * same in the launcher and every game, whatever their own styles (it brings its own).
+ * comes back, or when the keyboard, mouse or a finger is used instead: like a console, it waits
+ * for you. Works the same in the launcher and every game, whatever their own styles (it brings its own).
  *
  * Browsers only report a controller once a button on it has been pressed on the page, so the card
  * never shows for one that was never used here.
@@ -14,10 +14,8 @@ export function watchControllers(): void {
   watching = true;
 
   let card: HTMLElement | null = null;
-  let timer = 0;
 
   const hide = () => {
-    clearTimeout(timer);
     const c = card;
     card = null;
     if (!c) return;
@@ -46,7 +44,6 @@ export function watchControllers(): void {
     words.append(title, line);
     card.append(img, words);
     document.body.append(card);
-    timer = window.setTimeout(hide, 9000);
   });
   window.addEventListener("gamepadconnected", hide);
   for (const type of ["keydown", "pointerdown"] as const) window.addEventListener(type, () => card && hide(), { passive: true });

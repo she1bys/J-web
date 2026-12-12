@@ -1,6 +1,7 @@
 import { Dialog } from "./dialog";
 import { h } from "./dom";
 import { icon } from "./icons";
+import { onPadMove } from "./gamepad";
 
 /** Full-size screenshots, with arrows (and arrow keys) to flip through them. */
 export function openLightbox(shots: { url: string; caption: string }[], start: number): void {
@@ -36,6 +37,12 @@ export function openLightbox(shots: { url: string; caption: string }[], start: n
     const dx = e.changedTouches[0].clientX - x0;
     if (Math.abs(dx) > 40) go(dx < 0 ? i + 1 : i - 1);
   });
+  // With a controller: left and right flip, B closes.
+  const off = onPadMove(dir => {
+    if (!d.el.open) return false;
+    if (dir === "left" || dir === "right") go(dir === "left" ? i - 1 : i + 1);
+    return true;
+  });
   go(i);
-  d.open();
+  d.open(off);
 }

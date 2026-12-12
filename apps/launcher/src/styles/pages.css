@@ -72,7 +72,7 @@ html.dash .field input, html.dash .select, html.dash .big-search { background: #
 html.dash .field input:focus, html.dash .select:focus, html.dash .big-search:focus-within { border-color: var(--dash-green); box-shadow: 0 0 0 3px rgb(111 210 60 / 0.35); }
 html.dash .select { font: 500 16px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
 html.dash .big-search kbd { background: var(--dash-ink); color: #fff; }
-html.dash .howto kbd, html.dash .cap { background: var(--dash-ink); color: #fff; }
+html.dash .howto kbd, html.dash .cap:not(.cap-x360) { background: var(--dash-ink); color: #fff; }
 
 /* ——— dialogs and toasts ——— */
 html.dash .dialog { background: #fff; border-top-color: var(--dash-green); box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.5); }

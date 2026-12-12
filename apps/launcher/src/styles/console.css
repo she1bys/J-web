@@ -14,3 +14,48 @@ html[data-pad="ps"] .cap-y { color: #48e0b4; }
 /* With a controller, whatever is chosen gets a clear ring everywhere in the launcher. */
 html[data-input="pad"] :focus { outline: 3px solid #fff; outline-offset: 3px; }
 html[data-input="pad"] .btn:focus { background: #fff; color: var(--on-light); outline: none; }
+
+/* ——— With a controller, whatever is chosen lights up the way pointing at it does ——— */
+html.dash[data-input="pad"] .chip-btn:focus,
+html.dash[data-input="pad"] .avatar-option:focus,
+html.dash[data-input="pad"] .segmented button:focus,
+html.dash[data-input="pad"] .tab:focus,
+html.dash[data-input="pad"] .game-stat:focus,
+html.dash[data-input="pad"] .select:focus,
+html.dash[data-input="pad"] .big-search input:focus { outline: 3px solid var(--dash-green); outline-offset: 2px; box-shadow: var(--tile-on); }
+html.dash[data-input="pad"] .shot:focus { z-index: 2; transform: scale(1.03); box-shadow: var(--tile-on); outline: 3px solid #fff; outline-offset: -3px; }
+html.dash[data-input="pad"] .back:focus, html.dash[data-input="pad"] .pill:focus { outline: 3px solid var(--dash-green); outline-offset: 4px; }
+
+/* ——— what the controller's buttons do, at the foot of every page but Home ——— */
+.pad-hints {
+  position: fixed; z-index: 15; right: max(24px, calc((100vw - var(--max, 1240px)) / 2 + 24px)); bottom: 18px;
+  display: flex; gap: 8px 20px; align-items: center; padding: 8px 16px; border-radius: 3px;
+  background: rgb(246 247 248 / 0.92); box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.3);
+  color: var(--dash-ink-2, #5b6168); font: 500 14px/1 var(--font); text-transform: lowercase;
+  backdrop-filter: blur(6px); animation: pad-hints-in 0.3s ease-out both;
+}
+.pad-hints[hidden] { display: none; }
+html[data-input="pad"] .page { padding-bottom: 96px; }
+@keyframes pad-hints-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* ——— the on-screen keyboard ——— */
+.dialog.pad-keyboard { width: min(640px, calc(100vw - 24px)); }
+.kb-head { display: grid; gap: 8px; margin-bottom: 16px; }
+.kb-head b { font: 400 22px/1.1 var(--font); text-transform: lowercase; color: var(--dash-ink, #26292d); }
+.kb-text { display: flex; align-items: center; min-height: 48px; padding: 10px 14px; overflow: hidden; white-space: pre; background: #fff; border: 2px solid var(--dash-green, #3f9a1f); font: 500 20px/1 var(--font); color: var(--dash-ink, #26292d); }
+.kb-caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 1px; background: var(--dash-green, #3f9a1f); animation: kb-blink 1s steps(1) infinite; }
+@keyframes kb-blink { 50% { opacity: 0; } }
+.kb-keys { display: grid; gap: 6px; }
+.kb-row { display: flex; gap: 6px; }
+.kb-key { flex: 1 1 0; min-width: 0; height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 2px; background: #e3e6e9; color: var(--dash-ink, #26292d); font: 500 18px/1 var(--font); cursor: pointer; transition: transform 0.1s, background 0.1s, box-shadow 0.1s; }
+.kb-key:hover, .kb-key:focus { background: #fff; outline: 3px solid var(--dash-green, #3f9a1f); outline-offset: 0; box-shadow: var(--tile-on, 0 0 0 3px #6fd23c); transform: scale(1.06); position: relative; z-index: 1; }
+.kb-key:active { transform: scale(0.96); }
+.kb-wide { flex: 1.6 1 0; font-size: 15px; text-transform: lowercase; }
+.kb-space { flex: 3 1 0; font-size: 15px; }
+.kb-done { background: var(--dash-green, #3f9a1f); color: #fff; }
+.kb-done:hover, .kb-done:focus { background: #49b022; color: #fff; }
+.kb-key[aria-pressed="true"] { background: var(--dash-ink, #26292d); color: #fff; }
+.kb-help { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0 0; color: var(--dash-ink-2, #5b6168); font: 500 14px/1 var(--font); text-transform: lowercase; }
+.kb-help .cap:not(.cap-x360) { background: var(--dash-ink, #26292d); color: #fff; }
+@media (max-width: 520px) { .kb-key { height: 40px; font-size: 16px; } .kb-row { gap: 4px; } }
+@media (max-width: 720px) { .pad-hints { display: none; } }

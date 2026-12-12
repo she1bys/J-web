@@ -46,8 +46,14 @@ header bar and a list of rows, worked with the mouse, touch, arrow keys or WASD,
 Everything respects the system's *reduce motion* setting.
 
 **Controllers**: the whole launcher works with a DualSense, DualShock, Xbox or any standard
-controller. The d-pad or left stick moves, A / Cross presses, B / Circle goes back, LB RB / L1 R1
-switch pages, Y / Triangle opens a game's details, Start / Options opens Settings. The button hints
+controller, on every page. The d-pad or left stick moves, A / Cross presses, B / Circle (or Back)
+goes back, LB RB / L1 R1 switch pages, Y / Triangle opens a game's details, X / Square plays the
+chosen game in the list, Start / Options opens Settings, and the right stick or the triggers
+scroll. Every page starts with something chosen, and going back returns to where you were. Down
+scrolls on through text when there's nothing more to choose, so long pages can be read to the end.
+A on a text box brings up an on-screen keyboard (X deletes, Y is a space, Start is done); A on the
+sort order steps through it; left and right flip screenshots. A bar at the foot of each page shows
+what the buttons do (`components/gamepad.ts`, `padKeyboard.ts`). The button hints
 on the home screen show the symbols of the controller in use (or the keys, without one). Xbox
 buttons are drawn in the Xbox 360 look: glossy round A, B, X and Y in green, red, blue and yellow,
 dark curved bumpers and a silver Start. They're drawn in `components/buttonHint.ts`, not

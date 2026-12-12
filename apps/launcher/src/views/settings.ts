@@ -17,7 +17,7 @@ function setting(title: string, text: Child, control: Child): HTMLElement {
 function segmented<T extends string>(label: string, value: T, options: [T, string][], onPick: (v: T) => void): HTMLElement {
   const box = h("div", { class: "segmented", role: "group", "aria-label": label });
   const draw = (cur: T) => box.replaceChildren(...options.map(([v, text]) =>
-    h("button", { type: "button", "aria-pressed": String(v === cur), "data-sfx": "pick", onclick: () => { draw(v); onPick(v); } }, text)));
+    h("button", { type: "button", "aria-pressed": String(v === cur), "data-sfx": "pick", onclick: () => { onPick(v); draw(v); } }, text)));
   draw(value);
   return box;
 }

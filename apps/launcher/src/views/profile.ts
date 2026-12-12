@@ -51,7 +51,11 @@ function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
   const show = () => {
     big.replaceChildren(avatarImg(pic, 240, "avatar-pic"));
     caption.textContent = avatarInfo(pic).name;
-    for (const b of grid.children) b.setAttribute("aria-checked", String((b as HTMLElement).dataset.pic === String(pic)));
+    for (const b of grid.children) {
+      const on = (b as HTMLElement).dataset.pic === String(pic);
+      b.setAttribute("aria-checked", String(on));
+      b.toggleAttribute("data-pad-first", on); // (with a controller, the page starts on yours)
+    }
   };
   const choose = (next: number) => {
     if (next === pic) return;

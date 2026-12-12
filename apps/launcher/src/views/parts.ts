@@ -73,6 +73,8 @@ export function gameTile(game: Game, prefs: Prefs): HTMLElement {
           h("span", { "aria-label": game.controls.map(c => CONTROL_LABELS[c].label).join(", ") }, game.controls.map(c => icon(CONTROL_LABELS[c].icon, 16)))))),
     playLink(game, prefs, { className: "btn btn-accent tile-play", label: "Play" }),
   );
+  // A controller chooses the tile, and plays it with X (no stop on the little Play button).
+  tile.querySelector(".tile-play")?.setAttribute("data-pad-skip", "");
   return tile;
 }
 

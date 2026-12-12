@@ -1,7 +1,8 @@
 import { AVATAR_EVENT, PLATFORM, account, accountsEnabled, linkError, myAvatar, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { avatar } from "../components/avatar";
-import { startGamepad } from "../components/gamepad";
+import { currentInput, focusAt, focusIndex, onInputChange, padStart, startGamepad } from "../components/gamepad";
+import { buttonCap } from "../components/buttonHint";
 import { h } from "../components/dom";
 import { reveal } from "../components/fx";
 import { placeTabBar, turnPage } from "../components/pageTurn";
@@ -53,6 +54,11 @@ export class Launcher {
   private tabBar = h("span", { class: "tab-bar", "aria-hidden": "true" });
   /** Where the page shown sits in the strip of pages (the tabs' order; a game's page just after Games). */
   private place = -1;
+  /** Where the controller's choice was on each page, to come back to it. */
+  private spots = new Map<string, number>();
+  private shownHash = location.hash;
+  /** What the controller's buttons do, at the foot of every page but Home (which has its own). */
+  private padHints = h("div", { class: "pad-hints", "aria-hidden": "true" });
 
   constructor(root: HTMLElement) {
     setSoundEnabled(this.prefs.sound);
@@ -136,11 +142,28 @@ export class Launcher {
       if (this.prefs.sound) sfx("on");
     });
 
+    const drawHints = () => {
+      const hint = (caps: HTMLElement[], text: string) => h("span", { class: "hint" }, ...caps, h("span", null, text));
+      this.padHints.replaceChildren(...[
+        hint([buttonCap("lb"), buttonCap("rb")], "tabs"),
+        hint([buttonCap("a")], "select"),
+        // on the list of games, X plays the chosen one
+        (currentRoute().parts[0] === "games" && !currentRoute().parts[1]) ? hint([buttonCap("x")], "play") : null,
+        hint([buttonCap("b")], "back"),
+        hint([buttonCap("rs")], "scroll"),
+      ].filter((x): x is HTMLElement => !!x));
+      this.padHints.hidden = currentInput() !== "pad" || (currentRoute().parts[0] ?? "") === "";
+    };
+    onInputChange(drawHints);
+    drawHints();
+    window.addEventListener("hashchange", drawHints);
+
     return h("div", { class: "shell" },
       h("a", { class: "skip-link", href: "#main", onclick: (e: Event) => { e.preventDefault(); this.main.focus(); } }, "Skip to content"),
       this.topbar,
       this.main,
       tabbar,
+      this.padHints,
     );
   }
 
@@ -198,6 +221,10 @@ export class Launcher {
     placeTabBar(this.pills, this.tabBar);
     const ctx: ViewContext = { route, account: this.acct, prefs: this.prefs, setPrefs: this.setPrefs };
     const scroll = window.scrollY;
+    // Remember where the controller's choice was on the page being left.
+    const leaving = this.main.lastElementChild as HTMLElement | null;
+    if (navigated && leaving) this.spots.set(this.shownHash, focusIndex(leaving));
+    this.shownHash = location.hash;
     const page = viewFor(section)(ctx);
     // Arrive with motion on a new page; redraws of the same page (sign-in, settings) stay still.
     const animate = navigated || !this.drawn;
@@ -208,9 +235,12 @@ export class Launcher {
     const dir = this.place < 0 || place === this.place ? 1 : Math.sign(place - this.place);
     this.place = place;
     if (!animate) {
+      // Drawn again in place (a setting changed): keep the choice where it was.
+      const at = leaving && leaving.contains(document.activeElement) ? focusIndex(leaving) : -1;
       page.classList.add("still");
       this.main.replaceChildren(page);
       window.scrollTo(0, scroll);
+      if (at >= 0) focusAt(page, at);
       return;
     }
     // (the page shown now: the last in main, past any still sliding away)
@@ -220,6 +250,8 @@ export class Launcher {
     turnPage(this.main, old, page, dir, navigated ? scroll : 0);
     reveal(page);
     if (navigated) this.main.focus({ preventScroll: true });
+    // With a controller, choose something on the new page straight away.
+    requestAnimationFrame(() => padStart(page, this.spots.get(location.hash) ?? -1));
   }
 
   /** The tab before or after the one that's on, round in a loop. */

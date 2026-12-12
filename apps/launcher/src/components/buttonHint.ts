@@ -1,12 +1,12 @@
 import { h } from "./dom";
 import { currentInput, padKind } from "./gamepad";
 
-export type Button = "a" | "b" | "x" | "y" | "lb" | "rb" | "start";
+export type Button = "a" | "b" | "x" | "y" | "lb" | "rb" | "rs" | "start";
 
 /** What each button is called on the keyboard, when no controller is in use. */
-const KEYS: Record<Button, string> = { a: "Enter", b: "Esc", x: "X", y: "I", lb: "Q", rb: "E", start: "S" };
-const XBOX: Record<Button, string> = { a: "A", b: "B", x: "X", y: "Y", lb: "LB", rb: "RB", start: "Start" };
-const PS: Record<Button, string> = { a: "Cross", b: "Circle", x: "Square", y: "Triangle", lb: "L1", rb: "R1", start: "Options" };
+const KEYS: Record<Button, string> = { a: "Enter", b: "Esc", x: "X", y: "I", lb: "Q", rb: "E", rs: "PgDn", start: "S" };
+const XBOX: Record<Button, string> = { a: "A", b: "B", x: "X", y: "Y", lb: "LB", rb: "RB", rs: "Right stick", start: "Start" };
+const PS: Record<Button, string> = { a: "Cross", b: "Circle", x: "Square", y: "Triangle", lb: "L1", rb: "R1", rs: "R3", start: "Options" };
 
 /** The PlayStation face buttons as plain shapes (not the logo marks). */
 const PS_SHAPES: Partial<Record<Button, string>> = {
@@ -46,6 +46,16 @@ function x360(b: Button): string {
       <path d="${shape}"${flip} fill="#2b2e33" stroke="#111316" stroke-width="1"/>
       <path d="M8 11.5 H38" stroke="#fff" stroke-opacity="0.18" stroke-width="2" stroke-linecap="round"${flip}/>
       <text x="${b === "lb" ? 26 : 19}" y="20.5" text-anchor="middle" font-size="13" ${FONT} fill="#fff">${b.toUpperCase()}</text>
+    </svg>`;
+  }
+  if (b === "rs") {
+    // the right stick from above: a dark dome with a grippy ring, and arrows up and down
+    return `<svg class="x360" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+      <circle cx="16" cy="16" r="15.5" fill="#111316"/>
+      <circle cx="16" cy="16" r="13" fill="#2b2e33" stroke="#4a4f56" stroke-width="2" stroke-dasharray="2 2.4"/>
+      <circle cx="16" cy="16" r="8.5" fill="#3a3e44"/>
+      <path d="M16 4.5 19 8H13zM16 27.5 19 24H13z" fill="#fff"/>
+      <text x="16" y="19.6" text-anchor="middle" font-size="9.5" ${FONT} fill="#fff">RS</text>
     </svg>`;
   }
   return `<svg class="x360" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">

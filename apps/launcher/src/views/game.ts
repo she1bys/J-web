@@ -93,9 +93,13 @@ export const GameView: View = ctx => {
     playLink(game, ctx.prefs, { label: `Play ${game.title}` }),
     h("div", { class: "sub" }, h("span", null, icon("check", 14), " Free"), h("span", null, "·"), h("span", null, icon("offline", 14), game.offline ? " Works offline" : " Online")));
 
+  const top = hero(game, ctx.prefs, { className: "game-hero" });
+  // With a controller, the page starts on Play.
+  top.querySelector(".hero-actions a")?.setAttribute("data-pad-first", "");
+
   return h("div", { class: "page game-page", style: tint(game) },
     h("a", { class: "back", href: link("games"), "data-sfx": "nav" }, icon("chevronLeft", 18), "All games"),
-    hero(game, ctx.prefs, { className: "game-hero" }),
+    top,
     h("div", { class: "game-layout" },
       h("div", null,
         h("section", { class: "about" }, sectionHead("About"), game.description.map(p => h("p", null, p))),
