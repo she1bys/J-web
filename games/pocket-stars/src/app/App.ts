@@ -637,6 +637,21 @@ export class App {
   private readonly moodTimers: [number, number] = [0, 0];
 
   /**
+   * Draw ahead the HUD pictures this game may want later (every ball, and the computer players'
+   * smiling and frowning faces), one at a time while the game starts. Each is a render read back
+   * from the graphics card, which mid-shot could hold up the page (a slow card, software
+   * graphics); kept once made, they're then there at once.
+   */
+  private warmPictures(mode: Mode): void {
+    const who = mode.kind === "cpu" ? [mode.level] : mode.kind === "local" && mode.watch ? [...mode.watch] : [];
+    const jobs: (() => unknown)[] = [];
+    for (let n = 0; n <= 15; n++) jobs.push(() => ballImage(n));
+    for (const w of who) for (const mood of ["smile", "frown"] as const) jobs.push(() => faceImage(w, mood));
+    const next = () => { const job = jobs.shift(); if (!job) return; job(); window.setTimeout(next, 30); };
+    window.setTimeout(next, 60);
+  }
+
+  /**
    * A new game between two: the players square up across the table. Their pictures and names
    * sweep in from the sides, VS lands between them with a flash and what's played for under it,
    * then they part and the HUD comes in. The game waits; a tap or a key skips it.
@@ -920,6 +935,7 @@ export class App {
     this.startCoach(!match);
     this.clock.start(!match);
     if (intro) this.versus(mode);
+    this.warmPictures(mode);
     this.note("Playing");
     if (!match) {
       if (this.cuts) this.say("Pot the 1 in the lit pocket");
