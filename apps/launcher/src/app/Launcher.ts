@@ -8,6 +8,7 @@ import { reveal } from "../components/fx";
 import { placeTabBar, turnPage } from "../components/pageTurn";
 import { icon, logoMark } from "../components/icons";
 import { setSoundEnabled, sfx, wireSounds } from "../components/sound";
+import { setMusicEnabled, startMusic } from "../components/music";
 import { toast } from "../components/toast";
 import { GameView } from "../views/game";
 import { GamesView } from "../views/games";
@@ -62,6 +63,8 @@ export class Launcher {
 
   constructor(root: HTMLElement) {
     setSoundEnabled(this.prefs.sound);
+    startMusic();
+    setMusicEnabled(this.prefs.sound && this.prefs.music);
     // the whole launcher is a light dashboard (index.html paints the first frame the same)
     document.documentElement.classList.add("dash");
     // a pale room with soft white ribbons behind every page
@@ -205,8 +208,10 @@ export class Launcher {
       setSoundEnabled(this.prefs.sound);
       this.drawSound();
     }
+    // (the speaker in the top bar silences the music too)
+    setMusicEnabled(this.prefs.sound && this.prefs.music);
     // Only the Settings page shows these choices (and Play links read openIn).
-    if (patch.openIn || (patch.sound !== undefined && currentRoute().parts[0] === "settings")) this.render(false);
+    if (patch.openIn || ((patch.sound !== undefined || patch.music !== undefined) && currentRoute().parts[0] === "settings")) this.render(false);
   };
 
   private render(navigated: boolean): void {

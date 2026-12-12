@@ -7,6 +7,7 @@ import { h, type Child } from "../components/dom";
 import { icon } from "../components/icons";
 import { toast } from "../components/toast";
 import { sfx } from "../components/sound";
+import { MUSIC_CREDIT } from "../components/music";
 import type { View, ViewContext } from "./parts";
 import { GAMES } from "../catalog/catalog";
 
@@ -115,11 +116,14 @@ export const SettingsView: View = ctx => {
       accountCard(ctx),
       h("section", { class: "card card-pad" },
         h("h2", { class: "card-title" }, icon("soundOn", 18), "Sound"),
-        setting("Sounds", "Little pops and dings when you point at and press things.",
+        setting("Sounds", "Little pops and dings when you point at and press things. Off silences the music too.",
           segmented<"on" | "off">("Sounds", ctx.prefs.sound ? "on" : "off", [["on", "On"], ["off", "Off"]], v => {
             ctx.setPrefs({ sound: v === "on" });
             if (v === "on") sfx("on");
-          }))),
+          })),
+        setting("Music", h("span", null, "Relaxing music behind the dashboard: ",
+          h("a", { href: MUSIC_CREDIT.url, target: "_blank", rel: "noopener" }, MUSIC_CREDIT.title), ` by ${MUSIC_CREDIT.by} (${MUSIC_CREDIT.licence}).`),
+          segmented<"on" | "off">("Music", ctx.prefs.music ? "on" : "off", [["on", "On"], ["off", "Off"]], v => ctx.setPrefs({ music: v === "on" })))),
       h("section", { class: "card card-pad" },
         h("h2", { class: "card-title" }, icon("play", 18), "Playing"),
         setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
