@@ -28,6 +28,23 @@ Every table has row-level security, so the public key below can only ever reach 
 player is allowed to. Usernames are unique (ignoring case) and can't be changed. Deleting an account
 deletes all of its rows.
 
+### Friends and chat
+
+The **Social** page (friends, friend requests and chat) needs a second file. Open another
+**New query**, paste the whole of
+[`supabase/migrations/0002_social.sql`](../supabase/migrations/0002_social.sql) and click **Run**
+(also safe to run again). Until it's run, the Social page says friends are coming soon.
+
+| Table | What it holds | Who can see it |
+| --- | --- | --- |
+| `friendships` | Friend requests and friends (one row per pair) | The two players; only changed through `add_friend`, `accept_friend` and `remove_friend` |
+| `messages` | Chat messages (up to 1,000 characters) | The sender and the recipient. Only friends can message each other, at most 20 messages a minute, and messages can't be edited |
+| `presence` | When each player was last around, and the game they're in | Their friends; only changed through `heartbeat` |
+
+It also turns on Supabase **Realtime** for `friendships` and `messages`, so new messages and
+requests arrive straight away (Realtime still applies the rules above to each player). Removing a
+friend stops messages both ways; deleting an account deletes its friendships, messages and presence.
+
 ## 3. Set up sign-in
 
 In **Authentication**:
@@ -90,6 +107,10 @@ The build bakes them in.
   device sends what was played there as a guest up to a new account. Data another account left on
   a shared device is never sent into yours. Guests, and sites without Supabase, never wait.
   Songs added to Gracia stay on the device (they're audio files).
+- `packages/shared/src/social.ts`: friends, requests, chat and who's online (`social`, `startPresence`).
+  The launcher and every game call `startPresence` (with the game's id in a game), which tells the
+  server "I'm here" once a minute while the page is in view; friends count as online for two and a
+  half minutes after that. Friends' online status is read again every minute.
 - The launcher and the games are on the same website, so signing in once (in the launcher) signs you
   in everywhere: the session is kept in the browser and shared by every page.
 
@@ -102,3 +123,5 @@ The build bakes them in.
 4. Play a world in Gracia, quit, and look at `game_saves` and `game_stats`.
 5. Change a setting in the launcher, or win some coins in Pocket Stars: a moment later its
    `device-data` row in `game_saves` has it. Sign in on another device or browser and it's there.
+6. With two accounts (two browsers), add one as a friend from **Social → Add friend**, accept in the
+   other, and send a message: it appears in the other browser straight away.

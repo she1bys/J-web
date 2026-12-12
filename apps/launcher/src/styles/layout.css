@@ -87,7 +87,7 @@
   .account-chip { height: 44px; padding: 0 4px; }
   .page { padding: 8px 16px calc(var(--tabs-h) + 24px + env(safe-area-inset-bottom)); }
   .tabbar {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px;
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
     height: calc(var(--tabs-h) + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom);
     background: rgb(10 11 15 / 0.96); border-top: 1px solid var(--line-soft);

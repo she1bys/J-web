@@ -11,6 +11,7 @@
     "./menu": "./src/menu.ts",
     "./padNotice": "./src/padNotice.ts",
     "./sync": "./src/deviceSync.ts",
+    "./social": "./src/social.ts",
     "./ui.css": "./ui/ui.css"
   },
   "scripts": {

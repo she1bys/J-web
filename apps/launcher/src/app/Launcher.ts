@@ -1,4 +1,4 @@
-import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, linkError, myAvatar, type AccountState } from "@joanagame/shared";
+import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, linkError, myAvatar, social, startPresence, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { avatar } from "../components/avatar";
 import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
@@ -17,12 +17,14 @@ import { NotFoundView } from "../views/notFound";
 import type { View, ViewContext } from "../views/parts";
 import { ProfileView } from "../views/profile";
 import { SettingsView } from "../views/settings";
+import { SocialView } from "../views/social";
 import { loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { currentRoute, link, navigate } from "./router";
 
 const NAV = [
   { path: "", label: "Home", icon: "home" },
   { path: "games", label: "Games", icon: "grid" },
+  { path: "social", label: "Social", icon: "users" },
   { path: "profile", label: "Me", icon: "user" },
   { path: "settings", label: "Settings", icon: "gear" },
 ] as const;
@@ -31,6 +33,7 @@ function viewFor(section: string): View {
   switch (section) {
     case "": return HomeView;
     case "games": return currentRoute().parts[1] ? GameView : GamesView;
+    case "social": return SocialView;
     case "profile": return ProfileView;
     case "settings": return SettingsView;
     default: return NotFoundView;
@@ -143,6 +146,30 @@ export class Launcher {
     });
     void account.init().then(() => {
       if (linkError) toast(linkError, "bad", 6000);
+    });
+
+    // Friends: the count of unread messages on the Social tab, and a note when one arrives
+    // while you're somewhere else. Friends also see you're around.
+    social.start();
+    startPresence(null);
+    social.subscribe(s => {
+      const n = Object.values(s.unread).reduce((a, b) => a + b, 0) + s.incoming.length;
+      for (const a of this.navLinks) {
+        if (a.dataset.path !== "social") continue;
+        let badge = a.querySelector<HTMLElement>(".nav-badge");
+        if (!n) { badge?.remove(); continue; }
+        badge ??= a.appendChild(h("span", { class: "nav-badge", "aria-hidden": "true" }));
+        badge.textContent = n > 99 ? "99+" : String(n);
+      }
+      for (const a of this.navLinks) if (a.dataset.path === "social") a.setAttribute("aria-label", n ? `Social, ${n} new` : "Social");
+    });
+    social.onMessage(m => {
+      if (m.sender === this.acct.userId) return;
+      const f = social.state.friends.find(x => x.id === m.sender);
+      const route = currentRoute();
+      if (!f || (route.parts[0] === "social" && route.parts[1]?.toLowerCase() === f.username.toLowerCase())) return;
+      sfx("pick");
+      toast(`${f.display_name}: ${m.body.length > 80 ? `${m.body.slice(0, 80)}…` : m.body}`);
     });
   }
 

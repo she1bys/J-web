@@ -47,6 +47,7 @@ export function toggleGuide(hooks: GuideHooks): void {
     h("nav", { class: "guide-list", "aria-label": "Guide" },
       row("home", "Home", link("")),
       row("grid", "Games", link("games")),
+      row("users", "Social", link("social")),
       row("user", "Me", link("profile")),
       recent.length > 0 && h("p", { class: "guide-label" }, "jump back in"),
       recent.map(a => {

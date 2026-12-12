@@ -17,9 +17,10 @@ Everything (code, art, sounds, music) is original and made for this project.
 
 | Page | What's on it |
 | --- | --- |
-| **Home** | A dashboard of flat tiles on a light, airy backdrop, with the tabs along the top in big thin lowercase (home, games, me, settings). The chosen game fills the big tile in the middle (time played, players, controls; press it to play, or *details*). Your games sit in a row under it: point at one, tap it or move to it and it fills the big tile. Around them: you, the game you played last (*jump back in*, or *surprise me* before you've played), all games, settings and what's new. The arrow keys and a controller move between the tiles |
+| **Home** | A dashboard of flat tiles on a light, airy backdrop, with the tabs along the top in big thin lowercase (home, games, social, me, settings). The chosen game fills the big tile in the middle (time played, players, controls; press it to play, or *details*). Your games sit in a row under it: point at one, tap it or move to it and it fills the big tile. Around them: you, the game you played last (*jump back in*, or *surprise me* before you've played), all games, settings and what's new. The arrow keys and a controller move between the tiles |
 | **Games** | The whole library: search (press `/`), genre filters, sorting |
 | **Game page** | Cover, Play, about, screenshots (click to enlarge), features, how to play for keyboard / touch / controller, updates, your progress, details |
+| **Social** | Your friends and a chat with each of them, in the Xbox 360 friends list's style: a silver blade of friends with square gamerpics, a green light on those online and what they're playing (*Playing Pocket Stars*, *Last seen 2 hours ago*); friend requests to accept or decline, and the ones you sent. **Add friend** searches players by username. Choosing a friend opens your conversation beside the list (on a phone, on its own screen): your messages in glossy green, theirs in white, grouped by day. New messages arrive as they're sent, a number on the Social tab counts unread messages and requests, and a note pops up when a friend messages you while you're on another page. Needs an account (see [Accounts and saves](#accounts-and-saves)) |
 | **Me** | Choose your avatar from 30, in three packs drawn by illustrators: Toon, Ink and Pop (see [the avatars' credits](packages/shared/avatars/README.md)). It's the same in every game, even as a guest. Also your display name and play time per game |
 | **Settings** | Email, password, sign out, delete account; sounds on / off and their volume; motion (full or less); a theme for the scene behind every page (Ribbons, Meadow, Sky, Dusk, Orbs or Silver, picked from little pictures of each) and whether it moves; controller button icons (auto, Xbox or PlayStation), button hints on or off and a card of every shortcut; open games in this tab or a new one; install as an app; clear history; reset the launcher settings |
 
@@ -27,8 +28,7 @@ The look is a light console dashboard, on every page: a pale grey room where sof
 wander and broad white ribbons swell and flow behind everything (still if you ask for reduced
 motion), the tabs along the top in big thin lowercase with a glowing green line under the one that's on,
 and flat square tiles and white cards. Whatever you point at or move to grows a little and gets a
-soft green glow that fades out around it (no hard frame); the main action (Play) is green, and each game's own colour is a
-thin mark on its tiles and page. The games page's tiles are console tiles: the picture fills
+soft green glow that fades out around it (no hard frame); the main action (Play) is green. The games page's tiles are console tiles: the picture fills
 the tile with the name low on it, and the one you're on sweeps with light and shows its line and Play. Headings are thin and lowercase. Your character stands on a pale,
 spotlit floor on the Me page. Little sounds play on every move and press, calm and warm like an old console dashboard, made in
 the browser (no audio files): soft felt-mallet notes in one key, a small "tup" as you move, two notes
@@ -56,7 +56,7 @@ gradient title bar, white fields with a thin grey edge, and dark grey notes and 
 Tarmo1, MIT licence).
 
 **The guide**: the Xbox / PS button on a controller, or `G` on the keyboard, opens a square panel
-in the middle of the screen, like the console's guide: who's signed in, Home, Games and Me, the
+in the middle of the screen, like the console's guide: who's signed in, Home, Games, Social and Me, the
 last three games you played, the sound switch and Settings (`components/guide.ts`).
 
 **Changing page** slides like a dashboard: the pages sit side by side in a strip in the order of
@@ -164,7 +164,8 @@ minutes: see **[docs/SUPABASE.md](docs/SUPABASE.md)**.
 Once you're signed in, everything each app keeps for you is kept in your account too: the
 launcher's settings, history and avatar, Pocket Stars' wallet, progress, shop, stats and settings,
 Midnight Chess's game in progress, record and settings, Kickoff's car, character and settings, and
-Gracia's settings. Each app starts by bringing your account's copy to the device (newer wins, key by key),
+Gracia's settings. Friends and chat need accounts too, and one more step in the database (step 2
+of [docs/SUPABASE.md](docs/SUPABASE.md)). Each app starts by bringing your account's copy to the device (newer wins, key by key),
 then every change goes up a moment later, so you carry on where you left off on any device
 (`packages/shared/src/deviceSync.ts`, started from each app's `src/boot.ts`).
 

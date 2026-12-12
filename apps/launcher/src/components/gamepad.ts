@@ -336,7 +336,8 @@ export function startGamepad(hooks: Hooks): void {
     for (const b of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16]) if (down[b] && !wasDown[b]) press(b);
 
     // The right stick scrolls, faster the further it's pushed.
-    if (Math.abs(ry) > 0.2 && !topDialog()) window.scrollBy(0, Math.sign(ry) * (Math.abs(ry) - 0.2) * 28);
+    // (A page can name a box of its own to scroll instead, like a chat's messages, with data-pad-scroll.)
+    if (Math.abs(ry) > 0.2 && !topDialog()) (document.querySelector("main [data-pad-scroll]") ?? window).scrollBy(0, Math.sign(ry) * (Math.abs(ry) - 0.2) * 28);
 
     // Directions: the d-pad or the stick, repeating while held.
     let dir: Dir | null = down[12] ? "up" : down[13] ? "down" : down[14] ? "left" : down[15] ? "right" : null;

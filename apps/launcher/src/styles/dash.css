@@ -257,6 +257,8 @@ html.dash .dash-home { justify-content: start; }
 /* (the dark top bar keeps only icons below 900px; here the words are the tabs) */
 @media (max-width: 900px) and (min-width: 721px) {
   html.dash .pill span { display: inline; }
-  html.dash .pill { font-size: 26px; padding: 0 8px; }
-  html.dash .pills { margin-left: 14px; }
+  html.dash .pill { font-size: 22px; padding: 0 4px; }
+  html.dash .pills { margin-left: 14px; gap: 12px; }
+  /* (five tabs: you're just your picture here, and Join leads to signing in too) */
+  html.dash .account-chip .who, html.dash .chip-slot .btn-ghost { display: none; }
 }
