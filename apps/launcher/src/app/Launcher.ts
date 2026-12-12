@@ -1,4 +1,4 @@
-import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, linkError, myAvatar, social, startPresence, type AccountState } from "@joanagame/shared";
+import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, linkError, myAvatar, social, startPresence, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { avatar } from "../components/avatar";
 import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
@@ -10,11 +10,12 @@ import { placeTabBar, turnPage } from "../components/pageTurn";
 import { icon, logoWord, waveOnHover } from "../components/icons";
 import { setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
+import { gameById } from "../catalog/catalog";
 import { GameView } from "../views/game";
 import { GamesView } from "../views/games";
 import { HomeView } from "../views/home";
 import { NotFoundView } from "../views/notFound";
-import type { View, ViewContext } from "../views/parts";
+import type { RoutedPage, View, ViewContext } from "../views/parts";
 import { ProfileView } from "../views/profile";
 import { SettingsView } from "../views/settings";
 import { SocialView } from "../views/social";
@@ -158,8 +159,16 @@ export class Launcher {
         if (a.dataset.path !== "social") continue;
         let badge = a.querySelector<HTMLElement>(".nav-badge");
         if (!n) { badge?.remove(); continue; }
+        const was = Number(badge?.dataset.n ?? 0);
         badge ??= a.appendChild(h("span", { class: "nav-badge", "aria-hidden": "true" }));
         badge.textContent = n > 99 ? "99+" : String(n);
+        badge.dataset.n = String(n);
+        // (a bump when the number goes up, not every time it's drawn)
+        if (was && n > was) {
+          badge.classList.remove("bump");
+          void badge.offsetWidth;
+          badge.classList.add("bump");
+        }
       }
       for (const a of this.navLinks) if (a.dataset.path === "social") a.setAttribute("aria-label", n ? `Social, ${n} new` : "Social");
     });
@@ -169,7 +178,8 @@ export class Launcher {
       const route = currentRoute();
       if (!f || (route.parts[0] === "social" && route.parts[1]?.toLowerCase() === f.username.toLowerCase())) return;
       sfx("pick");
-      toast(`${f.display_name}: ${m.body.length > 80 ? `${m.body.slice(0, 80)}…` : m.body}`);
+      const g = inviteGame(m.body);
+      toast(g ? `${f.display_name} invited you to play ${gameById(g)?.title ?? "a game"}` : `${f.display_name}: ${m.body.length > 80 ? `${m.body.slice(0, 80)}…` : m.body}`);
     });
   }
 
@@ -287,6 +297,14 @@ export class Launcher {
     document.title = PLATFORM.name;
     placeTabBar(this.pills, this.tabBar);
     const ctx: ViewContext = { route, account: this.acct, prefs: this.prefs, setPrefs: this.setPrefs };
+    // A page that follows the change itself (another friend on Social) isn't drawn again.
+    const shown = this.main.lastElementChild as RoutedPage | null;
+    if (navigated && shown && !shown.classList.contains("turning-out") && shown.dataset.section === section && shown.reroute?.(route)) {
+      this.shownHash = location.hash;
+      this.place = Math.max(0, NAV.findIndex(n => n.path === section)) + (route.parts[1] ? 0.5 : 0);
+      if (currentInput() === "pad" && !shown.contains(document.activeElement)) requestAnimationFrame(() => padStart(shown));
+      return;
+    }
     const scroll = window.scrollY;
     // Remember where the controller's choice was on the page being left.
     const leaving = this.main.lastElementChild as HTMLElement | null;

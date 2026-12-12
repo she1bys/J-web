@@ -65,6 +65,13 @@ const toPlayer = (r: { id: string; username: string; display_name: string | null
   pic: avatarPic(r.avatar),
 });
 
+/** A message that invites a friend to play a game: the whole message is `{{play:<game id>}}`. */
+export const inviteBody = (game: string): string => `{{play:${game}}}`;
+/** The game a message invites to play, or null for an ordinary message. */
+export function inviteGame(body: string): string | null {
+  return /^\{\{play:([a-z0-9-]{1,40})\}\}$/.exec(body.trim())?.[1] ?? null;
+}
+
 /** Whether a "last seen" time counts as online now. */
 export const isOnline = (lastSeen: string | null, now = Date.now()): boolean =>
   !!lastSeen && now - Date.parse(lastSeen) < ONLINE_MS;
@@ -82,6 +89,7 @@ class SocialStore {
   state: SocialState = { status: "off", friends: [], incoming: [], outgoing: [], unread: {}, error: null };
   private listeners = new Set<(s: SocialState) => void>();
   private messageListeners = new Set<(m: Message) => void>();
+  private readListeners = new Set<(m: Message) => void>();
   private channel: RealtimeChannel | null = null;
   private me: string | null = null;
   private started = false;
@@ -127,6 +135,12 @@ class SocialStore {
   onMessage(fn: (m: Message) => void): () => void {
     this.messageListeners.add(fn);
     return () => this.messageListeners.delete(fn);
+  }
+
+  /** Hear when a friend has read a message you sent. */
+  onRead(fn: (m: Message) => void): () => void {
+    this.readListeners.add(fn);
+    return () => this.readListeners.delete(fn);
   }
 
   /** All unread messages. */
@@ -222,6 +236,11 @@ class SocialStore {
       .channel(`social:${me}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `recipient=eq.${me}` }, p => onMessage(p.new as Message))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `sender=eq.${me}` }, p => onMessage(p.new as Message))
+      // a friend read what you sent (they mark it read)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `sender=eq.${me}` }, p => {
+        const m = p.new as Message;
+        if (m.read_at) for (const fn of this.readListeners) fn(m);
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `requester=eq.${me}` }, onFriendship)
       .on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `addressee=eq.${me}` }, onFriendship)
       // Removed friendships can't be filtered: refresh if it was one of ours.

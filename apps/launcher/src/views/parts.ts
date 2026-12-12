@@ -16,6 +16,12 @@ export interface ViewContext {
 
 export type View = (ctx: ViewContext) => HTMLElement;
 
+/**
+ * A page that can follow a change of address within its own section by itself (Social, going
+ * from one friend to another), instead of being drawn again. `reroute` says whether it did.
+ */
+export type RoutedPage = HTMLElement & { reroute?: (route: Route) => boolean };
+
 export const bg = (url: string): Record<string, string> => (url ? { backgroundImage: `url("${url}")` } : {});
 
 /** The candy colours, for anything that wants a colour of its own (genre chips, section marks). */
