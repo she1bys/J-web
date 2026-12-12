@@ -85,7 +85,9 @@ async function show(m: Message, o: BannerOptions): Promise<void> {
     window.open(chat, "_blank", "noopener");
     hide(m.sender);
   };
-  banner.addEventListener("click", openChat);
+  let swiped = false;
+  banner.addEventListener("pointerdown", () => (swiped = false));
+  banner.addEventListener("click", () => { if (!swiped) openChat(); });
   banner.addEventListener("keydown", e => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -130,6 +132,8 @@ async function show(m: Message, o: BannerOptions): Promise<void> {
     arm(m.sender);
   });
 
+  swipeAway(banner, close, () => (swiped = true), () => hide(m.sender, true));
+
   stack.prepend(banner);
   open.set(m.sender, { el: banner, text: said, count, n: 1, timer: 0 });
   // Too many: the oldest goes.
@@ -155,11 +159,54 @@ function arm(id: string): void {
   b.timer = window.setTimeout(() => hide(id), SHOW_MS);
 }
 
-function hide(id: string): void {
+/**
+ * Phones: like the iPhone's own notifications, a banner flicked up or sideways goes away. It
+ * follows the finger; let go early and it settles back.
+ */
+function swipeAway(banner: HTMLElement, close: HTMLElement, moved: () => void, away: () => void): void {
+  let x = 0, y = 0, id = -1;
+  const at = (e: PointerEvent) => ({ dx: e.clientX - x, dy: Math.min(0, e.clientY - y) });
+  banner.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "touch" || e.target === close) return;
+    id = e.pointerId; x = e.clientX; y = e.clientY;
+    banner.setPointerCapture(id);
+    banner.style.transition = "none";
+  });
+  banner.addEventListener("pointermove", e => {
+    if (e.pointerId !== id) return;
+    const { dx, dy } = at(e);
+    if (Math.abs(dx) > 8 || dy < -8) moved();
+    banner.style.transform = `translate(${dx}px, ${dy}px)`;
+    banner.style.opacity = String(1 - Math.min(0.7, (Math.abs(dx) - dy) / 260));
+  });
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    id = -1;
+    const { dx, dy } = at(e);
+    banner.style.transition = "transform 0.22s ease-out, opacity 0.22s ease-out";
+    if (e.type === "pointerup" && (dy < -36 || Math.abs(dx) > 70)) {
+      banner.style.transform = Math.abs(dx) > -dy ? `translateX(${Math.sign(dx) * 120}%)` : "translateY(-140%)";
+      banner.style.opacity = "0";
+      away();
+    } else {
+      banner.style.transform = "";
+      banner.style.opacity = "";
+    }
+  };
+  banner.addEventListener("pointerup", end);
+  banner.addEventListener("pointercancel", end);
+}
+
+function hide(id: string, swiped = false): void {
   const b = open.get(id);
   if (!b) return;
   open.delete(id);
   clearTimeout(b.timer);
+  if (swiped) {
+    b.el.style.pointerEvents = "none";
+    setTimeout(() => b.el.remove(), 240);
+    return;
+  }
   b.el.classList.add("tzm-out");
   const gone = () => b.el.remove();
   b.el.addEventListener("animationend", gone, { once: true });
@@ -190,11 +237,12 @@ const CSS = `
   position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px 10px; overflow: hidden;
   pointer-events: auto; text-decoration: none; color: #26292d; cursor: pointer;
   font-family: Barlow, "Segoe UI", system-ui, sans-serif; -webkit-tap-highlight-color: transparent;
+  touch-action: none; -webkit-user-select: none; user-select: none;
   background: linear-gradient(180deg, #f7f7f7 0%, #ececec 45%, #dedede 92%);
   box-shadow: inset 4px 0 0 #6fbf2f, 0 0 0 1px rgb(0 0 0 / 0.08), 0 14px 34px -10px rgb(0 0 0 / 0.55);
   animation: tzm-in 0.5s cubic-bezier(0.2, 1.25, 0.4, 1) both;
 }
-.tzm:hover, .tzm:focus-visible { outline: none; box-shadow: inset 4px 0 0 #6fbf2f, 0 0 0 2px #8edb46, 0 0 18px 2px rgb(142 219 70 / 0.5), 0 14px 34px -10px rgb(0 0 0 / 0.55); }
+.tzm:focus-visible { outline: none; box-shadow: inset 4px 0 0 #6fbf2f, 0 0 0 2px #8edb46, 0 0 18px 2px rgb(142 219 70 / 0.5), 0 14px 34px -10px rgb(0 0 0 / 0.55); }
 .tzm-pic { position: relative; flex: none; width: 48px; height: 48px; }
 .tzm-img { width: 48px; height: 48px; display: block; border-radius: 4px; background: #fff; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgb(0 0 0 / 0.3); }
 .tzm-badge {
@@ -218,7 +266,7 @@ const CSS = `
   align-self: flex-start; flex: none; width: 28px; height: 28px; margin: -2px -4px 0 0; border: 0; border-radius: 4px;
   background: none; color: #6b6b6b; font: 400 22px/1 system-ui, sans-serif; cursor: pointer;
 }
-.tzm-close:hover, .tzm-close:focus-visible { background: rgb(0 0 0 / 0.08); color: #26292d; outline: none; }
+.tzm-close:focus-visible { background: rgb(0 0 0 / 0.08); color: #26292d; outline: none; }
 .tzm-time { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, #738f32, #8edb46); transform-origin: 0 50%; animation: tzm-time linear both; }
 .tzm-hold .tzm-time { animation-play-state: paused; }
 .tzm-bump { animation: tzm-bump 0.4s cubic-bezier(0.2, 1.5, 0.4, 1); }
@@ -227,6 +275,14 @@ const CSS = `
 @keyframes tzm-out { to { opacity: 0; transform: translateX(70px); } }
 @keyframes tzm-bump { 40% { transform: scale(1.04); } }
 @keyframes tzm-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+/* (pointing only: on a phone a tap would leave these lit) */
+@media (hover: hover) {
+  .tzm:hover { outline: none; box-shadow: inset 4px 0 0 #6fbf2f, 0 0 0 2px #8edb46, 0 0 18px 2px rgb(142 219 70 / 0.5), 0 14px 34px -10px rgb(0 0 0 / 0.55); }
+  .tzm-close:hover { background: rgb(0 0 0 / 0.08); color: #26292d; }
+}
+@media (pointer: coarse) {
+  .tzm-close { width: 40px; height: 40px; margin: -8px -8px 0 0; }
+}
 @media (max-width: 560px) {
   .tzm-stack { left: 50%; right: auto; translate: -50% 0; }
   @keyframes tzm-in { from { opacity: 0; transform: translateY(-40px) scale(0.95); } }

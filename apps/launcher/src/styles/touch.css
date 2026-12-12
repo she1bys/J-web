@@ -1,0 +1,53 @@
+/* ——— phones and tablets, iPhones first ———
+   Loaded last. Hover effects are already kept to screens with a mouse (vite.config.ts, hoverOnly). */
+
+/* taps act at once (no double-tap zoom wait), and holding a button doesn't select its words */
+a, button, input, select, textarea, label, summary, [role="button"], [tabindex] { touch-action: manipulation; }
+button, .btn, .pill, .tab-link, .tab, .chip-btn, .segmented, .icon-btn, .tile, .dt, .fl-friend, .bubble-game, .guide-row, .df-details, .back {
+  -webkit-user-select: none; user-select: none;
+}
+/* holding a picture doesn't open "Save image" over the games */
+.tile img, .dt img, .tile-img, .dt-art, .df-art { -webkit-touch-callout: none; }
+
+/* phones held sideways: keep clear of the notch and the rounded corners */
+.page { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+@media (max-width: 720px) {
+  .page { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .tabbar { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+}
+
+@media (pointer: coarse) {
+  /* iPhones zoom into any box with words smaller than 16px when you tap it */
+  input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea { font-size: max(16px, 1em) !important; }
+
+  /* fingers need room: everything you can tap is at least 44px tall */
+  html.dash .filters .select { height: 44px; }
+  html.dash .chip-btn, html.dash .tab, html.dash .segmented button { min-height: 44px; }
+  .df-details { height: 40px; padding: 0 14px; }
+  html.dash .tile .tile-play, .foot-btn { min-height: 44px; }
+  html.dash .chat-tool, html.dash .chat-send, html.dash .chat-input { height: 44px; }
+  html.dash .chat-tool { width: 44px; }
+  /* (the details button is placed already: its edge works as it is) */
+  /* small words to tap get a bigger invisible edge, so the page doesn't move */
+  .back, .link-btn, .section-head .more, .setting a, .brand { position: relative; }
+  .back::after, .link-btn::after, .section-head .more::after, .setting a::after, .df-details::after, .brand::after {
+    content: ""; position: absolute; inset: -12px -8px;
+  }
+}
+
+/* the moving room behind everything: lighter on phones, so scrolling stays smooth and the
+   battery lasts. The ribbons are soft shadows (drawn once) instead of live blurs. */
+@media (max-width: 760px), (pointer: coarse) {
+  html.dash .space .wave { filter: none; border-top-color: transparent; box-shadow: inset 0 34px 22px -18px var(--sc-w1); }
+  html.dash .space .wave-b { box-shadow: inset 0 20px 16px -12px var(--sc-w2); }
+  html.dash .space .wave-c { display: none; }
+  html.dash .space i { animation-duration: 30s; }
+}
+
+/* a game that needs a controller says so on its page (views/game.ts) */
+.touch-note { margin: 14px 0 0; }
+
+/* phones held sideways: the screen is short, so the top bar takes less of it */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  :root { --top-h: 60px; }
+}

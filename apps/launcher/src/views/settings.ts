@@ -148,7 +148,7 @@ export const SettingsView: View = ctx => {
         h("button", { class: "btn btn-sm", type: "button", onclick: async () => { if (await install()) toast("Installed", "good"); } }, icon("download", 16), "Install"));
     }
     return setting("Install the app", isIOS()
-      ? "In Safari, tap Share, then \"Add to Home Screen\"."
+      ? "Tap the Share button (in Safari it may be under ⋯), then \"Add to Home Screen\". It opens full screen, like an app."
       : "Use your browser's menu and choose \"Install\" or \"Add to Home Screen\".", null);
   })();
 

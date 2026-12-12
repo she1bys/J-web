@@ -322,6 +322,13 @@ html.dash .bg-play { justify-self: start; margin-top: 6px; }
   .social:not(.has-chat) .chat-side { display: none; }
   .fl-body { max-height: none; }
   html.dash .chat-blade { height: calc(100dvh - 250px); min-height: 380px; }
+  /* typing: the chat fills the screen above the keyboard (views/social.ts, fullWhileTyping) */
+  html.dash .chat-blade.typing {
+    position: fixed; z-index: 60; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); min-height: 0;
+    margin: 0; animation: none; box-shadow: none;
+    padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+  }
+  html.chat-typing .tabbar { display: none; }
   .chat-back { display: grid; }
   .chat-head { gap: 12px; padding: 10px 12px; min-height: 76px; }
   .chat-head .gpic { --px: 48px !important; }

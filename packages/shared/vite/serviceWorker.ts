@@ -125,3 +125,5 @@ export function preloadMain(): Plugin {
     },
   };
 }
+
+export { hoverOnly } from "./hoverOnly.ts";

@@ -278,6 +278,62 @@ const sameGroup = (a: Message | undefined, b: Message | undefined): boolean =>
   dayLabel(new Date(a.created_at)) === dayLabel(new Date(b.created_at));
 
 /**
+ * Typing on a phone. Tapping Send, an emoji or a tool keeps the keyboard up: the message box
+ * keeps its focus, so the keyboard doesn't drop and jump back. (A tap that turns into a scroll
+ * does nothing.)
+ */
+function keepKeyboard(btn: HTMLElement, input: HTMLInputElement): HTMLElement {
+  btn.addEventListener("mousedown", e => { if (document.activeElement === input) e.preventDefault(); });
+  let x = 0, y = 0;
+  btn.addEventListener("touchstart", e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+  btn.addEventListener("touchend", e => {
+    const t = e.changedTouches[0];
+    if (document.activeElement !== input || Math.hypot(t.clientX - x, t.clientY - y) > 10) return;
+    e.preventDefault(); // (no tap, so no blur: we press it ourselves)
+    btn.click();
+  });
+  return btn;
+}
+
+/**
+ * While you type on a phone the chat fills the screen above the keyboard, like a messaging app.
+ * iPhones don't shrink the page for the keyboard, only the part you can see (visualViewport),
+ * so the chat is sized and placed from that. Gives back a function that undoes it.
+ */
+function fullWhileTyping(el: HTMLElement, input: HTMLInputElement, log: HTMLElement): () => void {
+  const vv = window.visualViewport;
+  if (!vv) return () => {};
+  const phone = matchMedia("(max-width: 760px) and (pointer: coarse)");
+  const root = document.documentElement;
+  let on = false;
+  let timer = 0;
+  const set = (v: boolean) => { on = v; el.classList.toggle("typing", v); root.classList.toggle("chat-typing", v); };
+  const fit = () => {
+    const want = phone.matches && el.isConnected && document.activeElement === input;
+    if (!want && !on) return;
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    if (want) {
+      el.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+      el.style.setProperty("--vvt", `${Math.round(vv.offsetTop)}px`);
+    }
+    if (want !== on) set(want);
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  };
+  // (leaving waits a moment: a tap on Send or a tool keeps the focus, see keepKeyboard)
+  const later = () => { clearTimeout(timer); timer = window.setTimeout(fit, 80); };
+  input.addEventListener("focus", fit);
+  input.addEventListener("blur", later);
+  vv.addEventListener("resize", fit);
+  vv.addEventListener("scroll", fit);
+  return () => {
+    clearTimeout(timer);
+    vv.removeEventListener("resize", fit);
+    vv.removeEventListener("scroll", fit);
+    if (on) set(false);
+  };
+}
+
+/**
  * One conversation: its messages, and a box to write in. Messages are added one at a time, so
  * only the new one animates (yours rises from the box you wrote it in, theirs pops in beside their
  * picture); nothing already there moves or plays again. `cascade`: the latest messages come in
@@ -288,7 +344,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   const log = h("div", { class: "chat-log", tabindex: "0", "data-pad-scroll": "", "aria-label": `Messages with ${f.display_name}`, role: "log" });
   const status = h("small", { class: "chat-status" });
   const head = h("header", { class: "chat-head" });
-  const input = h("input", { type: "text", class: "chat-input", placeholder: `Message ${f.display_name}`, "aria-label": `Message ${f.display_name}`, maxlength: String(MESSAGE_MAX), autocomplete: "off", enterkeyhint: "send" });
+  const input = h("input", { type: "text", class: "chat-input", placeholder: `Message ${f.display_name}`, "aria-label": `Message ${f.display_name}`, maxlength: String(MESSAGE_MAX), autocomplete: "off", autocapitalize: "sentences", enterkeyhint: "send" });
   const send = h("button", { class: "btn btn-accent chat-send", type: "submit", "aria-label": "Send" }, icon("send", 20), h("span", { class: "hide-narrow" }, "Send"));
   const headPic = h("span", { class: "chat-pic" }, pic(f.pic, 64, f.online));
   /** "Play too", while they're in a game */
@@ -491,7 +547,8 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     if (!tray.hidden && !tray.contains(e.target as Node) && !(e.target as Element).closest?.(".chat-tool")) closeTray();
   };
   document.addEventListener("pointerdown", outside);
-  const stop = () => { stopMsgs(); stopRead(); document.removeEventListener("pointerdown", outside); };
+  const stopTyping = fullWhileTyping(el, input, log);
+  const stop = () => { stopMsgs(); stopRead(); stopTyping(); document.removeEventListener("pointerdown", outside); };
 
   // Emoji, and inviting them to a game: two small trays that open above the box.
   const tray = h("div", { class: "chat-tray", hidden: true, role: "dialog", "aria-label": "Add to your message" });
@@ -508,7 +565,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     emojiBtn.setAttribute("aria-expanded", String(kind === "emoji"));
     gameBtn.setAttribute("aria-expanded", String(kind === "game"));
     if (kind === "emoji") {
-      tray.replaceChildren(h("div", { class: "tray-emoji", "data-pad-row": "" }, EMOJI.map(e => h("button", {
+      tray.replaceChildren(h("div", { class: "tray-emoji", "data-pad-row": "" }, EMOJI.map(e => keepKeyboard(h("button", {
         type: "button", class: "tray-key", "data-sfx": "pick", "aria-label": e,
         onclick: () => {
           const at = input.selectionStart ?? input.value.length;
@@ -518,7 +575,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
           input.setSelectionRange(at + e.length, at + e.length);
           once(input, "nudge");
         },
-      }, e))));
+      }, e), input))));
     } else {
       tray.replaceChildren(
         h("p", { class: "tray-label" }, `Invite ${f.display_name} to play`),
@@ -534,6 +591,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   const gameBtn = h("button", { type: "button", class: "icon-btn chat-tool", "aria-label": `Invite ${f.display_name} to play`, title: "Invite to play", "aria-expanded": "false", "data-sfx": "", onclick: () => openTray("game") }, icon("gamepad", 20));
   el.addEventListener("keydown", e => { if (e.key === "Escape" && !tray.hidden) { e.stopPropagation(); closeTray(); } });
 
+  for (const b of [emojiBtn, gameBtn, send]) keepKeyboard(b, input);
   const form = h("form", { class: "chat-compose" }, emojiBtn, gameBtn, input, send);
   let tempId = -1;
   form.addEventListener("submit", e => {

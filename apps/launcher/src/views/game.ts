@@ -7,6 +7,16 @@ import { openLightbox } from "../components/lightbox";
 import { empty, hero, playLink, sectionHead, tint, type View, type ViewContext } from "./parts";
 import { celebrateLink } from "../components/fx";
 import { NotFoundView } from "./notFound";
+import { isIOS } from "../app/install";
+
+/** On a phone or tablet, a game you can't play by touch says what it needs before you tap Play. */
+function touchNote(game: Game): HTMLElement | null {
+  if (game.controls.includes("touch") || !matchMedia("(hover: none) and (pointer: coarse)").matches) return null;
+  const needs = game.controls.includes("gamepad") && game.controls.includes("keyboard") ? "a controller or a keyboard"
+    : game.controls.includes("gamepad") ? "a controller" : "a keyboard";
+  const how = isIOS() ? " Connect one in your iPhone or iPad's Settings, under Bluetooth." : " Connect one over Bluetooth first.";
+  return h("p", { class: "note touch-note" }, icon("gamepad", 16), h("span", null, `This game isn't made for touch screens: it needs ${needs}.${how}`));
+}
 
 /** Show key names like "WASD" or "Space" as keys; everything else as text. */
 function keys(text: string): HTMLElement {
@@ -100,6 +110,7 @@ export const GameView: View = ctx => {
   return h("div", { class: "page game-page", style: tint(game) },
     h("a", { class: "back", href: link("games"), "data-sfx": "back" }, icon("chevronLeft", 18), "All games"),
     top,
+    touchNote(game),
     h("div", { class: "game-layout" },
       h("div", null,
         h("section", { class: "about" }, sectionHead("About"), game.description.map(p => h("p", null, p))),

@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { preloadMain, serviceWorker } from "@joanagame/shared/vite";
+import { hoverOnly, preloadMain, serviceWorker } from "@joanagame/shared/vite";
 
 export default defineConfig({
   // Relative paths, so the site works at a domain root or in a sub-folder (GitHub Pages).
@@ -12,5 +12,7 @@ export default defineConfig({
     outDir: "../../dist",
     emptyOutDir: true,
   },
+  // Hover effects only where there's a pointer that hovers: on iPhones a tap would leave them stuck on.
+  css: { postcss: { plugins: [hoverOnly()] } },
   plugins: [serviceWorker({ cachePrefix: "launcher", label: "the tuckzed launcher" }), preloadMain()],
 });

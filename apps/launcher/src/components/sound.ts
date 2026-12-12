@@ -64,7 +64,8 @@ function audio(): AudioContext | null {
     dark.frequency.value = 1800;
     room.connect(verb).connect(dark).connect(master);
   }
-  if (ctx.state === "suspended") void ctx.resume();
+  // (iPhones also leave it "interrupted" after a call or switching apps)
+  if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume();
   return ctx;
 }
 
