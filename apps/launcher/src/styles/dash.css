@@ -66,8 +66,6 @@ html.dash .wave-c { top: 64%; rotate: 4deg; border-top-width: 10px; border-top-c
    line up with the page's (the brand over the first tile, you over the last). */
 html.dash .topbar { padding-left: max(24px, calc((100% - var(--max)) / 2 + 24px)); padding-right: max(24px, calc((100% - var(--max)) / 2 + 24px)); }
 html.dash .topbar.scrolled { background: #eceef0; border-bottom-color: rgb(0 0 0 / 0.08); }
-html.dash .brand-name { color: var(--dash-ink); }
-html.dash .brand-name b { color: var(--dash-green); }
 html.dash .pills { margin: 0 auto 0 clamp(28px, 4vw, 56px); gap: clamp(20px, 2.6vw, 36px); align-items: center; }
 html.dash .pill {
   position: relative; z-index: 1; height: 56px; padding: 0 2px; background: none; color: var(--dash-quiet);

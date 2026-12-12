@@ -64,8 +64,22 @@ export function onInputChange(f: () => void): () => void {
 export const currentInput = (): Input => (document.documentElement.dataset.input as Input) || "pointer";
 export const padKind = (): PadKind => (document.documentElement.dataset.pad as PadKind) || "xbox";
 
+/** Settings can fix which buttons the hints show, whatever pad is plugged in. */
+let fixedKind: PadKind | null = null;
+export function setPadStyle(kind: PadKind | null): void {
+  fixedKind = kind;
+  const root = document.documentElement;
+  const next = kind ?? detectedKind;
+  if (root.dataset.pad === next) return;
+  root.dataset.pad = next;
+  for (const f of inputListeners) f();
+}
+let detectedKind: PadKind = "xbox";
+
 function setInput(input: Input, kind?: PadKind): void {
   const root = document.documentElement;
+  if (kind) detectedKind = kind;
+  if (fixedKind) kind = fixedKind;
   if (root.dataset.input === input && (!kind || root.dataset.pad === kind)) return;
   root.dataset.input = input;
   if (kind) root.dataset.pad = kind;

@@ -1,6 +1,6 @@
 import { sfx } from "./sound";
 
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { reducedMotion as reduced } from "./motion";
 // (green and white bits, with dark ones to show on the light dashboard)
 const COLORS = ["#6fd23c", "#ffffff", "#26292d"];
 

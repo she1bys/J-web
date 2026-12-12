@@ -1,13 +1,13 @@
 import { AVATAR_EVENT, PLATFORM, account, accountsEnabled, linkError, myAvatar, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { avatar } from "../components/avatar";
-import { currentInput, focusAt, focusIndex, onInputChange, padStart, startGamepad } from "../components/gamepad";
+import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
 import { buttonCap } from "../components/buttonHint";
 import { h } from "../components/dom";
 import { reveal } from "../components/fx";
 import { placeTabBar, turnPage } from "../components/pageTurn";
 import { icon, logoMark } from "../components/icons";
-import { setSoundEnabled, sfx, wireSounds } from "../components/sound";
+import { setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
 import { GameView } from "../views/game";
 import { GamesView } from "../views/games";
@@ -61,7 +61,7 @@ export class Launcher {
   private padHints = h("div", { class: "pad-hints", "aria-hidden": "true" });
 
   constructor(root: HTMLElement) {
-    setSoundEnabled(this.prefs.sound);
+    this.applyPrefs();
     // the whole launcher is a light dashboard (index.html paints the first frame the same)
     document.documentElement.classList.add("dash");
     // a pale room with soft white ribbons behind every page
@@ -129,8 +129,7 @@ export class Launcher {
 
   private frame(): HTMLElement {
     this.topbar.append(
-      h("a", { class: "brand", href: link(""), "aria-label": `${PLATFORM.name} home`, "data-sfx": "nav" }, logoMark(40),
-        h("span", { class: "brand-name" }, "J ", h("b", null, "Web"))),
+      h("a", { class: "brand", href: link(""), "aria-label": `${PLATFORM.name} home`, title: PLATFORM.name, "data-sfx": "nav" }, logoMark(44)),
       this.pills,
       h("div", { class: "top-right" }, this.soundBtn, this.chipSlot));
     this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")), this.tabBar);
@@ -198,15 +197,25 @@ export class Launcher {
     }
   }
 
+  /** Put the preferences into effect: sound, how much moves, the background, the controller's buttons. */
+  private applyPrefs(): void {
+    const p = this.prefs;
+    const root = document.documentElement;
+    setSoundEnabled(p.sound);
+    setSoundVolume({ low: 0.22, medium: 0.5, high: 0.85 }[p.volume]);
+    root.dataset.motion = p.motion;
+    root.dataset.bg = p.background;
+    root.dataset.hints = p.hints ? "on" : "off";
+    setPadStyle(p.buttons === "auto" ? null : p.buttons);
+  }
+
   private setPrefs = (patch: Partial<Prefs>): void => {
     this.prefs = { ...this.prefs, ...patch };
     savePrefs(this.prefs);
-    if (patch.sound !== undefined) {
-      setSoundEnabled(this.prefs.sound);
-      this.drawSound();
-    }
+    this.applyPrefs();
+    if (patch.sound !== undefined) this.drawSound();
     // Only the Settings page shows these choices (and Play links read openIn).
-    if (patch.openIn || (patch.sound !== undefined && currentRoute().parts[0] === "settings")) this.render(false);
+    if (patch.openIn || currentRoute().parts[0] === "settings") this.render(false);
   };
 
   private render(navigated: boolean): void {

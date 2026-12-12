@@ -21,8 +21,6 @@
 .topbar.scrolled { background: var(--solid); border-bottom-color: var(--line-soft); }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; flex: none; }
 .brand .logo-mark { transition: transform var(--mid) var(--ease); }
-.brand-name { font: 800 24px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
-.brand-name b { color: var(--accent); font-weight: 800; }
 
 /* The tabs: plain capitals; the current page is a white block. */
 .pills { position: relative; display: flex; gap: 2px; margin: 0 auto; }
@@ -61,7 +59,6 @@
 @media (max-width: 900px) {
   .pill { padding: 0 14px; }
   .pill span { display: none; }
-  .brand-name { font-size: 20px; }
 }
 
 @media (max-width: 720px) {

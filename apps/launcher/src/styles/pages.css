@@ -208,8 +208,8 @@ html.dash .gallery:has(> .shot:nth-child(2):last-child) { grid-template-columns:
 html.dash .gallery:has(> .shot:nth-child(2):last-child) > .shot:first-child { grid-column: auto; grid-row: auto; }
 
 /* ——— games: Xbox 360 tiles ———
-   The picture fills the tile; the name sits low on it in lowercase over a dark foot, the game's
-   colour runs along the top, "new" is a green flag in the corner. The tile you're on grows, gets
+   The picture fills the tile; the name sits low on it in lowercase over a dark foot, "new" is a
+   green flag in the corner (no colour bar along the top). The tile you're on grows, gets
    a white frame inside and a green glow outside, a light sweeps across it once, and its line about
    the game and Play slide up. */
 html.dash .tiles { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; }
@@ -218,7 +218,6 @@ html.dash .tile {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25);
   transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease);
 }
-html.dash .tile::before { content: ""; position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 4px; background: var(--tint); pointer-events: none; }
 html.dash .tile::after { content: ""; position: absolute; z-index: 4; inset: 0; border: 3px solid transparent; pointer-events: none; transition: border-color 0.15s linear; }
 html.dash .tile:hover, html.dash .tile:focus-within { z-index: 2; transform: scale(1.045); box-shadow: 0 0 0 3px var(--dash-green-hi), 0 0 22px 2px rgb(111 210 60 / 0.55), 0 16px 30px -8px rgb(0 0 0 / 0.4); }
 html.dash .tile:hover::after, html.dash .tile:focus-within::after { border-color: #fff; }
@@ -234,7 +233,7 @@ html.dash .tile:hover .tile-img, html.dash .tile:focus-within .tile-img { transf
 html.dash .tile-link::after { content: ""; position: absolute; z-index: 2; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.35), transparent); transform: skewX(-18deg); opacity: 0; pointer-events: none; }
 html.dash .tile:hover .tile-link::after, html.dash .tile:focus-within .tile-link::after { animation: tile-shine 0.75s var(--ease) both; }
 @keyframes tile-shine { from { left: -60%; opacity: 1; } to { left: 130%; opacity: 1; } }
-html.dash .tile-cover .sticker { top: 4px; left: auto; right: 10px; height: 20px; padding: 0 8px; font-size: 11px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3); }
+html.dash .tile-cover .sticker { top: 0; left: auto; right: 10px; height: 20px; padding: 0 8px; font-size: 11px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3); }
 html.dash .tile-body {
   position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: grid; gap: 6px; padding: 0 16px 14px;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
@@ -261,10 +260,41 @@ html.dash .tile .tile-play:hover, html.dash .tile .tile-play:focus-visible { bac
 @media (hover: none) { html.dash .tile p { max-height: none; opacity: 1; margin: 0; -webkit-line-clamp: 1; } html.dash .tile :is(p, .tile-meta) { margin-right: 108px; } }
 /* "more games soon": an empty slot, as on the console */
 html.dash .tile-soon { aspect-ratio: 16 / 10; min-height: 0; padding: 0; gap: 10px; background: linear-gradient(160deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.25)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 1px 2px rgb(0 0 0 / 0.08); }
-html.dash .tile-soon::before { background: rgb(0 0 0 / 0.08); }
 html.dash .tile-soon:hover { transform: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 1px 2px rgb(0 0 0 / 0.08); }
 html.dash .tile-soon:hover::after { border-color: transparent; }
 html.dash .tile-soon b { color: var(--dash-ink-2); font: 300 24px/1 var(--font); text-transform: lowercase; letter-spacing: -0.01em; }
 html.dash .soon-q { width: 60px; height: 60px; background: rgb(0 0 0 / 0.06); color: var(--dash-ink-2); font: 300 38px/1 var(--font); }
 @media (max-width: 720px) { html.dash .tiles { gap: 16px; } }
 @media (prefers-reduced-motion: reduce) { html.dash .tile:hover .tile-link::after, html.dash .tile:focus-within .tile-link::after { animation: none; } }
+
+/* ——— settings: two columns of cards on a wide screen ——— */
+@media (min-width: 1100px) {
+  html.dash .settings { display: block; max-width: none; columns: 2; column-gap: 24px; }
+  html.dash .settings > .card { break-inside: avoid; margin-bottom: 24px; }
+}
+html.dash .setting .segmented { flex: none; }
+/* the shortcuts card */
+html.dash .shortcuts-dialog { width: min(860px, calc(100vw - 32px)); }
+.shortcut-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.shortcut-cols h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font: 500 18px/1.2 var(--font); text-transform: lowercase; color: var(--dash-ink, inherit); }
+.shortcut-cols .keys { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.shortcut-cols .howto th { width: 58%; }
+@media (max-width: 720px) { .shortcut-cols { grid-template-columns: 1fr; } }
+
+/* ——— choices from Settings ——— */
+/* Motion: less. The same as the device asking for reduced motion. */
+html[data-motion="less"] *, html[data-motion="less"] *::before, html[data-motion="less"] *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
+}
+/* Background: still */
+html[data-bg="still"] .space i { animation: none !important; }
+/* Button hints: hidden */
+html[data-hints="off"] .pad-hints, html[data-hints="off"] .dash-legend { display: none !important; }
+html[data-hints="off"][data-input="pad"] .page { padding-bottom: 28px; }
+
+/* ——— 404: a way back into the games ——— */
+html.dash .nf-games { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
+html.dash .nf-game { display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 6px; background: rgb(255 255 255 / 0.8); color: var(--dash-ink); text-decoration: none; box-shadow: var(--tile-shadow); border-top: 3px solid var(--tint); transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+html.dash .nf-game:hover, html.dash .nf-game:focus-visible { transform: scale(1.04); box-shadow: var(--tile-on); outline: 0; }
+html.dash .nf-game span:first-child { width: 56px; height: 36px; background: center / cover var(--dash-tile); }
+html.dash .nf-game b { font: 400 16px/1 var(--font); text-transform: lowercase; }

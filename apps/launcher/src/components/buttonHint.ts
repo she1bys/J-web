@@ -72,8 +72,8 @@ const svg = (body: string): SVGElement => {
 };
 
 /** A small button cap: a round one for face buttons, a pill for keys and shoulder buttons. */
-export function buttonCap(b: Button): HTMLElement {
-  const input = currentInput();
+export function buttonCap(b: Button, as?: "pad"): HTMLElement {
+  const input = as ?? currentInput();
   if (input === "pad") {
     const ps = padKind() === "ps";
     const label = ps ? PS[b] : XBOX[b];

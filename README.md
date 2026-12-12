@@ -21,7 +21,7 @@ Everything (code, art, sounds, music) is original and made for this project.
 | **Games** | The whole library: search (press `/`), genre filters, sorting |
 | **Game page** | Cover, Play, about, screenshots (click to enlarge), features, how to play for keyboard / touch / controller, updates, your progress, details |
 | **Me** | Dress up your character (it's the same in every game, even as a guest), display name and play time per game |
-| **Settings** | Email, password, sign out, delete account, sounds on / off, open games in this tab or a new one, install as an app, clear history |
+| **Settings** | Email, password, sign out, delete account; sounds on / off and their volume; motion (full or less) and a moving or still background; controller button icons (auto, Xbox or PlayStation), button hints on or off and a card of every shortcut; open games in this tab or a new one; install as an app; clear history; reset the launcher settings |
 
 The look is a light console dashboard, on every page: a pale grey room where soft lights
 wander and broad white ribbons swell and flow behind everything (still if you ask for reduced
@@ -31,7 +31,7 @@ white frame and a green glow; the main action (Play) is green, and each game's o
 thin mark on its tiles and page. The games page's tiles are console tiles: the picture fills
 the tile with the name low on it, and the one you're on sweeps with light and shows its line and Play. Headings are thin and lowercase. Your character stands on a pale,
 spotlit floor on the Me page. Little sounds play on every point and press. The type is Barlow and
-Barlow Condensed (SIL Open Font Licence). There's no footer: if the connection drops, a note says the games still
+Barlow Condensed (SIL Open Font Licence). The top bar shows just the logo (no name beside it). There's no footer: if the connection drops, a note says the games still
 work, and another says when it's back. (`apps/launcher/src/styles/dash.css` for the frame and
 the home page, `pages.css` for the other pages.)
 

@@ -9,8 +9,15 @@ let master: GainNode | null = null;
 let enabled = true;
 let lastHover = 0;
 
+let volume = 0.5;
+
 export function setSoundEnabled(on: boolean): void {
   enabled = on;
+}
+/** How loud, from 0 to 1. */
+export function setSoundVolume(v: number): void {
+  volume = v;
+  if (master) master.gain.value = v;
 }
 export const soundEnabled = (): boolean => enabled;
 
@@ -21,7 +28,7 @@ function audio(): AudioContext | null {
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = volume;
     const comp = ctx.createDynamicsCompressor();
     master.connect(comp).connect(ctx.destination);
   }

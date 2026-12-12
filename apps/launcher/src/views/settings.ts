@@ -1,6 +1,7 @@
 import { PLATFORM, account, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
 import { canInstall, install, installed, isIOS } from "../app/install";
-import type { Prefs } from "../app/prefs";
+import { DEFAULT_PREFS, type Prefs } from "../app/prefs";
+import { buttonCap } from "../components/buttonHint";
 import { openAuth } from "../components/authDialog";
 import { Dialog } from "../components/dialog";
 import { h, type Child } from "../components/dom";
@@ -20,6 +21,36 @@ function segmented<T extends string>(label: string, value: T, options: [T, strin
     h("button", { type: "button", "aria-pressed": String(v === cur), "data-sfx": "pick", onclick: () => { onPick(v); draw(v); } }, text)));
   draw(value);
   return box;
+}
+
+/** Every key and button the launcher answers to, in one place. */
+function shortcuts(): void {
+  const d = new Dialog("Shortcuts", "shortcuts-dialog");
+  const key = (...k: string[]) => h("span", { class: "keys" }, k.map(x => h("kbd", null, x)));
+  const pad = (...b: Parameters<typeof buttonCap>[0][]) => h("span", { class: "keys" }, b.map(x => buttonCap(x, "pad")));
+  const table = (rows: [HTMLElement, string][]) =>
+    h("table", { class: "howto" }, h("tbody", null, rows.map(([k, what]) => h("tr", null, h("th", { scope: "row" }, what), h("td", null, k)))));
+  d.set(
+    h("div", { class: "auth-head" }, icon("gamepad", 32), h("h2", null, "Shortcuts")),
+    h("div", { class: "shortcut-cols" },
+      h("section", null, h("h3", null, icon("keyboard", 18), "Keyboard"), table([
+        [key("[", "]"), "Tab before, tab after"],
+        [key("←", "↑", "→", "↓"), "Move on Home"],
+        [key("Enter"), "Choose, play"],
+        [key("I"), "The chosen game's page (Home)"],
+        [key("/"), "Search games"],
+        [key("Esc"), "Close"],
+      ])),
+      h("section", null, h("h3", null, icon("gamepad", 18), "Controller"), table([
+        [pad("lb", "rb"), "Tab before, tab after"],
+        [pad("a"), "Choose, play"],
+        [pad("b"), "Back, close"],
+        [pad("x"), "Play the chosen game (Games)"],
+        [pad("y"), "The chosen game's page (Home)"],
+        [pad("rs"), "Scroll (or the triggers)"],
+        [pad("start"), "Settings"],
+      ]))));
+  d.open();
 }
 
 function changePassword(): void {
@@ -119,7 +150,26 @@ export const SettingsView: View = ctx => {
           segmented<"on" | "off">("Sounds", ctx.prefs.sound ? "on" : "off", [["on", "On"], ["off", "Off"]], v => {
             ctx.setPrefs({ sound: v === "on" });
             if (v === "on") sfx("on");
+          })),
+        setting("Volume", "How loud those sounds are. Each game has its own volume.",
+          segmented<Prefs["volume"]>("Volume", ctx.prefs.volume, [["low", "Low"], ["medium", "Medium"], ["high", "High"]], volume => {
+            ctx.setPrefs({ volume });
+            sfx("pick");
           }))),
+      h("section", { class: "card card-pad" },
+        h("h2", { class: "card-title" }, icon("eye", 18), "Look and motion"),
+        setting("Motion", "Less: pages swap without sliding, tiles don't sweep or pop in, and nothing bounces.",
+          segmented<Prefs["motion"]>("Motion", ctx.prefs.motion, [["auto", "Full"], ["less", "Less"]], motion => ctx.setPrefs({ motion }))),
+        setting("Background", "The soft lights and ribbons drifting behind every page.",
+          segmented<Prefs["background"]>("Background", ctx.prefs.background, [["moving", "Moving"], ["still", "Still"]], background => ctx.setPrefs({ background })))),
+      h("section", { class: "card card-pad" },
+        h("h2", { class: "card-title" }, icon("gamepad", 18), "Controller"),
+        setting("Button icons", "Which buttons the hints show: the controller you're holding, or always one kind.",
+          segmented<Prefs["buttons"]>("Button icons", ctx.prefs.buttons, [["auto", "Auto"], ["xbox", "Xbox"], ["ps", "PlayStation"]], buttons => ctx.setPrefs({ buttons }))),
+        setting("Button hints", "What each button does, along the foot of the page while you use a controller.",
+          segmented<"on" | "off">("Button hints", ctx.prefs.hints ? "on" : "off", [["on", "Show"], ["off", "Hide"]], v => ctx.setPrefs({ hints: v === "on" }))),
+        setting("Shortcuts", "Every key and button, on one card.",
+          h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: shortcuts }, icon("keyboard", 16), "Show"))),
       h("section", { class: "card card-pad" },
         h("h2", { class: "card-title" }, icon("play", 18), "Playing"),
         setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
@@ -131,7 +181,12 @@ export const SettingsView: View = ctx => {
           h("button", {
             class: "btn btn-sm", type: "button", disabled: !activityCount,
             onclick: (e: Event) => { for (const g of GAMES) forgetActivity(g.id); (e.currentTarget as HTMLButtonElement).disabled = true; toast("Cleared"); },
-          }, "Clear"))),
+          }, "Clear")),
+        setting("Launcher settings", "Put sound, motion, controller and playing choices back as they came. Your games and saves aren't touched.",
+          h("button", {
+            class: "btn btn-sm", type: "button",
+            onclick: () => { ctx.setPrefs({ ...DEFAULT_PREFS }); toast("Settings reset"); },
+          }, "Reset"))),
       s.status === "signed-in" && s.profile && h("section", { class: "card card-pad danger-zone" },
         h("h2", { class: "card-title" }, icon("trash", 18), "Delete account"),
         setting("Delete your account", "Removes your profile, cloud saves and play time for good.",

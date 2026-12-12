@@ -6,7 +6,7 @@
  * slides everything left; going back slides it right. Nothing moves with reduced motion.
  */
 
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { reducedMotion as reduced } from "./motion";
 const TURN_MS = 420;
 const EASE = "cubic-bezier(0.25, 0.8, 0.25, 1)";
 /** What counts as a tile of a page: these lag the slide a little, column by column. */
