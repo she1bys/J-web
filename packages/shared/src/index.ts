@@ -14,3 +14,4 @@ export {
   MESSAGE_MAX, ONLINE_MS, inviteBody, inviteGame, isOnline, social, sortFriends, startPresence,
   type Friend, type Message, type Player, type SocialState,
 } from "./social";
+export { showMessageBanners, type BannerOptions } from "./messageBanner";

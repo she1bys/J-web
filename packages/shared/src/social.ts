@@ -95,8 +95,11 @@ class SocialStore {
   private started = false;
   private refreshing: Promise<void> | null = null;
 
-  /** Follow the account: load friends when signed in, forget them when signed out. */
-  start(): void {
+  /**
+   * Follow the account: load friends when signed in, forget them when signed out. `poll`: look
+   * again every minute for who's online (the launcher does; a game only needs new messages).
+   */
+  start(o: { poll?: boolean } = {}): void {
     if (this.started) return;
     this.started = true;
     void account.init();
@@ -118,7 +121,7 @@ class SocialStore {
       });
     }
     // Who's online changes without anyone telling us: look again every minute.
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && o.poll !== false) {
       window.setInterval(() => {
         if (this.me && this.state.status === "ready" && document.visibilityState === "visible") void this.refresh();
       }, HEARTBEAT_MS);

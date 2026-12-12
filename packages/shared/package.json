@@ -12,6 +12,7 @@
     "./padNotice": "./src/padNotice.ts",
     "./sync": "./src/deviceSync.ts",
     "./social": "./src/social.ts",
+    "./messageBanner": "./src/messageBanner.ts",
     "./ui.css": "./ui/ui.css"
   },
   "scripts": {

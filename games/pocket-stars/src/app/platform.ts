@@ -1,4 +1,4 @@
-import { addPlayTime, startPresence } from "@joanagame/shared";
+import { addPlayTime, showMessageBanners, startPresence } from "@joanagame/shared";
 
 /** The tuckzed launcher this game lives in (two folders up: /games/pocket-stars/ → /). */
 export const launcherUrl = (): string => (import.meta.env.DEV ? "http://localhost:5173/" : new URL("../../", location.href).href);
@@ -10,8 +10,9 @@ export class PlayClock {
   private hidden = false;
 
   constructor(private readonly game: string) {
-    // Friends see which game you're in.
+    // Friends see which game you're in, and their messages pop up over the game.
     startPresence(game);
+    showMessageBanners({ launcherUrl: launcherUrl() });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && this.since) {
         this.stop();
