@@ -42,7 +42,15 @@ const carName = (slug: string): string => CAR_NAMES[slug] ?? (slug.split('-').po
 const TABS = ['Camera', 'Controls', 'Audio', 'Video'] as const;
 
 // hooks other systems may offer; every use is optional
-type SoundHooks = { ui?: (name: string) => void; nowPlaying?: unknown; next?: () => void; applySettings?: (s: Settings) => void };
+type MusicTrack = { file: string; title: string; author: string; licence?: string };
+type MusicNow = { track: MusicTrack | null; at: number; duration: number; paused: boolean; shuffle: boolean };
+type SoundHooks = {
+  ui?: (name: string) => void; nowPlaying?: unknown; next?: () => void; applySettings?: (s: Settings) => void;
+  // the music player (audio.ts)
+  tracks?: readonly MusicTrack[]; musicState?: () => MusicNow | null; playTrack?: (file: string) => void;
+  toggleMusic?: () => void; prevTrack?: () => void; setShuffle?: (on: boolean) => void;
+};
+const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 type GameHooks = { setPlayerCar?: (slug: string) => void; playerCar?: string; carChoices?: string[]; carInfo?: Record<string, { name: string; by?: string; licence?: string }>; fantasy?: boolean; hasFantasy?: boolean; setFantasy?: (on: boolean) => void };
 type Credits = { sections: { title?: string; items?: { name?: string; by?: string; licence?: string; url?: string }[] }[] };
 type BundleHooks = { applyVideo?: (v: Settings['video']) => void; setQuality?: (q: string) => void };
@@ -179,6 +187,7 @@ export class Ui implements Subsystem {
     this.closing = false;
     this.game.showMode = id === 'garage' ? 'garage' : 'title';
     this.menu.show(this.build(id), { keep, focusId });
+    this.updateMusic();
     this.showPlate();
     if (id === 'join') this.code.attach(this.root);
     this.marks.bind(this.root);
@@ -324,6 +333,7 @@ export class Ui implements Subsystem {
             // (asked when pressed: the bodies may load after this screen is built)
             btn('freeplay', 'Free play', () => (hooks.fantasy && (hooks.carChoices ?? []).length > 1 ? this.open('freeplay') : this.begin(() => this.startFreeplay()))),
             btn('garage', 'Garage', () => this.open('garage')),
+            btn('music', 'Music', () => this.open('music')),
             ...fantasyItem,
             btn('settings', 'Settings', () => this.open('settings')),
             btn('controls', 'Controls', () => this.open('controls')),
@@ -379,6 +389,7 @@ export class Ui implements Subsystem {
               btn('resume', 'Resume', () => this.resume()),
               btn('settings', 'Settings', () => this.open('settings')),
               btn('controls', 'Controls', () => this.open('controls')),
+              btn('music', 'Music', () => this.open('music')),
               btn('leave', 'Leave match', () => net.leave()),
             ],
           };
@@ -401,7 +412,7 @@ export class Ui implements Subsystem {
             ...(this.tutorial ? [btn('skipTutorial', 'Skip tutorial', () => this.finishTutorial())] : []),
             btn('settings', 'Settings', () => this.open('settings')),
             btn('controls', 'Controls', () => this.open('controls')),
-            ...(track && typeof snd?.next === 'function' ? [btn('nextTrack', 'Next track', () => { try { snd.next?.(); } catch { /* optional */ } })] : []),
+            ...(typeof snd?.musicState === 'function' ? [btn('music', 'Music', () => this.open('music'))] : []),
             btn('credits', 'Credits', () => this.open('credits')),
             btn('menu', 'Main menu', () => this.goTitle()),
           ],
@@ -435,6 +446,8 @@ export class Ui implements Subsystem {
         return { id, title: 'Credits', layout: 'wide', back, hints: ['scroll', 'back'], items: [], body: this.creditsBody() };
       case 'controls':
         return this.controlsScreen();
+      case 'music':
+        return this.musicScreen();
       default:
         return this.settingsScreen();
     }
@@ -514,6 +527,52 @@ export class Ui implements Subsystem {
     const o = np as { title?: string; name?: string; artist?: string };
     const t = o.title ?? o.name ?? '';
     return o.artist && t ? `${t} · ${o.artist}` : t;
+  }
+
+  // ---- the music player: what's playing, the buttons of a player, and every track to pick from
+  private musicScreen(): ScreenDef {
+    const snd = this.sound();
+    const s = this.game.settings;
+    const now = (): MusicNow | null => snd?.musicState?.() ?? null;
+    const act = (f: (() => void) | undefined) => (): void => { try { f?.(); } catch { /* optional */ } this.updateMusic(); };
+    const tracks = snd?.tracks ?? [];
+    return {
+      id: 'music', title: 'Music', layout: 'settings', back: () => this.back(), hints: ['move', 'adjust', 'select', 'back'],
+      body: `<div class="mp" aria-live="polite">
+          <div class="mp-art">${ICON.note}<i class="mp-eq"><b></b><b></b><b></b></i></div>
+          <div class="mp-info"><div class="mp-t"></div><div class="mp-a"></div>
+            <div class="mp-bar"><i class="mp-fill"></i></div>
+            <div class="mp-time"><span class="mp-at"></span><span class="mp-dur"></span></div></div></div>`,
+      items: [
+        { kind: 'button', id: 'mpToggle', label: now()?.paused ? 'Play' : 'Pause', act: act(snd?.toggleMusic?.bind(snd)), primary: true },
+        { kind: 'button', id: 'mpNext', label: 'Next track', act: act(snd?.next?.bind(snd)) },
+        { kind: 'button', id: 'mpPrev', label: 'Previous track', act: act(snd?.prevTrack?.bind(snd)) },
+        { kind: 'choice', id: 'mpShuffle', label: 'Order', options: ['In order', 'Shuffle'], get: () => (now()?.shuffle ? 1 : 0), set: (i) => snd?.setShuffle?.(i === 1) },
+        {
+          kind: 'slider', id: 'music', label: 'Volume', min: 0, max: 1, step: 0.05, fmt: pct,
+          get: () => s.audio.music, set: (v) => { s.audio.music = v; this.changed('audio', 'music'); },
+        },
+        ...tracks.map((t): Item => ({ kind: 'button', id: `trk:${t.file}`, label: t.title, note: t.author, act: act(() => snd?.playTrack?.(t.file)) })),
+      ],
+    };
+  }
+
+  // Keep the player's screen up to date (called every frame while it's open, and after a press).
+  private updateMusic(): void {
+    if (this.screen !== 'music') return;
+    const st = this.sound()?.musicState?.() ?? null;
+    const q = <T extends HTMLElement>(sel: string): T | null => this.root.querySelector<T>(sel);
+    const set = (sel: string, text: string): void => { const n = q(sel); if (n && n.textContent !== text) n.textContent = text; };
+    const t = st?.track;
+    set('.mp-t', t ? t.title : 'No music yet');
+    set('.mp-a', t ? t.author : 'It starts with your first press.');
+    set('.mp-at', st && t ? clock(st.at) : '');
+    set('.mp-dur', st && t && st.duration ? clock(st.duration) : '');
+    const fill = q('.mp-fill');
+    if (fill) fill.style.transform = `scaleX(${st && st.duration ? Math.min(1, st.at / st.duration).toFixed(4) : 0})`;
+    q('.mp')?.classList.toggle('paused', !st || st.paused);
+    set('.mi[data-id="mpToggle"] .mi-l', st && !st.paused ? 'Pause' : 'Play');
+    this.root.querySelectorAll<HTMLElement>('.mi[data-id^="trk:"]').forEach((n) => n.classList.toggle('playing', !!t && n.dataset.id === `trk:${t.file}`));
   }
 
   private settingsScreen(): ScreenDef {
@@ -1056,6 +1115,7 @@ export class Ui implements Subsystem {
         if (r === 'join') this.joinCode();
       }
       this.menu.nav(nav, dt);
+      this.updateMusic();
       if (this.screen === 'pause') {
         const t = this.trackName();
         if (t !== this.nowPlayingShown) {

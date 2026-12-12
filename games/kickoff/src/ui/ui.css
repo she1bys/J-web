@@ -762,3 +762,31 @@ html { font-size: min(calc(100vh / 72), calc(100vw / 104)); }
 .cp-n { margin-top: 0.3rem; font-size: 3.4rem; font-weight: 700; line-height: 1; }
 .car-plate.big .cp-n { font-size: 5.6rem; }
 .cp-by { margin-top: 0.8rem; font-size: 1.5rem; letter-spacing: 0.08em; color: var(--dim); text-transform: none; }
+
+/* ---- the music player (Music screen) ---- */
+.mp { display: flex; align-items: center; gap: 2rem; margin: 0 0 1.8rem; padding: 1.6rem 2.2rem 1.6rem 1.6rem; border-radius: 1rem; background: rgba(255, 255, 255, 0.08); }
+.mp-art { position: relative; flex: none; display: grid; place-items: center; width: 8.4rem; height: 8.4rem; border-radius: 0.8rem; background: linear-gradient(135deg, var(--blue), #1c2c4f); color: #fff; }
+.mp-art > .ic { width: 3.6rem; height: 3.6rem; transition: opacity 0.2s; }
+.mp-eq { position: absolute; right: 0.9rem; bottom: 0.9rem; display: flex; align-items: flex-end; gap: 0.25rem; height: 1.8rem; }
+.mp-eq b { width: 0.4rem; height: 100%; border-radius: 0.1rem; background: var(--blue-hi); transform-origin: bottom; animation: mp-eq 0.9s ease-in-out infinite alternate; }
+.mp-eq b:nth-child(2) { animation-duration: 0.6s; animation-delay: -0.3s; }
+.mp-eq b:nth-child(3) { animation-duration: 0.75s; animation-delay: -0.5s; }
+@keyframes mp-eq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+.mp.paused .mp-eq b { animation-play-state: paused; }
+.mp-info { flex: 1; min-width: 0; }
+.mp-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 2.8rem; font-weight: 600; color: #fff; }
+.mp-a { margin-top: 0.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.8rem; letter-spacing: 0.04em; color: var(--dim); }
+.mp-bar { height: 0.5rem; margin-top: 1.2rem; border-radius: 0.25rem; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.mp-fill { display: block; height: 100%; background: var(--blue-hi); transform-origin: left; transform: scaleX(0); transition: transform 0.25s linear; }
+.mp-time { display: flex; justify-content: space-between; margin-top: 0.6rem; font-size: 1.5rem; letter-spacing: 0.08em; color: var(--dim); font-variant-numeric: tabular-nums; }
+/* the track playing now, in the list: a small moving bar beside its name */
+.mi.btn.playing { color: #fff; }
+.mi.btn.playing .mi-l::after { content: ''; display: inline-block; width: 0.9rem; height: 0.9rem; margin-left: 1.1rem; border-radius: 50%; background: var(--blue-hi); vertical-align: 0.5rem; animation: mp-dot 1.2s ease-in-out infinite alternate; }
+@keyframes mp-dot { from { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .mp-eq b, .mi.btn.playing .mi-l::after { animation: none; } }
+/* the player's screen fits above the hints: its list scrolls (following the focus), the rows are a little tighter */
+.m-screen.settings[data-screen="music"] { bottom: 9rem; display: flex; flex-direction: column; }
+.m-screen[data-screen="music"] .m-items { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 0 0 0.2rem; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent); }
+.m-screen[data-screen="music"] .mi.btn { height: 4.8rem; font-size: 2.7rem; }
+.m-screen[data-screen="music"] .mi.btn.primary { align-self: flex-start; min-width: 20rem; margin-bottom: 0.4rem; }
+.m-screen[data-screen="music"] .mi.btn.focus { transform: translateX(0.5rem); }

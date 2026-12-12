@@ -4,6 +4,8 @@
 //   AudioSystem.ui('hover' | 'click' | 'select' | 'back')   menu sounds
 //   AudioSystem.instance?.nowPlaying                         { title, author } of the music, or null
 //   AudioSystem.instance?.next()                             skip to the next track
+//   AudioSystem.instance?.music*                             the music player: musicState(), playTrack(file), toggleMusic(),
+//                                                            prevTrack(), setShuffle(on), tracks
 // Volumes are read from game.settings.audio every frame, so a settings screen only has to change them.
 //
 // Browsers keep sound shut until the first key, click, touch or pad button; everything is loaded and decoded
@@ -54,6 +56,27 @@ export class AudioSystem implements Subsystem {
   }
   next(): void {
     if (this.ctx && this.music) this.music.next(this.ctx.currentTime);
+  }
+
+  // ---- the music player (the menus' Music screen)
+  get tracks(): readonly Track[] {
+    return MUSIC;
+  }
+  musicState(): MusicState | null {
+    return this.music?.state() ?? null;
+  }
+  playTrack(file: string): void {
+    const track = MUSIC.find((m) => m.file === file);
+    if (track && this.ctx && this.music) this.music.play(track, this.ctx.currentTime);
+  }
+  toggleMusic(): void {
+    this.music?.toggle();
+  }
+  prevTrack(): void {
+    if (this.ctx && this.music) this.music.prev(this.ctx.currentTime);
+  }
+  setShuffle(on: boolean): void {
+    this.music?.setShuffle(on);
   }
   ui(name: UiName): void {
     this.send({ k: 'ui', name });
@@ -303,10 +326,18 @@ export class AudioSystem implements Subsystem {
 // Streams the tracks (they are minutes long; decoding them all would cost hundreds of megabytes) through two
 // <audio> elements so one can fade in under the other.
 type Slot = { el: HTMLAudioElement; gain: GainNode; track: Track | null; stopAt: number };
+export type MusicState = { track: Track | null; at: number; duration: number; paused: boolean; shuffle: boolean };
+
+const SHUFFLE_KEY = 'kickoff.music.shuffle';
 
 class MusicPlayer {
   private slots: Slot[];
   private cur = -1;
+  // The player's own choices. Once you pick, skip or go back, the music is yours: it no longer
+  // changes with the screen (menu or match), and goes through every track.
+  private stopped = false;
+  private manual = false;
+  private shuffle = (() => { try { return localStorage.getItem(SHUFFLE_KEY) === '1'; } catch { return false; } })();
   private mismatch = 0;
   private lastT = 0;
   private retryAt = 0;
@@ -337,10 +368,57 @@ class MusicPlayer {
     return { track: s?.track?.file ?? null, time: s?.el.currentTime ?? 0, paused: s?.el.paused ?? true, want: this.want, error: s?.el.error?.message ?? null };
   }
 
+  state(): MusicState {
+    const s = this.cur < 0 ? null : this.slots[this.cur];
+    const d = s?.el.duration ?? 0;
+    return { track: s?.track ?? null, at: s?.el.currentTime ?? 0, duration: Number.isFinite(d) ? d : 0, paused: this.stopped || !s || s.el.paused, shuffle: this.shuffle };
+  }
+
   private nextIn(kind: 'menu' | 'match'): Track {
-    const list = MUSIC.filter((m) => m.use.includes(kind));
+    const list = this.manual ? MUSIC : MUSIC.filter((m) => m.use.includes(kind));
     const i = this.track ? list.indexOf(this.track) : -1;
+    if (this.shuffle && list.length > 1) {
+      const others = list.filter((m) => m !== this.track);
+      return others[Math.floor(Math.random() * others.length)];
+    }
     return i < 0 ? list[Math.floor(Math.random() * list.length)] : list[(i + 1) % list.length];
+  }
+
+  play(track: Track, t: number): void {
+    this.manual = true;
+    this.stopped = false;
+    if (track === this.track) {
+      const s = this.slots[this.cur];
+      s.el.currentTime = 0;
+      if (s.el.paused) s.el.play().catch(() => {});
+      return;
+    }
+    this.go(track, t);
+  }
+  toggle(): void {
+    this.stopped = !this.stopped;
+    const s = this.cur < 0 ? null : this.slots[this.cur];
+    if (!s) return;
+    if (this.stopped) {
+      for (const x of this.slots) x.el.pause(); // (one fading out goes quiet too)
+    } else if (!this.held) s.el.play().catch(() => {});
+  }
+  prev(t: number): void {
+    this.manual = true;
+    this.stopped = false;
+    const s = this.cur < 0 ? null : this.slots[this.cur];
+    // a few seconds in: back to the start of this one, as on any player; else the one before
+    if (s?.track && s.el.currentTime > 3) {
+      s.el.currentTime = 0;
+      if (s.el.paused) s.el.play().catch(() => {});
+      return;
+    }
+    const i = s?.track ? MUSIC.indexOf(s.track) : 0;
+    this.go(MUSIC[(i - 1 + MUSIC.length) % MUSIC.length], t);
+  }
+  setShuffle(on: boolean): void {
+    this.shuffle = on;
+    try { localStorage.setItem(SHUFFLE_KEY, on ? '1' : '0'); } catch { /* private mode */ }
   }
 
   private go(track: Track, t: number): void {
@@ -366,6 +444,8 @@ class MusicPlayer {
   }
 
   next(t: number): void {
+    this.manual = true;
+    this.stopped = false;
     this.go(this.nextIn(this.want), t);
   }
   hold(on: boolean): void {
@@ -373,7 +453,7 @@ class MusicPlayer {
     const s = this.cur < 0 ? null : this.slots[this.cur];
     if (!s) return;
     if (on) s.el.pause();
-    else s.el.play().catch(() => {});
+    else if (!this.stopped) s.el.play().catch(() => {});
   }
 
   // kind: what the screen is; keep: do not change the playlist now (paused)
@@ -381,7 +461,7 @@ class MusicPlayer {
     const dt = Math.min(0.1, Math.max(0, t - this.lastT));
     this.lastT = t;
     this.want = kind;
-    if (this.held) return;
+    if (this.held || this.stopped) return;
     for (const s of this.slots) {
       if (s.stopAt > 0 && t >= s.stopAt) {
         s.stopAt = -1;
@@ -403,7 +483,7 @@ class MusicPlayer {
       return;
     }
     // the playlist follows the screen, but not for a short visit, and a track that fits both screens plays on
-    if (!keep && s.track && !s.track.use.includes(kind)) {
+    if (!keep && !this.manual && s.track && !s.track.use.includes(kind)) {
       this.mismatch += dt;
       if (this.mismatch > MIX.music.switchAfter) {
         this.go(this.nextIn(kind), t);
@@ -412,7 +492,7 @@ class MusicPlayer {
     } else this.mismatch = 0;
     // near the end: fade the next one in under it
     if (el.ended || (el.duration > 0 && el.currentTime > el.duration - MIX.music.crossfade - 0.3)) {
-      this.go(this.nextIn(s.track?.use.includes(kind) ? kind : s.track?.use[0] ?? kind), t);
+      this.go(this.nextIn(this.manual || s.track?.use.includes(kind) ? kind : s.track?.use[0] ?? kind), t);
     }
   }
 }

@@ -290,7 +290,8 @@ export const MIX = {
   },
 };
 
-export type Track = { file: string; title: string; author: string; use: ('menu' | 'match')[] };
+// (url and licence: where it's from and on what terms, shown in the music player and the credits)
+export type Track = { file: string; title: string; author: string; use: ('menu' | 'match')[]; url?: string; licence?: string };
 // CC0 tracks from OpenGameArt (music.json). Order is the playlist order; the first track is picked at random.
 export const MUSIC: Track[] = [
   { file: 'black_diamond', title: 'Black Diamond', author: 'Joth', use: ['match'] },

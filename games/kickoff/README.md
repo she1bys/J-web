@@ -25,6 +25,16 @@ Their original README is kept as [UPSTREAM-README.md](UPSTREAM-README.md).
 - Most of the sound effects aren't in Patch's open repository either (their licence allows them in a
   game but not as files to share): see [MISSING_ASSETS.md](MISSING_ASSETS.md). The game plays with its
   music, ball sounds, post and horn.
+- **Music player**: *Music* on the title menu and the pause menu shows what's playing (title, artist,
+  time) with Play / Pause, Next, Previous, In order / Shuffle and the music volume, and lists every
+  track to pick from; it works with the pad, the keyboard and the mouse. Once you pick or skip, the
+  music is yours: it no longer changes between the menu and match playlists, and goes through every
+  track. Shuffle is remembered (`src/audio/audio.ts` MusicPlayer, `src/ui/ui.ts` musicScreen).
+  To add a song: put it in `public/audio/music/<file>.opus` and add a line to `MUSIC` in
+  `src/audio/mix.ts` (`file`, `title`, `author`, `use`, and `url` / `licence` for the credit), and
+  credit it in `CREDITS.md` and `public/credits.json`. Only music whose licence allows it in a game:
+  NCS (NoCopyrightSounds) tracks, for example, need a licence from ncs.io/licensing for use in games;
+  their free licence covers videos and streams only.
 - Online play needs Patch's rooms, which only exist when the game runs on patch.gg, so here the
   Online item doesn't appear.
 - **Driver assists** (`src/game/assist.ts`), each one switchable under Settings, Controls. They only
