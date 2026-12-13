@@ -323,6 +323,8 @@ function fitToScreen(el: HTMLElement): () => void {
   };
   const soon = () => requestAnimationFrame(fit);
   addEventListener("resize", soon);
+  // (asked for again when the keyboard has gone: see fullWhileTyping)
+  el.addEventListener("refit", soon);
   soon();
   // (again once the page has turned and the fonts are in)
   const later = window.setTimeout(fit, 450);
@@ -342,10 +344,35 @@ function fullWhileTyping(el: HTMLElement, input: HTMLInputElement, log: HTMLElem
   const root = document.documentElement;
   let on = false;
   let timer = 0;
-  const set = (v: boolean) => { on = v; el.classList.toggle("typing", v); root.classList.toggle("chat-typing", v); };
+  /** where the page was scrolled before the keyboard came (iPhones scroll it to show the box) */
+  let scrollWas = -1;
+  const settle: number[] = [];
+  const set = (v: boolean) => {
+    on = v;
+    el.classList.toggle("typing", v);
+    root.classList.toggle("chat-typing", v);
+    if (v) return;
+    // The keyboard has gone: put the page back where it was, or the chat is left scrolled up
+    // (its title under the clock, a gap at the bottom). iPhones move it again while the keyboard
+    // slides away, so once more as that ends. Then the chat is measured to the screen again.
+    const back = () => {
+      if (on || !el.isConnected) return;
+      if (scrollWas >= 0 && Math.abs(scrollY - scrollWas) > 1) scrollTo(0, scrollWas);
+      el.dispatchEvent(new Event("refit"));
+    };
+    settle.forEach(clearTimeout);
+    settle.length = 0;
+    back();
+    for (const ms of [120, 350, 700]) settle.push(window.setTimeout(back, ms));
+  };
+  // (taken as you tap the box, before the phone scrolls the page for the keyboard)
+  const remember = () => { if (!on) scrollWas = scrollY; };
+  input.addEventListener("touchstart", remember, { passive: true });
+  input.addEventListener("pointerdown", remember);
   const fit = () => {
     const want = phone.matches && el.isConnected && document.activeElement === input;
     if (!want && !on) return;
+    if (want && !on && scrollWas < 0) scrollWas = scrollY;
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     if (want) {
       el.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
@@ -362,6 +389,7 @@ function fullWhileTyping(el: HTMLElement, input: HTMLInputElement, log: HTMLElem
   vv.addEventListener("scroll", fit);
   return () => {
     clearTimeout(timer);
+    settle.forEach(clearTimeout);
     vv.removeEventListener("resize", fit);
     vv.removeEventListener("scroll", fit);
     if (on) set(false);
