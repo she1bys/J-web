@@ -101,8 +101,9 @@
 @media (max-width: 720px) { .hero { min-height: 420px; } .hero-body { padding: 24px; } }
 
 .game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; margin-top: 36px; align-items: start; }
-.game-aside { display: grid; gap: 20px; position: sticky; top: calc(var(--top-h) + 16px); }
-@media (max-width: 1060px) { .game-layout { grid-template-columns: 1fr; } .game-aside { position: static; } }
+/* (it scrolls with the page: held in place it was taller than the screen, its lower cards out of reach) */
+.game-aside { display: grid; gap: 20px; }
+@media (max-width: 1060px) { .game-layout { grid-template-columns: minmax(0, 1fr); } .game-aside { position: static; } }
 .about p + p { margin-top: 12px; }
 .about p { font-size: 18px; line-height: 1.7; color: var(--ink-2); max-width: 66ch; }
 
@@ -171,3 +172,7 @@
 /* ---------- Not found ---------- */
 .notfound { display: grid; justify-items: center; gap: 16px; text-align: center; padding: 80px 20px; }
 .notfound h1 { font-size: 160px; line-height: 0.9; }
+/* a long game name on Play shortens with "…" rather than pushing the column off the screen */
+.play-card .btn-play { min-width: 0; max-width: 100%; }
+.play-card .btn-play > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 380px) { .play-card .btn-play { padding: 0 16px; } }

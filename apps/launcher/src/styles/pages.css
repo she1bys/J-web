@@ -383,7 +383,8 @@ html.dash .game-page .news-item:has(+ .news-item[hidden])::after { display: none
 .play-dock { display: none; }
 @media (max-width: 720px) {
   .play-dock {
-    position: fixed; z-index: 40; left: 0; right: 0;
+    /* (under the tab bar, so it slides out from behind it, never across it) */
+    position: fixed; z-index: 19; left: 0; right: 0;
     bottom: calc(var(--tabs-h) + 4px + env(safe-area-inset-bottom));
     display: flex; align-items: center; gap: 12px;
     padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));

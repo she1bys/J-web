@@ -68,3 +68,12 @@ button, .btn, .pill, .tab-link, .tab, .chip-btn, .segmented, .icon-btn, .tile, .
   html.dash .filters .chips { scroll-snap-type: x proximity; }
   html.dash .filters .chip { scroll-snap-align: start; }
 }
+
+/* phones: every page ends clear of the tab bar, whatever else sets its bottom space (Home's own,
+   controller hints); the game page and a chat set theirs themselves */
+@media (max-width: 720px) {
+  html.dash .page.home,
+  html[data-input="pad"] .page:not(.social-page, .game-page) {
+    padding-bottom: calc(var(--tabs-h) + 24px + env(safe-area-inset-bottom));
+  }
+}

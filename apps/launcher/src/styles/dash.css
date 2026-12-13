@@ -261,3 +261,13 @@ html.dash .dash-home { justify-content: start; }
 /* the settings cog turns by one tooth when you're on its tile */
 .dt-settings .dt-icon svg { transition: transform 0.5s cubic-bezier(0.2, 1.3, 0.4, 1); }
 .dt-settings:hover .dt-icon svg, .dt-settings:focus-visible .dt-icon svg, html[data-input="pad"] .dt-settings:focus .dt-icon svg { transform: rotate(45deg); }
+
+/* What's new on a short tile (a tablet, a phone held sideways): its words step back line by line
+   as the tile gets shorter, so the picture with the game's name always has room under them. */
+@media (min-width: 721px) {
+  .dt-news { container-type: size; }
+  .dt-news-art { min-height: 52px; }
+}
+@container (max-height: 240px) { .dt-news-text { -webkit-line-clamp: 2; } }
+@container (max-height: 175px) { .dt-news-text { display: none; } }
+@container (max-height: 125px) { .dt-news-title { display: none; } }

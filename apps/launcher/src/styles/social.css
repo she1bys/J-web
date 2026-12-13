@@ -10,6 +10,8 @@
   background: var(--x-green, #3f9a1f); color: #fff; font: 700 12px/1 var(--font); letter-spacing: 0; border-radius: 10px;
   box-shadow: 0 0 0 2px #fff, 0 2px 6px rgb(0 0 0 / 0.25); animation: badge-pop 0.4s var(--ease);
 }
+/* the tab with a badge leaves room for it, and holds it above its neighbour */
+html.dash .pill:has(.nav-badge) { z-index: 2; margin-right: 14px; }
 .tab-link { position: relative; }
 .tab-link .nav-badge { top: 5px; right: calc(50% - 26px); }
 @keyframes badge-pop { from { transform: scale(0.3); opacity: 0; } }
@@ -390,3 +392,20 @@ a.chat-pic { display: block; border-radius: 4px; }
 html.dash .player-card .me-name h1 { overflow-wrap: anywhere; }
 /* phones: the header is narrow, so Remove lives on their profile page (the button beside it) */
 @media (max-width: 720px) { html.dash .chat-remove { display: none; } }
+
+/* The chat header goes by the chat's own width, not the screen's: where the chat panel is narrow
+   (an iPad, a small laptop window), the buttons drop their words and keep their icons, so nothing
+   lands on the name and nothing is pushed out of the panel. */
+.chat-head { container-type: inline-size; }
+.chat-head > .btn, .chat-head .chat-join-btn, .chat-head > .chat-pic, .chat-head > .chat-back { flex: none; }
+.chat-tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 700px) {
+  .chat-head .hide-narrow, html.dash .chat-head .chat-join-btn span { display: none; }
+  html.dash .chat-head .chat-join-btn { padding: 0 10px; }
+}
+@container (max-width: 560px) { .chat-tag { display: none; } }
+@container (max-width: 440px) {
+  html.dash .chat-head .chat-remove { display: none; }
+  .chat-head .gpic { --px: 48px !important; }
+  .chat-who b { font-size: 20px; }
+}
