@@ -12,9 +12,11 @@ import { TROPHY_TIERS, trophySvg, type TrophyTier } from "../components/trophy";
 import { bg, empty, sectionHead, shortTime, type View } from "./parts";
 
 
-function gameStatsList(stats: Record<string, GameStats>): HTMLElement {
+function gameStatsList(stats: Record<string, GameStats>, other?: string): HTMLElement {
   const rows = Object.values(stats).filter(s => gameById(s.game)).sort((a, b) => b.play_seconds - a.play_seconds);
-  if (!rows.length) return empty("grid", "Nothing played yet", "Your games and play time will show up here.", h("a", { class: "btn btn-sm", href: link("games") }, "Find a game"));
+  if (!rows.length) return other
+    ? empty("grid", "Nothing played yet", `${other}'s games and play time will show up here.`)
+    : empty("grid", "Nothing played yet", "Your games and play time will show up here.", h("a", { class: "btn btn-sm", href: link("games") }, "Find a game"));
   return h("div", null, rows.map(s => {
     const g = gameById(s.game)!;
     return h("a", { class: "game-stat", href: link(`games/${g.id}`), "data-sfx": "nav" },
@@ -25,7 +27,8 @@ function gameStatsList(stats: Record<string, GameStats>): HTMLElement {
   }));
 }
 
-function statsCard(load: Promise<Record<string, GameStats>>, title: string): HTMLElement {
+/** Play time, sessions and games tried, then each game. `other`: whose they are, when not yours. */
+export function statsCard(load: Promise<Record<string, GameStats>>, title: string, other?: string): HTMLElement {
   const tiles = h("div", { class: "stats" });
   const list = h("div", { class: "skeleton", style: { height: "80px" } });
   void load.then(s => {
@@ -36,7 +39,7 @@ function statsCard(load: Promise<Record<string, GameStats>>, title: string): HTM
       h("div", { class: "stat" }, h("b", null, `${all.filter(x => gameById(x.game)).length}/${GAMES.length}`), h("span", null, "Games tried")));
     list.className = "";
     list.removeAttribute("style");
-    list.replaceChildren(gameStatsList(s));
+    list.replaceChildren(gameStatsList(s, other));
   });
   return h("section", { class: "card card-pad" }, h("h2", { class: "card-title" }, icon("clock", 20), title), tiles, list);
 }
@@ -47,7 +50,7 @@ function statsCard(load: Promise<Record<string, GameStats>>, title: string): HTM
  * have (green and glowing on the one you're on). Under them, the list your latest trophies go in,
  * like the console's achievements list. (How they're won comes later: everyone starts at none.)
  */
-function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, gold: 0, silver: 0, bronze: 0 }): HTMLElement {
+export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, gold: 0, silver: 0, bronze: 0 }, other?: string): HTMLElement {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const tiles = TROPHY_TIERS.map(({ tier, name }) => {
     const orb = h("span", { class: "tt-orb", "aria-hidden": "true" });
@@ -62,7 +65,7 @@ function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, gold: 0,
     h("ul", { class: "tt-row", role: "list", "data-pad-row": "" }, tiles),
     h("p", { class: "tl-head" }, "latest trophies"),
     total === 0 && h("div", { class: "tl-row tl-locked" }, lock,
-      h("span", { class: "tl-text" }, h("b", null, "No trophies yet"), h("small", null, "Play games to earn them. Your latest ones will show here."))));
+      h("span", { class: "tl-text" }, h("b", null, "No trophies yet"), h("small", null, other ? `${other} hasn't earned any yet. Their latest ones will show here.` : "Play games to earn them. Your latest ones will show here."))));
 }
 
 /**

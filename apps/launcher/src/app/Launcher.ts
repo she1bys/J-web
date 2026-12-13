@@ -16,6 +16,7 @@ import { GamesView } from "../views/games";
 import { HomeView } from "../views/home";
 import { NotFoundView } from "../views/notFound";
 import type { RoutedPage, View, ViewContext } from "../views/parts";
+import { PlayerView } from "../views/player";
 import { ProfileView } from "../views/profile";
 import { SettingsView } from "../views/settings";
 import { SocialView } from "../views/social";
@@ -35,6 +36,7 @@ function viewFor(section: string): View {
     case "": return HomeView;
     case "games": return currentRoute().parts[1] ? GameView : GamesView;
     case "social": return SocialView;
+    case "players": return PlayerView;
     case "profile": return ProfileView;
     case "settings": return SettingsView;
     default: return NotFoundView;
@@ -295,14 +297,16 @@ export class Launcher {
   private render(navigated: boolean): void {
     const route = currentRoute();
     const section = route.parts[0] ?? "";
+    // (a player's profile belongs with Social: its tab stays lit)
+    const tab = section === "players" ? "social" : section;
     // (on phones the top bar is only on the home page: styles/layout.css)
     document.documentElement.dataset.section = section || "home";
     for (const a of this.navLinks) {
       const p = a.dataset.path ?? "";
-      if (p === section) a.setAttribute("aria-current", "page");
+      if (p === tab) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    const at = NAV.findIndex(n => n.path === section);
+    const at = NAV.findIndex(n => n.path === tab);
     const was = this.bottomTabs.style.getPropertyValue("--i");
     this.bottomTabs.style.setProperty("--i", String(Math.max(0, at)));
     // (the line stretches as it glides to another tab, and settles when it gets there)
@@ -318,7 +322,7 @@ export class Launcher {
     const shown = this.main.lastElementChild as RoutedPage | null;
     if (navigated && shown && !shown.classList.contains("turning-out") && shown.dataset.section === section && shown.reroute?.(route)) {
       this.shownHash = location.hash;
-      this.place = Math.max(0, NAV.findIndex(n => n.path === section)) + (route.parts[1] ? 0.5 : 0);
+      this.place = Math.max(0, NAV.findIndex(n => n.path === tab)) + (route.parts[1] ? 0.5 : 0);
       if (currentInput() === "pad" && !shown.contains(document.activeElement)) requestAnimationFrame(() => padStart(shown));
       return;
     }
@@ -333,7 +337,7 @@ export class Launcher {
     this.drawn = true;
     // Pages sit side by side in the order of the tabs, a game's page just after Games: going to
     // one further along slides the strip left, going back slides it right.
-    const place = Math.max(0, NAV.findIndex(n => n.path === section)) + (route.parts[1] ? 0.5 : 0);
+    const place = Math.max(0, NAV.findIndex(n => n.path === tab)) + (route.parts[1] ? 0.5 : 0);
     const dir = this.place < 0 || place === this.place ? 1 : Math.sign(place - this.place);
     this.place = place;
     if (!animate) {

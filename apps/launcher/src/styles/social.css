@@ -364,3 +364,29 @@ html.dash .bg-play { justify-self: start; margin-top: 6px; }
 
 /* the foot of the screen, as the tab bar sees it (views/social.ts, fitToScreen) */
 .screen-foot { position: fixed; left: 0; bottom: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; }
+
+/* ——— to a player's profile (views/player.ts) ——— */
+html.dash .chat-profile { color: #fff; border: 0; text-shadow: none; }
+html.dash .chat-profile:hover, html.dash .chat-profile:focus-visible { background: var(--x-green); color: #fff; }
+a.chat-pic { display: block; border-radius: 4px; }
+.fl-link, .af-link { color: inherit; text-decoration: none; border-radius: 4px; }
+.fl-link:hover b, .af-link:hover b, .fl-link:focus-visible b, .af-link:focus-visible b { text-decoration: underline; text-underline-offset: 3px; }
+
+/* the gamercard */
+.pc-status { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; color: #6b6b6b; font: 500 15px/1.3 var(--font); }
+.pc-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #a9a9a9; box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.5); }
+.pc-status.on { color: #3a8a12; }
+.pc-status.on .pc-dot { background: radial-gradient(circle at 35% 35%, #c9f59a, #6fd23c 60%, #3f9a1f); box-shadow: 0 0 8px 1px rgb(111 210 60 / 0.75); }
+.pc-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pc-num {
+  display: grid; gap: 6px; padding: 12px 14px; border-radius: 6px;
+  background: var(--x-silver-hi); box-shadow: var(--x-edge);
+}
+.pc-num b { font: 300 30px/1 var(--font); color: var(--dash-ink); font-variant-numeric: tabular-nums; }
+.pc-num span { font: 600 12.5px/1 var(--font); letter-spacing: 0.05em; color: #6b6b6b; text-transform: lowercase; }
+.pc-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pc-actions:empty { display: none; }
+.pc-state { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; color: #6b6b6b; font: 500 15px/1 var(--font); }
+html.dash .player-card .me-name h1 { overflow-wrap: anywhere; }
+/* phones: the header is narrow, so Remove lives on their profile page (the button beside it) */
+@media (max-width: 720px) { html.dash .chat-remove { display: none; } }

@@ -12,6 +12,6 @@ export { readJSON, writeJSON, removeKey } from "./storage";
 export { CLOUD_DATA_EVENT, SYNC_SLOT, mergeSynced, syncDeviceData, type SyncOptions, type SyncedData, type SyncedValue } from "./deviceSync";
 export {
   MESSAGE_MAX, ONLINE_MS, inviteBody, inviteGame, isOnline, social, sortFriends, startPresence,
-  type Friend, type Message, type Player, type SocialState,
+  type Friend, type Message, type Player, type PlayerCard, type SocialState,
 } from "./social";
 export { showMessageBanners, type BannerOptions } from "./messageBanner";

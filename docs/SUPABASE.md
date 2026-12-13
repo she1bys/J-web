@@ -58,6 +58,15 @@ also safe to run again). It turns on **Realtime** for `profiles` and `presence` 
   offline straight away instead of a couple of minutes later;
 - reading messages on one device clears the unread count on the others.
 
+### Player profiles
+
+Then a fourth:
+[`supabase/migrations/0004_player_profiles.sql`](../supabase/migrations/0004_player_profiles.sql)
+(after 0003; also safe to run again). It adds `player_stats`, which lets a signed-in player see
+another player's games and play time on their profile page (`#/players/<username>`). Play time
+itself stays private to its owner in `game_stats`; the function hands out only the per-game totals,
+and only to someone signed in. Without it, profiles still open, with no games listed.
+
 Without it everything still works, only slower: profiles are read again when you come back to a
 page, and who's online every minute.
 

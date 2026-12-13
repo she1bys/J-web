@@ -20,6 +20,9 @@ function pic(n: number, px: number, online?: boolean): HTMLElement {
   return h("span", { class: `gpic${online ? " on" : ""}`, style: { "--px": `${px}px` }, "aria-hidden": "true" }, avatarImg(n, px), online !== undefined && h("i", { class: "gpic-dot" }));
 }
 
+/** Where a player's profile is. */
+export const profileLink = (username: string): string => link(`players/${encodeURIComponent(username)}`);
+
 /** "Online", "Playing Pocket Stars", "Last seen 3 hours ago". */
 export function statusLine(f: Friend): string {
   if (f.online) {
@@ -39,7 +42,7 @@ const dayLabel = (d: Date): string => {
 const clock = (d: Date): string => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** Do something with the server, with a sound, and say if it went wrong. */
-async function act(btn: HTMLButtonElement | null, work: () => Promise<unknown>, done?: string): Promise<boolean> {
+export async function act(btn: HTMLButtonElement | null, work: () => Promise<unknown>, done?: string): Promise<boolean> {
   if (btn) btn.disabled = true;
   try {
     await work();
@@ -54,7 +57,7 @@ async function act(btn: HTMLButtonElement | null, work: () => Promise<unknown>, 
   }
 }
 
-function confirmRemove(f: Friend): void {
+export function confirmRemove(f: Friend): void {
   const d = new Dialog(`Remove ${f.display_name}?`, "confirm");
   d.set(
     h("h2", null, `Remove ${f.display_name}?`),
@@ -102,7 +105,8 @@ export function openAddFriend(): void {
       }).then(ok => { if (ok) void search(); }));
     return h("div", { class: "af-row", "data-pad-row": "" },
       pic(p.pic, 48),
-      h("span", { class: "af-who" }, h("b", null, p.display_name), h("small", null, `@${p.username}`)),
+      h("a", { class: "af-who af-link", href: profileLink(p.username), "data-sfx": "nav", title: "See their profile", onclick: () => d.close() },
+        h("b", null, p.display_name), h("small", null, `@${p.username}`)),
       action);
   };
   const search = async () => {
@@ -216,7 +220,7 @@ function friendsBlade(s: SocialState, chosen: string | undefined, mem: ListMemor
       const a = arrive(`in:${f.id}`);
       return h("div", { class: `fl-row fl-request${a.cls}`, style: a.style, "data-pad-row": "" },
         pic(f.pic, 52),
-        h("span", { class: "fl-who" }, h("b", null, f.display_name), h("small", null, `@${f.username}`)),
+        h("a", { class: "fl-who fl-link", href: profileLink(f.username), "data-sfx": "nav", title: "See their profile" }, h("b", null, f.display_name), h("small", null, `@${f.username}`)),
         h("span", { class: "fl-actions" },
           h("button", {
             class: "btn btn-sm btn-accent", type: "button", "aria-label": `Accept ${f.display_name}`,
@@ -259,7 +263,7 @@ function friendsBlade(s: SocialState, chosen: string | undefined, mem: ListMemor
       const a = arrive(`out:${f.id}`);
       return h("div", { class: `fl-row fl-sent${a.cls}`, style: a.style, "data-pad-row": "" },
         pic(f.pic, 40),
-        h("span", { class: "fl-who" }, h("b", null, f.display_name), h("small", null, `Asked ${timeAgo(Date.parse(f.since))}`)),
+        h("a", { class: "fl-who fl-link", href: profileLink(f.username), "data-sfx": "nav", title: "See their profile" }, h("b", null, f.display_name), h("small", null, `Asked ${timeAgo(Date.parse(f.since))}`)),
         h("button", {
           class: "btn btn-sm", type: "button", "aria-label": `Cancel the request to ${f.display_name}`, title: "Cancel request",
           onclick: (e: Event) => void rowAct(e, () => social.remove(f.link), "Request cancelled"),
@@ -377,7 +381,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   const head = h("header", { class: "chat-head" });
   const input = h("input", { type: "text", class: "chat-input", placeholder: `Message ${f.display_name}`, "aria-label": `Message ${f.display_name}`, maxlength: String(MESSAGE_MAX), autocomplete: "off", autocapitalize: "sentences", enterkeyhint: "send" });
   const send = h("button", { class: "btn btn-accent chat-send", type: "submit", "aria-label": "Send" }, icon("send", 20), h("span", { class: "hide-narrow" }, "Send"));
-  const headPic = h("span", { class: "chat-pic" }, pic(f.pic, 64, f.online));
+  const headPic = h("a", { class: "chat-pic", href: profileLink(f.username), "data-sfx": "nav", "aria-label": `${f.display_name}'s profile`, title: "See their profile" }, pic(f.pic, 64, f.online));
   /** "Play too", while they're in a game */
   const joinSlot = h("span", { class: "chat-join" });
   let joinFor = "";
@@ -429,6 +433,8 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     headPic,
     h("span", { class: "chat-who" }, who, h("span", { class: "chat-tag" }, `@${f.username}`), status),
     joinSlot,
+    h("a", { class: "btn btn-sm btn-ghost chat-profile", href: profileLink(f.username), "data-sfx": "nav", title: "See their profile", "aria-label": `${f.display_name}'s profile` },
+      icon("user", 16), h("span", { class: "hide-narrow" }, "Profile")),
     h("button", { class: "btn btn-sm btn-ghost chat-remove", type: "button", title: "Remove friend", "aria-label": `Remove ${f.display_name} as a friend`, onclick: () => confirmRemove(f) }, icon("trash", 16), h("span", { class: "hide-narrow" }, "Remove")));
   setHead(f);
 
@@ -705,7 +711,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   return { el, status: setHead, stop };
 }
 
-function signedOut(): HTMLElement {
+export function signedOut(): HTMLElement {
   const canJoin = accountsEnabled();
   return h("section", { class: "social-gate" },
     h("div", { class: "sg-pics", "aria-hidden": "true" }, [4, 17, 26].map((n, i) => h("span", { style: { "--i": String(i) } }, pic(n, 92)))),

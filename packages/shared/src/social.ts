@@ -2,6 +2,7 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { account, friendlyError, supabase } from "./account";
 import { SUPABASE } from "./config";
 import { avatarPic } from "./avatar";
+import type { GameStats } from "./activity";
 
 /** Another player, as friends and search results show them. */
 export interface Player {
@@ -10,6 +11,11 @@ export interface Player {
   display_name: string;
   /** avatar picture number */
   pic: number;
+}
+
+/** A player's public card: who they are and when they joined. */
+export interface PlayerCard extends Player {
+  joined: string;
 }
 
 /** A friend (or a friend request), with whether they're around right now. */
@@ -175,7 +181,7 @@ class SocialStore {
   private async client(): Promise<{ sb: SupabaseClient; me: string }> {
     const sb = await supabase();
     const me = account.state.userId;
-    if (!sb || !me || account.state.status !== "signed-in") throw new Error("Sign in to see your friends");
+    if (!sb || !me || account.state.status !== "signed-in") throw new Error("Sign in to see your friends and other players");
     return { sb, me };
   }
 
@@ -358,6 +364,31 @@ class SocialStore {
     const { data, error } = await sb.from("profiles").select(PLAYER_COLUMNS).or(`username.ilike.${like},display_name.ilike.${like}`).neq("id", me).limit(12);
     if (error) throw fail(error);
     return (data ?? []).map(r => toPlayer(r as Parameters<typeof toPlayer>[0]));
+  }
+
+  /** A player's card by username (any capitals), or null if there's nobody by that name. */
+  async player(username: string): Promise<PlayerCard | null> {
+    const name = username.trim().replace(/^@/, "");
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) return null;
+    const { sb } = await this.client();
+    const { data, error } = await sb.from("profiles").select(`${PLAYER_COLUMNS}, created_at`)
+      .ilike("username", name.replace(/_/g, "\\_")).limit(1).maybeSingle();
+    if (error) throw fail(error);
+    if (!data) return null;
+    const r = data as Parameters<typeof toPlayer>[0] & { created_at: string };
+    return { ...toPlayer(r), joined: r.created_at };
+  }
+
+  /**
+   * A player's games and play time, most played first. null when the site's database doesn't
+   * offer it yet (0004_player_profiles.sql not run).
+   */
+  async playerStats(id: string): Promise<GameStats[] | null> {
+    const { sb } = await this.client();
+    const { data, error } = await sb.rpc("player_stats", { p_user: id });
+    if (missingTable(error)) return null;
+    if (error) throw fail(error);
+    return (data ?? []) as GameStats[];
   }
 
   /** Ask a player to be your friend (or accept, if they already asked you). */
