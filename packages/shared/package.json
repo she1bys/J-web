@@ -13,6 +13,8 @@
     "./sync": "./src/deviceSync.ts",
     "./social": "./src/social.ts",
     "./messageBanner": "./src/messageBanner.ts",
+    "./party": "./src/party.ts",
+    "./partyBar": "./src/partyBar.ts",
     "./ui.css": "./ui/ui.css"
   },
   "scripts": {

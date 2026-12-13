@@ -1,6 +1,6 @@
 import {
-  MESSAGE_MAX, REACTIONS, account, accountsEnabled, avatarImg, avatarInfo, clearChat, clearedAt, hiddenMessages, hideMessage,
-  inviteBody, inviteGame, isMuted, pinnedMessage, setMuted, setPinned, social, timeAgo,
+  MESSAGE_MAX, PARTY_MAX, REACTIONS, account, accountsEnabled, avatarImg, avatarInfo, clearChat, clearedAt, hiddenMessages, hideMessage,
+  inviteBody, inviteGame, isMuted, party, partyInvite, pinnedMessage, setMuted, setPinned, social, timeAgo,
   type Friend, type Message, type Player, type SocialState,
 } from "@joanagame/shared";
 import { GAMES, gameById } from "../catalog/catalog";
@@ -11,6 +11,7 @@ import { Dialog } from "../components/dialog";
 import { h, type Child } from "../components/dom";
 import { focusAt, focusIndex } from "../components/gamepad";
 import { icon } from "../components/icons";
+import { holdParty } from "../components/partySlot";
 import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
 import { reducedMotion } from "../components/motion";
@@ -414,6 +415,16 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   /** "Play too", while they're in a game */
   const joinSlot = h("span", { class: "chat-join" });
   let joinFor = "";
+  /** "Party": a voice call with them (it starts one if you're not in one, and sends them a card to join) */
+  const partyBtn = h("button", {
+    class: "btn btn-sm btn-ghost chat-party", type: "button", title: "Talk by voice: invite them to a party", "aria-label": `Invite ${f.display_name} to a voice party`, "data-sfx": "",
+    hidden: party.state.status === "off",
+    onclick: () => {
+      partyBtn.setAttribute("aria-busy", "true");
+      void party.invite(f.id).then(() => sfx("pick"), e => { sfx("error"); toast((e as Error).message, "bad"); })
+        .finally(() => partyBtn.removeAttribute("aria-busy"));
+    },
+  }, icon("headphones", 16), h("span", { class: "hide-narrow" }, "Party"));
   /** "New messages ↓", when one arrives while you're reading further up */
   const jump = h("button", { class: "chat-jump", type: "button", hidden: true, "data-sfx": "nav" }, icon("chevronRight", 16), h("span", null, "New messages"));
   const me = account.state.userId;
@@ -464,6 +475,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     headPic,
     h("span", { class: "chat-who" }, who, h("span", { class: "chat-tag" }, `@${f.username}`), status),
     joinSlot,
+    partyBtn,
     h("a", { class: "btn btn-sm btn-ghost chat-profile", href: profileLink(f.username), "data-sfx": "nav", title: "See their profile", "aria-label": `${f.display_name}'s profile` },
       icon("user", 16), h("span", { class: "hide-narrow" }, "Profile")),
     h("button", {
@@ -486,8 +498,66 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     if (m.deleted_at) return "Message deleted";
     const g = inviteGame(m.body);
     if (g) return `🎮 Invite to play ${gameById(g)?.title ?? "a game"}`;
+    if (partyInvite(m.body)) return "🎧 Invite to a voice party";
     return m.body.length > 90 ? `${m.body.slice(0, 90)}…` : m.body;
   };
+  /** an invite card, not words: no copying, editing or searching it */
+  const special = (body: string) => !!inviteGame(body) || !!partyInvite(body);
+
+  // ——— party invites: a card that says whether you can still join ———
+  /** each party's members (null: it has ended), asked once per chat */
+  const parties = new Map<string, Promise<string[] | null>>();
+  const partyCard = (id: string, mine: boolean): HTMLElement => {
+    const note = h("small", { class: "bp-note" });
+    const join = h("button", { type: "button", class: "btn btn-sm btn-accent bp-join", "data-sfx": "" }, icon("headphones", 16), h("span", null, "Join party"));
+    const card = h("span", { class: "bubble-text bubble-party", dataset: { party: id } },
+      h("span", { class: "bp-icon", "aria-hidden": "true" }, icon("headphones", 26)),
+      h("span", { class: "bp-body" },
+        h("small", null, mine ? "You invited them to your party" : `${f.display_name} invited you to a party`),
+        h("b", null, "Come and talk!"),
+        note, join));
+    join.onclick = () => {
+      join.setAttribute("aria-busy", "true");
+      void party.join(id).then(() => { sfx("pick"); drawParty(card); }, e => {
+        sfx("error");
+        toast((e as Error).message, "bad");
+        parties.delete(id); // (it may have ended: ask again)
+        drawParty(card);
+      }).finally(() => join.removeAttribute("aria-busy"));
+    };
+    drawParty(card);
+    return card;
+  };
+  function drawParty(card: HTMLElement): void {
+    const id = card.dataset.party!;
+    const note = card.querySelector<HTMLElement>(".bp-note")!;
+    const join = card.querySelector<HTMLButtonElement>(".bp-join")!;
+    const s = party.state;
+    if (s.id === id && s.status !== "none" && s.status !== "off") {
+      card.classList.remove("ended");
+      note.textContent = s.status === "elsewhere" ? "You're in it, on another page" : "You're in it";
+      join.hidden = true;
+      return;
+    }
+    if (!parties.has(id)) parties.set(id, party.peek(id).catch(() => [] as string[]));
+    void parties.get(id)!.then(ids => {
+      if (party.state.id === id && party.state.status !== "none") return;
+      const ended = ids === null;
+      card.classList.toggle("ended", ended);
+      join.hidden = ended || (!!ids && ids.length >= PARTY_MAX);
+      note.textContent = ended ? "This party has ended" : ids && ids.length >= PARTY_MAX ? "The party is full" : "";
+    });
+  }
+  let partyNow = `${party.state.status}:${party.state.id}`;
+  const stopParty = party.subscribe(s => {
+    const now = `${s.status}:${s.id}`;
+    partyBtn.hidden = s.status === "off";
+    if (now === partyNow) return;
+    partyNow = now;
+    parties.clear();
+    for (const card of el.querySelectorAll<HTMLElement>(".bubble-party")) drawParty(card);
+  });
+
   const longTime = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const copy = (text: string, what = "Copied") => {
     void navigator.clipboard?.writeText(text).then(() => toast(what, "good"), () => toast("Couldn't copy that", "bad"));
@@ -526,9 +596,12 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     const gone = !!m.deleted_at;
     const invite = gone ? null : inviteGame(m.body);
     const game = invite ? gameById(invite) : undefined;
-    // A game invite is a little game card with Play on it.
+    const partyId = gone ? null : partyInvite(m.body);
+    // A game invite is a little game card with Play on it; a party invite, one with Join on it.
     const content = gone
       ? h("span", { class: "bubble-text bubble-gone" }, icon("trash", 14), mine ? "You deleted this message" : "Message deleted")
+      : partyId
+      ? partyCard(partyId, mine)
       : game
       ? h("span", { class: "bubble-text bubble-game", style: { "--tint": game.accent } },
         h("span", { class: "bg-cover", style: bg(game.coverSmall) }),
@@ -540,7 +613,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
         m.reply_to ? quoteEl(m.reply_to) : null,
         h("span", { class: "bubble-body" }, invite ? "Let's play!" : m.body),
         m.edited_at ? h("small", { class: "bubble-edited", title: `Edited ${longTime(m.edited_at)}` }, "edited") : null);
-    const b = h("div", { class: `bubble ${mine ? "mine" : "theirs"}${joined ? " joined" : ""}${last ? " last" : ""}${m.id < 0 ? " sending" : ""}${game ? " invite" : ""}${gone ? " deleted" : ""}`, dataset: { id: String(m.id) } },
+    const b = h("div", { class: `bubble ${mine ? "mine" : "theirs"}${joined ? " joined" : ""}${last ? " last" : ""}${m.id < 0 ? " sending" : ""}${game || partyId ? " invite" : ""}${gone ? " deleted" : ""}`, dataset: { id: String(m.id) } },
       !mine ? (last ? pic(f.pic, 32) : h("span", { class: "gpic-gap" })) : null,
       // (the bubble and its "…", which sits right beside it)
       h("span", { class: "bubble-main" },
@@ -738,7 +811,8 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   document.addEventListener("pointerdown", outside);
   const stopTyping = fullWhileTyping(el, input, log);
   const stopFit = fitToScreen(el);
-  const stop = () => { stopMsgs(); stopRead(); stopChange(); stopTyping(); stopFit(); closeMenu(); document.removeEventListener("pointerdown", outside); };
+  let letGoParty = () => {};
+  const stop = () => { letGoParty(); stopMsgs(); stopRead(); stopParty(); stopChange(); stopTyping(); stopFit(); closeMenu(); document.removeEventListener("pointerdown", outside); };
 
   // Emoji, and inviting them to a game: two small trays that open above the box.
   const tray = h("div", { class: "chat-tray", hidden: true, role: "dialog", "aria-label": "Add to your message" });
@@ -850,7 +924,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
           }
         });
       }
-      if (!input.value && !inviteGame(text)) input.value = text;
+      if (!input.value && !special(text)) input.value = text;
       sfx("error");
       toast((err as Error).message, "bad");
     });
@@ -1094,7 +1168,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     if (!sResults.querySelector(".cr-row")) sResults.replaceChildren(h("p", { class: "cr-hint" }, "Looking…"));
     const got = await social.searchConversation(f.id, q).catch(e => { sResults.replaceChildren(h("p", { class: "cr-hint bad" }, (e as Error).message)); return null; });
     if (n !== sAsk || !got) return;
-    const found = got.filter(m => visible(m) && !inviteGame(m.body));
+    const found = got.filter(m => visible(m) && !special(m.body));
     sResults.replaceChildren(...(found.length
       ? [h("p", { class: "cr-hint" }, `${found.length === 30 ? "The latest 30" : found.length} ${found.length === 1 ? "message" : "messages"}`),
         ...found.map(m => h("button", {
@@ -1156,7 +1230,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   function openMsgMenu(id: number, anchor: HTMLElement, focus: boolean): void {
     const m = msgs.find(x => x.id === id);
     if (!m || id < 0) return;
-    const mine = m.sender === me, gone = !!m.deleted_at, invite = !gone && !!inviteGame(m.body), can = opts();
+    const mine = m.sender === me, gone = !!m.deleted_at, invite = !gone && special(m.body), can = opts();
     const yours = m.reactions?.[me ?? ""];
     const parts: Child[] = [];
     if (can && !gone) {
@@ -1224,6 +1298,10 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   }
 
   el.append(head, searchBar, pinBar, log, sResults, jump, tray, banner, form);
+  // (on a phone the chat covers the tabs, the party's among them: it comes up here instead)
+  const partyHere = h("span", { class: "chat-partyslot" });
+  head.lastElementChild!.before(partyHere);
+  letGoParty = holdParty(partyHere);
   return { el, status: setHead, stop };
 }
 

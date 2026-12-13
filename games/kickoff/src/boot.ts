@@ -11,3 +11,5 @@ await import("./main");
 // Friends see which game you're in, and their messages pop up over the game.
 void import("@joanagame/shared/social").then(m => m.startPresence("kickoff"), () => {});
 void import("@joanagame/shared/messageBanner").then(m => m.showMessageBanners(), () => {});
+// the party's voice, while you're in one (top right: the touch stick has the bottom left)
+void import("@joanagame/shared/partyBar").then(m => m.showPartyBar({ playing: "kickoff", corner: "top-right" }), () => {});

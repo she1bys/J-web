@@ -101,6 +101,13 @@ export function inviteGame(body: string): string | null {
   return /^\{\{play:([a-z0-9-]{1,40})\}\}$/.exec(body.trim())?.[1] ?? null;
 }
 
+/** A message that invites a friend to your party: the whole message is `{{party:<party id>}}`. */
+export const partyBody = (party: string): string => `{{party:${party}}}`;
+/** The party a message invites to, or null. */
+export function partyInvite(body: string): string | null {
+  return /^\{\{party:([0-9a-f-]{36})\}\}$/.exec(body.trim())?.[1] ?? null;
+}
+
 /** Whether a "last seen" time counts as online now. */
 export const isOnline = (lastSeen: string | null, now = Date.now()): boolean =>
   !!lastSeen && now - Date.parse(lastSeen) < ONLINE_MS;

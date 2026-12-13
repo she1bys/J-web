@@ -1,4 +1,4 @@
-import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, isMuted, linkError, social, startPresence, type AccountState } from "@joanagame/shared";
+import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, isMuted, linkError, partyInvite, showPartyBar, social, startPresence, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { myAvatarFrame } from "../components/avatar";
 import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
@@ -8,6 +8,7 @@ import { h } from "../components/dom";
 import { reveal } from "../components/fx";
 import { reducedMotion as reduced } from "../components/motion";
 import { placeTabBar, turnPage } from "../components/pageTurn";
+import { homeParty, partySlot } from "../components/partySlot";
 import { icon, logoWord, waveOnHover } from "../components/icons";
 import { setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
@@ -170,6 +171,11 @@ export class Launcher {
     // while you're somewhere else. Friends also see you're around.
     social.start();
     startPresence(null);
+    // The voice party you're in, on every page (packages/shared/src/party.ts).
+    // It takes a place in the top bar (or, on phones, a tab of its own along the bottom), so it
+    // never covers anything on the page.
+    homeParty(this.topbar.querySelector<HTMLElement>(".top-right")!, this.bottomTabs);
+    showPartyBar({ gameTitle: id => gameById(id)?.title, mount: partySlot });
     social.subscribe(s => {
       const n = Object.values(s.unread).reduce((a, b) => a + b, 0) + s.incoming.length;
       for (const a of this.navLinks) {
@@ -196,6 +202,7 @@ export class Launcher {
       if (!f || (route.parts[0] === "social" && route.parts[1]?.toLowerCase() === f.username.toLowerCase())) return;
       sfx("pick");
       const g = inviteGame(m.body);
+      if (partyInvite(m.body)) return toast(`🎧 ${f.display_name} invited you to their party: open your chat to join`);
       toast(g ? `${f.display_name} invited you to play ${gameById(g)?.title ?? "a game"}` : `${f.display_name}: ${m.body.length > 80 ? `${m.body.slice(0, 80)}…` : m.body}`);
     });
   }

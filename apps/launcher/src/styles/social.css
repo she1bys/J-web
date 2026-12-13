@@ -249,6 +249,37 @@ html.dash .bubble.mine .bubble-game { max-width: 100%; box-shadow: 0 0 0 2px #8e
 .bg-body small { color: #6b6b6b; font-size: 12.5px; }
 .bg-body b { font: 600 16px/1.2 var(--font); }
 html.dash .bg-play { justify-self: start; margin-top: 6px; }
+/* a party invite: a voice call to join */
+html.dash .bubble .bubble-party {
+  display: flex; gap: 12px; align-items: flex-start; width: 260px; max-width: calc(100% - 40px); padding: 12px; text-shadow: none;
+  background: #fff; color: var(--dash-ink); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 6px 16px -8px rgb(0 0 0 / 0.35);
+}
+html.dash .bubble.mine .bubble-party { max-width: 100%; box-shadow: 0 0 0 2px #8edb46, 0 6px 16px -8px rgb(0 0 0 / 0.35); }
+.bp-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(160deg, #8edb46, #4a9a12); color: #fff; }
+.bp-body { display: grid; gap: 4px; min-width: 0; }
+.bp-body small { color: #6b6b6b; font-size: 12.5px; }
+.bp-body b { font: 600 16px/1.2 var(--font); }
+.bp-body .bp-note:empty { display: none; }
+.bp-body .bp-note { color: #3d7a0c; font-weight: 600; }
+html.dash .bp-join[hidden] { display: none; }
+html.dash .bp-join { justify-self: start; margin-top: 6px; gap: 6px; }
+html.dash .bp-join svg { width: 16px; height: 16px; }
+.bubble-party.ended .bp-icon { background: #b9b9b9; }
+.bubble-party.ended .bp-note { color: #8a8a8a; }
+html.dash .bubble-main > .bubble-party { max-width: 100%; }
+html.dash .chat-party { color: #fff; border: 0; text-shadow: none; gap: 6px; }
+html.dash .chat-party:hover, html.dash .chat-party:focus-visible { background: var(--x-green); color: #fff; }
+html.dash .chat-party[aria-busy="true"] { opacity: 0.6; }
+.chat-partyslot { display: contents; }
+/* (in a party, its own bar here has Invite: the head's button would be the same thing twice) */
+.chat-head:has(.chat-partyslot .tzp:not([hidden])) .chat-party { display: none; }
+.chat-head .tzp-pill { padding: 0 8px; }
+/* (phones: just the faces in a chat's head, so their name still fits; Mute is in the panel) */
+@media (max-width: 900px) {
+  .chat-head .tzp-mic { display: none; }
+  .chat-head .tzp-faces .tzp-face:nth-child(n + 3), .chat-head .tzp-more { display: none; }
+  .chat-head .tzp-pill { height: 40px; padding: 0 6px; }
+}
 
 /* ——— motion: only what changed moves; nothing plays again on a redraw ——— */
 /* friends: in one after another on arrival; a new one slides in with a green flash; one going slides out */
@@ -397,7 +428,7 @@ html.dash .player-card .me-name h1 { overflow-wrap: anywhere; }
    (an iPad, a small laptop window), the buttons drop their words and keep their icons, so nothing
    lands on the name and nothing is pushed out of the panel. */
 .chat-head { container-type: inline-size; }
-.chat-head > .btn, .chat-head .chat-join-btn, .chat-head > .chat-pic, .chat-head > .chat-back { flex: none; }
+.chat-head > .btn, .chat-head .chat-join-btn, .chat-head > .chat-party, .chat-head > .chat-pic, .chat-head > .chat-back { flex: none; }
 .chat-tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (max-width: 700px) {
   .chat-head .hide-narrow, html.dash .chat-head .chat-join-btn span { display: none; }

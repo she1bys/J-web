@@ -92,6 +92,27 @@ the table. A deleted message keeps its row, with its text wiped, so both chats s
 in its place. Changes reach the other person live (Realtime already sends message updates). Without
 it, chat works as before, with Copy, Pin and Remove for me but without the rest.
 
+### Voice parties
+
+And a seventh:
+[`supabase/migrations/0007_parties.sql`](../supabase/migrations/0007_parties.sql)
+(after 0002 and 0003; safe to run again). It adds parties: `parties` and `party_members` (one party
+at a time per player), and `create_party`, `join_party` and `leave_party`, which check who's asking.
+Only a friend of someone in a party can join it, a party holds at most 6, and it ends when the last
+one leaves. Players see the members of their own party and of their friends' parties, and nobody
+writes to the tables directly. It also lets the members of a party (and only them) use its private
+Realtime channel, `party:<id>`, which the players' browsers use to find each other. The voice
+itself goes straight between the browsers (WebRTC), so it costs nothing on Supabase beyond a few
+small messages a minute. Without it, the *Party* button doesn't show.
+
+The browsers find each other through public STUN servers (Google's and Cloudflare's). On most
+networks that's enough; on some (strict company or school networks, some mobile carriers) two
+players can't reach each other directly, and need a relay (a TURN server, such as a free tier from
+Metered or Cloudflare). To add one, set `VITE_ICE_SERVERS` to its details as JSON, for example
+`[{"urls":"turn:relay.example.com:3478","username":"…","credential":"…"}]`, and redeploy. TURN
+details end up in the site's code, like the anon key, so use a relay's short-lived or
+restricted credentials.
+
 ## 3. Set up sign-in
 
 In **Authentication**:
