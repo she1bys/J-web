@@ -18,9 +18,9 @@ export interface GuideHooks {
 let open: Dialog | null = null;
 
 /**
- * The guide: a panel that comes up over any page with the controller's Xbox button (or G), like
+ * The guide: a panel that comes up over any page with the controller's View button (or G), like
  * the console's. You at the top, then the pages, the games you played last and the sound; A picks,
- * B (or the button again) closes it.
+ * B (or View again) closes it.
  */
 export function toggleGuide(hooks: GuideHooks): void {
   if (open) return void open.close();

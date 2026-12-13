@@ -14,7 +14,7 @@ html.dash {
   --dash-tile: #4a4f56;
   /* a tile: six across (and five gaps) fill the page's width, three down fit the screen */
   --gap: 14px;
-  --u: clamp(104px, min(calc((min(100vw, var(--max)) - 48px - 5 * var(--gap)) / 6), calc((100dvh - 260px) / 2.95)), 186px);
+  --u: clamp(104px, min(calc((min(100vw, var(--max)) - 48px - 5 * var(--gap)) / 6), calc((100dvh - 260px - var(--party-room, 0px)) / 2.95)), 186px);
   color-scheme: light;
   background: #e4e7ea;
   /* the shared tokens, made light (most of the old dark parts follow from these) */
@@ -132,14 +132,14 @@ html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
 .dash-feature > .dt { width: 100%; height: 100%; }
 /* the frame: white inside, a green glow outside */
 .dt::after { content: ""; position: absolute; inset: 0; border: 3px solid transparent; pointer-events: none; transition: border-color 0.15s linear; }
-.dt:not(.dt-game):hover, .dt:not(.dt-game):focus-visible, .dt-game.on {
+.dt:not(.dt-game):hover, .dt:not(.dt-game):focus-visible, html[data-input="pad"] .dt:not(.dt-game):focus, .dt-game.on {
   z-index: 2; transform: scale(1.045);
   box-shadow: 0 0 0 3px var(--dash-green-hi), 0 0 22px 2px rgb(111 210 60 / 0.55), 0 16px 30px -8px rgb(0 0 0 / 0.4);
 }
-.dt:not(.dt-game):hover::after, .dt:not(.dt-game):focus-visible::after, .dt-game.on::after { border-color: #fff; }
+.dt:not(.dt-game):hover::after, .dt:not(.dt-game):focus-visible::after, html[data-input="pad"] .dt:not(.dt-game):focus::after, .dt-game.on::after { border-color: #fff; }
 /* (a game tile is lit by being the chosen one: you move to it, point at it or tap it to choose it.
    While you're on another tile, the chosen game keeps just its white frame.) */
-.dash-home:has(.dt:not(.dt-game):focus-visible, .dt:not(.dt-game):hover) .dt-game.on { transform: none; box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25); }
+.dash-home:has(.dt:not(.dt-game):focus-visible, .dt:not(.dt-game):hover) .dt-game.on, html[data-input="pad"] .dash-home:has(.dt:not(.dt-game):focus) .dt-game.on { transform: none; box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25); }
 .dt:active { transform: scale(1.01); }
 
 /* a picture filling the tile, darkened at the foot so the label reads */

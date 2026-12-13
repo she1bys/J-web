@@ -273,7 +273,10 @@ html.dash .chat-party[aria-busy="true"] { opacity: 0.6; }
 .chat-partyslot { display: contents; }
 /* (in a party, its own bar here has Invite: the head's button would be the same thing twice) */
 .chat-head:has(.chat-partyslot .tzp:not([hidden])) .chat-party { display: none; }
-.chat-head .tzp-pill { padding: 0 8px; }
+.chat-head .tzp-top { padding: 0; background: none; box-shadow: none; gap: 6px; }
+.chat-head .tzp-pill { padding: 0 8px; background: var(--tzp-silver); box-shadow: var(--tzp-edge); }
+.chat-head .tzp-pill[aria-expanded="true"] { background: var(--tzp-green); box-shadow: var(--tzp-gloss); }
+.chat-head .tzp-hs, .chat-head .tzp-chev { display: none; }
 /* (phones: just the faces in a chat's head, so their name still fits; Mute is in the panel) */
 @media (max-width: 900px) {
   .chat-head .tzp-mic { display: none; }

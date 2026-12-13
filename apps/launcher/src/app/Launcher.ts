@@ -52,6 +52,8 @@ export class Launcher {
   private navLinks: HTMLAnchorElement[] = [];
   private chipSlot = h("div", { class: "chip-slot" });
   private topbar = h("header", { class: "topbar" });
+  /** (computers: the voice party you're in, in the bottom-left corner) */
+  private partyDock = h("div", { class: "party-dock" });
   private prefs: Prefs = loadPrefs();
   private acct: AccountState = account.state;
   private lastKey = "";
@@ -169,9 +171,9 @@ export class Launcher {
     social.start();
     startPresence(null);
     // The voice party you're in, on every page (packages/shared/src/party.ts).
-    // It takes a place in the top bar (or, on phones, a tab of its own along the bottom), so it
-    // never covers anything on the page.
-    homeParty(this.topbar.querySelector<HTMLElement>(".top-right")!, this.bottomTabs);
+    // It sits in the bottom-left corner, with room kept for it at the foot of every page (on
+    // phones, a tab along the bottom), so it never covers anything on the page.
+    homeParty(this.partyDock, this.bottomTabs);
     showPartyBar({
       gameTitle: id => gameById(id)?.title,
       mount: partySlot,
@@ -249,6 +251,7 @@ export class Launcher {
       this.main,
       tabbar,
       this.padHints,
+      this.partyDock,
     );
   }
 
@@ -288,7 +291,7 @@ export class Launcher {
     }
   }
 
-  /** The guide over any page (the controller's Xbox button, or G). */
+  /** The guide over any page (the controller's View button, or G). */
   private guide(): void {
     toggleGuide({
       soundOn: () => this.prefs.sound,

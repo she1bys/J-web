@@ -203,7 +203,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
       focusEl(current);
       return true;
     }
-    if (active === details) feature.focus({ preventScroll: true });
+    if (active === details) feature.focus({ preventScroll: true, focusVisible: true });
     if (document.activeElement === feature) {
       // (only where the layout puts them there: on narrower screens the tiles sit differently)
       const f = feature.getBoundingClientRect();

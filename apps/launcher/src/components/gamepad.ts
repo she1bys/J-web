@@ -28,7 +28,7 @@ interface Hooks {
   settings(): void;
   /** Go back. */
   back(): void;
-  /** The Xbox / PS button: open or close the guide. */
+  /** The View / Share button: open or close the guide. */
   guide(): void;
 }
 
@@ -132,7 +132,7 @@ const smooth = (): ScrollBehavior => (matchMedia("(prefers-reduced-motion: reduc
 
 /** Choose the `at`th thing on a page (after it was drawn again), without scrolling. */
 export function focusAt(root: ParentNode, at: number): void {
-  candidates(root)[at]?.focus({ preventScroll: true });
+  candidates(root)[at]?.focus({ preventScroll: true, focusVisible: true });
 }
 
 /** Where the choice is on a page, as a count of the things on it (to come back to it later). */
@@ -227,7 +227,9 @@ export function moveFocus(dir: Dir): boolean {
 }
 
 export function focusEl(el: HTMLElement): void {
-  el.focus({ preventScroll: true });
+  // (lit up as chosen even after a mouse click: by itself, the browser shows the ring of a focus
+  // moved this way only if the keyboard was used last, so the controller would move unseen)
+  el.focus({ preventScroll: true, focusVisible: true });
   el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: smooth() });
   // Under the top bar: scroll it out from under (the top bar itself stays where it is).
   if (el.closest(".topbar, dialog")) return;
@@ -274,9 +276,13 @@ export function startGamepad(hooks: Hooks): void {
         else pressEl(active);
         return;
       case 1: // B / Circle
-      case 8: // Back / View / Share
         if (dialog) dialog.close();
         else hooks.back();
+        return;
+      case 8: // View (the two squares) / Share: the guide, from anywhere. (Not the Xbox button: on
+        // a PC that opens Windows' Game Bar.) Over another window, it closes that one first.
+        if (dialog && !dialog.classList.contains("guide")) dialog.close();
+        else hooks.guide();
         return;
       case 2: // X / Square: a page's own use, or Play on a game's tile
         if (!buttonHandler("x")) active?.closest(".tile")?.querySelector<HTMLElement>(".tile-play")?.click();
@@ -293,9 +299,6 @@ export function startGamepad(hooks: Hooks): void {
         return;
       case 5: // RB / R1
         if (!dialog) hooks.page(1);
-        return;
-      case 16: // Xbox / PS button: the guide, from anywhere
-        hooks.guide();
         return;
       case 9: // Start / Options: Settings, or (in a window that wants it, the keyboard) done
         if (!dialog) hooks.settings();
@@ -333,7 +336,7 @@ export function startGamepad(hooks: Hooks): void {
     }
 
     // Buttons: on the press, not while held.
-    for (const b of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16]) if (down[b] && !wasDown[b]) press(b);
+    for (const b of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) if (down[b] && !wasDown[b]) press(b);
 
     // The right stick scrolls, faster the further it's pushed.
     // (A page can name a box of its own to scroll instead, like a chat's messages, with data-pad-scroll.)
@@ -387,6 +390,6 @@ function pressEl(el: HTMLElement): void {
   requestAnimationFrame(() => {
     if (el.isConnected || document.activeElement !== document.body || !parent?.isConnected) return;
     const again = parent.children[index] as HTMLElement | undefined;
-    if (again) again.focus({ preventScroll: true });
+    if (again) again.focus({ preventScroll: true, focusVisible: true });
   });
 }

@@ -61,7 +61,7 @@ function shortcuts(): void {
         [pad("y"), "The chosen game's page (Home)"],
         [pad("rs"), "Scroll (or the triggers)"],
         [pad("start"), "Settings"],
-        [h("span", { class: "keys" }, h("kbd", null, "Xbox / PS button")), "The guide"],
+        [h("span", { class: "keys" }, h("kbd", null, "View / Share")), "The guide"],
       ]))));
   d.open();
 }

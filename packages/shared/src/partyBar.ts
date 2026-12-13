@@ -56,6 +56,7 @@ const ICONS: Record<string, string> = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   back: '<path d="M15 6l-6 6 6 6"/>',
   check: '<path d="m5 12 5 5 9-10"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
 };
 const svg = (name: string, size = 18): string =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -155,6 +156,7 @@ class Bar {
     if (this.root.dataset.corner !== "inline" || this.root.hidden) return;
     const r = this.root.getBoundingClientRect();
     const up = r.top > innerHeight / 2;
+    this.root.dataset.opens = up ? "up" : "down";
     // (the box it has to stay inside: the screen, or something around it that cuts off what spills out)
     let left = 0, right = innerWidth;
     for (let a = this.root.parentElement; a && a !== document.body; a = a.parentElement) {
@@ -227,23 +229,7 @@ class Bar {
       return;
     }
     this.shown = key;
-    const pill = button("tzp-pill", this.view === "closed" ? "Open the party" : "Close the party", "", () => this.setView(this.view === "closed" ? "open" : "closed"));
-    pill.setAttribute("aria-expanded", String(this.view !== "closed"));
-    const faces = el("span", "tzp-faces");
-    for (const m of s.members.slice(0, 4)) faces.append(this.face(m, 28));
-    pill.append(faces);
-    if (s.members.length > 4) pill.append(el("span", "tzp-more", `+${s.members.length - 4}`));
-    if (s.status === "joining") pill.append(el("span", "tzp-dots", "<i></i><i></i><i></i>"));
-    const quiet = s.muted || s.deafened || s.mic !== "on";
-    const mic = button(`tzp-mic${quiet ? " off" : ""}`, s.mic === "blocked" ? "Your mic is blocked" : quiet ? "Turn your mic on" : "Mute your mic", svg(quiet ? "micOff" : "mic", 18), () => {
-      if (s.mic === "on") party.setMuted(!(s.muted || s.deafened));
-      else this.setView("open");
-    });
-    if (s.status === "elsewhere") mic.disabled = true;
-    const top = el("div", "tzp-top");
-    top.append(pill, mic);
-    const parts: HTMLElement[] = [top];
-    if (s.needsTap && this.view === "closed") parts.push(el("div", "tzp-tip", "tap anywhere to hear the party"));
+    const parts = this.buttonParts(s);
     if (this.view !== "closed") {
       const panel = this.view === "invite" ? this.invitePanel(s) : this.panel(s);
       parts.push(panel);
@@ -266,6 +252,32 @@ class Bar {
     if (opening) this.root.querySelector(".tzp-panel")?.classList.add("tzp-opening");
   }
 
+  /**
+   * The capsule: a headset badge, everyone's picture and an arrow (pressed, it opens into the
+   * party), and your mic beside them.
+   */
+  private buttonParts(s: PartyState): HTMLElement[] {
+    const pill = button("tzp-pill", this.view === "closed" ? "Open the party" : "Close the party", `<span class="tzp-hs">${svg("sound", 19)}</span>`, () => this.setView(this.view === "closed" ? "open" : "closed"));
+    pill.setAttribute("aria-expanded", String(this.view !== "closed"));
+    const faces = el("span", "tzp-faces");
+    for (const m of s.members.slice(0, 4)) faces.append(this.face(m, 28));
+    pill.append(faces);
+    if (s.members.length > 4) pill.append(el("span", "tzp-more", `+${s.members.length - 4}`));
+    if (s.status === "joining") pill.append(el("span", "tzp-dots", "<i></i><i></i><i></i>"));
+    pill.append(el("span", "tzp-chev", svg("chevron", 16)));
+    const quiet = s.muted || s.deafened || s.mic !== "on";
+    const mic = button(`tzp-mic${quiet ? " off" : ""}`, s.mic === "blocked" ? "Your mic is blocked" : quiet ? "Turn your mic on" : "Mute your mic", svg(quiet ? "micOff" : "mic", 18), () => {
+      if (s.mic === "on") party.setMuted(!(s.muted || s.deafened));
+      else this.setView("open");
+    });
+    if (s.status === "elsewhere") mic.disabled = true;
+    const top = el("div", "tzp-top");
+    top.append(pill, mic);
+    const parts: HTMLElement[] = [top];
+    if (s.needsTap && this.view === "closed") parts.push(el("div", "tzp-tip", "tap anywhere to hear the party"));
+    return parts;
+  }
+
   private face(m: PartyMember, size: number): HTMLElement {
     const f = el("span", `tzp-face${m.speaking ? " talking" : ""}${m.here ? "" : " away"}${m.muted ? " muted" : ""}`);
     f.append(avatarImg(m.pic, size, "tzp-img"));
@@ -279,18 +291,7 @@ class Bar {
     const head = el("div", "tzp-head", `<b>party</b><small>${s.members.length} of ${PARTY_MAX}</small>`);
     head.append(button("tzp-x", "Close", svg("x", 16), () => this.setView("closed")));
     p.append(head);
-    const tip = (text: string, act?: [string, () => void]) => {
-      const t = el("div", "tzp-note");
-      t.append(document.createTextNode(text));
-      if (act) t.append(button("tzp-link", act[0], act[0], act[1]));
-      p.append(t);
-    };
-    if (s.status === "elsewhere") tip("You're talking in another tab.", ["Talk here", () => void party.talkHere()]);
-    if (s.mic === "blocked") tip("Your mic is blocked, so friends can't hear you. Allow the microphone for this site in your browser's settings, then join again.");
-    if (s.mic === "none") tip("No microphone found: you can listen, but friends can't hear you.");
-    if (s.needsTap) tip("Your browser is holding the sound back. Tap here to hear the party.", ["Turn sound on", () => {}]);
-    if (s.error) tip(s.error);
-    if (this.note) tip(this.note);
+    p.append(...this.notes(s));
     const list = el("ul", "tzp-list");
     for (const m of s.members) {
       const li = el("li", `tzp-row${m.speaking ? " talking" : ""}`);
@@ -303,21 +304,44 @@ class Bar {
       if (m.muted) li.append(el("span", "tzp-state", svg("micOff", 16)));
       list.append(li);
     }
-    p.append(list);
+    p.append(list, this.actions(s));
+    return p;
+  }
+
+  /** What you'd want to know: the mic's blocked, the sound's held back, something went wrong. */
+  private notes(s: PartyState): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    const tip = (text: string, act?: [string, () => void]) => {
+      const t = el("div", "tzp-note");
+      t.append(document.createTextNode(text));
+      if (act) t.append(button("tzp-link", act[0], act[0], act[1]));
+      out.push(t);
+    };
+    if (s.status === "elsewhere") tip("You're talking in another tab.", ["Talk here", () => void party.talkHere()]);
+    if (s.mic === "blocked") tip("Your mic is blocked, so friends can't hear you. Allow the microphone for this site in your browser's settings, then join again.");
+    if (s.mic === "none") tip("No microphone found: you can listen, but friends can't hear you.");
+    if (s.needsTap) tip("Your browser is holding the sound back. Tap here to hear the party.", ["Turn sound on", () => {}]);
+    if (s.error) tip(s.error);
+    if (this.note) tip(this.note);
+    return out;
+  }
+
+  /** Mute, sound off, invite, leave. */
+  private actions(s: PartyState): HTMLElement {
     const acts = el("div", "tzp-acts");
     const quiet = s.muted || s.deafened;
+    const invite = button("tzp-act", "Invite friends", `${svg("invite")}<span>invite</span>`, () => { this.setView("invite"); void social.refresh(); });
     acts.append(
       button(`tzp-act${quiet ? " on" : ""}`, quiet ? "Mic on" : "Mute mic", `${svg(quiet ? "micOff" : "mic")}<span>${quiet ? "mic on" : "mute"}</span>`, () => party.setMuted(!quiet)),
       button(`tzp-act${s.deafened ? " on" : ""}`, s.deafened ? "Sound on" : "Sound off", `${svg(s.deafened ? "soundOff" : "sound")}<span>${s.deafened ? "sound on" : "sound off"}</span>`, () => party.setDeafened(!s.deafened)),
-      button("tzp-act", "Invite friends", `${svg("invite")}<span>invite</span>`, () => { this.setView("invite"); void social.refresh(); }),
+      invite,
       button("tzp-act danger", "Leave the party", `${svg("leave")}<span>leave</span>`, () => {
         this.setView("closed");
         void party.leave().catch(() => {});
       }),
     );
     if (s.mic !== "on" || s.status === "elsewhere") for (const b of [...acts.children].slice(0, 1)) (b as HTMLButtonElement).disabled = true;
-    p.append(acts);
-    return p;
+    return acts;
   }
 
   private invitePanel(s: PartyState): HTMLElement {
@@ -411,17 +435,27 @@ const CSS = `
 .tzp button { font: inherit; color: inherit; cursor: pointer; }
 .tzp button:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8edb46, 0 0 14px 2px rgb(142 219 70 / 0.6); }
 
-/* ——— the bar: a silver button with everyone's picture, and the mic (green, red when off) ——— */
-.tzp-top { display: flex; align-items: center; gap: 6px; }
-.tzp-pill, .tzp-mic { display: flex; align-items: center; gap: 6px; height: 44px; border: 0; border-radius: 4px; }
-.tzp-pill { padding: 0 10px 0 8px; background: var(--tzp-silver); box-shadow: var(--tzp-edge); transition: filter 0.15s; }
-.tzp-pill[aria-expanded="true"] { background: var(--tzp-green); box-shadow: var(--tzp-gloss), 0 0 0 2px #fff, 0 0 16px 2px rgb(142 219 70 / 0.55); }
-.tzp-mic { justify-content: center; width: 44px; padding: 0; background: var(--tzp-green); color: #fff; box-shadow: var(--tzp-gloss), 0 6px 18px -8px rgb(0 0 0 / 0.55); }
+/* ——— the capsule: one silver piece; a green headset badge, everyone's picture and an arrow (the
+   party opens that way), then the mic (green, red when off) ——— */
+.tzp-top { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 6px; background: var(--tzp-silver); box-shadow: var(--tzp-edge); }
+.tzp-pill, .tzp-mic { display: flex; align-items: center; gap: 8px; height: 44px; border: 0; border-radius: 4px; }
+.tzp-pill { padding: 0 8px 0 4px; background: transparent; transition: background 0.15s, box-shadow 0.15s; }
+.tzp-pill:hover { background: rgb(255 255 255 / 0.75); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.tzp-pill[aria-expanded="true"] { background: var(--tzp-green); box-shadow: var(--tzp-gloss); }
+.tzp-hs { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 4px; background: linear-gradient(180deg, rgb(255 255 255 / 0.22), transparent 55%), var(--tzp-green); color: #fff; box-shadow: var(--tzp-gloss); }
+.tzp-hs svg { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3)); }
+.tzp-pill[aria-expanded="true"] .tzp-hs { background: rgb(255 255 255 / 0.2); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.75); }
+.tzp-chev { display: grid; color: #6b6b6b; transition: transform 0.25s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.tzp[data-opens="up"] .tzp-chev, .tzp[data-corner^="bottom"] .tzp-chev { transform: rotate(180deg); }
+.tzp-pill[aria-expanded="true"] .tzp-chev { color: #fff; transform: rotate(180deg); }
+.tzp[data-opens="up"] .tzp-pill[aria-expanded="true"] .tzp-chev, .tzp[data-corner^="bottom"] .tzp-pill[aria-expanded="true"] .tzp-chev { transform: none; }
+.tzp-mic { justify-content: center; width: 44px; padding: 0; background: var(--tzp-green); color: #fff; box-shadow: var(--tzp-gloss); }
 .tzp-mic svg { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3)); }
 .tzp-mic.off { background: var(--tzp-red); }
 .tzp-mic:disabled { filter: grayscale(1); opacity: 0.6; cursor: default; }
 .tzp-faces { display: flex; }
-.tzp-faces .tzp-face + .tzp-face { margin-left: -4px; }
+.tzp-faces { padding: 0 2px; }
+.tzp-faces .tzp-face + .tzp-face { margin-left: 5px; }
 .tzp-face { position: relative; display: grid; flex: none; border-radius: 3px; box-shadow: 0 0 0 2px #fff, 0 1px 3px rgb(0 0 0 / 0.35); transition: box-shadow 0.12s ease, filter 0.2s, opacity 0.2s; }
 .tzp-face img { display: block; border-radius: 3px; background: #fff; }
 /* talking: a green ring of light round their picture, breathing */
@@ -496,6 +530,7 @@ const CSS = `
 .tzp-act.danger { color: #b3313a !important; }
 .tzp-act.danger:hover { background: var(--tzp-red); color: #fff !important; }
 .tzp-act:disabled { opacity: 0.45; cursor: default; }
+
 @media (max-width: 520px) {
   .tzp-pill, .tzp-mic { height: 40px; }
   .tzp-mic { width: 40px; }
