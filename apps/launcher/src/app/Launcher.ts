@@ -175,7 +175,17 @@ export class Launcher {
     // It takes a place in the top bar (or, on phones, a tab of its own along the bottom), so it
     // never covers anything on the page.
     homeParty(this.topbar.querySelector<HTMLElement>(".top-right")!, this.bottomTabs);
-    showPartyBar({ gameTitle: id => gameById(id)?.title, mount: partySlot });
+    showPartyBar({
+      gameTitle: id => gameById(id)?.title,
+      mount: partySlot,
+      // (a chat with them that's open has the invite's card in it already)
+      skipInvite: friend => {
+        const route = currentRoute();
+        const f = social.state.friends.find(x => x.id === friend);
+        return !!f && route.parts[0] === "social" && route.parts[1]?.toLowerCase() === f.username.toLowerCase();
+      },
+      onInvite: () => sfx("pick"),
+    });
     social.subscribe(s => {
       const n = Object.values(s.unread).reduce((a, b) => a + b, 0) + s.incoming.length;
       for (const a of this.navLinks) {
@@ -202,7 +212,7 @@ export class Launcher {
       if (!f || (route.parts[0] === "social" && route.parts[1]?.toLowerCase() === f.username.toLowerCase())) return;
       sfx("pick");
       const g = inviteGame(m.body);
-      if (partyInvite(m.body)) return toast(`🎧 ${f.display_name} invited you to their party: open your chat to join`);
+      if (partyInvite(m.body)) return; // (it pops up along the bottom: packages/shared/src/partyPopup.ts)
       toast(g ? `${f.display_name} invited you to play ${gameById(g)?.title ?? "a game"}` : `${f.display_name}: ${m.body.length > 80 ? `${m.body.slice(0, 80)}…` : m.body}`);
     });
   }

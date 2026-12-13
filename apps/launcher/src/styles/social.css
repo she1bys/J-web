@@ -358,6 +358,8 @@ html.dash .chat-party[aria-busy="true"] { opacity: 0.6; }
      screen (its height measured in views/social.ts, fitToScreen), the box clear of the home indicator */
   html.dash .chat-blade { height: var(--chat-h, calc(100dvh - 120px - env(safe-area-inset-bottom))); min-height: 280px; }
   html:has(.page:not(.turning-out) .social.has-chat) .tabbar { display: none; }
+  /* (no tabs here: a party invite pops up above the message box instead) */
+  html:has(.page:not(.turning-out) .social.has-chat) { --tzi-y: 76px; }
   html:has(.page:not(.turning-out) .social.has-chat) .toasts { bottom: calc(110px + env(safe-area-inset-bottom)); }
   .social-page:has(.social.has-chat) { padding-bottom: 0; }
   .social-page:has(.social.has-chat) .page-head { display: none; }

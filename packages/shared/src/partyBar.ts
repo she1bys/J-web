@@ -1,5 +1,6 @@
 import { avatarImg } from "./avatar";
 import { party, PARTY_MAX, type PartyMember, type PartyState } from "./party";
+import { showInvitePopups } from "./partyPopup";
 import { social, type Friend } from "./social";
 
 export interface PartyBarOptions {
@@ -18,6 +19,10 @@ export interface PartyBarOptions {
    * than covering anything; its panel opens below it. The page may move this element around.
    */
   mount?: HTMLElement;
+  /** Leave this friend's party invite to the page (no pop-up): a chat with them is open, say. */
+  skipInvite?: (friend: string) => boolean;
+  /** A friend's party invite has popped up (a sound, say). */
+  onInvite?: () => void;
 }
 
 /**
@@ -35,6 +40,8 @@ export function showPartyBar(o: PartyBarOptions = {}): void {
   social.start({ poll: false });
   injectStyle();
   const bar = new Bar(o);
+  // a friend's invite pops up along the bottom, with accept and decline
+  showInvitePopups({ gameTitle: o.gameTitle, skip: o.skipInvite, onShow: o.onInvite });
   party.subscribe(s => bar.draw(s));
   social.subscribe(() => { if (bar.view === "invite") bar.draw(party.state, true); });
 }
@@ -211,7 +218,10 @@ class Bar {
     const key = JSON.stringify([s.status, s.mic, s.muted, s.deafened, s.needsTap, s.error, s.members.map(m => ({ ...m, speaking: false })), this.view, this.note]);
     if (key === this.shown && !force) {
       const talking = new Set(s.members.filter(m => m.speaking).map(m => m.id));
-      for (const f of this.root.querySelectorAll<HTMLElement>(".tzp-face[data-id]")) f.classList.toggle("talking", talking.has(f.dataset.id!));
+      for (const f of this.root.querySelectorAll<HTMLElement>(".tzp-face[data-id]")) {
+        f.classList.toggle("talking", talking.has(f.dataset.id!));
+        f.closest(".tzp-row")?.classList.toggle("talking", talking.has(f.dataset.id!));
+      }
       return;
     }
     this.shown = key;
@@ -231,7 +241,7 @@ class Bar {
     const top = el("div", "tzp-top");
     top.append(pill, mic);
     const parts: HTMLElement[] = [top];
-    if (s.needsTap && this.view === "closed") parts.push(el("div", "tzp-tip", "Tap anywhere to hear the party"));
+    if (s.needsTap && this.view === "closed") parts.push(el("div", "tzp-tip", "tap anywhere to hear the party"));
     if (this.view !== "closed") parts.push(this.view === "invite" ? this.invitePanel(s) : this.panel(s));
     this.root.replaceChildren(...parts);
     this.place();
@@ -247,7 +257,7 @@ class Bar {
 
   private panel(s: PartyState): HTMLElement {
     const p = el("div", "tzp-panel");
-    const head = el("div", "tzp-head", `<b>Party</b><small>${s.members.length} of ${PARTY_MAX}</small>`);
+    const head = el("div", "tzp-head", `<b>party</b><small>${s.members.length} of ${PARTY_MAX}</small>`);
     head.append(button("tzp-x", "Close", svg("x", 16), () => this.setView("closed")));
     p.append(head);
     const tip = (text: string, act?: [string, () => void]) => {
@@ -264,8 +274,8 @@ class Bar {
     if (this.note) tip(this.note);
     const list = el("ul", "tzp-list");
     for (const m of s.members) {
-      const li = el("li", "tzp-row");
-      li.append(this.face(m, 38));
+      const li = el("li", `tzp-row${m.speaking ? " talking" : ""}`);
+      li.append(this.face(m, 40));
       const who = el("span", "tzp-who");
       who.append(el("b"), el("small"));
       who.firstElementChild!.textContent = m.display_name;
@@ -278,10 +288,10 @@ class Bar {
     const acts = el("div", "tzp-acts");
     const quiet = s.muted || s.deafened;
     acts.append(
-      button(`tzp-act${quiet ? " on" : ""}`, quiet ? "Mic on" : "Mute mic", `${svg(quiet ? "micOff" : "mic")}<span>${quiet ? "Mic on" : "Mute"}</span>`, () => party.setMuted(!quiet)),
-      button(`tzp-act${s.deafened ? " on" : ""}`, s.deafened ? "Sound on" : "Sound off", `${svg(s.deafened ? "soundOff" : "sound")}<span>${s.deafened ? "Sound on" : "Sound off"}</span>`, () => party.setDeafened(!s.deafened)),
-      button("tzp-act", "Invite friends", `${svg("invite")}<span>Invite</span>`, () => { this.setView("invite"); void social.refresh(); }),
-      button("tzp-act danger", "Leave the party", `${svg("leave")}<span>Leave</span>`, () => {
+      button(`tzp-act${quiet ? " on" : ""}`, quiet ? "Mic on" : "Mute mic", `${svg(quiet ? "micOff" : "mic")}<span>${quiet ? "mic on" : "mute"}</span>`, () => party.setMuted(!quiet)),
+      button(`tzp-act${s.deafened ? " on" : ""}`, s.deafened ? "Sound on" : "Sound off", `${svg(s.deafened ? "soundOff" : "sound")}<span>${s.deafened ? "sound on" : "sound off"}</span>`, () => party.setDeafened(!s.deafened)),
+      button("tzp-act", "Invite friends", `${svg("invite")}<span>invite</span>`, () => { this.setView("invite"); void social.refresh(); }),
+      button("tzp-act danger", "Leave the party", `${svg("leave")}<span>leave</span>`, () => {
         this.setView("closed");
         void party.leave().catch(() => {});
       }),
@@ -294,7 +304,7 @@ class Bar {
   private invitePanel(s: PartyState): HTMLElement {
     const p = el("div", "tzp-panel");
     const head = el("div", "tzp-head");
-    head.append(button("tzp-x", "Back", svg("back", 16), () => this.setView("open")), el("b", "", "Invite friends"));
+    head.append(button("tzp-x", "Back", svg("back", 16), () => this.setView("open")), el("b", "", "invite friends"));
     head.append(button("tzp-x", "Close", svg("x", 16), () => this.setView("closed")));
     p.append(head);
     const inParty = new Set(s.members.map(m => m.id));
@@ -304,17 +314,17 @@ class Bar {
     for (const f of friends) {
       const li = el("li", "tzp-row");
       const face = el("span", `tzp-face${f.online ? "" : " away"}`);
-      face.append(avatarImg(f.pic, 38, "tzp-img"));
+      face.append(avatarImg(f.pic, 40, "tzp-img"));
       const who = el("span", "tzp-who");
       who.append(el("b"), el("small"));
       who.firstElementChild!.textContent = f.display_name;
       who.lastElementChild!.textContent = f.online ? (f.playing ? `Playing ${this.o.gameTitle?.(f.playing) ?? f.playing}` : "Online") : "Offline";
       li.append(face, who);
-      if (inParty.has(f.id)) li.append(el("span", "tzp-tag", "In the party"));
-      else if (this.invited.has(f.id)) li.append(el("span", "tzp-tag", `${svg("check", 14)} Invited`));
-      else if (s.members.length >= PARTY_MAX) li.append(el("span", "tzp-tag", "Party full"));
+      if (inParty.has(f.id)) li.append(el("span", "tzp-tag", "in the party"));
+      else if (this.invited.has(f.id)) li.append(el("span", "tzp-tag", `${svg("check", 14)} invited`));
+      else if (s.members.length >= PARTY_MAX) li.append(el("span", "tzp-tag", "party full"));
       else {
-        li.append(button("tzp-inv", `Invite ${f.display_name}`, "Invite", () => {
+        li.append(button("tzp-inv", `Invite ${f.display_name}`, "invite", () => {
           this.invited.add(f.id);
           this.draw(party.state, true);
           party.invite(f.id).catch(e => {
@@ -355,9 +365,18 @@ function filled(cs: CSSStyleDeclaration): boolean {
 }
 
 const CSS = `
+/* In the Xbox 360 dashboard's way, like the rest of the site: silver panels under a grey title bar,
+   glossy green for what's on, square gamerpics with a white edge, lowercase Barlow. */
 .tzp {
+  --tzp-silver: linear-gradient(180deg, #f7f7f7 0%, #ececec 45%, #dedede 92%);
+  --tzp-green: linear-gradient(0deg, #738f32 0%, #8edb46 100%);
+  --tzp-green-hi: linear-gradient(0deg, #7fa236 0%, #a3e85a 100%);
+  --tzp-red: linear-gradient(0deg, #a3262f 0%, #e2515b 100%);
+  --tzp-dark: linear-gradient(0deg, #707070 7%, #999999 63%, #a3a3a3 80%);
+  --tzp-edge: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 0 0 1px rgb(0 0 0 / 0.08), 0 6px 18px -8px rgb(0 0 0 / 0.55);
+  --tzp-gloss: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 1px 2px rgb(0 0 0 / 0.25);
   position: fixed; z-index: 2147482000; display: grid; gap: 8px; justify-items: end;
-  font: 500 14px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff;
+  font: 500 14px/1.25 Barlow, "Segoe UI", system-ui, -apple-system, sans-serif; color: #26292d;
   -webkit-tap-highlight-color: transparent;
 }
 .tzp[hidden] { display: none; }
@@ -370,77 +389,102 @@ const CSS = `
 .tzp[data-corner="inline"] { position: relative; z-index: 30; }
 .tzp[data-corner="inline"] > .tzp-panel, .tzp[data-corner="inline"] > .tzp-tip { position: absolute; top: calc(100% + 10px); right: 0; }
 .tzp[data-corner="inline"] > .tzp-tip { white-space: nowrap; }
-.tzp[data-corner="inline"] .tzp-panel { transform-origin: 100% 0; }
 .tzp button { font: inherit; color: inherit; cursor: pointer; }
-.tzp button:focus-visible { outline: 2px solid #9be15d; outline-offset: 2px; }
+.tzp button:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8edb46, 0 0 14px 2px rgb(142 219 70 / 0.6); }
+
+/* ——— the bar: a silver button with everyone's picture, and the mic (green, red when off) ——— */
 .tzp-top { display: flex; align-items: center; gap: 6px; }
-.tzp-pill, .tzp-mic {
-  display: flex; align-items: center; gap: 6px; height: 44px; border: 0; border-radius: 22px;
-  background: rgb(18 22 28 / 0.82); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 8px 24px -8px rgb(0 0 0 / 0.6);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-}
-.tzp-pill { padding: 0 12px 0 8px; }
-.tzp-mic { justify-content: center; width: 44px; padding: 0; }
-.tzp-mic.off { background: rgb(200 40 52 / 0.9); }
-.tzp-mic:disabled { opacity: 0.5; cursor: default; }
-.tzp-pill[aria-expanded="true"] { box-shadow: 0 0 0 2px #8edb46, 0 8px 24px -8px rgb(0 0 0 / 0.6); }
+.tzp-pill, .tzp-mic { display: flex; align-items: center; gap: 6px; height: 44px; border: 0; border-radius: 4px; }
+.tzp-pill { padding: 0 10px 0 8px; background: var(--tzp-silver); box-shadow: var(--tzp-edge); transition: filter 0.15s; }
+.tzp-pill[aria-expanded="true"] { background: var(--tzp-green); box-shadow: var(--tzp-gloss), 0 0 0 2px #fff, 0 0 16px 2px rgb(142 219 70 / 0.55); }
+.tzp-mic { justify-content: center; width: 44px; padding: 0; background: var(--tzp-green); color: #fff; box-shadow: var(--tzp-gloss), 0 6px 18px -8px rgb(0 0 0 / 0.55); }
+.tzp-mic svg { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3)); }
+.tzp-mic.off { background: var(--tzp-red); }
+.tzp-mic:disabled { filter: grayscale(1); opacity: 0.6; cursor: default; }
 .tzp-faces { display: flex; }
-.tzp-faces .tzp-face + .tzp-face { margin-left: -6px; }
-.tzp-face { position: relative; display: grid; flex: none; border-radius: 50%; box-shadow: 0 0 0 2px rgb(18 22 28); transition: box-shadow 0.12s ease, opacity 0.2s; }
-.tzp-face img { display: block; border-radius: 50%; background: #2a3038; }
-.tzp-face.talking { box-shadow: 0 0 0 2px #8edb46, 0 0 10px 2px rgb(142 219 70 / 0.7); z-index: 1; }
-.tzp-face.away { opacity: 0.45; }
+.tzp-faces .tzp-face + .tzp-face { margin-left: -4px; }
+.tzp-face { position: relative; display: grid; flex: none; border-radius: 3px; box-shadow: 0 0 0 2px #fff, 0 1px 3px rgb(0 0 0 / 0.35); transition: box-shadow 0.12s ease, filter 0.2s, opacity 0.2s; }
+.tzp-face img { display: block; border-radius: 3px; background: #fff; }
+/* talking: a green ring of light round their picture, breathing */
+.tzp-face.talking { z-index: 1; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8edb46, 0 0 14px 3px rgb(142 219 70 / 0.85); animation: tzp-talk 0.9s ease-in-out infinite; }
+@keyframes tzp-talk { 50% { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #a3e85a, 0 0 20px 5px rgb(142 219 70 / 0.6); } }
+.tzp-face.away { filter: grayscale(1); opacity: 0.55; }
 .tzp-face.muted::after {
-  content: ""; position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%;
-  background: #d03440 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12'/%3E%3C/svg%3E") center / 7px no-repeat;
-  box-shadow: 0 0 0 1.5px rgb(18 22 28);
+  content: ""; position: absolute; right: -5px; bottom: -5px; width: 15px; height: 15px; border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M15 9.3V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 4.6 2.5M3 3l18 18'/%3E%3C/svg%3E") center / 10px no-repeat, var(--tzp-red);
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 2px rgb(0 0 0 / 0.4);
 }
-.tzp-more { font-weight: 700; font-size: 12.5px; opacity: 0.85; }
-.tzp-dots { display: flex; gap: 3px; }
-.tzp-dots i { width: 5px; height: 5px; border-radius: 50%; background: #8edb46; animation: tzp-dot 1s ease-in-out infinite; }
+.tzp-more { font-weight: 700; font-size: 13px; color: #525252; }
+.tzp-pill[aria-expanded="true"] .tzp-more { color: #fff; }
+.tzp-dots { display: flex; gap: 3px; margin-left: 2px; }
+.tzp-dots i { width: 5px; height: 5px; border-radius: 1px; background: #6fbf2f; animation: tzp-dot 1s ease-in-out infinite; }
 .tzp-dots i:nth-child(2) { animation-delay: 0.15s; }
 .tzp-dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes tzp-dot { 50% { opacity: 0.3; transform: translateY(-3px); } }
-.tzp-tip { padding: 6px 12px; border-radius: 14px; background: #8edb46; color: #0e2a05; font-weight: 700; font-size: 13px; box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.6); }
+.tzp-tip { padding: 8px 14px; border-radius: 4px; background: var(--tzp-green); color: #fff; font-weight: 600; font-size: 14px; text-transform: lowercase; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25); box-shadow: var(--tzp-gloss), 0 8px 20px -8px rgb(0 0 0 / 0.6); animation: tzp-in 0.3s cubic-bezier(0.2, 1.3, 0.4, 1); }
+
+/* ——— the party: a silver window under a grey title bar ——— */
 .tzp-panel {
-  width: min(320px, calc(100vw - 24px)); max-height: min(470px, calc(100dvh - 90px)); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
-  overflow: hidden; border-radius: 14px; background: rgb(22 26 33 / 0.96); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 20px 50px -14px rgb(0 0 0 / 0.75);
-  animation: tzp-in 0.2s cubic-bezier(0.2, 1.2, 0.4, 1);
+  width: min(330px, calc(100vw - 24px)); max-height: min(470px, calc(100dvh - 90px)); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden; border-radius: 4px; background: var(--tzp-silver); color: #26292d;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.16), 0 22px 48px -14px rgb(0 0 0 / 0.6);
+  animation: tzp-in 0.28s cubic-bezier(0.2, 1.25, 0.4, 1);
 }
 .tzp[data-corner^="bottom"] .tzp-panel { transform-origin: 100% 100%; }
-@keyframes tzp-in { from { opacity: 0; transform: scale(0.94); } }
-.tzp-head { display: flex; align-items: center; gap: 8px; padding: 12px 10px 8px 16px; }
-.tzp-head b { font-size: 16px; }
-.tzp-head small { opacity: 0.6; flex: 1; }
+.tzp[data-corner^="top"] .tzp-panel { transform-origin: 100% 0; }
+@keyframes tzp-in { from { opacity: 0; transform: scale(0.9) translateY(-6px); } }
+.tzp-head {
+  display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 16px;
+  background: var(--tzp-dark); color: #fff; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+}
+.tzp-head b { font-size: 19px; font-weight: 600; text-transform: lowercase; }
+.tzp-head small { flex: 1; font-size: 13.5px; opacity: 0.9; }
 .tzp-head b:not(:first-child) { flex: 1; }
-.tzp-x { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.08); }
-.tzp-x:hover { background: rgb(255 255 255 / 0.16); }
-.tzp-note { margin: 0 12px 8px; padding: 8px 10px; border-radius: 8px; background: rgb(255 255 255 / 0.07); font-size: 13px; line-height: 1.35; color: #e6e9ee; }
-.tzp-link { margin-left: 6px; padding: 0; border: 0; background: none; color: #9be15d; font-weight: 700; text-decoration: underline; }
-.tzp-list { margin: 0; padding: 2px 8px 6px; list-style: none; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 2px; }
-.tzp-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; }
-.tzp-row:hover { background: rgb(255 255 255 / 0.05); }
-.tzp-row .tzp-face { box-shadow: 0 0 0 2px rgb(22 26 33); }
-.tzp-row .tzp-face.talking { box-shadow: 0 0 0 2.5px #8edb46, 0 0 12px 2px rgb(142 219 70 / 0.7); }
+.tzp-x { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 3px; background: none; color: #fff !important; }
+.tzp-x:hover { background: var(--tzp-green); }
+.tzp-head .tzp-x:first-child { margin-left: -8px; }
+.tzp-note {
+  margin: 10px 12px 0; padding: 9px 12px; border-radius: 3px; background: rgb(255 255 255 / 0.7);
+  box-shadow: inset 3px 0 0 #6fbf2f, 0 1px 2px rgb(0 0 0 / 0.08); font-size: 13.5px; line-height: 1.35; color: #41464d;
+}
+.tzp-link { margin-left: 6px; padding: 0; border: 0; background: none; color: #3a8a12 !important; font-weight: 700; text-decoration: underline; }
+.tzp-list { margin: 0; padding: 6px 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; }
+.tzp-row { display: flex; align-items: center; gap: 12px; padding: 7px 14px; }
+.tzp-row + .tzp-row { border-top: 1px solid rgb(0 0 0 / 0.07); }
+.tzp-row:hover { background: rgb(255 255 255 / 0.55); }
 .tzp-who { display: grid; gap: 1px; min-width: 0; flex: 1; }
 .tzp-who b, .tzp-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tzp-who b { font-size: 14.5px; }
-.tzp-who small { font-size: 12.5px; color: #aab2bd; }
-.tzp-state { color: #ff8a93; display: grid; }
-.tzp-tag { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: #aab2bd; white-space: nowrap; }
-.tzp-inv { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: #6fbf2e; color: #fff; font-weight: 700; font-size: 13px; }
-.tzp-inv:hover { background: #7fd33a; }
-.tzp-empty { padding: 14px 8px; color: #aab2bd; font-size: 13.5px; }
-.tzp-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 10px 10px; border-top: 1px solid rgb(255 255 255 / 0.08); }
-.tzp-act { display: grid; justify-items: center; gap: 4px; padding: 8px 2px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.07); font-size: 12px; font-weight: 600; }
-.tzp-act:hover { background: rgb(255 255 255 / 0.14); }
-.tzp-act.on { background: rgb(200 40 52 / 0.85); }
-.tzp-act.danger { color: #ff9aa2; }
-.tzp-act.danger:hover { background: rgb(200 40 52 / 0.85); color: #fff; }
-.tzp-act:disabled { opacity: 0.4; cursor: default; }
+.tzp-who b { font-size: 16px; font-weight: 600; }
+.tzp-who small { font-size: 13px; color: #6b6b6b; }
+.tzp-row.talking .tzp-who small { color: #3a8a12; font-weight: 600; }
+.tzp-state { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 3px; background: var(--tzp-red); color: #fff; box-shadow: var(--tzp-gloss); }
+.tzp-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #6b6b6b; white-space: nowrap; text-transform: lowercase; }
+.tzp-tag svg { color: #3a8a12; }
+.tzp-inv {
+  height: 32px; padding: 0 14px; border: 0; border-radius: 3px; background: var(--tzp-green); color: #fff !important;
+  font-weight: 600 !important; font-size: 14px; text-transform: lowercase; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25); box-shadow: var(--tzp-gloss);
+}
+.tzp-inv:hover { background: var(--tzp-green-hi); }
+.tzp-empty { padding: 16px 14px; color: #6b6b6b; font-size: 14px; }
+.tzp-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px; border-top: 1px solid rgb(0 0 0 / 0.08); background: rgb(0 0 0 / 0.03); }
+.tzp-act {
+  display: grid; justify-items: center; gap: 4px; padding: 9px 2px 8px; border: 0; border-radius: 3px;
+  background: var(--tzp-silver); color: #525252 !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(0 0 0 / 0.2);
+  font-size: 13px; font-weight: 600 !important; text-transform: lowercase;
+}
+.tzp-act:hover:not(:disabled) { background: var(--tzp-green); color: #fff !important; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25); box-shadow: var(--tzp-gloss); }
+.tzp-act.on { background: var(--tzp-red); color: #fff !important; box-shadow: var(--tzp-gloss); }
+.tzp-act.danger { color: #b3313a !important; }
+.tzp-act.danger:hover { background: var(--tzp-red); color: #fff !important; }
+.tzp-act:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 520px) {
-  .tzp-pill, .tzp-mic { height: 40px; border-radius: 20px; }
+  .tzp-pill, .tzp-mic { height: 40px; }
   .tzp-mic { width: 40px; }
 }
-@media (prefers-reduced-motion: reduce) { .tzp-panel { animation: none; } .tzp-dots i { animation: none; } }
+@media (hover: none) {
+  .tzp-row:hover { background: none; }
+  .tzp-act:hover:not(:disabled):not(.on) { background: var(--tzp-silver); color: #525252 !important; text-shadow: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(0 0 0 / 0.2); }
+  .tzp-act.danger:hover { color: #b3313a !important; }
+}
+@media (prefers-reduced-motion: reduce) { .tzp-panel, .tzp-tip { animation: none; } .tzp-dots i, .tzp-face.talking { animation: none; } }
 `;

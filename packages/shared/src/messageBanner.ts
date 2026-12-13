@@ -27,7 +27,8 @@ export function showMessageBanners(o: BannerOptions = {}): void {
   started = true;
   social.start({ poll: false });
   social.onMessage(m => {
-    if (m.sender === account.state.userId || isMuted(m.sender)) return;
+    // (a party invite pops up along the bottom instead: partyPopup.ts)
+    if (m.sender === account.state.userId || isMuted(m.sender) || partyInvite(m.body)) return;
     void show(m, o);
   });
 }
@@ -41,7 +42,6 @@ async function friendOf(id: string): Promise<Friend | undefined> {
 }
 
 function textOf(m: Message, o: BannerOptions): string {
-  if (partyInvite(m.body)) return "🎧 Invited you to their party: open the chat to join";
   const g = inviteGame(m.body);
   if (!g) return m.body;
   // (a game's id, as words, when the page doesn't know its name: "pocket-stars" is "Pocket Stars")
