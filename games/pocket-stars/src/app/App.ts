@@ -1,6 +1,6 @@
 import { COACH_TIPS, CoachCard, coachStep, tipText, type CoachSeen } from "./coach";
 import { Menu, type MenuItem } from "@joanagame/shared/menu";
-import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@joanagame/shared";
+import { PLATFORM, account, forgetActivity, recordActivity } from "@joanagame/shared";
 import { decodeLayout, encodeLayout } from "../core/layout";
 import { PARTY_ROUNDS } from "../core/party";
 import { MISSION_BONUS, countMissions, loadMissions, missionsFor, progressOf, type MissionEvent } from "./missions";
@@ -545,7 +545,7 @@ export class App {
   avatarFor(seat: Seat): Node {
     const img = (src: string) => h("img", { src, alt: "", draggable: "false" });
     if (this.mode.kind === "local" && this.mode.watch) return img(faceImage(this.mode.watch[seat]));
-    if (seat === 0) return playerAvatar(myAvatar());
+    if (seat === 0) return playerAvatar();
     return img(this.mode.kind === "cpu" ? faceImage(this.mode.level) : faceImage("friend2"));
   }
 

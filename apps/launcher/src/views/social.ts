@@ -1,5 +1,5 @@
 import {
-  MESSAGE_MAX, account, accountsEnabled, avatarImg, inviteBody, inviteGame, social, timeAgo,
+  MESSAGE_MAX, account, accountsEnabled, avatarImg, avatarInfo, inviteBody, inviteGame, social, timeAgo,
   type Friend, type Message, type Player, type SocialState,
 } from "@joanagame/shared";
 import { GAMES, gameById } from "../catalog/catalog";
@@ -391,7 +391,23 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   let wasOnline = f.online;
   let shownStatus = "";
 
+  const who = h("b", null, f.display_name);
   const setHead = (fr: Friend) => {
+    // A new picture or name (changed on their profile, live): everywhere in this chat at once.
+    if (fr.pic !== f.pic) {
+      const url = avatarInfo(fr.pic).url;
+      for (const img of el.querySelectorAll<HTMLImageElement>(`img[data-pic="${f.pic}"]`)) {
+        if (img.closest(".bubble.mine")) continue;
+        img.src = url;
+        img.dataset.pic = String(fr.pic);
+      }
+      once(headPic, "came-online");
+    }
+    if (fr.display_name !== f.display_name) {
+      who.textContent = fr.display_name;
+      input.placeholder = `Message ${fr.display_name}`;
+    }
+    f = fr;
     const text = statusLine(fr);
     if (text !== shownStatus) {
       if (shownStatus) once(status, "changed");
@@ -411,7 +427,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   head.append(
     h("a", { class: "icon-btn chat-back", href: link("social"), "aria-label": "Back to friends", "data-sfx": "back" }, icon("chevronLeft", 22)),
     headPic,
-    h("span", { class: "chat-who" }, h("b", null, f.display_name), h("span", { class: "chat-tag" }, `@${f.username}`), status),
+    h("span", { class: "chat-who" }, who, h("span", { class: "chat-tag" }, `@${f.username}`), status),
     joinSlot,
     h("button", { class: "btn btn-sm btn-ghost chat-remove", type: "button", title: "Remove friend", "aria-label": `Remove ${f.display_name} as a friend`, onclick: () => confirmRemove(f) }, icon("trash", 16), h("span", { class: "hide-narrow" }, "Remove")));
   setHead(f);

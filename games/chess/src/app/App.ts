@@ -1,4 +1,4 @@
-import { PLATFORM, account, forgetActivity, myAvatar, recordActivity } from "@joanagame/shared";
+import { PLATFORM, account, forgetActivity, recordActivity } from "@joanagame/shared";
 import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import type { Level } from "../core/ai";
 import { BISHOP, KNIGHT, QUEEN, ROOK, START_FEN, type Color, type Status } from "../core/chess";
@@ -166,7 +166,7 @@ export class App {
   private avatarFor(color: Color): Node {
     const g = this.game;
     if (g.mode.kind === "cpu") {
-      if (color === g.mode.you) return playerAvatar(myAvatar());
+      if (color === g.mode.you) return playerAvatar();
       return this.pieceImg(CPU_PIECE[g.mode.level] * color);
     }
     return this.pieceImg(6 * color);

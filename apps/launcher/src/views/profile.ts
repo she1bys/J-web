@@ -1,6 +1,6 @@
 import {
   AVATARS, AVATAR_GROUPS, DISPLAY_NAME_MAX, account, accountStats, accountsEnabled, avatarImg, avatarInfo, cleanDisplayName, formatPlayTime,
-  localStats, myAvatar, saveMyAvatar, timeAgo, type AvatarPic, type GameStats,
+  AVATAR_EVENT, localStats, myAvatar, saveMyAvatar, timeAgo, type AvatarPic, type GameStats,
 } from "@joanagame/shared";
 import { GAMES, formatDate, gameById } from "../catalog/catalog";
 import { link } from "../app/router";
@@ -60,6 +60,8 @@ function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
   const scroller = h("div", { class: "avatar-scroll", role: "radiogroup", "aria-label": "Your avatar" });
   const packNav = h("div", { class: "chips avatar-packnav", "aria-label": "Packs", "data-pad-row": "" });
   let timer = 0, fade = 0;
+  /** a choice made here that isn't saved yet (so a change from elsewhere doesn't undo it) */
+  let busy = false;
   const groupOf = (id: number) => Math.max(0, AVATAR_GROUPS.findIndex(g => g.packs.some(p => p.avatars.some(a => a.id === id))));
   const mark = () => {
     for (const b of scroller.querySelectorAll<HTMLElement>(".avatar-option")) {
@@ -104,6 +106,7 @@ function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
     card.classList.add("flip");
     clearTimeout(timer);
     say("Saving…");
+    busy = true;
     timer = window.setTimeout(async () => {
       try {
         await saveMyAvatar(pic);
@@ -111,8 +114,35 @@ function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
       } catch (e) {
         say("");
         toast((e as Error).message, "bad");
+      } finally {
+        busy = false;
       }
     }, 400);
+  };
+  // Chosen somewhere else (another tab, another device): this page follows, live.
+  const follow = () => {
+    if (!stage.isConnected) {
+      if (shown) stopFollowing();
+      return;
+    }
+    shown = true;
+    const now = myAvatar();
+    if (busy || now === pic) return;
+    pic = now;
+    openGroup(groupOf(now), false);
+    show();
+    const tile = scroller.querySelector<HTMLElement>(`.avatar-option[data-pic="${now}"]`);
+    if (tile) reveal(tile, true);
+    card.classList.remove("flip");
+    void card.offsetWidth;
+    card.classList.add("flip");
+  };
+  let shown = false;
+  const unAccount = account.subscribe(() => follow());
+  window.addEventListener(AVATAR_EVENT, follow);
+  const stopFollowing = () => {
+    unAccount();
+    window.removeEventListener(AVATAR_EVENT, follow);
   };
   const tile = (a: AvatarPic, i: number) => {
     const img = avatarImg(a.id, 120);

@@ -1,4 +1,4 @@
-import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabase-js";
 import { PLATFORM, SUPABASE, accountsEnabled } from "./config";
 import { readJSON, removeKey, writeJSON } from "./storage";
 import { DEFAULT_AVATAR, avatarPic, type Avatar } from "./avatar";
@@ -90,6 +90,9 @@ class AccountStore {
   };
   private listeners = new Set<(s: AccountState) => void>();
   private started: Promise<void> | null = null;
+  /** your own profile, live: a change made on another device or tab shows here at once */
+  private mine: RealtimeChannel | null = null;
+  private mineFor: string | null = null;
 
   /** Start listening to Supabase (safe to call more than once). */
   init(): Promise<void> {
@@ -106,6 +109,13 @@ class AccountStore {
     const { data } = await sb.auth.getSession();
     cleanAuthParams();
     await this.useSession(data.session);
+    // (as well as live, coming back to the page looks again: for a database that doesn't send
+    // profiles live yet, and for changes made while this page was asleep)
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && this.state.status === "signed-in") void this.refreshProfile();
+      });
+    }
     sb.auth.onAuthStateChange((event, session) => {
       // Supabase asks not to call it from inside this callback, so wait a tick.
       setTimeout(() => {
@@ -116,6 +126,7 @@ class AccountStore {
   }
 
   private async useSession(session: Session | null): Promise<void> {
+    void this.watchMine(session?.user.id ?? null);
     if (!session) {
       removeKey(PROFILE_KEY);
       this.set({ status: "guest", email: null, userId: null, profile: null });
@@ -127,16 +138,41 @@ class AccountStore {
     await this.refreshProfile();
   }
 
+  /** Follow your own row in `profiles` while signed in. */
+  private async watchMine(id: string | null): Promise<void> {
+    if (id === this.mineFor) return;
+    this.mineFor = id;
+    const sb = await supabase();
+    const old = this.mine;
+    this.mine = null;
+    if (old) await sb?.removeChannel(old);
+    if (!sb || !id || id !== this.mineFor) return;
+    this.mine = sb
+      .channel(`me:${id}:${Date.now().toString(36)}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${id}` }, p => {
+        const row = p.new as Profile;
+        if (row.id !== this.state.userId) return;
+        this.useProfile(row);
+      })
+      .subscribe();
+  }
+
+  private useProfile(data: Omit<Profile, "avatar"> & { avatar: unknown }): Profile {
+    const profile = { ...data, avatar: { pic: avatarPic(data.avatar) } } as Profile;
+    const was = this.state.profile;
+    if (was && was.id === profile.id && was.display_name === profile.display_name && was.username === profile.username && was.avatar.pic === profile.avatar.pic) return was;
+    writeJSON(PROFILE_KEY, profile);
+    this.set({ profile });
+    return profile;
+  }
+
   async refreshProfile(): Promise<Profile | null> {
     const sb = await supabase();
     const id = this.state.userId;
     if (!sb || !id) return null;
     const { data, error } = await sb.from("profiles").select("id, username, display_name, avatar, created_at").eq("id", id).maybeSingle();
     if (error || !data) return this.state.profile;
-    const profile = { ...data, avatar: { pic: avatarPic(data.avatar) } } as Profile;
-    writeJSON(PROFILE_KEY, profile);
-    this.set({ profile });
-    return profile;
+    return this.useProfile(data as Profile);
   }
 
   subscribe(fn: (s: AccountState) => void): () => void {

@@ -23,7 +23,7 @@ import {
 import type { Game } from "../game/Game";
 import type { BuiltWorld } from "../game/world/generate";
 import { NetSession } from "../net/NetSession";
-import { PLATFORM, account, accountsEnabled, avatarImgHtml, myAvatar, recordActivity, type AccountState } from "@joanagame/shared";
+import { PLATFORM, account, accountsEnabled, myAvatarImgHtml, recordActivity, type AccountState } from "@joanagame/shared";
 import { CloudSync, GAME_ID, isInCloud } from "./cloud";
 import { PlayClock, launcherUrl } from "./platform";
 import { MAX_NAME, cleanName, isRoomCode, randomRoomCode, type NetCell, type NetWorld } from "../net/protocol";
@@ -207,7 +207,7 @@ export class App {
   /** Who's playing: your avatar, and your account (or that you're a guest). */
   private accountLine(): string {
     const s = this.acct;
-    const me = avatarImgHtml(myAvatar(), 44, "avatar-pic menu-avatar");
+    const me = myAvatarImgHtml(44, "avatar-pic menu-avatar");
     if (s.status === "signed-in") {
       const who = escapeHtml(s.profile?.display_name || s.profile?.username || "your account");
       const sync = { off: "", syncing: " · saving…", synced: " · worlds saved", offline: " · offline", error: " · couldn't sync" }[this.cloud.status];

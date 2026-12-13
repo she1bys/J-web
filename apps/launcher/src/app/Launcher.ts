@@ -1,6 +1,6 @@
-import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, linkError, myAvatar, social, startPresence, type AccountState } from "@joanagame/shared";
+import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, linkError, social, startPresence, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
-import { avatar } from "../components/avatar";
+import { myAvatarFrame } from "../components/avatar";
 import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
 import { buttonCap } from "../components/buttonHint";
 import { toggleGuide } from "../components/guide";
@@ -242,7 +242,7 @@ export class Launcher {
     const s = this.acct;
     if (s.status === "signed-in" || (s.status === "loading" && s.profile)) {
       this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Your profile", "data-sfx": "nav" },
-        avatar(myAvatar(), "sm"),
+        myAvatarFrame("sm"),
         h("span", { class: "who hide-phone" }, account.displayName)));
     } else if (s.status === "loading") {
       this.chipSlot.replaceChildren(h("span", { class: "skeleton", style: { width: "110px", height: "44px" } }));
@@ -252,7 +252,7 @@ export class Launcher {
         h("button", { class: "btn btn-sm btn-accent", type: "button", onclick: () => openAuth("signup") }, "Join"));
     } else {
       this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Playing as a guest", "data-sfx": "nav" },
-        avatar(myAvatar(), "sm"), h("span", { class: "who hide-phone" }, "Guest")));
+        myAvatarFrame("sm"), h("span", { class: "who hide-phone" }, "Guest")));
     }
   }
 

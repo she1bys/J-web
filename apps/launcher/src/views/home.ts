@@ -1,7 +1,7 @@
-import { PLATFORM, account, accountStats, myAvatar, recentActivity, timeAgo, type GameStats } from "@joanagame/shared";
+import { PLATFORM, account, accountStats, recentActivity, timeAgo, type GameStats } from "@joanagame/shared";
 import { CONTROL_LABELS, GAMES, formatDate, gameById, playUrl } from "../catalog/catalog";
 import { link, navigate } from "../app/router";
-import { avatar } from "../components/avatar";
+import { myAvatarFrame } from "../components/avatar";
 import { h } from "../components/dom";
 import { celebrateLink } from "../components/fx";
 import { currentInput, focusEl, moveFocus, onInputChange, onPadButton, onPadMove, type Dir } from "../components/gamepad";
@@ -114,7 +114,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
   const signedIn = s.status === "signed-in" || (s.status === "loading" && !!s.profile);
   const me = h("a", { class: "dt dt-me", href: link("profile"), "data-sfx": "nav" },
     h("span", { class: "dt-kicker" }, greetingWord().toLowerCase()),
-    avatar(myAvatar(), "md"),
+    myAvatarFrame("md"),
     h("span", { class: "dt-label" }, signedIn ? account.displayName.toLowerCase() : "guest"));
 
   const last = recent[0];

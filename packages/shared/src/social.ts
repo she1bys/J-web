@@ -1,5 +1,6 @@
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { account, friendlyError, supabase } from "./account";
+import { SUPABASE } from "./config";
 import { avatarPic } from "./avatar";
 
 /** Another player, as friends and search results show them. */
@@ -49,6 +50,12 @@ export const MESSAGE_MAX = 1000;
 /** Someone counts as online if they were around in the last this-many milliseconds. */
 export const ONLINE_MS = 150_000;
 const HEARTBEAT_MS = 60_000;
+/** With live presence (0003_realtime.sql), reading everything again is only a safety net. */
+const SAFETY_MS = 5 * 60_000;
+
+/** A presence row: `online` is false once they've closed the site (null before 0003). */
+interface PresenceRow { user_id: string; last_seen: string; playing: string | null; online?: boolean | null }
+const presentNow = (p: PresenceRow | undefined, now = Date.now()): boolean => !!p && p.online !== false && isOnline(p.last_seen, now);
 
 const PLAYER_COLUMNS = "id, username, display_name, avatar";
 
@@ -91,6 +98,12 @@ class SocialStore {
   private messageListeners = new Set<(m: Message) => void>();
   private readListeners = new Set<(m: Message) => void>();
   private channel: RealtimeChannel | null = null;
+  /** live changes to friends' profiles and presence; made again when the people in the list change */
+  private people: RealtimeChannel | null = null;
+  private peopleKey = "";
+  /** the database sends presence live (0003_realtime.sql is in) */
+  private livePresence = false;
+  private loadedAt = 0;
   private me: string | null = null;
   private started = false;
   private refreshing: Promise<void> | null = null;
@@ -120,12 +133,15 @@ class SocialStore {
         if (document.visibilityState === "visible" && this.me) void this.refresh();
       });
     }
-    // Who's online changes without anyone telling us: look again every minute.
+    // Who's online arrives live; without 0003 (or as a safety net) look again every so often.
     if (typeof window !== "undefined" && o.poll !== false) {
       window.setInterval(() => {
-        if (this.me && this.state.status === "ready" && document.visibilityState === "visible") void this.refresh();
+        if (!this.me || this.state.status !== "ready" || document.visibilityState !== "visible") return;
+        if (!this.livePresence || Date.now() - this.loadedAt > SAFETY_MS) void this.refresh();
       }, HEARTBEAT_MS);
     }
+    // Someone who stops sending "I'm here" (their phone slept, say) drops to offline on time.
+    if (typeof window !== "undefined") window.setInterval(() => this.retime(), 15_000);
   }
 
   subscribe(fn: (s: SocialState) => void): () => void {
@@ -186,12 +202,14 @@ class SocialStore {
     const ids = [...new Set(rows.map(otherOf))];
     const [profiles, presence, unread] = await Promise.all([
       ids.length ? sb.from("profiles").select(PLAYER_COLUMNS).in("id", ids) : Promise.resolve({ data: [], error: null }),
-      ids.length ? sb.from("presence").select("user_id, last_seen, playing").in("user_id", ids) : Promise.resolve({ data: [], error: null }),
+      // (every column: `online` only exists once 0003_realtime.sql has run)
+      ids.length ? sb.from("presence").select("*").in("user_id", ids) : Promise.resolve({ data: [], error: null }),
       sb.from("messages").select("sender").eq("recipient", me).is("read_at", null).limit(500),
     ]);
     if (me !== this.me) return; // signed out (or in as someone else) meanwhile
     const people = new Map((profiles.data ?? []).map(p => [p.id as string, toPlayer(p as Parameters<typeof toPlayer>[0])]));
-    const seen = new Map((presence.data ?? []).map(p => [p.user_id as string, p as { last_seen: string; playing: string | null }]));
+    const seen = new Map(((presence.data ?? []) as PresenceRow[]).map(p => [p.user_id, p]));
+    if ((presence.data ?? []).some(p => "online" in p)) this.livePresence = true;
     const now = Date.now();
     const all: Friend[] = [];
     for (const r of rows) {
@@ -206,7 +224,7 @@ class SocialStore {
         since: (r.accepted_at as string | null) ?? (r.created_at as string),
         lastSeen: here?.last_seen ?? null,
         playing: here?.playing ?? null,
-        online: status === "friend" && isOnline(here?.last_seen ?? null, now),
+        online: status === "friend" && presentNow(here, now),
       });
     }
     const counts: Record<string, number> = {};
@@ -220,6 +238,65 @@ class SocialStore {
       outgoing: all.filter(f => f.status === "outgoing").sort(byTime),
       unread: counts,
     });
+    this.loadedAt = Date.now();
+    void this.watchPeople();
+  }
+
+  /** Change one person everywhere they're listed (friends stay sorted online first). */
+  private patchPerson(id: string, patch: (f: Friend) => Friend): void {
+    const s = this.state;
+    if (![...s.friends, ...s.incoming, ...s.outgoing].some(f => f.id === id)) return;
+    const map = (l: Friend[]) => l.map(f => (f.id === id ? patch(f) : f));
+    this.set({ friends: sortFriends(map(s.friends)), incoming: map(s.incoming), outgoing: map(s.outgoing) });
+  }
+
+  /** A friend's new picture or name, as they change it. */
+  private applyProfile(row: Parameters<typeof toPlayer>[0]): void {
+    const p = toPlayer(row);
+    this.patchPerson(p.id, f => (f.pic === p.pic && f.display_name === p.display_name && f.username === p.username ? f : { ...f, ...p }));
+  }
+
+  /** A friend came online, started a game or left. */
+  private applyPresence(row: PresenceRow): void {
+    this.livePresence ||= "online" in row;
+    this.patchPerson(row.user_id, f => ({
+      ...f, lastSeen: row.last_seen, playing: row.playing, online: f.status === "friend" && presentNow(row),
+    }));
+  }
+
+  /** Online is "seen in the last few minutes": as time passes, people quietly drop off. */
+  private retime(): void {
+    if (this.state.status !== "ready") return;
+    const now = Date.now();
+    const s = this.state;
+    if (!s.friends.some(f => f.online && !isOnline(f.lastSeen, now))) return;
+    this.set({ friends: sortFriends(s.friends.map(f => (f.online && !isOnline(f.lastSeen, now) ? { ...f, online: false } : f))) });
+  }
+
+  /** Hear about the people in the list: their profile and presence. Made again when they change. */
+  private async watchPeople(): Promise<void> {
+    const me = this.me;
+    const s = this.state;
+    const ids = [...new Set([...s.friends, ...s.incoming, ...s.outgoing].map(f => f.id))].sort();
+    const key = `${me}|${ids.join(",")}`;
+    if (key === this.peopleKey) return;
+    this.peopleKey = key;
+    const sb = await supabase();
+    const old = this.people;
+    this.people = null;
+    if (old) await sb?.removeChannel(old);
+    if (!sb || !me || me !== this.me || !ids.length || key !== this.peopleKey) return;
+    let ch = sb.channel(`people:${me}:${Date.now().toString(36)}`);
+    // (a filter takes at most 100 values)
+    for (let i = 0; i < ids.length; i += 90) {
+      const list = `in.(${ids.slice(i, i + 90).join(",")})`;
+      ch = ch
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: `id=${list}` }, p => this.applyProfile(p.new as Parameters<typeof toPlayer>[0]))
+        .on("postgres_changes", { event: "*", schema: "public", table: "presence", filter: `user_id=${list}` }, p => {
+          if (p.eventType !== "DELETE") this.applyPresence(p.new as PresenceRow);
+        });
+    }
+    this.people = ch.subscribe();
   }
 
   /** New messages and requests, as they happen. */
@@ -244,6 +321,14 @@ class SocialStore {
         const m = p.new as Message;
         if (m.read_at) for (const fn of this.readListeners) fn(m);
       })
+      // you read a message on another device (or tab): the count here goes down too
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `recipient=eq.${me}` }, p => {
+        const m = p.new as Message;
+        const n = this.state.unread[m.sender] ?? 0;
+        if (!m.read_at || !n) return;
+        const { [m.sender]: _, ...rest } = this.state.unread;
+        this.set({ unread: n > 1 ? { ...rest, [m.sender]: n - 1 } : rest });
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `requester=eq.${me}` }, onFriendship)
       .on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `addressee=eq.${me}` }, onFriendship)
       // Removed friendships can't be filtered: refresh if it was one of ours.
@@ -256,9 +341,11 @@ class SocialStore {
   }
 
   private async stopLive(): Promise<void> {
-    const ch = this.channel;
-    this.channel = null;
-    if (ch) await (await supabase())?.removeChannel(ch);
+    const chs = [this.channel, this.people];
+    this.channel = this.people = null;
+    this.peopleKey = "";
+    const sb = await supabase();
+    for (const ch of chs) if (ch) await sb?.removeChannel(ch);
   }
 
   /** Players whose username or name starts with `query` (not you). */
@@ -339,10 +426,16 @@ export const social = new SocialStore();
 
 let beating: string | null | undefined;
 let noServer = false;
+/** the signed-in player's token, kept for saying goodbye as the page closes (no time to ask then) */
+let token: string | null = null;
+
+/** Other pages of the site in this browser: one closing doesn't mean you've gone. */
+const pages = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("tuckzed-presence") : null;
 
 /**
  * Tell friends you're here (and in which game: its id, or null in the launcher), now and every
- * minute while the page is open and visible. Safe to call again with another game.
+ * minute while the page is open and visible, and that you've gone when it closes. Safe to call
+ * again with another game.
  */
 export function startPresence(playing: string | null): void {
   if (typeof window === "undefined") return;
@@ -351,14 +444,33 @@ export function startPresence(playing: string | null): void {
   const beat = async () => {
     if (noServer || document.visibilityState !== "visible" || account.state.status !== "signed-in") return;
     const sb = await supabase();
-    const res = await sb?.rpc("heartbeat", { p_playing: beating }).then(r => r, () => null);
+    if (!sb) return;
+    token = (await sb.auth.getSession().then(r => r.data.session?.access_token, () => null)) ?? null;
+    const res = await sb.rpc("heartbeat", { p_playing: beating }).then(r => r, () => null);
     // (the database isn't set up for friends yet: don't keep asking)
     if (res?.error && missingTable(res.error)) noServer = true;
   };
   if (first) {
     void account.init();
-    account.subscribe(s => s.status === "signed-in" && void beat());
+    account.subscribe(s => {
+      if (s.status === "signed-in") void beat();
+      else token = null;
+    });
     document.addEventListener("visibilitychange", () => void beat());
     window.setInterval(() => void beat(), HEARTBEAT_MS);
+    // Leaving the page: say you've gone (with keepalive, so it's sent as the page goes). Any other
+    // page of the site still open and in view says you're here again straight after, and so does
+    // this one if the browser brings it back.
+    window.addEventListener("pagehide", () => {
+      if (noServer || !token || !SUPABASE.url) return;
+      void fetch(`${SUPABASE.url}/rest/v1/rpc/sign_off`, {
+        method: "POST", keepalive: true, body: "{}",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE.anonKey, Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+      pages?.postMessage("left");
+    });
+    if (pages) pages.onmessage = () => window.setTimeout(() => void beat(), 1500);
+    // (back from the browser's back/forward cache: here again)
+    window.addEventListener("pageshow", e => e.persisted && void beat());
   } else void beat();
 }

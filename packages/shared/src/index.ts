@@ -6,7 +6,7 @@ export {
   type Activity, type GameStats,
 } from "./activity";
 export * from "./avatar";
-export { AVATAR_EVENT, myAvatar, saveMyAvatar } from "./look";
+export { AVATAR_EVENT, myAvatar, myAvatarImg, myAvatarImgHtml, saveMyAvatar } from "./look";
 export * from "./validation";
 export { readJSON, writeJSON, removeKey } from "./storage";
 export { CLOUD_DATA_EVENT, SYNC_SLOT, mergeSynced, syncDeviceData, type SyncOptions, type SyncedData, type SyncedValue } from "./deviceSync";

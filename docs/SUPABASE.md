@@ -45,6 +45,22 @@ It also turns on Supabase **Realtime** for `friendships` and `messages`, so new 
 requests arrive straight away (Realtime still applies the rules above to each player). Removing a
 friend stops messages both ways; deleting an account deletes its friendships, messages and presence.
 
+### Live updates for everything
+
+Then a third, in the same way:
+[`supabase/migrations/0003_realtime.sql`](../supabase/migrations/0003_realtime.sql) (after 0002;
+also safe to run again). It turns on **Realtime** for `profiles` and `presence` too, so:
+
+- a new avatar or display name shows at once wherever people see it: friends' lists, an open chat
+  (its title and every picture in it), and your own other tabs and devices (top bar, Me page, games);
+- friends coming online, starting a game and leaving show as it happens;
+- closing the site says you've gone (`sign_off`, a new `presence.online` column), so friends see you
+  offline straight away instead of a couple of minutes later;
+- reading messages on one device clears the unread count on the others.
+
+Without it everything still works, only slower: profiles are read again when you come back to a
+page, and who's online every minute.
+
 ## 3. Set up sign-in
 
 In **Authentication**:
@@ -109,8 +125,14 @@ The build bakes them in.
   Songs added to Gracia stay on the device (they're audio files).
 - `packages/shared/src/social.ts`: friends, requests, chat and who's online (`social`, `startPresence`).
   The launcher and every game call `startPresence` (with the game's id in a game), which tells the
-  server "I'm here" once a minute while the page is in view; friends count as online for two and a
-  half minutes after that. Friends' online status is read again every minute.
+  server "I'm here" once a minute while the page is in view, and "I've gone" when the last page of
+  the site closes; friends count as online for two and a half minutes after the last "I'm here".
+  Friends' profiles and presence arrive live (one Realtime channel for the people in your list,
+  made again when they change); everything is read again every five minutes as a safety net, or
+  every minute on a database without 0003.
+- `packages/shared/src/account.ts` follows your own profile live, and `myAvatarImg()` (in
+  `look.ts`) makes pictures of you that change by themselves when you choose another avatar,
+  wherever you choose it.
 - The launcher and the games are on the same website, so signing in once (in the launcher) signs you
   in everywhere: the session is kept in the browser and shared by every page.
 
