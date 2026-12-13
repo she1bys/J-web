@@ -7,6 +7,7 @@ import { link } from "../app/router";
 import { openAuth } from "../components/authDialog";
 import { h } from "../components/dom";
 import { icon } from "../components/icons";
+import { reducedMotion } from "../components/motion";
 import { toast } from "../components/toast";
 import { TROPHY_TIERS, trophySvg, type TrophyTier } from "../components/trophy";
 import { bg, empty, sectionHead, shortTime, type View } from "./parts";
@@ -69,16 +70,17 @@ export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, g
 }
 
 /**
- * Your avatar, big, with the pictures to choose from beside it, like a console's gamercard. The
- * stage is lit in your picture's own colour; changing picture flips the card over to the new one.
- * A choice saves by itself.
+ * Your gamercard: your avatar, big, on a stage lit in its own colour, with your name, @username
+ * and trophy badges beside it. That's all it shows until you want to change something: "Change
+ * avatar" opens the pictures to choose from under your name (a choice saves by itself and flips
+ * the card over to the new one), and "Edit name" opens a field for your display name.
  *
  * There are hundreds, so they come in groups (People, Faces, Robots & fun, Patterns), each a tab;
  * a group shows its packs one under another in a box of its own that scrolls, with a chip per pack
  * to jump to it. A group's tiles are only made when it's first opened, and each picture only
  * downloads as it scrolls into sight.
  */
-function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
+function meCard(title: string, subtitle: HTMLElement, name?: string): HTMLElement {
   let pic = myAvatar();
   const card = h("div", { class: "me-avatar" });
   const caption = h("span", { class: "me-avatar-name" });
@@ -214,7 +216,6 @@ function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
       onclick: () => { const sec = box.querySelector<HTMLElement>(`[data-pack="${CSS.escape(pack.name)}"]`); if (sec) reveal(sec, true, true); },
     }, pack.name)));
   };
-  openGroup(groupOf(pic), false);
   const groupTabs = h("div", { class: "segmented avatar-tabs", "aria-label": "Avatar groups", "data-pad-row": "" }, ...tabs);
   const shuffle = h("button", {
     class: "btn btn-sm", type: "button", "data-sfx": "yay",
@@ -224,44 +225,101 @@ function avatarPicker(title: string, subtitle: HTMLElement): HTMLElement {
     },
   }, icon("dice", 18), "Surprise me");
   show();
-  // once it's on the page, bring yours into sight in the box
-  requestAnimationFrame(() => {
-    const mine = scroller.querySelector<HTMLElement>(`.avatar-option[data-pic="${pic}"]`);
-    if (mine && scroller.isConnected) reveal(mine, false);
-  });
-  stage.append(h("div", { class: "me-spot" }), h("div", { class: "me-avatar-wrap" }, h("div", { class: "me-avatar-frame" }, card), h("div", { class: "me-floor" }),
+
+  const avatarPanel = h("div", { class: "me-edit-in" },
+    h("div", { class: "avatar-row" },
+      h("div", { class: "avatar-head" }, h("h3", null, "Your avatar"), h("span", { class: "avatar-count" }, `${AVATARS.length} to choose from`), groupTabs),
+      packNav,
+      scroller),
+    h("div", { class: "me-foot", "data-pad-row": "" }, shuffle, saved));
+  const namePanel = name === undefined ? null : nameForm(name);
+  const panel = h("div", { class: "me-edit", inert: true });
+  const card$ = h("section", { class: "card me-card" });
+  const toggles: HTMLButtonElement[] = [];
+  let opened: HTMLElement | null = null;
+  /** Open one of the editors under your name (or close it, if it's the one open). */
+  const openEditor = (which: HTMLElement | null, btn?: HTMLButtonElement) => {
+    if (which === opened) which = null;
+    opened = which;
+    for (const t of toggles) t.setAttribute("aria-expanded", String(t === btn && !!which));
+    card$.classList.toggle("editing-avatar", which === avatarPanel);
+    panel.classList.toggle("open", !!which);
+    panel.inert = !which;
+    if (!which) return;
+    panel.replaceChildren(which);
+    // Bring it into sight once it has opened, if it opened below the screen (on a phone).
+    window.setTimeout(() => {
+      const r = panel.getBoundingClientRect();
+      if (r.bottom > window.innerHeight - 90) actions.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+    }, 260);
+    if (which === avatarPanel) {
+      if (open < 0) openGroup(groupOf(pic), true);
+      requestAnimationFrame(() => {
+        const mine = scroller.querySelector<HTMLElement>(`.avatar-option[data-pic="${pic}"]`);
+        if (mine) reveal(mine, false);
+      });
+    } else which.querySelector("input")?.focus({ preventScroll: true });
+  };
+  const toggle = (label: string, ic: string, target: HTMLElement) => {
+    const b = h("button", { class: "btn btn-sm me-toggle", type: "button", "aria-expanded": "false", "data-sfx": "nav" }, icon(ic, 18), label) as HTMLButtonElement;
+    b.addEventListener("click", () => openEditor(target, b));
+    toggles.push(b);
+    return b;
+  };
+  const avatarBtn = toggle("Change avatar", "palette", avatarPanel);
+  // (tapping your picture opens the pictures too)
+  const frame = h("button", { class: "me-avatar-frame", type: "button", "aria-label": "Change avatar", title: "Change avatar", "data-sfx": "nav", onclick: () => openEditor(avatarPanel, avatarBtn) }, card);
+  namePanel?.addEventListener("me-close", () => openEditor(null));
+  const actions = h("div", { class: "me-actions", "data-pad-row": "" }, avatarBtn, namePanel && toggle("Edit name", "tag", namePanel));
+
+  stage.append(h("div", { class: "me-spot" }), h("div", { class: "me-avatar-wrap" }, frame, h("div", { class: "me-floor" }),
     h("div", { class: "me-avatar-caption" }, caption, packLabel)));
-  return h("section", { class: "card me-card" },
+  card$.append(
     stage,
     h("div", { class: "me-side" },
       h("div", { class: "me-name" }, h("h1", null, title), subtitle),
-      h("div", { class: "avatar-row" },
-        h("div", { class: "avatar-head" }, h("h3", null, "Your avatar"), h("span", { class: "avatar-count" }, `${AVATARS.length} to choose from`), groupTabs),
-        packNav,
-        scroller),
-      h("div", { class: "me-foot", "data-pad-row": "" }, shuffle, saved)));
+      trophyBadges(),
+      actions,
+      panel));
+  return card$;
 }
 
-function nameEditor(current: string): HTMLElement {
-  const input = h("input", { id: "display-name", value: current, maxlength: DISPLAY_NAME_MAX, autocomplete: "nickname" });
+/** Your trophies as four small badges, one per kind, with how many you have of each. */
+function trophyBadges(counts: Record<TrophyTier, number> = { platinum: 0, gold: 0, silver: 0, bronze: 0 }): HTMLElement {
+  return h("ul", { class: "me-badges", role: "list", "aria-label": "Trophies" }, TROPHY_TIERS.map(({ tier, name }) => {
+    const pic = h("span", { class: "mb-pic", "aria-hidden": "true" });
+    pic.innerHTML = trophySvg(tier, 30);
+    return h("li", { class: `mb mb-${tier}`, title: `${name} trophies`, "aria-label": `${name} trophies: ${counts[tier]}` }, pic, h("b", { "aria-hidden": "true" }, String(counts[tier])));
+  }));
+}
+
+/** The field for your display name, inside your gamercard. Saving (or Cancel) closes it. */
+function nameForm(current: string): HTMLElement {
+  const input = h("input", { id: "display-name", value: current, maxlength: DISPLAY_NAME_MAX, autocomplete: "nickname", enterkeyhint: "done" });
   const note = h("p", { class: "field-note" }, `Shown in games and to other players. Up to ${DISPLAY_NAME_MAX} characters.`);
-  const save = h("button", { class: "btn", type: "submit" }, "Save name");
-  const form = h("form", { class: "form" }, h("div", { class: "field" }, h("label", { for: "display-name" }, "Display name"), input, note), save);
+  const save = h("button", { class: "btn btn-accent", type: "submit" }, icon("check", 18), "Save name");
+  const close = () => form.dispatchEvent(new Event("me-close"));
+  const cancel = h("button", { class: "btn", type: "button", onclick: () => { input.value = current; close(); } }, "Cancel");
+  const form = h("form", { class: "form me-edit-in me-name-form" },
+    h("div", { class: "field" }, h("label", { for: "display-name" }, "Display name"), input, note),
+    h("div", { class: "me-foot", "data-pad-row": "" }, save, cancel));
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const name = cleanDisplayName(input.value);
     if (!name) return void (note.textContent = "Enter a name");
+    if (name === current) return close();
     save.disabled = true;
     try {
       await account.updateProfile({ display_name: name });
       toast("Name saved", "good");
+      close();
     } catch (err) {
       toast((err as Error).message, "bad");
     } finally {
       save.disabled = false;
     }
   });
-  return h("section", { class: "card card-pad" }, h("h2", { class: "card-title" }, icon("tag", 20), "Your name"), form);
+  return form;
 }
 
 export const ProfileView: View = ctx => {
@@ -273,7 +331,7 @@ export const ProfileView: View = ctx => {
   if (!p) {
     const canJoin = accountsEnabled();
     return h("div", { class: "page" },
-      avatarPicker("Guest", h("p", { class: "muted" }, "Your avatar and progress are kept on this device.")),
+      meCard("Guest", h("p", { class: "muted" }, "Your avatar and progress are kept on this device.")),
       h("div", { class: "section" }, trophyCase()),
       canJoin && h("section", { class: "card card-pad join-card" },
         h("div", null, h("h2", null, "Keep everything, everywhere"), h("p", null, "A free account saves your worlds in the cloud and puts your name and avatar in every game.")),
@@ -284,10 +342,10 @@ export const ProfileView: View = ctx => {
     );
   }
   return h("div", { class: "page" },
-    avatarPicker(p.display_name || p.username,
-      h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`)),
+    meCard(p.display_name || p.username,
+      h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`), p.display_name),
     h("div", { class: "section" }, trophyCase()),
-    h("div", { class: "profile-grid" }, nameEditor(p.display_name), statsCard(accountStats(), "Your games")),
+    h("div", { class: "section" }, statsCard(accountStats(), "Your games")),
     h("section", { class: "section" }, sectionHead("Account"),
       h("p", { class: "note" }, icon("gear", 18), h("span", null, "Change your password, sign out or delete your account in ", h("a", { href: link("settings") }, "Settings"), "."))),
   );

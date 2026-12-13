@@ -70,6 +70,15 @@ and only to someone signed in. Without it, profiles still open, with no games li
 Without it everything still works, only slower: profiles are read again when you come back to a
 page, and who's online every minute.
 
+### Live settings
+
+And a fifth:
+[`supabase/migrations/0005_live_settings.sql`](../supabase/migrations/0005_live_settings.sql)
+(safe to run again). It sends `game_saves` live, so a change on one device (a background scene,
+sounds off, a game's settings) shows on your other open devices straight away. Supabase still
+applies the table's rules: each player only hears about their own saves. Without it, other devices
+pick a change up when they're next opened or come back to the front.
+
 ## 3. Set up sign-in
 
 In **Authentication**:

@@ -89,11 +89,22 @@ export class Launcher {
       this.guide();
     });
     // Your account's settings and history arrived after the launcher started (or you just signed in).
+    // Live from another device too: the scene, sounds and the rest change here at once. The page
+    // is only drawn again where it shows what changed (Settings, Home's "Continue playing", Play
+    // links), and never under your fingers while you're typing.
+    let activity = localStorage.getItem(`${PLATFORM.storagePrefix}.activity`);
     window.addEventListener(CLOUD_DATA_EVENT, () => {
+      const was = this.prefs;
       this.prefs = loadPrefs();
       this.applyPrefs();
       this.drawSound();
-      this.render(false);
+      const nowActivity = localStorage.getItem(`${PLATFORM.storagePrefix}.activity`);
+      const section = currentRoute().parts[0] ?? "";
+      const redraw = section === "settings" ? JSON.stringify(was) !== JSON.stringify(this.prefs)
+        : was.openIn !== this.prefs.openIn || (section === "" && nowActivity !== activity);
+      activity = nowActivity;
+      const typing = (document.activeElement as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
+      if (redraw && !typing) this.render(false);
     });
     startGamepad({
       page: step => this.step(step),

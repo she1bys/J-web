@@ -1,4 +1,5 @@
-import { account } from "./account";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { account, supabase } from "./account";
 import { PLATFORM, accountsEnabled } from "./config";
 import { readJSON, writeJSON } from "./storage";
 import { getSave, putSave } from "./saves";
@@ -9,7 +10,10 @@ import { getSave, putSave } from "./saves";
  * Each page names the localStorage keys that are the player's (progress, settings, unlocks…).
  * When signed in, those keys are mirrored to one row of `game_saves` (slot "device-data") per game:
  * on start the newer of each key wins, either way, and every change after that is sent up a moment
- * later. So the same account brings its progress and choices to any device. Guests, and sites with
+ * later. So the same account brings its progress and choices to any device. And it does so live:
+ * when another device sends a change, this one hears of it at once (Supabase Realtime, from
+ * 0005_live_settings.sql) and takes it in, and coming back to the page looks again, for changes
+ * made while it was asleep. Guests, and sites with
  * accounts off, carry on exactly as before: nothing waits and nothing is sent.
  */
 
@@ -41,6 +45,8 @@ export interface SyncOptions {
    * haven't pressed anything yet (a game holds what it read), "event" only announces it.
    */
   late?: "reload" | "event";
+  /** How long after a change here it's sent to the account (ms; 1500 by default). */
+  delay?: number;
 }
 
 export const SYNC_SLOT = "device-data";
@@ -131,6 +137,11 @@ class Syncer {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private busy: Promise<void> = Promise.resolve();
   private started = false;
+  /** Listening for this account's changes from other devices. */
+  private channel: RealtimeChannel | null = null;
+  private channelFor: string | null = null;
+  /** When this device last sent the data (to tell its own change from another device's). */
+  private sentAt = 0;
 
   private o: SyncOptions;
 
@@ -167,7 +178,7 @@ class Syncer {
     applyingMeta(() => writeJSON(this.metaKey, m));
     if (!this.started || account.state.status !== "signed-in") return;
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => { this.timer = null; void this.sync(); }, 1500);
+    this.timer = setTimeout(() => { this.timer = null; void this.sync(); }, this.o.delay ?? 1500);
   }
 
   /** Send anything waiting now (the page is being hidden or closed). */
@@ -203,7 +214,11 @@ class Syncer {
       const at: Record<string, number> = {};
       for (const [k, sv] of Object.entries(data.keys)) at[k] = sv.at;
       writeJSON(this.metaKey, { owner: userId, at } satisfies SyncMeta);
-      if (changedCloud) await putSave(this.o.game, SYNC_SLOT, data);
+      if (changedCloud) {
+        const sent = new Date();
+        this.sentAt = sent.getTime();
+        await putSave(this.o.game, SYNC_SLOT, data, sent);
+      }
     }).catch(() => { /* offline or refused: try again on the next change */ });
     this.busy = run;
     return run.then(() => appliedAny);
@@ -218,11 +233,42 @@ class Syncer {
     // Signing in (or into another account) later on: bring that account's data here.
     let last = account.state.userId;
     account.subscribe(s => {
+      void this.listen(s.status === "signed-in" ? s.userId : null);
       if (s.status !== "signed-in" || s.userId === last) return;
       last = s.userId;
-      void this.sync().then(applied => { if (applied) this.arrivedLate(); });
+      void this.catchUp();
     });
+    // Back to the page (a phone woken, a tab come back to): anything changed meanwhile.
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void this.catchUp(); });
+    addEventListener("online", () => void this.catchUp());
     if (account.state.status === "signed-in" && (await this.sync()) && this.pageStarted) this.arrivedLate();
+  }
+
+  /** Bring in what changed on another device, and put it to use. */
+  private async catchUp(): Promise<void> {
+    if (account.state.status !== "signed-in") return;
+    if (await this.sync()) this.arrivedLate();
+  }
+
+  /** Hear this account's changes to this page's data from its other devices, as they're made. */
+  private async listen(userId: string | null): Promise<void> {
+    if (userId === this.channelFor) return;
+    this.channelFor = userId;
+    const sb = await supabase();
+    const old = this.channel;
+    this.channel = null;
+    if (old) await sb?.removeChannel(old);
+    if (!sb || !userId || userId !== this.channelFor) return;
+    this.channel = sb
+      .channel(`sync:${this.o.game}:${userId}:${Date.now().toString(36)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "game_saves", filter: `user_id=eq.${userId}` }, p => {
+        const row = (p.new ?? {}) as { game?: string; slot?: string; updated_at?: string };
+        if (row.game !== this.o.game || row.slot !== SYNC_SLOT) return;
+        // (this device's own change, coming back)
+        if (row.updated_at && Date.parse(row.updated_at) === this.sentAt) return;
+        void this.catchUp();
+      })
+      .subscribe();
   }
 
   private arrivedLate(): void {

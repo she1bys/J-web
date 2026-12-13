@@ -8,5 +8,5 @@ import { syncDeviceData } from "@joanagame/shared/sync";
 const P = PLATFORM.storagePrefix;
 // Your launcher settings, "Continue playing" and your avatar.
 const KEYS = new Set([`${P}.prefs`, `${P}.activity`, `${P}.avatar`]);
-await syncDeviceData({ game: "launcher", keys: k => KEYS.has(k), late: "event" });
+await syncDeviceData({ game: "launcher", keys: k => KEYS.has(k), late: "event", delay: 250 });
 await import("./main");
