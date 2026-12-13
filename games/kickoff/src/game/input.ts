@@ -130,6 +130,8 @@ export class Input {
   }
 
   private pad(): Gamepad | null {
+    // (the console's guide has the controller while it's up: shared/systemGuide.ts)
+    if (globalThis.document?.documentElement.dataset.tzGuide) return null;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     if (this.padIndex >= 0 && pads[this.padIndex]) return pads[this.padIndex];
     for (const p of pads) {

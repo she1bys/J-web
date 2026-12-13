@@ -264,6 +264,8 @@ export class App {
       if (this.settings.trail && !this.game && !this.reduce) this.trail.warm(e.clientX, e.clientY);
     });
     addEventListener("keydown", e => this.onKey(e));
+    // the console's guide came up over a world: pause it underneath
+    addEventListener("tuckzed:guide", e => { if ((e as CustomEvent<{ open: boolean }>).detail.open) this.game?.pause(); });
     addEventListener("gamepadconnected", () => this.startMenuPad());
     // Pause and go quiet when the tab or app is hidden.
     document.addEventListener("visibilitychange", () => {

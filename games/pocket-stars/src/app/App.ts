@@ -392,6 +392,8 @@ export class App {
   private buildHud(): void {
     this.menuBtn.append(icon("menu"));
     this.menuBtn.addEventListener("click", () => showPause(this));
+    // the console's guide came up over a game: pause it underneath
+    window.addEventListener("tuckzed:guide", e => { if ((e as CustomEvent<{ open: boolean }>).detail.open && !this.hud.hidden && !this.menu.open) showPause(this); });
     this.cameraBtn.addEventListener("click", () => this.toggleCamera());
     this.paintCameraBtn();
     this.corner.append(this.cameraBtn);

@@ -89,6 +89,14 @@ Tarmo1, MIT licence).
 in the middle of the screen, like the console's guide: who's signed in, Home, Games, Social and Me, the
 last three games you played, the sound switch and Settings (`components/guide.ts`).
 
+**The guide inside a game**: every game carries the same system guide (`@joanagame/shared/guide`), the way a
+console's guide sits over whatever's playing. Open it with `Home` on the keyboard, or by holding View (Share)
+on a controller for half a second. The game pauses under it and stops hearing the keys and the pad until it
+closes. It has your name and picture and the time, Back to the game, tuckzed home, your friends online
+(each opens a chat), unread messages and the party, other games you played lately, Trophies and Settings.
+The launcher's pages open in a new tab, so the game carries on. A or `Enter` picks a row, B, `Esc` or
+`Home` closes it.
+
 **Changing page** slides like a dashboard: the pages sit side by side in a strip in the order of
 the tabs (a game's page just after Games), so going to a tab further right slides the page you're
 on off to the left as the new one comes in from the right, and going back slides the other way.

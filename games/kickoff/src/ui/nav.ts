@@ -68,6 +68,8 @@ export class MenuInput {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let p: Gamepad | null = preferredPad >= 0 ? pads[preferredPad] ?? null : null;
     if (!p) for (const q of pads) if (q && q.connected) { p = q; break; }
+    // (not while the console's guide is up, or until its buttons are let go: shared/systemGuide.ts)
+    if (p && globalThis.document?.documentElement.dataset.tzGuide) p = null;
     if (p) {
       const b = (i: number): boolean => !!p!.buttons[i]?.pressed;
       const ax = (i: number): number => p!.axes[i] ?? 0;

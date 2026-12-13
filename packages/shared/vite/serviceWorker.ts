@@ -119,8 +119,9 @@ export function preloadMain(): Plugin {
         };
         walk(main.fileName);
         const href = (f: string) => `./${f}`;
+        // (crossorigin on both: Vite loads the CSS and the modules with it, and a preload only counts when it matches)
         const tags = [
-          ...[...css].map(f => ({ tag: "link", attrs: { rel: "preload", as: "style", href: href(f) }, injectTo: "head" as const })),
+          ...[...css].map(f => ({ tag: "link", attrs: { rel: "preload", as: "style", crossorigin: true, href: href(f) }, injectTo: "head" as const })),
           ...[...js].filter(f => !html.includes(f)).map(f => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: href(f) }, injectTo: "head" as const })),
         ];
         return { html, tags };

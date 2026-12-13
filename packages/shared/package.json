@@ -15,6 +15,7 @@
     "./messageBanner": "./src/messageBanner.ts",
     "./party": "./src/party.ts",
     "./partyBar": "./src/partyBar.ts",
+    "./guide": "./src/systemGuide.ts",
     "./ui.css": "./ui/ui.css"
   },
   "scripts": {

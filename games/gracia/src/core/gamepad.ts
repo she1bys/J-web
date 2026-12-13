@@ -34,6 +34,8 @@ export class PadReader {
     const now = pad.buttons.map(b => b.pressed || b.value > 0.5);
     const prev = this.prev;
     this.prev = now;
+    // (the console's guide has the controller while it's up: shared/systemGuide.ts)
+    if (globalThis.document?.documentElement.dataset.tzGuide) return null;
     const ax = pad.axes;
     return {
       lx: dead(ax[0] ?? 0), ly: dead(ax[1] ?? 0), rx: dead(ax[2] ?? 0), ry: dead(ax[3] ?? 0),

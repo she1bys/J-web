@@ -68,7 +68,8 @@ export class Gamepads {
     this.last = now;
     const pads = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p && p.connected);
     const pad = pads[0];
-    if (!pad) { this.releaseAll(); return; }
+    // (the console's guide has the controller while it's up: shared/systemGuide.ts)
+    if (!pad || globalThis.document?.documentElement.dataset.tzGuide) { this.releaseAll(); return; }
     if (!this.seen.has(pad.id)) { this.seen.add(pad.id); this.table.connected(pad.id); }
     const on = (i: number) => !!pad.buttons[i]?.pressed;
     const aiming = this.table.aiming();

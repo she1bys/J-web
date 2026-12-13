@@ -13,3 +13,5 @@ void import("@joanagame/shared/social").then(m => m.startPresence("kickoff"), ()
 void import("@joanagame/shared/messageBanner").then(m => m.showMessageBanners(), () => {});
 // the party's voice, while you're in one (top right: the touch stick has the bottom left)
 void import("@joanagame/shared/partyBar").then(m => m.showPartyBar({ playing: "kickoff", corner: "top-right" }), () => {});
+// the console's guide over the game: Home, or hold the controller's View button
+void import("@joanagame/shared/guide").then(m => m.startSystemGuide({ game: "kickoff", launcherUrl: new URL("../../", location.href).href }), () => {});

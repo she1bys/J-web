@@ -1,4 +1,5 @@
 import { addPlayTime, showMessageBanners, showPartyBar, startPresence } from "@joanagame/shared";
+import { startSystemGuide } from "@joanagame/shared/guide";
 
 /** The tuckzed launcher this game lives in (two folders up: /games/pocket-stars/ → /). */
 export const launcherUrl = (): string => (import.meta.env.DEV ? "http://localhost:5173/" : new URL("../../", location.href).href);
@@ -14,6 +15,8 @@ export class PlayClock {
     startPresence(game);
     showMessageBanners({ launcherUrl: launcherUrl() });
     showPartyBar({ playing: game });
+    // the console's guide over the game: Home, or hold the controller's View button
+    startSystemGuide({ game, launcherUrl: launcherUrl() });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && this.since) {
         this.stop();

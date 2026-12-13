@@ -137,6 +137,8 @@ export class Ui implements Subsystem {
     this.ob = new Onboarding(root);
     this.touch = new TouchControls(root, game);
     this.touch.onPause = () => { this.touchPause = true; };
+    // the console's guide came up over a match: pause it underneath (taken as the pause button on the next frame)
+    window.addEventListener('tuckzed:guide', (e) => { if ((e as CustomEvent<{ open: boolean }>).detail.open && !this.menu.visible) this.touchPause = true; });
     this.menu = new MenuView(root, (n) => this.sfx(n));
     this.menu.onPointer = () => { game.input.usingPad = false; };
     this.ob.onDone = () => this.finishTutorial();
