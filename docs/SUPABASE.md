@@ -79,6 +79,19 @@ sounds off, a game's settings) shows on your other open devices straight away. S
 applies the table's rules: each player only hears about their own saves. Without it, other devices
 pick a change up when they're next opened or come back to the front.
 
+### Chat options
+
+And a sixth:
+[`supabase/migrations/0006_chat_options.sql`](../supabase/migrations/0006_chat_options.sql)
+(after 0002 and 0003; safe to run again). It lets players edit and delete their own messages,
+reply to a message (quoting it) and react to one with an emoji. It adds four columns to `messages`
+(`edited_at`, `deleted_at`, `reply_to`, `reactions`) and three functions, `edit_message`,
+`delete_message` and `react_message`, which check who's asking: only the sender can edit or delete a
+message, and only the two people in a conversation can react to it. Nobody gets a plain `UPDATE` on
+the table. A deleted message keeps its row, with its text wiped, so both chats show *Message deleted*
+in its place. Changes reach the other person live (Realtime already sends message updates). Without
+it, chat works as before, with Copy, Pin and Remove for me but without the rest.
+
 ## 3. Set up sign-in
 
 In **Authentication**:

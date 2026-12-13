@@ -1,5 +1,6 @@
 import { account } from "./account";
 import { avatarImg } from "./avatar";
+import { isMuted } from "./chatPrefs";
 import { inviteGame, social, type Friend, type Message } from "./social";
 
 export interface BannerOptions {
@@ -26,7 +27,7 @@ export function showMessageBanners(o: BannerOptions = {}): void {
   started = true;
   social.start({ poll: false });
   social.onMessage(m => {
-    if (m.sender === account.state.userId) return;
+    if (m.sender === account.state.userId || isMuted(m.sender)) return;
     void show(m, o);
   });
 }

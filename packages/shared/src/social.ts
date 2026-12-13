@@ -38,6 +38,14 @@ export interface Message {
   body: string;
   created_at: string;
   read_at: string | null;
+  /** when the sender last changed the text (0006_chat_options.sql) */
+  edited_at?: string | null;
+  /** the sender deleted it for both of you: the text is gone */
+  deleted_at?: string | null;
+  /** the message this one answers */
+  reply_to?: number | null;
+  /** one emoji per player: { [player id]: emoji } */
+  reactions?: Record<string, string> | null;
 }
 
 export interface SocialState {
@@ -64,6 +72,14 @@ interface PresenceRow { user_id: string; last_seen: string; playing: string | nu
 const presentNow = (p: PresenceRow | undefined, now = Date.now()): boolean => !!p && p.online !== false && isOnline(p.last_seen, now);
 
 const PLAYER_COLUMNS = "id, username, display_name, avatar";
+const MESSAGE_BASIC = "id, sender, recipient, body, created_at, read_at";
+const MESSAGE_COLUMNS = `${MESSAGE_BASIC}, edited_at, deleted_at, reply_to, reactions`;
+/** The quick reactions offered on every message. */
+export const REACTIONS = ["❤️", "😂", "👍", "😮", "😢", "🔥"] as const;
+
+/** a column the site's database doesn't have yet (0006_chat_options.sql not run) */
+const missingColumn = (e: { code?: string; message?: string } | null): boolean =>
+  !!e && (e.code === "42703" || e.code === "PGRST204" || /column .* does not exist|could not find the .* column/i.test(e.message ?? ""));
 
 const missingTable = (e: { code?: string; message?: string } | null): boolean =>
   !!e && (e.code === "42P01" || e.code === "PGRST205" || e.code === "PGRST202" || /does not exist|could not find the (table|function)/i.test(e.message ?? ""));
@@ -103,6 +119,13 @@ class SocialStore {
   private listeners = new Set<(s: SocialState) => void>();
   private messageListeners = new Set<(m: Message) => void>();
   private readListeners = new Set<(m: Message) => void>();
+  private changeListeners = new Set<(m: Message) => void>();
+  /**
+   * Whether the database has the chat options (edit, delete, reply, react: 0006_chat_options.sql).
+   * null until the first conversation has been read.
+   */
+  chatOptions: boolean | null = null;
+  private recount = 0;
   private channel: RealtimeChannel | null = null;
   /** live changes to friends' profiles and presence; made again when the people in the list change */
   private people: RealtimeChannel | null = null;
@@ -166,6 +189,15 @@ class SocialStore {
   onRead(fn: (m: Message) => void): () => void {
     this.readListeners.add(fn);
     return () => this.readListeners.delete(fn);
+  }
+
+  /**
+   * Hear when a message changes: edited, deleted or reacted to (by either of you, on any device).
+   * Gets the whole message as it is now.
+   */
+  onChange(fn: (m: Message) => void): () => void {
+    this.changeListeners.add(fn);
+    return () => this.changeListeners.delete(fn);
   }
 
   /** All unread messages. */
@@ -323,17 +355,18 @@ class SocialStore {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `recipient=eq.${me}` }, p => onMessage(p.new as Message))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `sender=eq.${me}` }, p => onMessage(p.new as Message))
       // a friend read what you sent (they mark it read)
+      // (and every other change to what you sent: edited, deleted, reacted to)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `sender=eq.${me}` }, p => {
         const m = p.new as Message;
         if (m.read_at) for (const fn of this.readListeners) fn(m);
+        for (const fn of this.changeListeners) fn(m);
       })
-      // you read a message on another device (or tab): the count here goes down too
+      // you read a message on another device (or tab): the count here goes down too. (An update is
+      // also an edit or a reaction, which says nothing about reading, so the count is read again.)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `recipient=eq.${me}` }, p => {
         const m = p.new as Message;
-        const n = this.state.unread[m.sender] ?? 0;
-        if (!m.read_at || !n) return;
-        const { [m.sender]: _, ...rest } = this.state.unread;
-        this.set({ unread: n > 1 ? { ...rest, [m.sender]: n - 1 } : rest });
+        for (const fn of this.changeListeners) fn(m);
+        if (m.read_at && this.state.unread[m.sender]) this.countUnread(m.sender);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `requester=eq.${me}` }, onFriendship)
       .on("postgres_changes", { event: "*", schema: "public", table: "friendships", filter: `addressee=eq.${me}` }, onFriendship)
@@ -417,30 +450,122 @@ class SocialStore {
     await this.refresh();
   }
 
+  /** How many messages from a friend you haven't read, asked again (a moment later, once for a burst). */
+  private countUnread(friend: string): void {
+    window.clearTimeout(this.recount);
+    this.recount = window.setTimeout(async () => {
+      const { sb, me } = await this.client().catch(() => ({ sb: null, me: null }));
+      if (!sb || !me) return;
+      const { count, error } = await sb.from("messages").select("id", { count: "exact", head: true })
+        .eq("recipient", me).eq("sender", friend).is("read_at", null);
+      if (error || me !== this.me) return;
+      const { [friend]: _, ...rest } = this.state.unread;
+      this.set({ unread: count ? { ...rest, [friend]: count } : rest });
+    }, 400);
+  }
+
+  private columns(): string {
+    return this.chatOptions === false ? MESSAGE_BASIC : MESSAGE_COLUMNS;
+  }
+
   /** The latest messages with a friend, oldest first (`before`: older than this time). */
   async conversation(friend: string, before?: string, limit = 50): Promise<Message[]> {
     const { sb, me } = await this.client();
-    let q = sb
-      .from("messages")
-      .select("id, sender, recipient, body, created_at, read_at")
-      .or(`and(sender.eq.${me},recipient.eq.${friend}),and(sender.eq.${friend},recipient.eq.${me})`)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(limit);
-    if (before) q = q.lt("created_at", before);
-    const { data, error } = await q;
+    const ask = (cols: string) => {
+      let q = sb
+        .from("messages")
+        .select(cols)
+        .or(`and(sender.eq.${me},recipient.eq.${friend}),and(sender.eq.${friend},recipient.eq.${me})`)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(limit);
+      if (before) q = q.lt("created_at", before);
+      return q;
+    };
+    let { data, error } = await ask(this.columns());
+    if (error && this.chatOptions !== false && missingColumn(error)) {
+      // the site's database hasn't got the chat options yet: plain messages, as before
+      this.chatOptions = false;
+      ({ data, error } = await ask(MESSAGE_BASIC));
+    } else if (!error && this.chatOptions === null) this.chatOptions = true;
     if (error) throw fail(error);
-    return ((data ?? []) as Message[]).reverse();
+    return ((data ?? []) as unknown as Message[]).reverse();
   }
 
-  async send(friend: string, body: string): Promise<Message> {
+  /** One message by its id (one of yours or a friend's to you), or null. */
+  async message(id: number): Promise<Message | null> {
+    const { sb } = await this.client();
+    const { data, error } = await sb.from("messages").select(this.columns()).eq("id", id).maybeSingle();
+    if (error) throw fail(error);
+    return (data as unknown as Message | null) ?? null;
+  }
+
+  /** Messages with a friend whose text has `query` in it, newest first. */
+  async searchConversation(friend: string, query: string, limit = 30): Promise<Message[]> {
+    const q = query.trim();
+    if (!q) return [];
+    const { sb, me } = await this.client();
+    const like = `%${q.replace(/[%_\\]/g, c => `\\${c}`)}%`;
+    let ask = sb
+      .from("messages")
+      .select(this.columns())
+      .or(`and(sender.eq.${me},recipient.eq.${friend}),and(sender.eq.${friend},recipient.eq.${me})`)
+      .ilike("body", like)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (this.chatOptions) ask = ask.is("deleted_at", null);
+    const { data, error } = await ask;
+    if (error) throw fail(error);
+    return (data ?? []) as unknown as Message[];
+  }
+
+  /** Send a message (`replyTo`: the message it answers, when the chat options are in). */
+  async send(friend: string, body: string, replyTo?: number | null): Promise<Message> {
     const text = body.trim();
     if (!text) throw new Error("Write something first");
     if (text.length > MESSAGE_MAX) throw new Error(`Keep it under ${MESSAGE_MAX} characters`);
     const { sb, me } = await this.client();
-    const { data, error } = await sb.from("messages").insert({ sender: me, recipient: friend, body: text }).select("id, sender, recipient, body, created_at, read_at").single();
+    const row: Record<string, unknown> = { sender: me, recipient: friend, body: text };
+    if (replyTo && replyTo > 0 && this.chatOptions) row.reply_to = replyTo;
+    const { data, error } = await sb.from("messages").insert(row).select(this.columns()).single();
     if (error) throw /row-level security/i.test(error.message) ? new Error("You can only message friends") : fail(error);
-    return data as Message;
+    return data as unknown as Message;
+  }
+
+  private async options(): Promise<SupabaseClient> {
+    if (this.chatOptions === false) throw new Error("Editing and deleting messages isn't set up on this site yet");
+    return (await this.client()).sb;
+  }
+  private optionFail = (e: { code?: string; message?: string }): Error => {
+    if (missingTable(e)) {
+      this.chatOptions = false;
+      return new Error("Editing and deleting messages isn't set up on this site yet");
+    }
+    return new Error(friendlyError(e));
+  };
+
+  /** Change the text of a message you sent. */
+  async editMessage(id: number, body: string): Promise<void> {
+    const text = body.trim();
+    if (!text) throw new Error("Write something first");
+    if (text.length > MESSAGE_MAX) throw new Error(`Keep it under ${MESSAGE_MAX} characters`);
+    const sb = await this.options();
+    const { error } = await sb.rpc("edit_message", { p_id: id, p_body: text });
+    if (error) throw this.optionFail(error);
+  }
+
+  /** Delete a message you sent, for both of you. */
+  async deleteMessage(id: number): Promise<void> {
+    const sb = await this.options();
+    const { error } = await sb.rpc("delete_message", { p_id: id });
+    if (error) throw this.optionFail(error);
+  }
+
+  /** React to a message with an emoji ("" takes your reaction away). */
+  async react(id: number, emoji: string): Promise<void> {
+    const sb = await this.options();
+    const { error } = await sb.rpc("react_message", { p_id: id, p_emoji: emoji });
+    if (error) throw this.optionFail(error);
   }
 
   /** You've seen everything a friend sent. */

@@ -1,4 +1,4 @@
-import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, linkError, social, startPresence, type AccountState } from "@joanagame/shared";
+import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, isMuted, linkError, social, startPresence, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { myAvatarFrame } from "../components/avatar";
 import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
@@ -190,7 +190,7 @@ export class Launcher {
       for (const a of this.navLinks) if (a.dataset.path === "social") a.setAttribute("aria-label", n ? `Social, ${n} new` : "Social");
     });
     social.onMessage(m => {
-      if (m.sender === this.acct.userId) return;
+      if (m.sender === this.acct.userId || isMuted(m.sender)) return;
       const f = social.state.friends.find(x => x.id === m.sender);
       const route = currentRoute();
       if (!f || (route.parts[0] === "social" && route.parts[1]?.toLowerCase() === f.username.toLowerCase())) return;

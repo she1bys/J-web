@@ -1,5 +1,6 @@
 import {
-  MESSAGE_MAX, account, accountsEnabled, avatarImg, avatarInfo, inviteBody, inviteGame, social, timeAgo,
+  MESSAGE_MAX, REACTIONS, account, accountsEnabled, avatarImg, avatarInfo, clearChat, clearedAt, hiddenMessages, hideMessage,
+  inviteBody, inviteGame, isMuted, pinnedMessage, setMuted, setPinned, social, timeAgo,
   type Friend, type Message, type Player, type SocialState,
 } from "@joanagame/shared";
 import { GAMES, gameById } from "../catalog/catalog";
@@ -252,7 +253,7 @@ function friendsBlade(s: SocialState, chosen: string | undefined, mem: ListMemor
         "aria-label": `${f.display_name}, ${statusLine(f)}${unread ? `, ${unread} new message${unread === 1 ? "" : "s"}` : ""}`,
       },
       h("span", { class: cameOnline ? "came-online" : "" }, pic(f.pic, 52, f.online)),
-      h("span", { class: "fl-who" }, h("b", null, f.display_name), h("small", null, statusLine(f))),
+      h("span", { class: "fl-who" }, h("b", null, f.display_name, isMuted(f.id) && h("span", { class: "fl-muted", title: "Muted" }, icon("bellOff", 14))), h("small", null, statusLine(f))),
       unread ? h("span", { class: `fl-badge${more ? " bump" : ""}` }, unread > 99 ? "99+" : String(unread)) : icon("chevronRight", 18));
     }));
   }
@@ -423,7 +424,9 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   let wasOnline = f.online;
   let shownStatus = "";
 
-  const who = h("b", null, f.display_name);
+  const nameText = h("span", null, f.display_name);
+  const muteMark = h("span", { class: "chat-muted", title: "Muted: their messages don't pop up", hidden: !isMuted(f.id) }, icon("bellOff", 16));
+  const who = h("b", null, nameText, muteMark);
   const setHead = (fr: Friend) => {
     // A new picture or name (changed on their profile, live): everywhere in this chat at once.
     if (fr.pic !== f.pic) {
@@ -436,7 +439,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
       once(headPic, "came-online");
     }
     if (fr.display_name !== f.display_name) {
-      who.textContent = fr.display_name;
+      nameText.textContent = fr.display_name;
       input.placeholder = `Message ${fr.display_name}`;
     }
     f = fr;
@@ -463,32 +466,134 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     joinSlot,
     h("a", { class: "btn btn-sm btn-ghost chat-profile", href: profileLink(f.username), "data-sfx": "nav", title: "See their profile", "aria-label": `${f.display_name}'s profile` },
       icon("user", 16), h("span", { class: "hide-narrow" }, "Profile")),
-    h("button", { class: "btn btn-sm btn-ghost chat-remove", type: "button", title: "Remove friend", "aria-label": `Remove ${f.display_name} as a friend`, onclick: () => confirmRemove(f) }, icon("trash", 16), h("span", { class: "hide-narrow" }, "Remove")));
+    h("button", {
+      class: "btn btn-sm btn-ghost chat-menu", type: "button", title: "Chat options", "aria-label": "Chat options", "aria-haspopup": "menu", "data-sfx": "",
+      onclick: (e: MouseEvent) => openChatMenu(e.currentTarget as HTMLElement, e.detail === 0),
+    }, icon("more", 18)));
   setHead(f);
+
+  // ——— your own choices about this chat (kept with your settings: packages/shared/src/chatPrefs.ts) ———
+  /** the chat options are in the site's database (edit, delete, reply, react: 0006_chat_options.sql) */
+  const opts = () => social.chatOptions === true;
+  const hiddenIds = hiddenMessages();
+  let cleared = clearedAt(f.id);
+  /** not removed for you, and not from before you cleared the chat */
+  const visible = (m: Message) => !hiddenIds.has(m.id) && (!cleared || Date.parse(m.created_at) > Date.parse(cleared));
+  let pinned = pinnedMessage(f.id);
+  const nameOf = (m: Message) => (m.sender === me ? "You" : f.display_name);
+  /** a message in a line: for quotes, the pinned bar and search */
+  const snippet = (m: Message): string => {
+    if (m.deleted_at) return "Message deleted";
+    const g = inviteGame(m.body);
+    if (g) return `🎮 Invite to play ${gameById(g)?.title ?? "a game"}`;
+    return m.body.length > 90 ? `${m.body.slice(0, 90)}…` : m.body;
+  };
+  const longTime = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const copy = (text: string, what = "Copied") => {
+    void navigator.clipboard?.writeText(text).then(() => toast(what, "good"), () => toast("Couldn't copy that", "bad"));
+  };
 
   const timeEl = (m: Message) => {
     const at = new Date(m.created_at);
     return h("time", { datetime: m.created_at, title: at.toLocaleString() }, m.id < 0 ? "Sending…" : clock(at));
   };
+  /** The message a reply answers, quoted above it: pressing it goes to that message. */
+  const quoteEl = (id: number): HTMLElement => {
+    const q = msgs.find(x => x.id === id);
+    return h("button", {
+      type: "button", class: `bubble-quote${q?.sender === me ? " q-mine" : ""}`, "data-sfx": "nav", title: "Go to this message",
+      onclick: (e: Event) => { e.stopPropagation(); void jumpTo(id); },
+    }, h("b", null, q ? nameOf(q) : "Reply to"), h("span", null, q ? snippet(q) : "an earlier message"));
+  };
+  /** Reactions under a message: one chip per emoji (a count when you both chose it); yours is marked. */
+  const reactsEl = (m: Message): HTMLElement | null => {
+    if (m.deleted_at || !m.reactions) return null;
+    const by = new Map<string, string[]>();
+    for (const [who, e] of Object.entries(m.reactions)) by.set(e, [...(by.get(e) ?? []), who]);
+    if (!by.size) return null;
+    return h("div", { class: "bubble-reacts" }, [...by].map(([e, who]) => {
+      const names = who.map(w => (w === me ? "You" : f.display_name)).join(" and ");
+      const yours = !!me && who.includes(me);
+      return h("button", {
+        type: "button", class: `react-chip${yours ? " mine" : ""}`, title: names, "data-sfx": "",
+        "aria-label": `${e} from ${names}${yours ? ": press to take yours away" : ""}`,
+        onclick: () => toggleReact(m.id, e),
+      }, h("span", null, e), who.length > 1 && h("b", null, String(who.length)));
+    }));
+  };
   const bubble = (m: Message, joined: boolean, last: boolean): HTMLElement => {
     const mine = m.sender === me;
-    const invite = inviteGame(m.body);
+    const gone = !!m.deleted_at;
+    const invite = gone ? null : inviteGame(m.body);
     const game = invite ? gameById(invite) : undefined;
     // A game invite is a little game card with Play on it.
-    const content = game
+    const content = gone
+      ? h("span", { class: "bubble-text bubble-gone" }, icon("trash", 14), mine ? "You deleted this message" : "Message deleted")
+      : game
       ? h("span", { class: "bubble-text bubble-game", style: { "--tint": game.accent } },
         h("span", { class: "bg-cover", style: bg(game.coverSmall) }),
         h("span", { class: "bg-body" },
           h("small", null, mine ? "You sent an invite" : `${f.display_name} invited you`),
           h("b", null, `Let's play ${game.title}!`),
           playLink(game, prefs, { className: "btn btn-sm btn-accent bg-play", label: mine ? "Play" : "Join in" })))
-      : h("span", { class: "bubble-text" }, invite ? "Let's play!" : m.body);
-    const b = h("div", { class: `bubble ${mine ? "mine" : "theirs"}${joined ? " joined" : ""}${last ? " last" : ""}${m.id < 0 ? " sending" : ""}${game ? " invite" : ""}` },
+      : h("span", { class: "bubble-text" },
+        m.reply_to ? quoteEl(m.reply_to) : null,
+        h("span", { class: "bubble-body" }, invite ? "Let's play!" : m.body),
+        m.edited_at ? h("small", { class: "bubble-edited", title: `Edited ${longTime(m.edited_at)}` }, "edited") : null);
+    const b = h("div", { class: `bubble ${mine ? "mine" : "theirs"}${joined ? " joined" : ""}${last ? " last" : ""}${m.id < 0 ? " sending" : ""}${game ? " invite" : ""}${gone ? " deleted" : ""}`, dataset: { id: String(m.id) } },
       !mine ? (last ? pic(f.pic, 32) : h("span", { class: "gpic-gap" })) : null,
       content,
+      m.id > 0 && h("button", {
+        type: "button", class: "bubble-more", title: "Message options", "aria-label": "Message options", "aria-haspopup": "menu", "data-sfx": "",
+        onclick: (e: MouseEvent) => openMsgMenu(m.id, e.currentTarget as HTMLElement, e.detail === 0),
+      }, icon("more", 16)),
+      reactsEl(m),
       last && timeEl(m));
     bubbles.set(m.id, b);
+    if (m.id > 0) wireBubble(b, m.id);
     return b;
+  };
+
+  /**
+   * Touching a message: hold it for its options, tap it twice for a heart. With a mouse: the "…" by
+   * it, a right click, or a double click for the heart.
+   */
+  const wireBubble = (b: HTMLElement, id: number) => {
+    const text = b.querySelector<HTMLElement>(".bubble-text");
+    if (!text) return;
+    let timer = 0, sx = 0, sy = 0, lastTap = 0, held = false, kind = "";
+    const cancel = () => window.clearTimeout(timer);
+    text.addEventListener("pointerdown", e => {
+      kind = e.pointerType;
+      if (kind === "mouse") return;
+      sx = e.clientX; sy = e.clientY; held = false;
+      cancel();
+      timer = window.setTimeout(() => {
+        held = true;
+        navigator.vibrate?.(8);
+        openMsgMenu(id, text, false);
+      }, 430);
+    });
+    text.addEventListener("pointermove", e => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) cancel(); });
+    text.addEventListener("pointercancel", cancel);
+    text.addEventListener("pointerup", e => {
+      cancel();
+      if (e.pointerType === "mouse" || held) return;
+      const now = Date.now();
+      if (now - lastTap < 320) { lastTap = 0; quickHeart(id); } else lastTap = now;
+    });
+    // (after holding, the tap that ends it doesn't press a link in the message)
+    text.addEventListener("click", e => { if (held) { e.preventDefault(); e.stopPropagation(); held = false; } }, true);
+    text.addEventListener("dblclick", () => {
+      if (kind !== "mouse") return;
+      window.getSelection()?.removeAllRanges();
+      quickHeart(id);
+    });
+    b.addEventListener("contextmenu", e => {
+      if ((e.target as Element).closest?.("a")) return;
+      e.preventDefault();
+      openMsgMenu(id, text, false);
+    });
   };
   const dayEl = (m: Message) => h("div", { class: "chat-day" }, h("span", null, dayLabel(new Date(m.created_at))));
   const hello = () => h("div", { class: "chat-hello" }, h("span", { class: "chat-hello-pic" }, pic(f.pic, 96)), h("b", null, `Say hi to ${f.display_name}!`), h("p", null, "Messages are only seen by the two of you."));
@@ -595,15 +700,16 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     const got = await social.conversation(f.id, msgs[0].created_at).catch(e => { toast((e as Error).message, "bad"); return null; });
     if (!got) return;
     more = got.length >= 50;
-    msgs = [...got, ...msgs];
+    msgs = [...got.filter(visible), ...msgs];
     rebuild(false);
   };
 
   log.replaceChildren(h("div", { class: "chat-loading" }, h("i"), h("i"), h("i")));
   void social.conversation(f.id).then(got => {
-    msgs = got;
+    msgs = got.filter(visible);
     more = got.length >= 50;
     rebuild(true);
+    void drawPin();
     void social.markRead(f.id);
   }, e => {
     log.replaceChildren(h("p", { class: "chat-error" }, (e as Error).message));
@@ -619,7 +725,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     if (m.sender === me && [...pending.values()].includes(m.body)) return;
     add(m);
     if (m.sender === f.id) {
-      sfx("pick");
+      if (!isMuted(f.id)) sfx("pick");
       if (document.visibilityState === "visible") void social.markRead(f.id);
     }
   });
@@ -630,7 +736,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   document.addEventListener("pointerdown", outside);
   const stopTyping = fullWhileTyping(el, input, log);
   const stopFit = fitToScreen(el);
-  const stop = () => { stopMsgs(); stopRead(); stopTyping(); stopFit(); document.removeEventListener("pointerdown", outside); };
+  const stop = () => { stopMsgs(); stopRead(); stopChange(); stopTyping(); stopFit(); closeMenu(); document.removeEventListener("pointerdown", outside); };
 
   // Emoji, and inviting them to a game: two small trays that open above the box.
   const tray = h("div", { class: "chat-tray", hidden: true, role: "dialog", "aria-label": "Add to your message" });
@@ -671,7 +777,13 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   };
   const emojiBtn = h("button", { type: "button", class: "icon-btn chat-tool", "aria-label": "Emoji", title: "Emoji", "aria-expanded": "false", "data-sfx": "", onclick: () => openTray("emoji") }, h("span", { class: "chat-tool-emoji", "aria-hidden": "true" }, "☺"));
   const gameBtn = h("button", { type: "button", class: "icon-btn chat-tool", "aria-label": `Invite ${f.display_name} to play`, title: "Invite to play", "aria-expanded": "false", "data-sfx": "", onclick: () => openTray("game") }, icon("gamepad", 20));
-  el.addEventListener("keydown", e => { if (e.key === "Escape" && !tray.hidden) { e.stopPropagation(); closeTray(); } });
+  el.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (menu) { e.stopPropagation(); closeMenu(); }
+    else if (!tray.hidden) { e.stopPropagation(); closeTray(); }
+    else if (!searchBar.hidden) { e.stopPropagation(); closeSearch(); }
+    else if (mode) { e.stopPropagation(); setMode(null); }
+  });
 
   for (const b of [emojiBtn, gameBtn, send]) keepKeyboard(b, input);
   const form = h("form", { class: "chat-compose" }, emojiBtn, gameBtn, input, send);
@@ -680,18 +792,26 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     e.preventDefault();
     const text = input.value.trim();
     if (!text) return;
+    if (mode?.kind === "edit") {
+      const id = mode.m.id;
+      setMode(null); // (and what you were writing before comes back)
+      saveEdit(id, text);
+      return;
+    }
+    const replyTo = mode?.kind === "reply" ? mode.m.id : null;
     input.value = "";
     closeTray();
-    submit(text);
+    setMode(null);
+    submit(text, replyTo);
   });
-  function submit(text: string): void {
+  function submit(text: string, replyTo: number | null = null): void {
     // Shown straight away, then made real in place (no second animation).
-    const temp: Message = { id: tempId--, sender: me ?? "", recipient: f.id, body: text, created_at: new Date().toISOString(), read_at: null };
+    const temp: Message = { id: tempId--, sender: me ?? "", recipient: f.id, body: text, created_at: new Date().toISOString(), read_at: null, reply_to: replyTo };
     pending.set(temp.id, text);
     add(temp);
     once(send, "fly");
     sfx("press");
-    social.send(f.id, text).then(real => {
+    social.send(f.id, text, replyTo).then(real => {
       pending.delete(temp.id);
       const b = bubbles.get(temp.id);
       bubbles.delete(temp.id);
@@ -703,10 +823,9 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
       }
       msgs = msgs.map(x => (x.id === temp.id ? real : x));
       if (b) {
+        // drawn again as the real thing (now with its options), without animating again
         bubbles.set(real.id, b);
-        b.classList.remove("sending");
-        const t = b.querySelector("time");
-        if (t) t.replaceWith(timeEl(real));
+        redraw(real);
       }
       updateSeen();
     }, err => {
@@ -735,7 +854,374 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     });
   }
 
-  el.append(head, log, jump, tray, form);
+  // ——— changes to messages: edited, deleted, reacted to (here, or live from either of you) ———
+  /** A message drawn again where it is (no animation), keeping its place in its group and "Seen". */
+  function redraw(m: Message): void {
+    const old = bubbles.get(m.id);
+    if (!old) return;
+    const nb = bubble(m, old.classList.contains("joined"), old.classList.contains("last"));
+    const seen = old.querySelector(".bubble-seen");
+    if (seen) nb.append(seen);
+    if (old.classList.contains("menu-open")) nb.classList.add("menu-open");
+    old.replaceWith(nb);
+  }
+  /** A message changed: in the list, its bubble, quotes of it, the pinned bar and the box. */
+  function update(m: Message): void {
+    if (!msgs.some(x => x.id === m.id)) return;
+    msgs = msgs.map(x => (x.id === m.id ? m : x));
+    redraw(m);
+    for (const x of msgs) if (x.reply_to === m.id) bubbles.get(x.id)?.querySelector(".bubble-quote")?.replaceWith(quoteEl(m.id));
+    if (pinned === m.id) void drawPin();
+    if (mode?.m.id === m.id) {
+      if (m.deleted_at) setMode(null);
+      else if (mode.kind === "reply") mode = { kind: "reply", m };
+    }
+  }
+  const stopChange = social.onChange(c => {
+    const cur = msgs.find(x => x.id === c.id);
+    if (!cur) {
+      if (c.id === pinned) void drawPin();
+      return;
+    }
+    const key = (m: Message) => JSON.stringify([m.body, m.edited_at ?? null, m.deleted_at ?? null, Object.entries(m.reactions ?? {}).sort()]);
+    if (key(cur) === key(c)) return; // (only read: "Seen" deals with that)
+    const reactedNow = JSON.stringify(Object.entries(cur.reactions ?? {}).sort()) !== JSON.stringify(Object.entries(c.reactions ?? {}).sort());
+    update({ ...cur, ...c });
+    if (reactedNow) once(bubbles.get(c.id)?.querySelector(".bubble-reacts"), "pop-in");
+  });
+
+  function toggleReact(id: number, emoji: string): void {
+    const m = msgs.find(x => x.id === id);
+    if (!m || !me || m.deleted_at || !opts()) return;
+    const before = m.reactions ?? {};
+    const next = before[me] === emoji ? "" : emoji;
+    const after = { ...before };
+    if (next) after[me] = next;
+    else delete after[me];
+    update({ ...m, reactions: after });
+    if (next) once(bubbles.get(id)?.querySelector(".react-chip.mine"), "pop-in");
+    sfx("pick");
+    social.react(id, next).catch(err => {
+      const now = msgs.find(x => x.id === id);
+      if (now) update({ ...now, reactions: before });
+      sfx("error");
+      toast((err as Error).message, "bad");
+    });
+  }
+  /** a heart, from a double tap or double click (again takes it away) */
+  function quickHeart(id: number): void {
+    const b = bubbles.get(id);
+    if (!opts() || !b || b.classList.contains("deleted")) return;
+    window.getSelection()?.removeAllRanges();
+    const had = msgs.find(x => x.id === id)?.reactions?.[me ?? ""] === "❤️";
+    toggleReact(id, "❤️");
+    if (had) return;
+    const burst = h("span", { class: "heart-pop", "aria-hidden": "true" }, "❤️");
+    bubbles.get(id)?.querySelector(".bubble-text")?.append(burst);
+    window.setTimeout(() => burst.remove(), 800);
+  }
+
+  function saveEdit(id: number, text: string): void {
+    const cur = msgs.find(x => x.id === id);
+    if (!cur || cur.body === text) return;
+    update({ ...cur, body: text, edited_at: new Date().toISOString() });
+    once(bubbles.get(id)?.querySelector(".bubble-text"), "edited-in");
+    sfx("press");
+    social.editMessage(id, text).catch(err => {
+      const now = msgs.find(x => x.id === id);
+      if (now) update({ ...now, body: cur.body, edited_at: cur.edited_at ?? null });
+      sfx("error");
+      toast((err as Error).message, "bad");
+    });
+  }
+
+  function confirmDelete(id: number): void {
+    const d = new Dialog("Delete this message?", "confirm");
+    d.set(
+      h("h2", null, "Delete this message?"),
+      h("p", null, `It goes for you and for ${f.display_name}: you'll both see "Message deleted" in its place.`),
+      h("div", { class: "dialog-actions" },
+        h("button", { class: "btn", type: "button", "data-sfx": "back", onclick: () => d.close() }, "Keep"),
+        h("button", {
+          class: "btn btn-danger", type: "button",
+          onclick: async (e: Event) => {
+            if (!(await act(e.currentTarget as HTMLButtonElement, () => social.deleteMessage(id)))) return;
+            d.close();
+            const cur = msgs.find(x => x.id === id);
+            if (cur) update({ ...cur, body: "", deleted_at: new Date().toISOString(), edited_at: null, reactions: {} });
+            once(bubbles.get(id), "pop-in");
+          },
+        }, icon("trash", 18), "Delete for everyone")),
+    );
+    d.open();
+  }
+
+  function removeForMe(id: number): void {
+    hideMessage(id);
+    hiddenIds.add(id);
+    msgs = msgs.filter(x => x.id !== id);
+    if (pinned === id) pin(null, true);
+    if (mode?.m.id === id) setMode(null);
+    const b = bubbles.get(id);
+    b?.classList.add("leaving");
+    void wait(220).then(() => rebuild(false));
+    toast(`Removed for you. ${f.display_name} still has it.`);
+  }
+
+  // ——— replying, editing: a line above the box says which ———
+  type Mode = { kind: "reply" | "edit"; m: Message } | null;
+  let mode: Mode = null;
+  /** what you were writing before you started editing a message */
+  let draft = "";
+  const banner = h("div", { class: "chat-banner", hidden: true });
+  function setMode(next: Mode): void {
+    const was = mode;
+    if (next?.kind === "edit" && was?.kind !== "edit") draft = input.value;
+    if (was?.kind === "edit" && next?.kind !== "edit") input.value = draft;
+    mode = next;
+    const editing = next?.kind === "edit";
+    el.classList.toggle("editing", editing);
+    send.replaceChildren(icon(editing ? "check" : "send", 20), h("span", { class: "hide-narrow" }, editing ? "Save" : "Send"));
+    send.setAttribute("aria-label", editing ? "Save the change" : "Send");
+    if (!next) {
+      banner.hidden = true;
+      banner.replaceChildren();
+      return;
+    }
+    banner.replaceChildren(
+      h("span", { class: "cb-ic" }, icon(editing ? "edit" : "reply", 18)),
+      h("span", { class: "cb-text" },
+        h("b", null, editing ? "Editing your message" : `Replying to ${next.m.sender === me ? "yourself" : f.display_name}`),
+        h("span", null, snippet(next.m))),
+      keepKeyboard(h("button", {
+        type: "button", class: "icon-btn cb-close", "data-sfx": "back",
+        "aria-label": editing ? "Stop editing" : "Don't reply", title: editing ? "Stop editing" : "Don't reply",
+        onclick: () => setMode(null),
+      }, icon("x", 18)), input));
+    banner.hidden = false;
+    once(banner, "pop-in");
+    if (editing) input.value = next.m.body;
+    closeTray();
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  // ——— pinned: one message kept at the top of the chat (for you) ———
+  const pinBar = h("div", { class: "chat-pin", hidden: true });
+  function pin(id: number | null, quiet = false): void {
+    setPinned(f.id, id);
+    pinned = id;
+    void drawPin();
+    if (!quiet) toast(id ? "Pinned to the top of this chat" : "Unpinned");
+  }
+  let pinAsk = 0;
+  async function drawPin(): Promise<void> {
+    const n = ++pinAsk;
+    const id = pinned;
+    if (!id || !searchBar.hidden) {
+      pinBar.hidden = true;
+      return;
+    }
+    const m = msgs.find(x => x.id === id) ?? (await social.message(id).catch(() => undefined));
+    if (n !== pinAsk) return;
+    if (m === null || (m && !visible(m))) {
+      // (it isn't there any more)
+      setPinned(f.id, null);
+      pinned = null;
+      pinBar.hidden = true;
+      return;
+    }
+    if (!m) return;
+    const wasHidden = pinBar.hidden;
+    pinBar.replaceChildren(
+      h("button", { type: "button", class: "cp-go", "data-sfx": "nav", title: "Go to the pinned message", onclick: () => void jumpTo(id) },
+        icon("pin", 16), h("span", { class: "cp-text" }, h("b", null, `Pinned · ${nameOf(m)}`), h("span", null, snippet(m)))),
+      h("button", { type: "button", class: "icon-btn cp-x", "aria-label": "Unpin", title: "Unpin", "data-sfx": "", onclick: () => pin(null) }, icon("x", 16)));
+    pinBar.hidden = false;
+    if (wasHidden) once(pinBar, "pop-in");
+  }
+
+  /** Go to a message (loading earlier ones until it's there) and make it glow. */
+  async function jumpTo(id: number): Promise<void> {
+    for (let n = 0; !bubbles.has(id) && more && n < 20; n++) await older();
+    const b = bubbles.get(id);
+    if (!b) {
+      toast("That message isn't in this chat any more");
+      return;
+    }
+    b.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+    once(b, "flash");
+  }
+
+  // ——— search this chat ———
+  const sInput = h("input", { type: "search", class: "cs-input", placeholder: `Search your chat with ${f.display_name}`, "aria-label": "Search this chat", enterkeyhint: "search", autocomplete: "off", maxlength: "100" });
+  const searchBar = h("div", { class: "chat-search", hidden: true },
+    icon("search", 18), sInput,
+    h("button", { type: "button", class: "icon-btn cs-close", "aria-label": "Close search", title: "Close search", "data-sfx": "back", onclick: () => closeSearch() }, icon("x", 18)));
+  const sResults = h("div", { class: "chat-results", hidden: true, "aria-live": "polite" });
+  let sTimer = 0, sAsk = 0;
+  function openSearch(): void {
+    setMode(null);
+    searchBar.hidden = false;
+    pinBar.hidden = true;
+    once(searchBar, "pop-in");
+    sInput.focus();
+  }
+  function closeSearch(): void {
+    searchBar.hidden = true;
+    sResults.hidden = true;
+    sInput.value = "";
+    sAsk++;
+    void drawPin();
+  }
+  const marked = (body: string, q: string): Child[] => {
+    const i = body.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return [body.slice(0, 120)];
+    const from = Math.max(0, i - 40);
+    return [from ? `…${body.slice(from, i)}` : body.slice(0, i), h("mark", null, body.slice(i, i + q.length)), body.slice(i + q.length, i + q.length + 80)];
+  };
+  async function runSearch(): Promise<void> {
+    const q = sInput.value.trim();
+    const n = ++sAsk;
+    if (q.length < 2) {
+      sResults.hidden = true;
+      return;
+    }
+    sResults.style.top = `${searchBar.offsetTop + searchBar.offsetHeight}px`;
+    sResults.hidden = false;
+    if (!sResults.querySelector(".cr-row")) sResults.replaceChildren(h("p", { class: "cr-hint" }, "Looking…"));
+    const got = await social.searchConversation(f.id, q).catch(e => { sResults.replaceChildren(h("p", { class: "cr-hint bad" }, (e as Error).message)); return null; });
+    if (n !== sAsk || !got) return;
+    const found = got.filter(m => visible(m) && !inviteGame(m.body));
+    sResults.replaceChildren(...(found.length
+      ? [h("p", { class: "cr-hint" }, `${found.length === 30 ? "The latest 30" : found.length} ${found.length === 1 ? "message" : "messages"}`),
+        ...found.map(m => h("button", {
+          type: "button", class: "cr-row", "data-sfx": "nav", "data-pad-row": "",
+          onclick: () => { closeSearch(); void jumpTo(m.id); },
+        }, h("span", { class: "cr-top" }, h("b", null, nameOf(m)), h("time", { datetime: m.created_at }, longTime(m.created_at))), h("span", { class: "cr-body" }, marked(m.body, q))))]
+      : [h("p", { class: "cr-hint" }, `Nothing with "${q}" in it.`)]));
+  }
+  sInput.addEventListener("input", () => { window.clearTimeout(sTimer); sTimer = window.setTimeout(() => void runSearch(), 250); });
+  sInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); window.clearTimeout(sTimer); void runSearch(); } });
+
+  // ——— the little menus: a message's options, and the chat's ———
+  let menu: { key: string; close(): void } | null = null;
+  function closeMenu(): void {
+    menu?.close();
+  }
+  function showMenu(key: string, parts: Child[], anchor: Element, side: "start" | "end", focus: boolean): void {
+    if (menu?.key === key) return;
+    closeMenu();
+    const box = h("div", { class: "pop-menu", role: "menu" }, parts);
+    el.append(box);
+    const host = el.getBoundingClientRect(), a = anchor.getBoundingClientRect();
+    const w = box.offsetWidth, ht = box.offsetHeight;
+    const x = Math.min(Math.max(8, side === "end" ? a.right - host.left - w : a.left - host.left), host.width - w - 8);
+    let y = a.bottom - host.top + 6;
+    if (y + ht > host.height - 8) y = Math.max(8, a.top - host.top - ht - 6);
+    box.style.left = `${Math.max(8, x)}px`;
+    box.style.top = `${y}px`;
+    box.style.transformOrigin = `${side === "end" ? "100%" : "0"} ${y < a.top - host.top ? "100%" : "0"}`;
+    once(box, "pop-in");
+    const row = anchor.closest(".bubble");
+    row?.classList.add("menu-open");
+    const outside = (e: PointerEvent) => { if (!box.contains(e.target as Node) && !anchor.contains(e.target as Node)) close(); };
+    const onScroll = () => close();
+    const close = () => {
+      box.remove();
+      document.removeEventListener("pointerdown", outside, true);
+      log.removeEventListener("scroll", onScroll);
+      el.querySelector(".bubble.menu-open")?.classList.remove("menu-open");
+      if (menu?.key === key) menu = null;
+      if (focus && el.contains(anchor)) (anchor as HTMLElement).focus?.();
+    };
+    window.setTimeout(() => document.addEventListener("pointerdown", outside, true));
+    log.addEventListener("scroll", onScroll, { passive: true });
+    box.addEventListener("keydown", e => {
+      const items = [...box.querySelectorAll<HTMLElement>("button")];
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      items[(i + step + items.length) % items.length]?.focus();
+    });
+    menu = { key, close };
+    if (focus) box.querySelector<HTMLElement>("button")?.focus();
+  }
+  const item = (ic: string, label: string, run: () => void, cls = "") =>
+    h("button", { type: "button", class: `pm-item${cls}`, role: "menuitem", "data-sfx": "", onclick: () => { closeMenu(); run(); } }, icon(ic, 18), h("span", null, label));
+
+  function openMsgMenu(id: number, anchor: HTMLElement, focus: boolean): void {
+    const m = msgs.find(x => x.id === id);
+    if (!m || id < 0) return;
+    const mine = m.sender === me, gone = !!m.deleted_at, invite = !gone && !!inviteGame(m.body), can = opts();
+    const yours = m.reactions?.[me ?? ""];
+    const parts: Child[] = [];
+    if (can && !gone) {
+      parts.push(h("div", { class: "pm-reacts", role: "group", "aria-label": "React" }, REACTIONS.map(e => h("button", {
+        type: "button", class: `pm-react${yours === e ? " on" : ""}`, "aria-label": yours === e ? `Take away your ${e}` : `React with ${e}`, "aria-pressed": String(yours === e), "data-sfx": "",
+        onclick: () => { closeMenu(); toggleReact(id, e); },
+      }, e))));
+      parts.push(item("reply", "Reply", () => setMode({ kind: "reply", m })));
+    }
+    if (!gone && !invite) parts.push(item("copy", "Copy text", () => copy(m.body)));
+    if (!gone) parts.push(item("pin", pinned === id ? "Unpin" : "Pin to the top", () => pin(pinned === id ? null : id)));
+    if (can && mine && !gone && !invite) parts.push(item("edit", "Edit", () => setMode({ kind: "edit", m })));
+    parts.push(item("eyeOff", "Remove for me", () => removeForMe(id)));
+    if (can && mine && !gone) parts.push(item("trash", "Delete for everyone", () => confirmDelete(id), " danger"));
+    parts.push(h("p", { class: "pm-info" },
+      h("span", null, `Sent ${longTime(m.created_at)}`),
+      mine && m.read_at && h("span", null, `Seen ${longTime(m.read_at)}`),
+      m.edited_at && h("span", null, `Edited ${longTime(m.edited_at)}`),
+      m.deleted_at && h("span", null, `Deleted ${longTime(m.deleted_at)}`)));
+    showMenu(`m${id}`, parts, anchor, mine ? "end" : "start", focus);
+  }
+
+  function openChatMenu(anchor: HTMLElement, focus: boolean): void {
+    const muted = isMuted(f.id);
+    showMenu("chat", [
+      item("search", "Search this chat", openSearch),
+      item("user", "See their profile", () => navigate(`players/${encodeURIComponent(f.username)}`)),
+      pinned && item("pin", "Go to the pinned message", () => void jumpTo(pinned!)),
+      item(muted ? "bell" : "bellOff", muted ? "Unmute" : "Mute notifications", () => {
+        setMuted(f.id, !muted);
+        muteMark.hidden = muted;
+        if (!muted) once(muteMark, "pop-in");
+        toast(muted ? `You'll hear from ${f.display_name} again` : `Muted: ${f.display_name}'s messages won't pop up or make a sound`);
+      }),
+      item("copy", `Copy @${f.username}`, () => copy(`@${f.username}`, `Copied @${f.username}`)),
+      item("eraser", "Clear chat for me", confirmClear),
+      item("trash", "Remove friend", () => confirmRemove(f), " danger"),
+    ], anchor, "end", focus);
+  }
+
+  function confirmClear(): void {
+    const d = new Dialog("Clear this chat?", "confirm");
+    d.set(
+      h("h2", null, "Clear this chat?"),
+      h("p", null, `Every message so far goes from your chat, on all your devices. ${f.display_name} still has theirs, and new messages show as usual.`),
+      h("div", { class: "dialog-actions" },
+        h("button", { class: "btn", type: "button", "data-sfx": "back", onclick: () => d.close() }, "Keep"),
+        h("button", {
+          class: "btn btn-danger", type: "button",
+          onclick: () => {
+            d.close();
+            clearChat(f.id);
+            cleared = clearedAt(f.id);
+            msgs = [];
+            more = false;
+            pinned = null;
+            setMode(null);
+            void drawPin();
+            rebuild(false);
+            toast("Chat cleared for you", "good");
+          },
+        }, icon("eraser", 18), "Clear chat")),
+    );
+    d.open();
+  }
+
+  el.append(head, searchBar, pinBar, log, sResults, jump, tray, banner, form);
   return { el, status: setHead, stop };
 }
 
