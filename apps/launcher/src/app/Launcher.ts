@@ -57,7 +57,7 @@ export class Launcher {
   private visited: string[] = [location.hash];
   /** Behind the tab that's on: a soft glow that glides along to the next one. */
   private tabBar = h("span", { class: "tab-bar", "aria-hidden": "true" });
-  /** The tabs along the bottom on a phone, and the glossy green light that slides to the one that's on. */
+  /** The tabs along the bottom on a phone, and the glowing green blade that slides to the one that's on. */
   private bottomTabs = h("nav", { class: "tabbar", "aria-label": "Main" }, h("span", { class: "tab-glow", "aria-hidden": "true" }));
   /** Where the page shown sits in the strip of pages (the tabs' order; a game's page just after Games). */
   private place = -1;
@@ -229,7 +229,7 @@ export class Launcher {
   }
 
   private navLink(path: string, label: string, ic: string, cls: string): HTMLAnchorElement {
-    // (a tab along the bottom has its icon in a socket, which lights up when it's the one that's on)
+    // (a tab along the bottom has its icon in a box of its own, so it can glow when the tab is on)
     const pic = cls === "tab-link" ? h("span", { class: "tab-ic" }, icon(ic, 22)) : icon(ic, 22);
     const a = h("a", { class: cls, href: link(path), dataset: { path, sfx: "tab" } }, pic, h("span", null, label));
     this.navLinks.push(a);
@@ -303,7 +303,13 @@ export class Launcher {
       else a.removeAttribute("aria-current");
     }
     const at = NAV.findIndex(n => n.path === section);
+    const was = this.bottomTabs.style.getPropertyValue("--i");
     this.bottomTabs.style.setProperty("--i", String(Math.max(0, at)));
+    // (the blade stretches as it glides to another tab, and settles when it gets there)
+    if (was && was !== String(at) && at >= 0) {
+      this.bottomTabs.classList.add("moving");
+      window.setTimeout(() => this.bottomTabs.classList.remove("moving"), 180);
+    }
     this.bottomTabs.toggleAttribute("data-none", at < 0);
     document.title = PLATFORM.name;
     placeTabBar(this.pills, this.tabBar);

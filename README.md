@@ -57,10 +57,10 @@ Everything you can tap is at least 44 points tall, or has an invisible edge that
 taps act at once, and holding a button doesn't select its words. Boxes you type in use 16 px text,
 so the iPhone doesn't zoom in on them. Hover effects only happen with a mouse: on a touch screen
 they'd stay lit after a tap (`hoverOnly()` in `packages/shared/vite` moves every `:hover` rule into
-`@media (hover: hover)` when the CSS is built). The tabs along the bottom look like the original
-Xbox 360 dashboard: a bar of brushed silver with etched dividers and each icon in a silver socket;
-the tab that's on is a glossy two-tone green blade, lit along the top like the ring of light, that
-glides to the next tab when you change page (`styles/x360.css`). The moving room behind the pages is lighter on
+`@media (hover: hover)` when the CSS is built). The tabs along the bottom are the Xbox 360 dashboard made cleaner: a smooth silver
+bar, plain icons and labels, and for the tab that's on a glowing green blade, lit along the top like
+the ring of light, that glides (stretching a little) to the next tab when you change page
+(`styles/x360.css`). The moving room behind the pages is lighter on
 phones: two ribbons drawn as soft shadows instead of three live blurs, moving more slowly. On a phone a conversation is a screen of its own,
 like a messaging app: the tab bar and the page's heading step aside (the back arrow brings them back)
 and the chat reaches down to the foot of the screen with its box clear of the home indicator; its
