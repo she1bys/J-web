@@ -58,7 +58,8 @@ taps act at once, and holding a button doesn't select its words. Boxes you type 
 so the iPhone doesn't zoom in on them. Hover effects only happen with a mouse: on a touch screen
 they'd stay lit after a tap (`hoverOnly()` in `packages/shared/vite` moves every `:hover` rule into
 `@media (hover: hover)` when the CSS is built). The tabs along the bottom sit in a smooth silver bar; the tab that's on is lit by a glowing
-green line along the top edge, like the Xbox 360's ring of light, which glides to the next tab when
+green line along the top edge, like the Xbox 360's ring of light, its light fading down over the
+tab; it glides to the next tab when
 you change page, and its icon and label grow bigger (`styles/x360.css`). The moving room behind the pages is lighter on
 phones: two ribbons drawn as soft shadows instead of three live blurs, moving more slowly. On a phone a conversation is a screen of its own,
 like a messaging app: the tab bar and the page's heading step aside (the back arrow brings them back)
