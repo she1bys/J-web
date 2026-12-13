@@ -542,11 +542,13 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
         m.edited_at ? h("small", { class: "bubble-edited", title: `Edited ${longTime(m.edited_at)}` }, "edited") : null);
     const b = h("div", { class: `bubble ${mine ? "mine" : "theirs"}${joined ? " joined" : ""}${last ? " last" : ""}${m.id < 0 ? " sending" : ""}${game ? " invite" : ""}${gone ? " deleted" : ""}`, dataset: { id: String(m.id) } },
       !mine ? (last ? pic(f.pic, 32) : h("span", { class: "gpic-gap" })) : null,
-      content,
-      m.id > 0 && h("button", {
-        type: "button", class: "bubble-more", title: "Message options", "aria-label": "Message options", "aria-haspopup": "menu", "data-sfx": "",
-        onclick: (e: MouseEvent) => openMsgMenu(m.id, e.currentTarget as HTMLElement, e.detail === 0),
-      }, icon("more", 16)),
+      // (the bubble and its "…", which sits right beside it)
+      h("span", { class: "bubble-main" },
+        content,
+        m.id > 0 && h("button", {
+          type: "button", class: "bubble-more", title: "Message options", "aria-label": "Message options", "aria-haspopup": "menu", "data-sfx": "",
+          onclick: (e: MouseEvent) => openMsgMenu(m.id, e.currentTarget as HTMLElement, e.detail === 0),
+        }, icon("more", 16))),
       reactsEl(m),
       last && timeEl(m));
     bubbles.set(m.id, b);
