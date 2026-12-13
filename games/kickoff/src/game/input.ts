@@ -1,4 +1,4 @@
-// Keyboard and gamepad -> car controls and camera inputs.
+// Keyboard, gamepad and touch -> car controls and camera inputs. (Touch: ui/touch.ts fills `touch` below.)
 // Every action reads its buttons from settings.binds (binds.ts). Default pad layout is blendi's: R2 drive, L2 reverse
 // (and air roll in the air), Cross jump, Circle boost, Square powerslide, Triangle ball camera, L1/R1 air roll
 // left/right, right stick look, R3 rear view. Sticks, menu buttons and pause are fixed.
@@ -51,6 +51,11 @@ export class Input {
   takeTeamChatOpen(): boolean { const c = this.teamLatched; this.teamLatched = false; return c; }
   private prev = { ballCam: false, reset: false, pause: false, skip: false, up: false, down: false, left: false, right: false, accept: false, back: false };
   usingPad = false;
+  // the on-screen controls (ui/touch.ts): the stick (-1..1, down is positive like a pad's), the held buttons, and taps
+  // waiting to be read once (each is a press of that button for one read)
+  touch = { x: 0, y: 0, jump: false, boost: false, drift: false, taps: { ballCam: 0, skip: 0, fp: 0, reset: 0 } };
+  // the player's hands are on the screen (a phone or tablet): prompts name the on-screen buttons
+  usingTouch = typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse)').matches;
   padIndex = -1;
   padId = '';
   // test hook: when set, replaces live input
@@ -93,6 +98,7 @@ export class Input {
       }
       this.keys.add(e.code);
       this.usingPad = false;
+      this.usingTouch = false;
       // a chat key is caught as it goes down, however short the tap
       const B = this.bindsSeen;
       if (B && !e.repeat) {
@@ -209,6 +215,32 @@ export class Input {
     mLeft = k('ArrowLeft') || k('KeyA'); mRight = k('ArrowRight') || k('KeyD');
     mAccept = k('Enter') || k('Space'); mBack = k('Escape');
 
+    // ---- touch: the stick drives (pushed anywhere but back: forward; pulled back: reverse) and steers; in the air it
+    // pitches and turns like a pad's stick, and Drift held there is free air roll ----
+    const t = this.touch;
+    const tap = (k: keyof typeof t.taps): boolean => { const on = t.taps[k] > 0; t.taps[k] = 0; return on; };
+    if (t.x !== 0 || t.y !== 0 || t.jump || t.boost || t.drift) {
+      this.usingPad = false;
+      this.usingTouch = true;
+      const mag = Math.min(1, Math.hypot(t.x, t.y));
+      throttle = mag < 0.12 ? kThrottle : t.y > 0.5 ? -Math.min(1, (t.y - 0.2) / 0.6) : Math.min(1, mag * 1.3);
+      steer = sens(t.x, s.controls.steeringSensitivity);
+      pitch = sens(s.controls.invertPitch ? -t.y : t.y, s.controls.aerialSensitivity);
+      yaw = sens(t.x, s.controls.aerialSensitivity);
+      roll = kRoll;
+      if (t.drift && inAir) { roll = yaw; yaw = 0; }
+      rawX = t.x;
+      rawY = t.y;
+      c.jump = c.jump || t.jump;
+      c.boost = c.boost || t.boost;
+      c.handbrake = c.handbrake || (t.drift && !inAir);
+      skip = c.jump;
+    }
+    if (tap('ballCam')) ballCam = true;
+    if (tap('skip')) skip = true;
+    if (tap('reset')) reset = true;
+    { const f = t.taps.fp; t.taps.fp = 0; if (f && !fp) fp = f; }
+
     // ---- gamepad ----
     const p = this.pad();
     if (!p) this.swallowPad = false;
@@ -231,7 +263,7 @@ export class Input {
       const pv = (a: BindAction): number => Math.max(0, ...B.pad[a].map((i) => (i === 6 || i === 7 ? (v(i) > 0.1 ? v(i) : 0) : b(i) ? 1 : 0)));
       const ph = (a: BindAction): boolean => pv(a) > 0.1;
       const active = p.buttons.some((x) => x.pressed) || Math.abs(ax(0)) > 0.3 || Math.abs(ax(1)) > 0.3 || Math.abs(ax(2)) > 0.3 || Math.abs(ax(3)) > 0.3;
-      if (active) this.usingPad = true;
+      if (active) { this.usingPad = true; this.usingTouch = false; }
       if (this.usingPad) {
         // which stick drives and which looks (Settings, Controls, Controller)
         const drive = s.controls.swapSticks ? 2 : 0, look = s.controls.swapSticks ? 0 : 2;

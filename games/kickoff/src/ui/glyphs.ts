@@ -5,6 +5,8 @@
 import { type BindAction, type Binds, type PadStyle, keyName } from '../game/binds.ts';
 
 export type Device = 'pad' | 'keys';
+// what the prompts on screen name: a pad's buttons, keys, or the on-screen touch controls (ui/touch.ts)
+export type Shown = Device | 'touch';
 
 export type Action =
   | 'drive' | 'brake' | 'steer' | 'jump' | 'jumpShort' | 'boost' | 'powerslide' | 'ballCam'
@@ -13,9 +15,9 @@ export type Action =
   | 'accept' | 'back' | 'navigate' | 'adjust' | 'tabPrev' | 'tabNext' | 'erase' | 'confirm'
   | 'ballFront' | 'ballCar' | 'ballPass' | 'ballPop' | 'ballShot';
 
-let device: Device = 'keys';
-export const activeDevice = (): Device => device;
-export function setDevice(d: Device): boolean {
+let device: Shown = 'keys';
+export const activeDevice = (): Shown => device;
+export function setDevice(d: Shown): boolean {
   if (d === device) return false;
   device = d;
   return true;
@@ -179,8 +181,18 @@ const FROM_BINDS_KEYS: Partial<Record<Action, () => string>> = {
   look: () => first('lookLeft', 'keys') + first('lookRight', 'keys'),
 };
 
+// The on-screen controls, by the names written on them.
+const tb = (t: string): string => `<span class="g g-touch">${t}</span>`;
+const TOUCH: Partial<Record<Action, string>> = {
+  drive: tb('Stick'), brake: tb('Stick back'), steer: tb('Stick'), jump: tb('Jump'), jumpShort: tb('Jump'), boost: tb('Boost'),
+  powerslide: tb('Drift'), ballCam: tb('Cam'), airSteer: tb('Stick'), airRoll: tb('Drift'), dodge: tb('Stick'),
+  doubleJump: tb('Jump') + tb('Jump'), pause: tb('II'), skip: tb('Tap'), accept: tb('Tap'), back: tb('Back'),
+  navigate: tb('Tap'), adjust: tb('Tap'), resetBall: '', ballFront: '', ballCar: '', ballPop: '', ballShot: '', ballPass: '',
+};
+
 // The symbol(s) for an action on the given device (default: the one used last), as HTML.
-export function prompt(action: Action, d: Device = device): string {
+export function prompt(action: Action, d: Shown = device): string {
+  if (d === 'touch') return TOUCH[action] ?? '';
   if (binds) {
     if (d === 'keys' && FROM_BINDS_KEYS[action]) return FROM_BINDS_KEYS[action]();
     if (d === 'pad' && action === 'dodge') return PAD.lsAll + plus + first('jump', 'pad');
@@ -200,7 +212,7 @@ export function live(action: Action, cls = ''): string {
 }
 export function refreshPrompts(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => {
-    const d = el.dataset.dev as Device | undefined;
+    const d = el.dataset.dev as Shown | undefined;
     el.innerHTML = prompt(el.dataset.act as Action, d ?? device);
   });
 }

@@ -195,15 +195,15 @@ export class Hud {
       <div class="replay">
         <div class="rp-tag"><i></i>Replay</div>
         <div class="rp-line"><span class="rp-who"></span><i></i><span class="rp-speed"></span></div>
-        <div class="rp-skip">${live('skip')}<span>Skip</span></div>
+        <div class="rp-skip" data-touch="skip">${live('skip')}<span>Skip</span></div>
       </div>
       <div class="strip">
         <div class="fp-grid">
-          <div class="chip fp">${live('ballFront')}<span>Ball front</span></div>
-          <div class="chip fp">${live('ballCar')}<span>Ball on car</span></div>
-          <div class="chip fp">${live('ballPop')}<span>Pop up</span></div>
+          <div class="chip fp" data-touch="fp1">${live('ballFront')}<span>Ball front</span></div>
+          <div class="chip fp" data-touch="fp2">${live('ballCar')}<span>Ball on car</span></div>
+          <div class="chip fp" data-touch="fp4">${live('ballPop')}<span>Pop up</span></div>
           <div class="chip fp keys-only">${live('ballShot')}<span>Shot</span></div>
-          <div class="chip fp">${live('resetBall')}<span>Reset</span></div>
+          <div class="chip fp" data-touch="reset">${live('resetBall')}<span>Reset</span></div>
         </div>
         <div class="chip inf">${ICON.infinity}<span>Unlimited boost</span></div>
       </div>

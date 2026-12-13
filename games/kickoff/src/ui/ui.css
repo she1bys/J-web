@@ -792,3 +792,63 @@ html { font-size: min(calc(100vh / 72), calc(100vw / 104)); }
 .m-screen[data-screen="music"] .mi.btn { height: 4.8rem; font-size: 2.7rem; }
 .m-screen[data-screen="music"] .mi.btn.primary { align-self: flex-start; min-width: 20rem; margin-bottom: 0.4rem; }
 .m-screen[data-screen="music"] .mi.btn.focus { transform: translateX(0.5rem); }
+
+/* ---- touch controls (touch.ts): a stick on the left, buttons on the right ---- */
+.tc { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s; --tc: min(22vmin, 92px); }
+.tc.on { opacity: 1; visibility: visible; transition: opacity 0.2s; }
+.tc-zone, .tc-btn { pointer-events: auto; touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.tc-zone { position: absolute; left: 0; bottom: 0; width: 46%; height: 78%; }
+.tc-base {
+  position: absolute; left: calc(env(safe-area-inset-left) + 28px + 64px); top: calc(100% - 28px - 64px - env(safe-area-inset-bottom));
+  width: 128px; height: 128px; margin: -64px 0 0 -64px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(9, 12, 20, 0.28), rgba(9, 12, 20, 0.5)); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22);
+  opacity: 0.55; transition: opacity 0.15s;
+}
+.tc-base.on { opacity: 1; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4), 0 0 24px rgba(116, 169, 255, 0.25); }
+.tc-knob {
+  position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #fff, #c9d6ea 60%, #8fa3c2); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.tc-base.on .tc-knob { transition: none; }
+.tc-base:not(.on) .tc-knob { transition: transform 0.15s var(--ease); }
+.tc-tip { position: absolute; left: 0; right: 0; top: 100%; margin-top: 8px; text-align: center; font-size: 13px; letter-spacing: 0.18em; color: var(--dim); text-shadow: var(--ink-shadow); transition: opacity 0.3s; }
+.tc.used .tc-tip { opacity: 0; }
+
+.tc-btn {
+  position: absolute; display: grid; place-items: center; align-content: center; gap: 2px; padding: 0; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.55); color: #fff; font: 700 14px/1 'Barlow Condensed', 'Arial Narrow', sans-serif; letter-spacing: 0.12em; text-transform: uppercase;
+  background: radial-gradient(circle at 50% 30%, rgba(60, 70, 92, 0.75), rgba(9, 12, 20, 0.78)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); transition: transform 0.08s, background 0.12s, border-color 0.12s;
+}
+.tc-btn.down { transform: scale(0.92); border-color: #fff; }
+.tc-jump { right: calc(env(safe-area-inset-right) + 22px); bottom: calc(env(safe-area-inset-bottom) + 24px); width: var(--tc); height: var(--tc); font-size: 16px; }
+.tc-jump.down { background: radial-gradient(circle at 50% 30%, #74a9ff, #2f7bff); }
+.tc-boost { right: calc(env(safe-area-inset-right) + 22px + var(--tc) + 14px); bottom: calc(env(safe-area-inset-bottom) + 24px + var(--tc) * 0.35); width: calc(var(--tc) * 0.82); height: calc(var(--tc) * 0.82); border-color: rgba(255, 173, 94, 0.8); }
+.tc-boost.down { background: radial-gradient(circle at 50% 30%, #ffad5e, #ff8a1f); }
+.tc-drift { right: calc(env(safe-area-inset-right) + 22px + var(--tc) * 0.12); bottom: calc(env(safe-area-inset-bottom) + 24px + var(--tc) + 14px); width: calc(var(--tc) * 0.7); height: calc(var(--tc) * 0.7); font-size: 12px; }
+.tc-drift.down { background: radial-gradient(circle at 50% 30%, #9be8bd, #3fbf78); }
+.tc.air .tc-drift span::after { content: ' · roll'; }
+.tc-cam { right: calc(env(safe-area-inset-right) + 22px + var(--tc) + 22px); bottom: calc(env(safe-area-inset-bottom) + 24px + var(--tc) * 1.3); width: 48px; height: 48px; font-size: 10px; }
+.tc-cam-ic { display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(9, 12, 20, 0.6), 0 0 0 5px #fff; margin-bottom: 4px; }
+.tc-pause { left: calc(env(safe-area-inset-left) + 14px); top: calc(env(safe-area-inset-top) + 14px); width: 46px; height: 46px; border-radius: 12px; }
+.tc-pause span { display: none; }
+.tc-bars { display: block; width: 14px; height: 16px; border-left: 5px solid #fff; border-right: 5px solid #fff; }
+/* a replay: only a way out (its Skip is tappable) */
+.tc.replay .tc-zone, .tc.replay .tc-btn:not(.tc-pause) { visibility: hidden; }
+
+/* with the touch controls on screen, the boost meter sits above the buttons and the ball-cam sign beside Pause */
+.kui.dev-touch .boost { right: calc(env(safe-area-inset-right) + 18px); bottom: calc(env(safe-area-inset-bottom) + 24px + min(22vmin, 92px) * 1.85); width: 15rem; height: 15rem; }
+.kui.dev-touch .bc { left: calc(env(safe-area-inset-left) + 76px); top: calc(env(safe-area-inset-top) + 18px); bottom: auto; }
+.kui.dev-touch .bc .gp { display: none; }
+/* free play's chips and a replay's Skip are buttons there */
+.kui.dev-touch [data-touch] { pointer-events: auto; touch-action: manipulation; }
+.kui.dev-touch .chip.fp { padding: 0 1.2rem; border-radius: 1.6rem; background: rgba(9, 12, 20, 0.55); box-shadow: inset 0 0 0 0.15rem rgba(255, 255, 255, 0.25); }
+.kui.dev-touch .chip.fp .gp:empty { display: none; }
+.kui.dev-touch [data-touch].tapped { background: rgba(116, 169, 255, 0.55); }
+.kui.dev-touch .rp-skip { padding: 0 1.6rem; border-radius: 1.8rem; background: rgba(9, 12, 20, 0.6); box-shadow: inset 0 0 0 0.15rem rgba(255, 255, 255, 0.35); }
+.kui.dev-touch .m-hints { display: none; }
+.kui .g-touch {
+  display: inline-flex; align-items: center; height: 1.6em; padding: 0 0.7em; border-radius: 0.8em; vertical-align: middle;
+  border: 0.12em solid #fff; background: #0b0e16; color: #fff; font-size: 0.7em; font-weight: 700; letter-spacing: 0.1em; line-height: 1;
+}
+.kui .g-touch + .g-touch { margin-left: 0.25em; }

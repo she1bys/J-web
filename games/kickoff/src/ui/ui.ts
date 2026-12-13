@@ -13,7 +13,8 @@ import type { Game } from '../game/game.ts';
 import type { MatchEvent } from '../game/match.ts';
 import { type Settings, defaultSettings, saveSettings } from '../game/settings.ts';
 import type { CarEvent, Subsystem } from '../game/systems.ts';
-import { ICON, type Action, type Device, bound, prompt, refreshPrompts, setBinds, setDevice, setPadStyle } from './glyphs.ts';
+import { TouchControls } from './touch.ts';
+import { ICON, type Action, type Device, type Shown, bound, prompt, refreshPrompts, setBinds, setDevice, setPadStyle } from './glyphs.ts';
 import { BIND_GROUPS, BIND_LABEL, type BindAction, PAD_FIXED, PAD_LAYOUTS, defaultBinds, layoutBinds, matchLayout, padStyleOf } from '../game/binds.ts';
 import { Hud, TEAM_NAME, statsTable } from './hud.ts';
 import { Chat } from './chat.ts';
@@ -67,6 +68,8 @@ export class Ui implements Subsystem {
   menu!: MenuView;
   private nav = new MenuInput();
   private ob!: Onboarding;
+  private touch!: TouchControls;
+  private touchPause = false; // the on-screen Pause was tapped: taken as the pause button on the next frame
   private prefs = loadPrefs();
   private stack: string[] = [];
   private tab = 0;
@@ -130,6 +133,8 @@ export class Ui implements Subsystem {
     this.hud = new Hud(root);
     this.chat = new Chat(root);
     this.ob = new Onboarding(root);
+    this.touch = new TouchControls(root, game);
+    this.touch.onPause = () => { this.touchPause = true; };
     this.menu = new MenuView(root, (n) => this.sfx(n));
     this.menu.onPointer = () => { game.input.usingPad = false; };
     this.ob.onDone = () => this.finishTutorial();
@@ -1086,7 +1091,8 @@ export class Ui implements Subsystem {
     if (!this.net && game.net) this.hookNet(game.net);
     this.nav.typing = this.screen === 'join' || this.chat.typing;
     const nav = this.nav.poll(dt, game.input.padIndex);
-    const dev: Device = game.input.usingPad ? 'pad' : 'keys';
+    if (this.touchPause) { nav.pause = true; this.touchPause = false; }
+    const dev: Shown = game.input.usingPad ? 'pad' : game.input.usingTouch ? 'touch' : 'keys';
     // while waiting for a new binding, and until the button that set it is let go, the menus hear nothing
     if (this.binding || game.input.capturing || game.input.swallowing) return;
     if (setPadStyle(padStyleOf(game.input.padId))) {
@@ -1096,6 +1102,7 @@ export class Ui implements Subsystem {
     if (setDevice(dev)) {
       this.root.classList.toggle('dev-pad', dev === 'pad');
       this.root.classList.toggle('dev-keys', dev === 'keys');
+      this.root.classList.toggle('dev-touch', dev === 'touch');
       refreshPrompts(this.root);
     }
 
@@ -1168,6 +1175,7 @@ export class Ui implements Subsystem {
     const qc = game.input.takeQuickChat(), co = game.input.takeChatOpen(), ct = game.input.takeTeamChatOpen(); // (taken every frame, so none waits for later)
     this.chat.frame(dt, chatOn, chatOn ? qc : 0, chatOn && co, (i) => bound((['qc1', 'qc2', 'qc3', 'qc4'] as const)[i - 1], chatDev), chatOn && ct);
     this.ob.frame(game, dt, inPlay);
+    this.touch.frame(game, inPlay && !this.chat.typing);
     this.slideView(game, dt);
   }
 

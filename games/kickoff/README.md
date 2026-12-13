@@ -88,16 +88,22 @@ npm run test:full -w games/kickoff # adds the slow ones: match stats, online pla
 
 ## Controls
 
-| | Controller | Keys and mouse |
-| --- | --- | --- |
-| Drive, brake and reverse | Right trigger, left trigger | W, S |
-| Steer, and aim in the air | Left stick | A, D (W and S in the air) |
-| Jump (twice to double jump, with a direction to dodge) | Cross / A | K or right mouse button |
-| Boost | Circle / B | Left mouse button or J |
-| Powerslide, air roll | Square / X | Shift |
-| Air roll left, right | L1, R1 | Q, E |
-| Ball camera | Triangle / Y | Space |
-| Menu | Options / Menu | Esc |
+| | Controller | Keys and mouse | Touch |
+| --- | --- | --- | --- |
+| Drive, brake and reverse | Right trigger, left trigger | W, S | Stick up; pull it down to brake and reverse |
+| Steer, and aim in the air | Left stick | A, D (W and S in the air) | Stick |
+| Jump (twice to double jump, with a direction to dodge) | Cross / A | K or right mouse button | Jump |
+| Boost | Circle / B | Left mouse button or J | Boost |
+| Powerslide, air roll | Square / X | Shift | Drift |
+| Air roll left, right | L1, R1 | Q, E | Hold Drift and steer |
+| Ball camera | Triangle / Y | Space | Cam |
+| Menu | Options / Menu | Esc | Pause button, top left |
+
+On a phone or tablet the touch controls show during play (`src/ui/touch.ts`): the stick appears
+where the left thumb lands and follows it, and the buttons sit under the right thumb. They hide in
+the menus and as soon as a controller or the keyboard is used, and come back on the next touch.
+During a replay only Pause shows; tap the Skip chip to skip it. In free play the chips at the top
+are tappable too.
 
 Every button can be changed on the Controls page in the game's settings. On the controller tab
 there are also (`src/game/binds.ts`, `src/game/input.ts`):
