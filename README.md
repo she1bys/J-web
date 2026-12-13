@@ -98,6 +98,12 @@ like a controller's shoulder buttons.
 
 The games' menus share their own kit (`@joanagame/shared/menu` and `ui.css`): a title, a coloured
 header bar and a list of rows, worked with the mouse, touch, arrow keys or WASD, Enter and Esc.
+Every game's menus wear the dashboard's look, so all of them feel like one place: a light silver
+wash over the game, the game's name in big thin lowercase words, the screen's name in a grey bar
+over a silver window, the option you're on a glossy green that glows, and the keys in a dark grey
+bar at the bottom right. Pocket Stars and Midnight Chess build their menus from the kit; Kickoff
+and Gracia keep their own menu code and take the same colours (the `--x-*` variables in `ui.css`).
+The games' own in-play displays keep their looks.
 Everything respects the system's *reduce motion* setting.
 
 **Controllers**: the whole launcher works with a DualSense, DualShock, Xbox or any standard

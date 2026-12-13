@@ -95,10 +95,17 @@ export class MenuView {
     if (f < 0 && def.startOn) f = def.items.findIndex((it) => it.id === def.startOn);
     if (f < 0) f = def.items.findIndex((it) => it.kind !== 'tabs');
     this.focus = Math.max(0, f);
+    // The menus are the launcher's (tuckzed's dashboard): on the side and settings screens the game's name is the
+    // big title and the screen's own name heads the window of items, a grey bar over the silver; the lobby and the
+    // centred panels keep their title as the heading.
+    const bar = (def.layout === 'side' || def.layout === 'settings') && def.items.length > 0;
+    const back = def.back ? `<div class="m-back" data-back="1">${ICON.chevron}<span>Back</span></div>` : '';
     const head = def.wordmark
-      ? `<div class="wordmark" aria-label="Kickoff"><i class="wm-mark"></i><span>KICKOFF</span></div>`
-      : `<div class="m-head">${def.back ? `<div class="m-back" data-back="1">${ICON.chevron}<span>Back</span></div>` : ''}
-          ${def.kicker ? `<div class="m-kicker">${esc(def.kicker)}</div>` : ''}<h1>${esc(def.title)}</h1></div>`;
+      ? `<div class="m-head m-home"><div class="m-kicker">tuckzed</div><h1 class="wordmark" aria-label="Kickoff">Kickoff</h1></div>`
+      : bar
+        ? `<div class="m-head">${back}${def.kicker ? `<div class="m-kicker">${esc(def.kicker)}</div>` : ''}<h1 class="m-game">Kickoff</h1></div>`
+        : `<div class="m-head">${back}${def.kicker ? `<div class="m-kicker">${esc(def.kicker)}</div>` : ''}<h1>${esc(def.title)}</h1></div>`;
+    const barHtml = bar ? `<div class="m-bar"><span>${esc(def.wordmark ? 'Main menu' : def.title)}</span></div>` : '';
     const hints = (def.hints ?? ['move', 'select', 'back']).filter((h) => h !== 'back' || def.back).map((h) => {
       if (Array.isArray(h)) return `<span class="hint">${live(h[0])}<b>${esc(h[1])}</b></span>`;
       switch (h) {
@@ -115,7 +122,7 @@ export class MenuView {
       <div class="m-screen ${def.layout}${opts.keep ? ' keep' : ''}" data-screen="${def.id}">
         ${head}
         ${def.body ?? ''}
-        <div class="m-items${def.items.length > 6 ? ' many' : ''}">${def.items.map((it, i) => this.itemHtml(it, i)).join('')}</div>
+        ${barHtml}<div class="m-items${def.items.length > 6 ? ' many' : ''}">${def.items.map((it, i) => this.itemHtml(it, i)).join('')}</div>
       </div>
       <div class="m-hints ${def.layout}">${hints}</div>`;
     this.nodes = Array.from(this.root.querySelectorAll<HTMLElement>('.mi'));

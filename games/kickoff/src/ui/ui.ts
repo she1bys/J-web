@@ -6,6 +6,8 @@
 // Online play (game.net, on Patch or with ?online): the Online entry on the title, its menus, the room code entry, the
 // lobby and the online pause and full time; the flow follows the room (syncNet), whoever started it.
 
+// tuckzed's menu look (its colours and the Barlow faces) first, then the game's own interface over it
+import '@joanagame/shared/ui.css';
 import './ui.css';
 import type { Car } from '../sim/car.ts';
 import type { WorldEvent } from '../sim/world.ts';

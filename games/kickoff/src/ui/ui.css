@@ -852,3 +852,209 @@ html { font-size: min(calc(100vh / 72), calc(100vw / 104)); }
   border: 0.12em solid #fff; background: #0b0e16; color: #fff; font-size: 0.7em; font-weight: 700; letter-spacing: 0.1em; line-height: 1;
 }
 .kui .g-touch + .g-touch { margin-left: 0.25em; }
+
+/* ---------- tuckzed's look for the menus ----------
+   Every tuckzed game's menus are the launcher's (the Xbox 360 dashboard; the colours are shared/ui/ui.css's --x-*):
+   a light silver wash over the picture, the game's name in big thin lowercase words, the screen's name in a grey bar
+   over a silver window of items, the item you're on a glossy green that glows, and the keys in a dark grey bar.
+   The in-play display keeps its own look. */
+.kui .menu, .kui .bind-card, .kui .car-plate {
+  font-family: var(--ui-font); font-weight: 500; text-transform: lowercase; letter-spacing: 0; color: var(--x-text);
+  --dim: var(--x-quiet); --line: rgb(0 0 0 / 0.1);
+}
+.m-scrim.side, .m-scrim.lobby { background: linear-gradient(90deg, rgb(236 238 240 / 0.95) 0%, rgb(236 238 240 / 0.86) 36%, rgb(236 238 240 / 0.36) 58%, rgb(236 238 240 / 0) 80%); }
+.m-scrim.settings { background: linear-gradient(90deg, rgb(236 238 240 / 0.96) 0%, rgb(236 238 240 / 0.92) 62%, rgb(236 238 240 / 0.45) 78%, rgb(236 238 240 / 0.1) 94%); }
+.m-scrim.wide { background: rgb(236 238 240 / 0.96); }
+.m-scrim.center { background: rgb(20 22 26 / 0.5); }
+
+/* the heading: a small grey line, then the name in big thin words */
+.m-kicker { margin-bottom: 0.4rem; font: 500 1.7rem/1 var(--ui-font); letter-spacing: 0.01em; color: var(--x-quiet); }
+.m-head h1, .m-head h1.wordmark {
+  display: block; margin: 0; font: 300 8rem/0.95 var(--ui-font); letter-spacing: -0.02em; text-transform: lowercase; color: #1d1f22; white-space: nowrap;
+}
+.m-head.m-home { margin-bottom: 2.2rem; }
+.m-head.m-home h1 { font-size: 9.6rem; }
+.m-screen.settings h1, .m-screen.wide h1 { font-size: 5.6rem; }
+.m-screen.center h1 { font-size: 6.4rem; }
+.m-back { margin: 0 0 0.6rem -0.8rem; padding: 0.4rem 0.9rem 0.5rem 0.5rem; border-radius: 0.3rem; font: 500 1.7rem/1 var(--ui-font); letter-spacing: 0.01em; color: var(--x-quiet); }
+.m-back:hover { color: var(--x-deep-green); background: rgb(0 0 0 / 0.05); }
+.m-head { margin-bottom: 1.8rem; }
+
+/* the window: a grey bar with the screen's name over the silver list */
+.m-bar {
+  display: flex; align-items: center; min-height: 4.6rem; padding: 0 1.6rem 0.1rem; border-radius: 0.4rem 0.4rem 0 0;
+  background: var(--x-dark); color: #fff; text-shadow: var(--x-on-green); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+  font: 600 2rem/1 var(--ui-font); text-transform: lowercase; white-space: nowrap;
+}
+.m-items { gap: 0.2rem; padding: 0.6rem; border-radius: 0 0 0.4rem 0.4rem; background: var(--x-silver); box-shadow: var(--x-window); }
+.m-items:empty { display: none; }
+.m-screen.lobby .m-items { border-radius: 0.4rem; }
+.mi { border-radius: 0.3rem; }
+/* a hairline between items; none beside the one you're on */
+.mi::before { left: 1.2rem; right: 1.2rem; top: -0.1rem; bottom: auto; width: auto; height: 1px; border-radius: 0; background: rgb(0 0 0 / 0.08); opacity: 1; transform: none; transition: none; }
+.mi:first-child::before, .mi.focus::before, .mi.focus + .mi::before { opacity: 0; }
+.mi.btn, .m-items.many .mi.btn, .m-screen.settings .mi.btn, .m-screen[data-screen="music"] .mi.btn {
+  height: 4.8rem; padding: 0 1.4rem 0.1rem; font: 500 2.1rem/1 var(--ui-font); letter-spacing: 0; color: var(--x-text);
+}
+.m-items.many .mi.btn { height: 4.4rem; }
+.mi.btn.primary { color: var(--x-text); box-shadow: none; }
+.m-screen.side .mi.btn.primary, .m-screen.lobby .mi.btn.primary, .m-screen.settings .mi.btn, .m-screen[data-screen="music"] .mi.btn.primary { margin-top: 0; align-self: stretch; min-width: 0; }
+.m-screen.lobby .mi.btn.primary + .mi { margin-top: 0; }
+.mi.row, .m-screen.settings .mi.row, .mi.row.bind { height: 4.8rem; padding: 0 0.8rem 0.1rem 1.4rem; font: 500 2.1rem/1 var(--ui-font); letter-spacing: 0; color: var(--x-text); }
+.m-screen.settings .mi.row, .mi.row.bind { height: 4.4rem; }
+/* the one you're on: glossy green, glowing */
+.mi.btn.focus, .mi.row.focus, .mi.btn.primary.focus, .mi.tabs.focus {
+  z-index: 1; background: var(--x-green); color: #fff; text-shadow: var(--x-on-green); box-shadow: var(--x-gloss), var(--x-glow); transform: none;
+}
+.m-screen[data-screen="music"] .mi.btn.focus { transform: none; }
+.mi-note { font: 500 1.5rem/1 var(--ui-font); letter-spacing: 0.01em; color: var(--x-quiet); }
+.mi.focus .mi-note { color: rgb(255 255 255 / 0.92); }
+
+/* a choice: the options in a recessed strip, the chosen one a raised silver key */
+.seg { gap: 0.2rem; padding: 0.3rem; border-radius: 0.3rem; background: rgb(0 0 0 / 0.07); }
+.seg-o, .m-screen.settings .seg-o { height: 3.1rem; padding: 0 1.1rem 0.1rem; border-radius: 0.2rem; font: 600 1.8rem/1 var(--ui-font); color: var(--x-quiet); text-shadow: none; }
+.seg.n5 .seg-o, .seg.n6 .seg-o { font-size: 1.6rem; }
+.seg-o:hover { color: var(--x-text); }
+.seg-o.on { background: var(--x-silver-hi); color: var(--x-text); box-shadow: var(--x-edge); }
+.mi.focus .seg { background: rgb(0 0 0 / 0.16); }
+.mi.focus .seg-o { color: rgb(255 255 255 / 0.88); }
+.mi.focus .seg-o.on { background: #fff; color: var(--x-text); }
+/* a slider */
+.sl-track { background: rgb(0 0 0 / 0.16); }
+.sl-fill { background: #8a8a8a; }
+.sl-thumb { background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2), 0 1px 2px rgb(0 0 0 / 0.3); }
+.mi.focus .sl-track { background: rgb(0 0 0 / 0.2); }
+.mi.focus .sl-fill { background: #fff; }
+.mi.focus .sl-thumb { box-shadow: 0 0 0 0.45rem rgb(255 255 255 / 0.4); }
+.sl-v, .m-screen.settings .sl-v { font: 600 2rem/1 var(--ui-font); }
+/* tabs, as a row of the window */
+.mi.tabs { height: 4.8rem; margin-bottom: 0.2rem; }
+.tab { height: 3.4rem; padding: 0 1.5rem 0.1rem; border-radius: 0.3rem; font: 600 1.9rem/1 var(--ui-font); color: var(--x-quiet); }
+.tab:hover { color: var(--x-text); }
+.tab.on { background: var(--x-silver-hi); color: var(--x-text); box-shadow: var(--x-edge); }
+.mi.tabs.focus .tab { color: rgb(255 255 255 / 0.88); }
+.mi.tabs.focus .tab.on { background: #fff; color: var(--x-text); text-shadow: none; }
+.m-screen.settings[data-screen="controls"] .mi.tabs { background: var(--x-silver); }
+.m-screen.settings[data-screen="controls"] .mi.tabs.focus { background: var(--x-green); }
+.m-screen.settings[data-screen="controls"] .m-items, .m-screen[data-screen="music"] .m-items { padding: 0.6rem; scrollbar-color: rgb(0 0 0 / 0.3) transparent; }
+.bind-none { font: 500 1.6rem/1 var(--ui-font); color: var(--x-quiet); }
+.mi.focus .bind-none { color: rgb(255 255 255 / 0.9); }
+
+/* the keys: the dark bar bottom right, as the launcher's */
+.m-hints, .m-hints.center {
+  left: auto; right: 2.4rem; bottom: 2rem; gap: 1.8rem; padding: 0.7rem 1.4rem; border-radius: 0.3rem;
+  background: var(--x-dark); color: #fff; text-shadow: var(--x-on-green); box-shadow: 0 0.6rem 2rem -0.8rem rgb(0 0 0 / 0.4);
+  font: 500 1.5rem/1 var(--ui-font); letter-spacing: 0.01em; text-transform: lowercase;
+}
+.m-hints:empty { display: none; }
+.hint .gp { font-size: 1.9rem; }
+.hint b { font-weight: 500; }
+
+/* the centred panel (full time, joining, a lost connection): a silver window over the dimmed game */
+.m-screen.center { border-radius: 0.4rem; background: var(--x-silver); box-shadow: var(--x-window); padding: 3rem 3rem 2.4rem; }
+.m-screen.center .m-items { padding: 0; background: none; box-shadow: none; }
+.m-screen.center .m-kicker { color: var(--x-quiet); }
+.es-n { font: 300 8.4rem/1 var(--ui-font); color: #1d1f22; }
+.es-team { font: 600 2rem/1 var(--ui-font); letter-spacing: 0.01em; color: var(--team); }
+.es-dash { background: rgb(0 0 0 / 0.3); }
+
+/* the title's now-playing chip and the parked car's card */
+.np-chip { border-radius: 0.3rem; background: rgb(255 255 255 / 0.7); box-shadow: var(--x-edge); font: 500 1.6rem/1.1 var(--ui-font); color: var(--x-ink); }
+.np-chip .ic { color: var(--x-deep-green); }
+.car-plate { border-radius: 0.4rem; background: var(--x-silver); box-shadow: var(--x-window), inset 0.4rem 0 0 var(--x-lime); border-left: 0; }
+.cp-k { font: 500 1.5rem/1 var(--ui-font); letter-spacing: 0.01em; color: var(--x-quiet); }
+.cp-n { font: 300 3.6rem/1 var(--ui-font); color: #1d1f22; }
+.car-plate.big .cp-n { font-size: 5.2rem; }
+.cp-by { color: var(--x-quiet); }
+
+/* the controls page: white cards, the pad drawn in grey ink */
+.ctl-dev { border-radius: 0.3rem; background: rgb(0 0 0 / 0.07); }
+.ctl-dev span { border-radius: 0.2rem; font: 600 1.7rem/1 var(--ui-font); color: var(--x-quiet); }
+.kui.dev-pad .ctl-dev .pad, .kui.dev-keys .ctl-dev .keys { background: var(--x-silver-hi); color: var(--x-text); box-shadow: var(--x-edge); }
+.ctl-card { border-radius: 0.4rem; background: rgb(255 255 255 / 0.85); box-shadow: var(--x-edge); }
+.ctl-card h2 { font: 600 1.6rem/1 var(--ui-font); letter-spacing: 0.01em; color: var(--x-quiet); }
+.ctl-row { border-top-color: rgb(0 0 0 / 0.08); font: 500 2.1rem/1 var(--ui-font); }
+.ctl-l em { color: var(--x-quiet); letter-spacing: 0.01em; }
+.pd text { font-family: var(--ui-font); letter-spacing: 0; }
+.pd-l { fill: var(--x-text); font-weight: 500; }
+.pd-n { fill: var(--x-deep-green); }
+.pd-s { fill: var(--x-quiet); }
+.pd-body { fill: rgb(0 0 0 / 0.04); stroke: #5a5d62; }
+.pd-mid { stroke: rgb(0 0 0 / 0.2); }
+.pd-trig { fill: rgb(0 0 0 / 0.06); stroke: #3a3d42; }
+.pd-btn { fill: #fff; stroke: #3a3d42; }
+.pd-cap { fill: #3a3d42; }
+.pd-sym { stroke: #3a3d42; }
+.pd-line { stroke: var(--x-deep-green); }
+.pd-dot { fill: var(--x-deep-green); stroke: #fff; }
+
+/* the credits */
+.cr h2 { font: 600 1.7rem/1 var(--ui-font); letter-spacing: 0.01em; text-transform: lowercase; color: var(--x-quiet); }
+.cr-item { border-radius: 0.4rem; background: rgb(255 255 255 / 0.85); box-shadow: var(--x-edge); }
+.cr-top b { color: var(--x-text); font-weight: 600; }
+.cr-lic { border-radius: 0.2rem; background: rgb(0 0 0 / 0.07); color: var(--x-ink); }
+.cr-by { color: var(--x-quiet); }
+.cr-url { color: var(--x-deep-green); }
+.cr-note { color: var(--x-quiet); text-transform: none; letter-spacing: 0.01em; }
+.m-scrollbar { background: rgb(0 0 0 / 0.08); }
+.m-scrollbar i { background: rgb(0 0 0 / 0.35); }
+
+/* the music player */
+.mp { border-radius: 0.4rem; background: rgb(255 255 255 / 0.85); box-shadow: var(--x-edge); }
+.mp-t { color: var(--x-text); font-weight: 600; }
+.mp-a, .mp-time { color: var(--x-quiet); }
+.mp-bar { background: rgb(0 0 0 / 0.12); }
+.mp-fill { background: var(--x-green); }
+.mi.btn.playing { color: var(--x-text); }
+.mi.btn.playing .mi-l::after { background: var(--x-deep-green); }
+.mi.btn.playing.focus { color: #fff; }
+.mi.btn.playing.focus .mi-l::after { background: #fff; }
+
+/* online: the lobby's seats are silver plates under the sides' colours; the code in big thin figures */
+.m-screen[data-screen='lobby'] h1 { font: 300 8rem/1 var(--ui-font); letter-spacing: 0.08em; text-transform: uppercase; color: #1d1f22; text-shadow: none; }
+.lob-chip { border-radius: 0.3rem; background: rgb(255 255 255 / 0.7); box-shadow: var(--x-edge); font: 500 1.6rem/1 var(--ui-font); letter-spacing: 0.01em; color: var(--x-ink); }
+.lob-chip .ic { color: var(--x-deep-green); }
+.lob-chip.ok { color: var(--x-deep-green); }
+.menu .net-marks i { background: var(--x-deep-green); box-shadow: none; }
+.lob-teams::before { display: none; }
+.lob-tn { font: 600 2rem/1 var(--ui-font); letter-spacing: 0.01em; }
+.lob-seat::before { background: var(--x-silver); box-shadow: var(--x-edge); }
+.lob-name { font: 500 2.1rem/1 var(--ui-font); color: var(--x-text); }
+.lob-tag { background: rgb(0 0 0 / 0.1); color: var(--x-ink); font-family: var(--ui-font); letter-spacing: 0.02em; }
+.lob-seat.bot::before { background: rgb(255 255 255 / 0.45); box-shadow: inset 0 0 0 0.1rem rgb(0 0 0 / 0.08); }
+.lob-seat.bot .lob-name { color: var(--x-quiet); }
+.lob-seat.bot .lob-tag { background: none; box-shadow: inset 0 0 0 0.1rem rgb(0 0 0 / 0.2); color: var(--x-quiet); }
+.lob-you { background: var(--team); box-shadow: none; }
+.lob-seat.you::before { background: #fff; box-shadow: inset 0 0 0 0.1rem rgb(0 0 0 / 0.1), 0 0 1.6rem var(--team-glow); }
+.lob-mid { background: rgb(0 0 0 / 0.25); }
+.net-line { font: 500 1.8rem/1 var(--ui-font); letter-spacing: 0.01em; color: var(--x-ink); }
+/* entering a room code */
+.cp-slot { border-radius: 0.3rem; background: rgb(255 255 255 / 0.7); box-shadow: inset 0 0 0 0.1rem rgb(0 0 0 / 0.12); }
+.cp-slot b { font: 300 5.4rem/1 var(--ui-font); color: #1d1f22; text-shadow: none; text-transform: uppercase; }
+.cp-slot i { background: rgb(0 0 0 / 0.18); }
+.cp-slot.on i { background: rgb(0 0 0 / 0.4); }
+.cp-slot.cur { box-shadow: inset 0 0 0 0.15rem var(--x-lime); }
+.cp-slot.cur i { background: var(--x-lime); box-shadow: 0 0 0.8rem rgb(142 219 70 / 0.8); }
+.cp-key { border-radius: 0.3rem; background: rgb(255 255 255 / 0.7); box-shadow: var(--x-edge); font: 600 2.2rem/1 var(--ui-font); color: var(--x-text); text-transform: uppercase; }
+.cp-key.wide { font-size: 1.7rem; letter-spacing: 0.01em; text-transform: lowercase; }
+.cp-key:hover { background: #fff; color: var(--x-text); }
+.cp-key.focus { background: var(--x-green); color: #fff; text-shadow: var(--x-on-green); box-shadow: var(--x-gloss), var(--x-glow); }
+.cp-key.go { color: #a0a0a0; }
+.cp-key.go.ready { background: var(--x-green); color: #fff; text-shadow: var(--x-on-green); box-shadow: var(--x-gloss); }
+.cp-key.go.focus { background: #c9c9c9; color: #fff; box-shadow: var(--x-edge), 0 0 0 2px #fff; }
+.cp-key.go.ready.focus { background: var(--x-green-hi); box-shadow: var(--x-gloss), var(--x-glow); }
+/* rebinding: the box waiting for the new button */
+.bind-box { background: rgb(20 22 26 / 0.5); }
+.bind-card { border-radius: 0.4rem; background: var(--x-silver); box-shadow: var(--x-window); }
+.bind-t, .bind-c { font: 500 1.7rem/1 var(--ui-font); letter-spacing: 0.01em; color: var(--x-quiet); text-transform: lowercase; }
+.bind-q { font: 300 4.4rem/1 var(--ui-font); color: #1d1f22; }
+.kui .menu .g-key, .kui .menu .g-small { text-transform: uppercase; }
+/* the settings pages are long: the bar names them, so the big name gives way to their rows */
+.m-screen.settings { top: 1.6rem; }
+.m-screen.settings .m-head { margin-bottom: 0.8rem; }
+.m-screen.settings .m-head h1 { display: none; }
+.m-screen.settings .mi.row, .m-screen.settings .mi.row.bind, .m-screen.settings .mi.btn { height: 4rem; }
+.m-screen.settings .mi.tabs { height: 4.4rem; }
+/* the car's card stands clear above the keys' bar */
+.car-plate { bottom: 9.4rem; right: 2.4rem; }
+.kui.dev-touch .car-plate { bottom: 4.6rem; }

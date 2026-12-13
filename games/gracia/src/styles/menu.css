@@ -1,59 +1,94 @@
-/* Pixel buttons and menu screens (title menu and pause menu). */
+/* Menu screens (title menu and pause menu), in tuckzed's look: the launcher's (the Xbox 360 dashboard's, from
+   shared/ui/ui.css): a silver window under a grey bar with the screen's name, the option you're on a glossy green
+   that glows. The pixel name on the title screen stays the game's own. */
 .menu {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 12px;
+  align-items: stretch;
+  gap: 2px;
+  width: min(400px, 88vw);
   margin-top: calc(var(--px) * 2.5);
   max-height: calc(100dvh - var(--px) * 12);
   overflow-y: auto;
-  padding: 4px 8px 10px;
+  padding: 6px;
+  border-radius: 4px;
+  background: var(--x-silver);
+  box-shadow: var(--x-window);
+  font-family: var(--ui-font);
+  color: var(--x-text);
   scrollbar-width: none;
 }
 .menu::-webkit-scrollbar { display: none; }
 .menu[hidden] { display: none; }
+/* the grey bar: the screen's title, or "main menu" on the first screen */
+.menu-title, .menu:not(:has(> .menu-title))::before {
+  display: flex; align-items: center; flex-shrink: 0;
+  min-height: 46px; margin: -6px -6px 4px; padding: 0 16px 1px;
+  border-radius: 4px 4px 0 0; background: var(--x-dark); color: #fff; text-shadow: var(--x-on-green);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .25);
+  font: 600 20px/1 var(--ui-font); letter-spacing: 0; text-transform: lowercase;
+}
+.menu:not(:has(> .menu-title))::before { content: "main menu"; }
 
+/* a button: silver, green when you're on it (the menus' options are rows of their window, below) */
 .btn {
-  font-family: var(--font-pixel);
-  text-transform: uppercase;
-  font-size: clamp(14px, 4vw, 17px);
-  letter-spacing: .14em;
+  font: 600 17px/1 var(--ui-font);
+  text-transform: lowercase;
+  letter-spacing: .01em;
   width: min(320px, 80vw);
-  min-height: 48px;
-  padding: 10px 8px;
+  min-height: 46px;
+  padding: 8px 18px;
   flex-shrink: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  color: var(--ink);
-  background: var(--paper);
-  border: 3px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
+  justify-content: center;
+  gap: 12px;
+  color: var(--x-ink);
+  background: var(--x-silver);
+  border: 0;
+  border-radius: 3px;
+  box-shadow: var(--x-edge);
   cursor: pointer;
+  transition: background .1s linear, color .1s linear, box-shadow .12s ease;
 }
-.btn:focus-visible { background: var(--ink); color: var(--paper); outline: none; }
+.btn:focus-visible, .btn:focus { background: var(--x-green); color: #fff; text-shadow: var(--x-on-green); box-shadow: var(--x-gloss), var(--x-glow); outline: none; }
 /* Only on devices with a real hover (iPhones keep "hover" stuck after a tap) */
 @media (hover: hover) {
-  .btn:hover { background: var(--ink); color: var(--paper); }
+  .btn:hover { background: var(--x-green); color: #fff; text-shadow: var(--x-on-green); box-shadow: var(--x-gloss), var(--x-glow); }
 }
-.btn:active { transform: translate(4px, 4px); box-shadow: none; }
-.btn-detail { font-size: 10px; letter-spacing: .08em; opacity: .7; }
+.btn:active { transform: scale(.98); }
+.btn-detail { font: 500 14px/1 var(--ui-font); letter-spacing: .01em; text-transform: none; color: var(--x-quiet); white-space: nowrap; }
+.btn:focus .btn-detail, .btn:focus-visible .btn-detail { color: rgb(255 255 255 / .92); }
+@media (hover: hover) { .btn:hover .btn-detail { color: rgb(255 255 255 / .92); } }
 .pop { animation: place .18s steps(3) both; }
 
-.menu-title {
-  font: clamp(20px, 6vw, 30px) var(--font-pixel);
-  text-transform: uppercase;
-  letter-spacing: .2em;
-  margin-bottom: 4px;
+/* in a menu's window: full-width rows, the words on the left, a hairline between them */
+.menu .btn {
+  position: relative; width: 100%; min-height: 48px; padding: 0 14px; justify-content: space-between;
+  background: transparent; box-shadow: none; color: var(--x-text); text-align: left;
+  font: 500 19px/1.1 var(--ui-font);
 }
+.menu .btn + .btn::before { content: ""; position: absolute; left: 12px; right: 12px; top: -1px; height: 1px; background: rgb(0 0 0 / .08); }
+.menu .btn:focus::before, .menu .btn:focus + .btn::before { opacity: 0; }
+.menu .btn:focus, .menu .btn:focus-visible { z-index: 1; background: var(--x-green); color: #fff; box-shadow: var(--x-gloss), var(--x-glow); }
+@media (hover: hover) {
+  .menu .btn:hover { z-index: 1; background: var(--x-green); color: #fff; box-shadow: var(--x-gloss), var(--x-glow); }
+  .menu .btn:hover::before, .menu .btn:hover + .btn::before { opacity: 0; }
+}
+
 .menu-text {
-  font: 13px var(--font-pixel);
-  text-transform: uppercase;
-  letter-spacing: .18em;
-  line-height: 2;
-  text-align: center;
+  margin: 4px 0;
+  padding: 10px 14px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / .92);
+  box-shadow: inset 3px 0 0 var(--x-lime), var(--x-edge);
+  font: 500 15px/1.45 var(--ui-font);
+  letter-spacing: 0;
+  color: var(--x-ink);
+  text-align: left;
 }
+.menu-text b { color: var(--x-text); }
+.menu-text small { font-size: 13px; color: var(--x-quiet); }
 
 .pause {
   position: absolute;
@@ -61,35 +96,36 @@
   z-index: 20;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, .86);
+  background: rgb(236 238 240 / .88);
 }
 .pause[hidden] { display: none; }
-.pause .menu { margin: 0; max-height: 100%; padding-top: 16px; }
+.pause .menu { margin: 0; max-height: calc(100% - 32px); }
 
 /* Short landscape screens (phones): tighter menus */
 @media (max-height: 480px) {
-  .menu { gap: 8px; }
-  .btn { min-height: 40px; padding: 6px 8px; font-size: 13px; }
-  .btn-detail { font-size: 9px; }
-  .menu-title { font-size: 18px; }
-  .menu-text { font-size: 11px; }
+  .menu { gap: 1px; }
+  .menu-title, .menu:not(:has(> .menu-title))::before { min-height: 38px; font-size: 17px; }
+  .btn, .menu .btn { min-height: 38px; font-size: 16px; }
+  .btn-detail { font-size: 12px; }
+  .menu-text { padding: 6px 12px; font-size: 13px; }
 }
 
 /* Text fields in menus (world name, seed) */
 .field {
   width: min(320px, 80vw); flex-shrink: 0;
-  display: flex; flex-direction: column; gap: 4px;
-  font-family: var(--font-pixel); text-transform: uppercase;
+  display: flex; flex-direction: column; gap: 5px; padding: 6px 14px 8px;
+  font-family: var(--ui-font);
 }
-.field-label { font-size: 10px; letter-spacing: .2em; }
+.menu .field { width: 100%; }
+.field-label { font-size: 14px; font-weight: 500; text-transform: lowercase; color: var(--x-quiet); }
 .field input {
-  height: 44px; padding: 0 10px;
+  height: 40px; padding: 0 10px;
   /* 16px or more stops iPhones zooming in when the field is tapped */
-  font: 16px var(--font-pixel); color: var(--ink);
-  background: var(--paper); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); outline: none;
+  font: 600 16px var(--ui-font); color: var(--x-text);
+  background: #fff; border: 1px solid #8c8c8c; border-radius: 2px; box-shadow: inset 0 1px 3px rgb(0 0 0 / .12); outline: none;
   -webkit-user-select: text; user-select: text;
 }
-.field input:focus { background: #fff4f8; }
+.field input:focus { outline: 2px solid var(--x-lime); outline-offset: 1px; }
 
 /* Character preview in Settings → Character */
 .look-preview {
@@ -118,16 +154,16 @@
 .room-code {
   display: inline-block;
   margin-top: 6px;
-  font-size: 1.6em;
-  letter-spacing: 0.25em;
-  font-weight: 700;
+  font: 300 2.2em/1 var(--ui-font);
+  letter-spacing: 0.18em;
+  color: #1d1f22;
 }
 
 /* Your avatar beside who's playing, on the main menu */
 .menu-avatar {
   width: 44px; height: 44px; flex: none; object-fit: cover;
-  border: 2px solid currentColor;
+  border-radius: 3px; box-shadow: var(--x-edge);
 }
 .menu-text:has(> .menu-avatar) {
-  display: flex; align-items: center; justify-content: center; gap: 12px; text-align: left;
+  display: flex; align-items: center; justify-content: flex-start; gap: 12px; text-align: left;
 }

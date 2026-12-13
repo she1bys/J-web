@@ -50,9 +50,10 @@
 
 .hint {
   margin-top: calc(var(--px) * 3);
-  font: 13px var(--font-pixel);
-  text-transform: uppercase;
-  letter-spacing: .3em;
+  font: 500 17px/1 var(--ui-font);
+  text-transform: lowercase;
+  letter-spacing: .01em;
+  color: var(--x-quiet);
   animation: blink 1.1s steps(1) infinite;
 }
 .hint.off { visibility: hidden; }

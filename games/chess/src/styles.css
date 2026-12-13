@@ -2,6 +2,9 @@
 :root {
   --ui-accent: #f2c14e;
   --bg: #05071a;
+  /* the HUD's own dark panels (the menus are the launcher's silver ones, from ui.css) */
+  --panel: rgba(10, 12, 20, 0.86);
+  --ink-2: #c4c8d2;
   color-scheme: dark;
 }
 
@@ -31,7 +34,7 @@ button, input { font: inherit; color: inherit; }
   font: 800 22px/1 var(--ui-display); letter-spacing: 0.06em; text-transform: uppercase;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-shadow: 0 1px 8px rgba(0,0,0,.6);
 }
-.status-last { font: 600 13px/1 var(--ui-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-muted); }
+.status-last { font: 600 13px/1 var(--ui-display); letter-spacing: 0.12em; text-transform: uppercase; color: #9aa0ad; }
 .status.check .status-main { color: #ff5a6e; }
 
 .seat { position: absolute; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); display: flex; justify-content: center; pointer-events: auto; }
@@ -42,7 +45,7 @@ button, input { font: inherit; color: inherit; }
 
 .player {
   display: flex; align-items: center; gap: 12px; min-width: 200px; max-width: 100%; padding: 6px 16px 6px 6px;
-  background: var(--ui-panel); border-left: 4px solid transparent; transition: border-color .2s var(--ui-ease);
+  background: var(--panel); border-left: 4px solid transparent; transition: border-color .2s var(--ui-ease);
 }
 .player.active { border-left-color: var(--ui-accent); }
 .avatar { width: 44px; height: 44px; flex: none; background: rgba(255,255,255,.08); display: grid; place-items: center; overflow: hidden; }
@@ -54,7 +57,7 @@ button, input { font: inherit; color: inherit; }
 .player.active .pname { color: var(--ui-accent); }
 .taken { display: flex; align-items: center; min-height: 18px; flex-wrap: wrap; }
 .taken-piece { width: 18px; height: 18px; margin-right: -4px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
-.lead { margin-left: 9px; font: 700 14px/1 var(--ui-display); letter-spacing: .04em; color: var(--ui-ink-2); }
+.lead { margin-left: 9px; font: 700 14px/1 var(--ui-display); letter-spacing: .04em; color: var(--ink-2); }
 
 .narrow .avatar { width: 38px; height: 38px; }
 .narrow .pname { font-size: 16px; }
@@ -64,14 +67,14 @@ button, input { font: inherit; color: inherit; }
 
 .loading {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 14px;
-  font: 700 16px/1.2 var(--ui-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-ink-2); text-align: center; max-width: 80vw; pointer-events: none;
+  font: 700 16px/1.2 var(--ui-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); text-align: center; max-width: 80vw; pointer-events: none;
 }
 .spinner { width: 34px; height: 34px; border: 3px solid rgba(255,255,255,.18); border-top-color: #fff; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .toast {
   position: absolute; left: 50%; top: 22%; transform: translate(-50%, -6px); opacity: 0; pointer-events: none;
-  padding: 12px 22px; background: var(--ui-panel); border-bottom: 3px solid var(--ui-accent);
+  padding: 12px 22px; background: var(--panel); border-bottom: 3px solid var(--ui-accent);
   font: 700 19px/1.15 var(--ui-display); letter-spacing: 0.06em; text-transform: uppercase; text-align: center; max-width: min(90vw, 480px);
   transition: opacity .25s var(--ui-ease), transform .25s var(--ui-ease);
 }

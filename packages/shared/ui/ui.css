@@ -1,8 +1,11 @@
 /*
- * tuckzed menus: minimal, square and bold. Dark see-through panels over the game, big
- * condensed capitals, a coloured header bar, and one bright white bar for whatever is selected.
- * Every app imports this file and sets --ui-accent to its own colour.
+ * tuckzed menus, in the launcher's look (the Xbox 360 dashboard's): a light silver wash over the
+ * game, big thin lowercase words, silver panels under a grey title bar, and the row you're on a
+ * glossy green that glows. Every game's menus use this, so they all feel like one place; the
+ * --x-* colours are here for a game's own screens to use too.
+ * The gradients are adapted from 360CSS by Tarmo1 (MIT licence, github.com/tarmo1/360css).
  */
+@import "@fontsource/barlow/300.css";
 @import "@fontsource/barlow/400.css";
 @import "@fontsource/barlow/500.css";
 @import "@fontsource/barlow/600.css";
@@ -12,86 +15,119 @@
 @import "@fontsource/barlow-condensed/800.css";
 
 :root {
+  /* the dashboard's materials */
+  --x-silver: linear-gradient(180deg, #ececec 0%, #e3e3e3 45%, #d4d4d4 92%);
+  --x-silver-hi: linear-gradient(180deg, #f7f7f7 0%, #ececec 45%, #dedede 92%);
+  --x-green: linear-gradient(0deg, #738f32 0%, #8edb46 100%);
+  --x-green-hi: linear-gradient(0deg, #7fa236 0%, #a3e85a 100%);
+  --x-dark: linear-gradient(0deg, #707070 7%, #999999 63%, #a3a3a3 80%);
+  --x-red: linear-gradient(0deg, #a3262f 0%, #e2515b 100%);
+  --x-text: #26292d;
+  --x-ink: #525252;
+  --x-quiet: #6b6b6b;
+  --x-lime: #8edb46;
+  --x-deep-green: #3a8a12;
+  --x-edge: inset 0 1px 0 rgb(255 255 255 / 0.65), 0 1px 2px rgb(0 0 0 / 0.18);
+  --x-gloss: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 1px 2px rgb(0 0 0 / 0.2);
+  --x-glow: 0 0 0 2px #fff, 0 0 16px 2px rgb(142 219 70 / 0.55);
+  --x-window: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.16), 0 22px 48px -16px rgb(0 0 0 / 0.55);
+  --x-wash: #eceef0;
+  --x-on-green: 0 1px 1px rgb(0 0 0 / 0.25);
+
   --ui-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ui-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
-  --ui-accent: #ff2f7d;
-  --ui-on-accent: #0a0a0c;
-  --ui-ink: #ffffff;
-  --ui-ink-2: rgba(255, 255, 255, 0.78);
-  --ui-muted: rgba(255, 255, 255, 0.55);
-  --ui-panel: rgba(8, 9, 12, 0.78);
-  --ui-row: rgba(0, 0, 0, 0.58);
-  --ui-row-line: rgba(255, 255, 255, 0.07);
-  --ui-select: #ffffff;
-  --ui-on-select: #0a0a0c;
-  --ui-scrim: rgba(4, 5, 8, 0.55);
+  /* a game's own colour: a thin line here and there (the menus themselves are the same in all) */
+  --ui-accent: #8edb46;
+  --ui-on-accent: #fff;
+  --ui-ink: var(--x-text);
+  --ui-ink-2: var(--x-ink);
+  --ui-muted: #8a8a8a;
+  --ui-panel: var(--x-silver);
+  --ui-row: var(--x-silver);
+  --ui-row-line: rgb(0 0 0 / 0.08);
+  --ui-select: var(--x-green);
+  --ui-on-select: #fff;
+  --ui-scrim: rgb(20 22 26 / 0.5);
   --ui-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* ————— the menu screen ————— */
+/* ————— the menu screen: the game on the right, a light wash on the left for the menu ————— */
 .ui-screen {
   position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-start;
   padding: max(24px, env(safe-area-inset-top)) max(6vw, 20px) max(24px, env(safe-area-inset-bottom));
   overflow-y: auto; font-family: var(--ui-font); color: var(--ui-ink);
-  background: linear-gradient(90deg, rgba(3, 4, 7, 0.86) 0%, rgba(3, 4, 7, 0.55) 46%, rgba(3, 4, 7, 0.08) 100%);
+  background: linear-gradient(90deg, rgb(236 238 240 / 0.94) 0%, rgb(236 238 240 / 0.8) 34%, rgb(236 238 240 / 0.28) 62%, rgb(236 238 240 / 0) 82%);
   animation: ui-in 0.22s var(--ui-ease);
   -webkit-user-select: none; user-select: none;
 }
+/* (over a game in progress: the game dimmed, the window in the middle) */
 .ui-screen.ui-dim { background: var(--ui-scrim); align-items: center; }
 .ui-screen.ui-dim .ui-panel { margin: auto; }
+.ui-screen.ui-dim .ui-title, .ui-screen.ui-dim .ui-kicker, .ui-screen.ui-dim .ui-kicker a { color: #fff; text-shadow: 0 2px 16px rgb(0 0 0 / 0.5); }
+.ui-screen.ui-dim .ui-title small { color: rgb(255 255 255 / 0.85); }
+.ui-screen.ui-dim .ui-foot { color: rgb(255 255 255 / 0.75); }
 @keyframes ui-in { from { opacity: 0; } }
 
 /* auto margins centre the panel yet let a list taller than the screen scroll from its top */
-.ui-panel { margin-block: auto; width: min(460px, 100%); display: flex; flex-direction: column; animation: ui-slide 0.28s var(--ui-ease); }
-@keyframes ui-slide { from { opacity: 0; transform: translateX(-14px); } }
+.ui-panel { margin-block: auto; width: min(460px, 100%); display: flex; flex-direction: column; animation: ui-slide 0.32s var(--ui-ease); }
+@keyframes ui-slide { from { opacity: 0; transform: translateX(-18px); } }
 
-.ui-kicker {
-  margin: 0 0 6px; font: 700 13px/1 var(--ui-display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--ui-ink-2);
-}
-.ui-kicker a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
-.ui-kicker a:hover, .ui-kicker a:focus-visible { color: #fff; }
+.ui-kicker { margin: 0 0 4px; font: 500 15px/1 var(--ui-font); letter-spacing: 0.01em; text-transform: lowercase; color: var(--x-quiet); }
+.ui-kicker a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: color 0.12s; }
+.ui-kicker a:hover, .ui-kicker a:focus-visible { color: var(--x-deep-green); outline: none; }
+/* the game's name: big thin lowercase words, like the dashboard's tabs */
 .ui-title {
-  margin: 0 0 18px; font: 800 clamp(46px, 8.5vw, 84px)/0.86 var(--ui-display); text-transform: uppercase; letter-spacing: 0.005em;
-  color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.45);
+  margin: 0 0 18px; font: 300 clamp(48px, 7.4vw, 86px)/0.95 var(--ui-font); text-transform: lowercase; letter-spacing: -0.02em;
+  color: #1d1f22;
 }
-.ui-title small { display: block; margin-top: 8px; font: 600 15px/1.2 var(--ui-font); letter-spacing: 0.02em; text-transform: none; color: var(--ui-ink-2); text-shadow: none; }
+.ui-title small { display: block; margin-top: 8px; font: 500 16px/1.25 var(--ui-font); letter-spacing: 0.01em; text-transform: lowercase; color: var(--x-quiet); }
 
-/* the header bar over the list */
+/* ————— the window: a grey title bar over a silver body ————— */
 .ui-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 16px;
-  background: var(--ui-accent); color: var(--ui-on-accent);
-  font: 800 20px/1 var(--ui-display); letter-spacing: 0.06em; text-transform: uppercase;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 0 8px 0 16px;
+  border-radius: 4px 4px 0 0; background: var(--x-dark); color: #fff; text-shadow: var(--x-on-green);
+  font: 600 20px/1 var(--ui-font); letter-spacing: 0; text-transform: lowercase;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
 }
-.ui-count { font: 700 15px/1 var(--ui-display); letter-spacing: 0.04em; opacity: 0.75; }
+.ui-count { font: 600 14px/1 var(--ui-font); letter-spacing: 0.02em; opacity: 0.9; padding-right: 8px; }
 .ui-head > span:first-child { flex: 1; }
-/* a balance or score in the header bar: white on black */
+/* a balance or score in the title bar: a small silver chip */
 .ui-badge {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px;
-  background: #0a0b0f; color: #fff; font: 800 18px/1 var(--ui-display); letter-spacing: 0.03em;
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 7px; border-radius: 3px;
+  background: var(--x-silver-hi); color: var(--x-text); text-shadow: none; box-shadow: var(--x-edge);
+  font: 700 16px/1 var(--ui-font); letter-spacing: 0.01em;
 }
 .ui-badge svg, .ui-value-text svg { flex: none; }
 .ui-value-text { display: inline-flex; align-items: center; gap: 6px; }
 
-.ui-list { display: flex; flex-direction: column; background: var(--ui-row); }
+.ui-list {
+  display: flex; flex-direction: column; padding: 6px; gap: 2px; border-radius: 0 0 4px 4px;
+  background: var(--x-silver); box-shadow: var(--x-window);
+}
 .ui-row {
   position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
-  min-height: 50px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--ui-row-line); border-radius: 0;
-  background: transparent; color: var(--ui-ink); cursor: pointer; text-align: left;
-  font: 700 19px/1.1 var(--ui-display); letter-spacing: 0.05em; text-transform: uppercase;
-  transition: background 0.08s linear, color 0.08s linear;
+  min-height: 48px; padding: 0 14px; border: 0; border-radius: 3px;
+  background: transparent; color: var(--x-text); cursor: pointer; text-align: left;
+  font: 500 19px/1.1 var(--ui-font); letter-spacing: 0; text-transform: lowercase;
+  transition: background 0.1s linear, color 0.1s linear, box-shadow 0.12s ease;
 }
-.ui-row:last-child { border-bottom: 0; }
+.ui-row + .ui-row::before { content: ""; position: absolute; left: 12px; right: 12px; top: -1px; height: 1px; background: var(--ui-row-line); }
+.ui-row:hover { background: rgb(255 255 255 / 0.6); }
 .ui-row:focus { outline: none; }
-.ui-row[aria-selected="true"] { background: var(--ui-select); color: var(--ui-on-select); }
-.ui-row[aria-disabled="true"] { color: var(--ui-muted); cursor: default; }
-.ui-row[aria-disabled="true"][aria-selected="true"] { background: rgba(255, 255, 255, 0.22); color: rgba(255, 255, 255, 0.7); }
-.ui-row .ui-tag { font: 600 14px/1 var(--ui-font); letter-spacing: 0.01em; text-transform: none; opacity: 0.7; white-space: nowrap; }
+/* the row you're on: glossy green, glowing */
+.ui-row[aria-selected="true"] { z-index: 1; background: var(--x-green); color: #fff; text-shadow: var(--x-on-green); box-shadow: var(--x-gloss), var(--x-glow); }
+.ui-row[aria-selected="true"]::before, .ui-row[aria-selected="true"] + .ui-row::before { opacity: 0; }
+.ui-row[aria-disabled="true"] { color: #9a9a9a; cursor: default; }
+.ui-row[aria-disabled="true"]:hover { background: transparent; }
+.ui-row[aria-disabled="true"][aria-selected="true"] { background: #c9c9c9; color: #f4f4f4; box-shadow: var(--x-edge); text-shadow: none; }
+.ui-row .ui-tag { font: 500 14px/1 var(--ui-font); letter-spacing: 0.01em; text-transform: none; color: var(--x-quiet); white-space: nowrap; }
+.ui-row[aria-selected="true"] .ui-tag { color: rgb(255 255 255 / 0.92); }
 .ui-row-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ui-row-main img { width: 30px; height: 30px; object-fit: contain; flex: none; }
 .ui-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* a row with a value to flick through: ‹ Normal › */
-.ui-value { display: flex; align-items: center; gap: 4px; font: 700 17px/1 var(--ui-display); letter-spacing: 0.05em; white-space: nowrap; }
+/* a row with a value to flick through: ‹ normal › */
+.ui-value { display: flex; align-items: center; gap: 4px; font: 600 17px/1 var(--ui-font); letter-spacing: 0; text-transform: lowercase; white-space: nowrap; }
 .ui-arrow {
   display: grid; place-items: center; width: 30px; height: 34px; border: 0; padding: 0; background: transparent; color: inherit;
   cursor: pointer; opacity: 0.35;
@@ -99,63 +135,68 @@
 .ui-row[aria-selected="true"] .ui-arrow { opacity: 1; }
 .ui-arrow svg { width: 16px; height: 16px; }
 
-/* a text field row (a player's name) */
+/* a text field row (a player's name): white with a thin grey edge */
 .ui-input {
-  width: 52%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 0;
-  background: rgba(255, 255, 255, 0.06); color: inherit; font: 600 16px/1 var(--ui-font); text-align: right;
+  width: 52%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid #8c8c8c; border-radius: 2px;
+  background: #fff; color: var(--x-text); font: 600 16px/1 var(--ui-font); text-align: right; text-shadow: none;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.12);
   -webkit-user-select: text; user-select: text;
 }
-.ui-row[aria-selected="true"] .ui-input { border-color: rgba(0, 0, 0, 0.35); background: rgba(0, 0, 0, 0.06); }
-.ui-input:focus { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.ui-row[aria-selected="true"] .ui-input { border-color: #fff; }
+.ui-input:focus { outline: 2px solid var(--x-lime); outline-offset: 1px; }
 
-/* what the selected row does */
+/* what the selected row does: a white note with a green edge */
 .ui-desc {
-  min-height: 48px; padding: 12px 16px; margin-top: 4px; background: var(--ui-row); border-top: 3px solid var(--ui-accent);
-  font: 500 15px/1.4 var(--ui-font); color: var(--ui-ink-2);
+  min-height: 48px; padding: 12px 16px; margin-top: 8px; border-radius: 3px; background: rgb(255 255 255 / 0.92);
+  box-shadow: inset 3px 0 0 var(--x-lime), var(--x-edge);
+  font: 500 15px/1.4 var(--ui-font); color: var(--x-ink);
 }
 /* a page without descriptions has no box; otherwise the box keeps its size while empty */
 .ui-desc.ui-desc-blank { display: none; }
-.ui-desc strong { color: #fff; font-weight: 700; }
+.ui-desc strong { color: var(--x-text); font-weight: 700; }
 
-.ui-foot { margin-top: 14px; font: 500 12px/1.45 var(--ui-font); color: var(--ui-muted); max-width: 460px; }
+.ui-foot { margin-top: 14px; font: 500 12px/1.45 var(--ui-font); color: var(--x-quiet); max-width: 460px; }
 .ui-foot a { color: inherit; }
 
-/* the keys, bottom right */
+/* the keys, bottom right: the dark bar the launcher's hints are in */
 .ui-hints {
   position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
-  display: flex; gap: 18px; font: 700 13px/1 var(--ui-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ui-ink-2);
+  display: flex; gap: 16px; padding: 7px 14px; border-radius: 3px; background: var(--x-dark); color: #fff; text-shadow: var(--x-on-green);
+  box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.4);
+  font: 500 14px/1 var(--ui-font); letter-spacing: 0.01em; text-transform: lowercase;
   pointer-events: none;
 }
 .ui-hint { display: flex; align-items: center; gap: 7px; }
 .ui-key {
-  display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; background: #fff; color: #0a0a0c;
-  font: 700 12px/1 var(--ui-display); letter-spacing: 0.04em;
+  display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 3px;
+  background: var(--x-silver-hi); color: var(--x-text); text-shadow: none; box-shadow: var(--x-edge);
+  font: 700 11.5px/1 var(--ui-font); letter-spacing: 0.02em; text-transform: uppercase;
 }
 @media (hover: none) and (pointer: coarse) { .ui-hints { display: none; } }
 
-/* ————— buttons and bits for the rest of each app ————— */
+/* ————— buttons and bits for the rest of each game: silver, green when you're on one ————— */
 .ui-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px;
-  border: 2px solid #fff; border-radius: 0; background: transparent; color: #fff; cursor: pointer;
-  font: 700 17px/1 var(--ui-display); letter-spacing: 0.08em; text-transform: uppercase;
-  transition: background 0.1s linear, color 0.1s linear, border-color 0.1s linear;
+  border: 0; border-radius: 3px; background: var(--x-silver); color: var(--x-ink); cursor: pointer; box-shadow: var(--x-edge);
+  font: 600 17px/1 var(--ui-font); letter-spacing: 0.01em; text-transform: lowercase;
+  transition: background 0.1s linear, color 0.1s linear, box-shadow 0.12s ease;
 }
-.ui-btn:hover, .ui-btn:focus-visible { background: #fff; color: #0a0a0c; outline: none; }
-.ui-btn.ui-primary { background: #fff; color: #0a0a0c; }
-.ui-btn.ui-primary:hover, .ui-btn.ui-primary:focus-visible { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-on-accent); }
-.ui-btn.ui-accent { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-on-accent); }
-.ui-btn.ui-accent:hover, .ui-btn.ui-accent:focus-visible { background: #fff; border-color: #fff; color: #0a0a0c; }
+.ui-btn:hover, .ui-btn:focus-visible { background: var(--x-green); color: #fff; text-shadow: var(--x-on-green); box-shadow: var(--x-gloss), var(--x-glow); outline: none; }
+.ui-btn.ui-primary, .ui-btn.ui-accent { background: var(--x-green); color: #fff; text-shadow: var(--x-on-green); box-shadow: var(--x-gloss); }
+.ui-btn.ui-primary:hover, .ui-btn.ui-primary:focus-visible, .ui-btn.ui-accent:hover, .ui-btn.ui-accent:focus-visible { background: var(--x-green-hi); box-shadow: var(--x-gloss), var(--x-glow); }
 
 .ui-square {
-  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0;
-  background: var(--ui-panel); color: #fff; cursor: pointer; transition: background 0.1s linear, color 0.1s linear;
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 3px;
+  background: var(--x-silver); color: var(--x-ink); cursor: pointer; box-shadow: var(--x-edge);
+  transition: background 0.1s linear, color 0.1s linear;
 }
-.ui-square:hover, .ui-square:focus-visible { background: #fff; color: #0a0a0c; outline: none; }
-.ui-square:disabled { opacity: 0.35; cursor: default; background: var(--ui-panel); color: #fff; }
+.ui-square:hover, .ui-square:focus-visible { background: var(--x-green); color: #fff; outline: none; }
+.ui-square:disabled { opacity: 0.45; cursor: default; background: var(--x-silver); color: var(--x-ink); }
 
 @media (max-width: 560px) {
   .ui-panel { margin-bottom: 0; }
-  .ui-screen { padding-left: 14px; padding-right: 14px; background: linear-gradient(0deg, rgba(3, 4, 7, 0.9) 0%, rgba(3, 4, 7, 0.6) 55%, rgba(3, 4, 7, 0.15) 100%); }
+  .ui-screen { padding-left: 14px; padding-right: 14px; background: linear-gradient(0deg, rgb(236 238 240 / 0.96) 0%, rgb(236 238 240 / 0.88) 60%, rgb(236 238 240 / 0.8) 100%); }
+  .ui-screen.ui-dim { background: var(--ui-scrim); }
   .ui-screen.ui-dim .ui-panel { margin: auto; }
   .ui-title { margin-bottom: 14px; }
   .ui-row { min-height: 48px; font-size: 18px; }
@@ -163,13 +204,13 @@
 }
 @media (max-height: 520px) {
   .ui-panel { margin-top: 0; }
-  .ui-title { font-size: 44px; margin-bottom: 10px; }
+  .ui-title { font-size: 46px; margin-bottom: 10px; }
   .ui-row { min-height: 42px; }
 }
 @media (max-height: 460px) {
   .ui-screen { padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   .ui-screen.ui-dim.ui-many .ui-title, .ui-screen.ui-dim.ui-many .ui-kicker { display: none; }
-  .ui-title { font-size: 36px; }
+  .ui-title { font-size: 38px; }
   .ui-head { min-height: 38px; font-size: 18px; }
   .ui-row { min-height: 36px; font-size: 16px; }
   .ui-value { font-size: 15px; }
