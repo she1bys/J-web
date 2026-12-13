@@ -102,7 +102,8 @@ html.dash .news-item h3 { font-weight: 500; font-size: 18px; }
    The stage is lit in your picture's own colours (--pic-a, --pic-b, set from the picture), the
    card stands on a soft shadow, and changing picture flips it over. The tiles beside it are the
    pictures themselves, the name on a shade at the foot; yours glows green with a tick. */
-html.dash .me-card { grid-template-columns: minmax(280px, 0.8fr) 1.2fr; }
+html.dash .me-card { grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.2fr); }
+html.dash .me-side, html.dash .avatar-row { min-width: 0; }
 html.dash .me-stage {
   --pic-a: #6f7f8c; --pic-b: #36414a;
   position: relative; display: grid; place-items: center; min-height: 440px; padding: 40px 24px; isolation: isolate;
@@ -140,8 +141,21 @@ html.dash .avatar-head { display: flex; align-items: center; gap: 12px; margin-b
 html.dash .avatar-row .avatar-head h3 { margin: 0; font: 500 16px/1 var(--font); letter-spacing: 0; color: var(--dash-ink); text-transform: lowercase; }
 html.dash .avatar-count { color: var(--muted); font-size: 13px; text-transform: lowercase; margin-right: auto; }
 html.dash .avatar-tabs button { height: 34px; padding: 0 16px; }
-html.dash .avatar-grid { gap: 12px; }
-html.dash .avatar-grid[hidden] { display: none; }
+html.dash .avatar-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+html.dash .avatar-group[hidden] { display: none; }
+/* the packs of the open group: chips to jump, then a box that scrolls on its own */
+html.dash .avatar-packnav { flex-wrap: nowrap; gap: 8px; margin: -4px -6px 10px; padding: 4px 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+html.dash .avatar-packnav::-webkit-scrollbar { display: none; }
+html.dash .avatar-packnav .chip-btn { flex: none; height: 30px; padding: 0 12px; font-size: 14px; text-transform: lowercase; }
+html.dash .avatar-scroll {
+  max-height: min(520px, 62vh); overflow-y: auto; overscroll-behavior: contain; margin: 0 -10px; padding: 10px 10px 14px;
+  scrollbar-width: thin; scrollbar-color: rgb(0 0 0 / 0.25) transparent;
+  mask-image: linear-gradient(180deg, transparent, #000 10px, #000 calc(100% - 14px), transparent);
+}
+html.dash .avatar-pack + .avatar-pack { margin-top: 22px; }
+html.dash .avatar-pack-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font: 400 15px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
+html.dash .avatar-pack-head b { font-weight: 500; color: var(--dash-ink); }
+html.dash .avatar-pack-head span { color: var(--muted); font-size: 12px; }
 html.dash .avatar-option {
   position: relative; display: block; aspect-ratio: 1; padding: 0; overflow: visible; border: 0; background: none; cursor: pointer;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 6px 14px -8px rgb(0 0 0 / 0.4);
@@ -174,8 +188,13 @@ html.dash .saved.done { padding: 7px 11px 7px 9px; color: #fff; background: line
 html.dash .saved.gone { opacity: 0; }
 @keyframes saved-in { from { opacity: 0; transform: translateX(-8px) scale(0.9); } }
 @media (max-width: 860px) { html.dash .me-avatar { width: 190px; height: 190px; } html.dash .me-stage { min-height: 360px; } }
-@media (max-width: 760px) { html.dash .me-card { grid-template-columns: 1fr; } }
-@media (max-width: 560px) { html.dash .avatar-head { flex-wrap: wrap; } html.dash .avatar-count { display: none; } html.dash .avatar-grid { gap: 9px; } }
+@media (max-width: 760px) { html.dash .me-card { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  html.dash .avatar-head { flex-wrap: wrap; } html.dash .avatar-count { display: none; }
+  html.dash .avatar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  html.dash .avatar-tabs { display: flex; width: 100%; } html.dash .avatar-tabs button { flex: 1 1 auto; padding: 0 8px; }
+  html.dash .avatar-option-name { padding: 14px 6px 5px; font-size: 11px; }
+}
 html.dash .game-stat:hover .thumb { outline-color: var(--dash-green-hi); }
 html.dash .join-card h2 { font-size: 34px; }
 

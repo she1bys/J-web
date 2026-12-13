@@ -23,7 +23,8 @@ export function serviceWorker(opts: { cachePrefix: string; label: string; public
     enforce: "post",
     generateBundle(_options, bundle) {
       const files = [...Object.keys(bundle), ...publicFiles(publicDir)]
-        .filter(f => f !== "sw.js" && !f.endsWith(".map"))
+        // (not the avatar pictures: hundreds, and each page needs a few; they're kept as they're shown)
+        .filter(f => f !== "sw.js" && !f.endsWith(".map") && !f.startsWith("avatars/"))
         .map(f => `./${f}`);
       const precache = ["./", ...new Set(files)].sort();
       const version = createHash("sha256").update(precache.join("\n")).digest("hex").slice(0, 12);
@@ -56,9 +57,11 @@ self.addEventListener("fetch", event => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
-  // Only this app's own files (a game in a sub-folder has its own service worker).
+  // Only this app's own files (a game in a sub-folder has its own service worker), and the
+  // avatar pictures, which every app shows from the site's avatars/ folder.
   const scope = new URL(self.registration.scope);
-  if (!url.pathname.startsWith(scope.pathname)) return;
+  const avatar = /\/avatars\/avatar-\d+\.\w+$/.test(url.pathname);
+  if (!url.pathname.startsWith(scope.pathname) && !avatar) return;
   if (req.mode === "navigate") {
     // Pages: try the network first so updates arrive; fall back to the saved copy offline.
     event.respondWith(
@@ -127,3 +130,4 @@ export function preloadMain(): Plugin {
 }
 
 export { hoverOnly } from "./hoverOnly.ts";
+export { avatarFiles } from "./avatarFiles.ts";

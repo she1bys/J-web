@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { preloadMain, serviceWorker } from "@joanagame/shared/vite";
+import { avatarFiles, preloadMain, serviceWorker } from "@joanagame/shared/vite";
 
 export default defineConfig({
   // Relative asset paths: Gracia is served from games/gracia/ inside the tuckzed site.
@@ -13,5 +13,5 @@ export default defineConfig({
     outDir: "../../dist/games/gracia",
     emptyOutDir: true,
   },
-  plugins: [serviceWorker({ cachePrefix: "gracia", label: "Gracia" }), preloadMain()],
+  plugins: [serviceWorker({ cachePrefix: "gracia", label: "Gracia" }), preloadMain(), avatarFiles({ root: "../../" })],
 });

@@ -213,10 +213,12 @@ export const SettingsView: View = ctx => {
           h("p", null, h("b", null, PLATFORM.name), ` ${PLATFORM.version} · ${PLATFORM.domain}`),
           h("p", null, `${GAMES.length} ${GAMES.length === 1 ? "game" : "games"}: ${GAMES.map(g => `${g.title} ${g.version}`).join(", ")}`),
           h("p", null, "Most games, music and sounds are made for this site. Some games and 3D models come from other creators and are used under their licences, credited on each game's page."),
-          h("p", null, "Avatars: ", ...AVATAR_PACKS.flatMap((p, i) => [
-            i ? "; " : "",
-            h("a", { href: p.credit.url, target: "_blank", rel: "noopener" }, p.credit.work), ` by ${p.credit.by} (${p.credit.license})`,
-          ]), ", put together with DiceBear, on coloured backgrounds."),
+          h("details", { class: "avatar-credits" },
+            h("summary", null, `Avatars: ${AVATAR_PACKS.length} packs by ${new Set(AVATAR_PACKS.map(p => p.credit.by)).size} artists, put together with DiceBear`),
+            h("ul", null, ...AVATAR_PACKS.map(p => h("li", null,
+              h("b", null, p.name), ": ",
+              h("a", { href: p.credit.url, target: "_blank", rel: "noopener" }, p.credit.work), ` by ${p.credit.by} (${p.credit.license})`))),
+            h("p", null, "On coloured backgrounds made for this site.")),
           h("p", { class: "muted" }, `Accounts: ${s.status === "disabled" ? "not set up" : "on"} · ${navigator.onLine ? "Online" : "Offline"}`))),
     ),
   );

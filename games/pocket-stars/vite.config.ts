@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { preloadMain, serviceWorker } from "@joanagame/shared/vite";
+import { avatarFiles, preloadMain, serviceWorker } from "@joanagame/shared/vite";
 
 export default defineConfig({
   // Relative asset paths: served from games/pocket-stars/ inside the tuckzed site.
@@ -18,5 +18,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [serviceWorker({ cachePrefix: "pocket-stars", label: "Pocket Stars" }), preloadMain()],
+  plugins: [serviceWorker({ cachePrefix: "pocket-stars", label: "Pocket Stars" }), preloadMain(), avatarFiles({ root: "../../" })],
 });

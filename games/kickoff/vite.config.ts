@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
-import { preloadMain, serviceWorker } from '@joanagame/shared/vite';
+import { avatarFiles, preloadMain, serviceWorker } from '@joanagame/shared/vite';
 
 // The sounds that are really in public/audio/sfx, for the game to ask for only those (src/audio/audio.ts). A copy of
 // the game from its open repository has only some of them (MISSING_ASSETS.md says why and how to put the rest
@@ -36,7 +36,7 @@ export default defineConfig({
   // One .env.local at the repository root serves every app.
   envDir: '../..',
   define: { PANDA_BODY: JSON.stringify(panda ? 'panda' : 'fighter'), PANDA_SPRINT: JSON.stringify(has('sprint.glb')), FANTASY: JSON.stringify(has('anims.glb')) },
-  plugins: [soundList(), serviceWorker({ cachePrefix: 'kickoff', label: 'KICKOFF' }), preloadMain()],
+  plugins: [soundList(), serviceWorker({ cachePrefix: 'kickoff', label: 'KICKOFF' }), preloadMain(), avatarFiles({ root: '../../' })],
   // the npm libraries' licence notices travel with every build (three.js, postprocessing)
   build: {
     target: 'es2022', chunkSizeWarningLimit: 4000, license: { fileName: 'THIRD-PARTY-NOTICES.md' },

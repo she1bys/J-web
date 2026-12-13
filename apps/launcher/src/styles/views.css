@@ -164,6 +164,9 @@
 .danger-zone { border-color: rgb(255 90 110 / 0.5); }
 .danger-zone .card-title, .danger-zone .card-title svg { color: var(--bad); }
 .credits { color: var(--ink-2); display: grid; gap: 8px; }
+.avatar-credits summary { cursor: pointer; }
+.avatar-credits ul { margin: 8px 0 6px; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.avatar-credits p { font-size: 14px; }
 
 /* ---------- Not found ---------- */
 .notfound { display: grid; justify-items: center; gap: 16px; text-align: center; padding: 80px 20px; }

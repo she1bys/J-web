@@ -53,7 +53,7 @@ TypeScript used directly from source (no build step).
 | `account.ts` | The signed-in account as a store you can subscribe to |
 | `saves.ts` | Cloud saves per game and slot |
 | `activity.ts` | Play time and recently played |
-| `avatar.ts` | The ten avatar pictures (`packages/shared/avatars/`) and which one is yours, shown by the launcher and every game |
+| `avatar.ts` | The avatar pictures (`packages/shared/avatars/`, served as files by the `avatarFiles()` Vite plugin), their packs and groups, and which one is yours, shown by the launcher and every game |
 | `validation.ts` | Username, password, email and display name rules |
 | `menu.ts` | The menu every game uses: a title, a coloured header bar and a list of rows (actions, options to flick through, text fields), worked with mouse, touch or keys (import `@joanagame/shared/menu`) |
 | `ui/ui.css` | The shared look: Barlow type, square menus, buttons and colours; each app sets `--ui-accent` (import `@joanagame/shared/ui.css`) |
