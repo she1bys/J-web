@@ -80,9 +80,9 @@ export class Launcher {
     this.drawSound();
     // G opens the guide too (not while typing, and not over another window).
     window.addEventListener("keydown", e => {
-      if (e.key.toLowerCase() !== "g" || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if ((e.key ?? "").toLowerCase() !== "g" || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const t = e.target as HTMLElement | null;
-      if (t?.closest("input, textarea, select, [contenteditable]")) return;
+      if (t?.closest?.("input, textarea, select, [contenteditable]")) return;
       const top = document.querySelector("dialog[open]");
       if (top && !top.classList.contains("guide")) return;
       e.preventDefault();

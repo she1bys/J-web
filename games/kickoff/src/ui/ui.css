@@ -375,6 +375,8 @@ html { font-size: min(calc(100vh / 72), calc(100vw / 104)); }
 
 .m-hints { position: absolute; left: 8.4rem; bottom: 2.2rem; align-items: center; display: flex; gap: 2.8rem; font-size: 1.8rem; letter-spacing: 0.14em; color: var(--dim); }
 .m-hints.center { left: 0; right: 0; justify-content: center; }
+/* A touchscreen has neither keys nor buttons to name: the hints only show there once a controller is in use. */
+@media (hover: none) and (pointer: coarse) { .kui:not(.dev-pad) .m-hints { display: none; } }
 .hint { display: flex; align-items: center; gap: 0.7rem; white-space: nowrap; }
 .hint b { font-weight: 600; }
 .hint .gp { font-size: 2.1rem; color: #fff; }

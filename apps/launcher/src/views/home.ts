@@ -221,7 +221,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
     const dir = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" } as Record<string, Dir>)[e.key];
     if (dir && here) {
       if (turn(dir) || (el.contains(active) && moveFocus(dir))) { e.preventDefault(); sfx("hover"); }
-    } else if (e.key.toLowerCase() === "i" && here && games[at] && !active?.closest("input, textarea")) {
+    } else if ((e.key ?? "").toLowerCase() === "i" && here && games[at] && !active?.closest("input, textarea")) {
       navigate(`games/${games[at].id}`);
     }
   };
