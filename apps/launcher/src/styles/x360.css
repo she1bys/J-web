@@ -197,10 +197,10 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
 .discord-actions .btn { gap: 8px; }
 
 /* ——— the tabs along the bottom of a phone ———
-   The console's dashboard, made cleaner: a smooth silver bar along the bottom edge, plain icons and
-   labels, and for the tab that's on a glowing green blade, lit along the top like the ring of light,
-   that glides to the next tab when you change page and stretches a little on the way
-   (Launcher.ts adds .moving). Its icon and label shine white. */
+   A smooth silver bar along the bottom edge with plain icons and labels. The tab that's on is lit by
+   a glowing green line along the top edge, like the ring of light, which glides to the next tab when
+   you change page (stretching a little on the way: Launcher.ts adds .moving); its icon and label
+   grow bigger. */
 @media (max-width: 720px) {
   html.dash .tabbar {
     --n: 5;
@@ -214,20 +214,22 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
   }
   html.dash .tab-link {
     position: relative; z-index: 1; gap: 5px; padding-top: 3px;
-    color: #6b7178; font: 500 11.5px/1 var(--font); letter-spacing: 0.01em; text-transform: lowercase;
+    color: #7a8087; font: 500 11.5px/1 var(--font); letter-spacing: 0.01em; text-transform: lowercase;
     background: none; box-shadow: none; text-shadow: none;
     transition: color 0.25s var(--ease);
   }
-  html.dash .tab-ic { display: grid; place-items: center; width: 40px; height: 28px; transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s var(--ease); }
+  html.dash .tab-link > span:last-child { display: inline-block; transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+  html.dash .tab-ic { display: grid; place-items: center; width: 40px; height: 28px; transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
   html.dash .tab-ic svg { width: 22px; height: 22px; }
-  html.dash .tab-link[aria-current="page"] { color: #fff; font-weight: 600; text-shadow: 0 1px 2px rgb(30 80 10 / 0.45); background: none; box-shadow: none; }
-  html.dash .tab-link[aria-current="page"] .tab-ic { transform: translateY(-1px) scale(1.06); filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.85)) drop-shadow(0 1px 1px rgb(30 80 10 / 0.4)); }
+  html.dash .tab-link[aria-current="page"] { color: var(--dash-ink); font-weight: 600; background: none; box-shadow: none; }
+  html.dash .tab-link[aria-current="page"] .tab-ic { transform: translateY(-2px) scale(1.28); }
+  html.dash .tab-link[aria-current="page"] > span:last-child { transform: scale(1.12); }
   html.dash .tab-link:active .tab-ic { transform: scale(0.86); }
   html.dash .tab-link:active { background: none; }
 
-  /* the green blade behind the tab that's on, its bloom, and its light along the top edge */
+  /* the glowing line along the top edge, over the tab that's on */
   html.dash .tab-glow {
-    position: absolute; z-index: 0; top: 0; height: calc(var(--tabs-h) + 4px);
+    position: absolute; z-index: 0; top: 0; height: 6px;
     left: max(4px, env(safe-area-inset-left));
     width: calc((100% - max(4px, env(safe-area-inset-left)) - max(4px, env(safe-area-inset-right))) / var(--n));
     transform: translateX(calc(var(--i, 0) * 100%));
@@ -235,27 +237,18 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
     pointer-events: none;
   }
   html.dash .tabbar[data-none] .tab-glow { opacity: 0; }
-  html.dash .tab-glow::before {
-    content: ""; position: absolute; inset: 7px 6px 6px; border-radius: 14px;
-    background:
-      radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 0.45), transparent 60%),
-      linear-gradient(180deg, #96df4c 0%, #6cc030 52%, #4c9a1c 100%);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 6px rgb(30 80 10 / 0.25),
-      0 4px 10px -2px rgb(63 138 23 / 0.55), 0 0 22px 2px rgb(142 219 70 / 0.45);
-    transition: transform 0.45s cubic-bezier(0.32, 1.25, 0.42, 1);
-  }
-  html.dash .tabbar.moving .tab-glow::before { transform: scaleX(1.18) scaleY(0.94); transition-duration: 0.18s; }
   html.dash .tab-glow::after {
-    content: ""; position: absolute; left: 18%; right: 18%; top: -1px; height: 3px; border-radius: 0 0 3px 3px;
-    background: linear-gradient(90deg, transparent, #b8ff6a 22%, #f0ffe0 50%, #b8ff6a 78%, transparent);
-    box-shadow: 0 0 12px 3px rgb(142 219 70 / 0.75);
+    content: ""; position: absolute; left: 14%; right: 14%; top: -1px; height: 4px; border-radius: 0 0 4px 4px;
+    background: linear-gradient(90deg, transparent, #7fd13a 14%, #f2ffe6 50%, #7fd13a 86%, transparent);
+    box-shadow: 0 0 12px 3px rgb(142 219 70 / 0.75), 0 0 26px 6px rgb(142 219 70 / 0.3);
+    transition: transform 0.45s cubic-bezier(0.32, 1.25, 0.42, 1);
     animation: ring-glow 2.8s ease-in-out infinite;
   }
-  @keyframes ring-glow { 50% { opacity: 0.55; } }
+  html.dash .tabbar.moving .tab-glow::after { transform: scaleX(1.5); transition-duration: 0.18s; }
+  @keyframes ring-glow { 50% { opacity: 0.6; } }
   html.dash .tab-link .nav-badge { top: 4px; right: calc(50% - 30px); }
 }
 @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
-  html.dash .tab-glow, html.dash .tab-glow::before, html.dash .tab-ic { transition: none; }
+  html.dash .tab-glow, html.dash .tab-glow::after, html.dash .tab-ic, html.dash .tab-link > span:last-child { transition: none; }
   html.dash .tab-glow::after { animation: none; }
 }
