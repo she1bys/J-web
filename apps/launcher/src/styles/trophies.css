@@ -1,0 +1,65 @@
+/* Trophies on the Me page (views/profile.ts, drawn in components/trophy.ts): a dark display case
+   for each kind, a spotlight from above in the metal's colour, the trophy on a lit glass shelf. */
+
+html.dash .trophy-card .card-title { flex-wrap: wrap; }
+.tc-total { margin-left: auto; font: 400 15px/1 var(--font); color: rgb(255 255 255 / 0.88); text-transform: none; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25); }
+
+.tc-cases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+@media (max-width: 560px) { .tc-cases { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+
+.tc-platinum { --glow: 183 201 255; --ink: #d9e3ff; }
+.tc-gold { --glow: 255 204 77; --ink: #ffe08a; }
+.tc-silver { --glow: 223 229 236; --ink: #eef1f4; }
+.tc-bronze { --glow: 224 145 90; --ink: #f2b88c; }
+
+.tc-case {
+  position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: center;
+  padding: 18px 10px 16px; border-radius: 12px;
+  background: linear-gradient(180deg, #31363d 0%, #1d2024 62%, #131517 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.05), 0 10px 22px -12px rgb(0 0 0 / 0.6);
+}
+.tc-platinum { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(var(--glow) / 0.32), 0 10px 22px -12px rgb(0 0 0 / 0.6), 0 0 18px -6px rgb(var(--glow) / 0.6); }
+
+/* the spotlight: a glow at the top and a soft cone of light down onto the trophy */
+.tc-light {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(55% 40% at 50% 0%, rgb(var(--glow) / 0.42), transparent 100%);
+}
+.tc-light::before {
+  content: ""; position: absolute; inset: 0 0 22% 0;
+  clip-path: polygon(40% 0, 60% 0, 88% 100%, 12% 100%);
+  background: linear-gradient(180deg, rgb(var(--glow) / 0.3), rgb(var(--glow) / 0.04));
+}
+
+.tc-art { display: block; line-height: 0; filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.55)); transition: transform 0.35s cubic-bezier(.2, .9, .3, 1.2); }
+.tc-art svg { width: clamp(76px, 22vw, 104px); height: auto; }
+
+/* the glass shelf it stands on, lit from above */
+.tc-shelf {
+  width: 78%; height: 10px; margin-top: -9px; border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(var(--glow) / 0.5), transparent 100%);
+  box-shadow: 0 -1px 0 rgb(255 255 255 / 0.08);
+}
+
+.tc-count { margin-top: 10px; font: 300 34px/1 var(--font); color: #fff; text-shadow: 0 0 14px rgb(var(--glow) / 0.7); font-variant-numeric: tabular-nums; }
+.tc-name { margin-top: 6px; font: 600 12.5px/1 var(--font); letter-spacing: 0.1em; color: var(--ink); }
+
+/* a glint that sweeps across the case when you point at it */
+.tc-case::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.16) 50%, transparent 62%);
+  transform: translateX(-110%); transition: transform 0.8s ease;
+}
+.tc-case:hover::after { transform: translateX(110%); }
+.tc-case:hover .tc-art { transform: translateY(-5px) scale(1.05); }
+
+/* platinum's sparkles twinkle */
+.trophy .tr-sparkle path { transform-box: fill-box; transform-origin: center; animation: tr-twinkle 2.6s ease-in-out infinite; }
+@keyframes tr-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.5); } 50% { opacity: 1; transform: scale(1); } }
+
+.tc-empty { margin: 16px 0 0; text-align: center; color: var(--dash-ink-2); font-size: 14.5px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .trophy .tr-sparkle path { animation: none; opacity: 0.9; }
+  .tc-case::after, .tc-art { transition: none; }
+}

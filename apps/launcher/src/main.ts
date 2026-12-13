@@ -16,6 +16,7 @@ import "./styles/pages.css";
 import "./styles/x360.css";
 import "./styles/launch.css";
 import "./styles/social.css";
+import "./styles/trophies.css";
 import "./styles/touch.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";

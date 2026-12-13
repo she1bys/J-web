@@ -8,6 +8,7 @@ import { openAuth } from "../components/authDialog";
 import { h } from "../components/dom";
 import { icon } from "../components/icons";
 import { toast } from "../components/toast";
+import { TROPHY_TIERS, trophySvg, type TrophyTier } from "../components/trophy";
 import { bg, empty, sectionHead, shortTime, type View } from "./parts";
 
 
@@ -37,7 +38,27 @@ function statsCard(load: Promise<Record<string, GameStats>>, title: string): HTM
     list.removeAttribute("style");
     list.replaceChildren(gameStatsList(s));
   });
-  return h("section", { class: "card card-pad" }, h("h2", { class: "card-title" }, icon("trophy", 20), title), tiles, list);
+  return h("section", { class: "card card-pad" }, h("h2", { class: "card-title" }, icon("clock", 20), title), tiles, list);
+}
+
+/**
+ * Your trophies: a lit display case for each kind, platinum to bronze, with how many you have.
+ * (How they're won comes later; for now everyone's case is empty.)
+ */
+function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, gold: 0, silver: 0, bronze: 0 }): HTMLElement {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const cases = TROPHY_TIERS.map(({ tier, name }) => {
+    const art = h("span", { class: "tc-art" });
+    art.innerHTML = trophySvg(tier, 96);
+    return h("li", { class: `tc-case tc-${tier}`, "aria-label": `${name}: ${counts[tier]}` },
+      h("span", { class: "tc-light", "aria-hidden": "true" }), art, h("span", { class: "tc-shelf", "aria-hidden": "true" }),
+      h("span", { class: "tc-count", "aria-hidden": "true" }, String(counts[tier])),
+      h("span", { class: "tc-name", "aria-hidden": "true" }, name.toLowerCase()));
+  });
+  return h("section", { class: "card card-pad trophy-card" },
+    h("h2", { class: "card-title" }, icon("trophy", 20), "Trophies", h("span", { class: "tc-total" }, `${total} earned`)),
+    h("ul", { class: "tc-cases", role: "list" }, cases),
+    total === 0 && h("p", { class: "tc-empty" }, "No trophies yet. The ones you earn in games will stand here."));
 }
 
 /**
@@ -246,6 +267,7 @@ export const ProfileView: View = ctx => {
     const canJoin = accountsEnabled();
     return h("div", { class: "page" },
       avatarPicker("Guest", h("p", { class: "muted" }, "Your avatar and progress are kept on this device.")),
+      h("div", { class: "section" }, trophyCase()),
       canJoin && h("section", { class: "card card-pad join-card" },
         h("div", null, h("h2", null, "Keep everything, everywhere"), h("p", null, "A free account saves your worlds in the cloud and puts your name and avatar in every game.")),
         h("div", { class: "join-actions" },
@@ -257,6 +279,7 @@ export const ProfileView: View = ctx => {
   return h("div", { class: "page" },
     avatarPicker(p.display_name || p.username,
       h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`)),
+    h("div", { class: "section" }, trophyCase()),
     h("div", { class: "profile-grid" }, nameEditor(p.display_name), statsCard(accountStats(), "Your games")),
     h("section", { class: "section" }, sectionHead("Account"),
       h("p", { class: "note" }, icon("gear", 18), h("span", null, "Change your password, sign out or delete your account in ", h("a", { href: link("settings") }, "Settings"), "."))),
