@@ -6,6 +6,7 @@ import { buttonCap } from "../components/buttonHint";
 import { toggleGuide } from "../components/guide";
 import { h } from "../components/dom";
 import { reveal } from "../components/fx";
+import { reducedMotion as reduced } from "../components/motion";
 import { placeTabBar, turnPage } from "../components/pageTurn";
 import { icon, logoWord, waveOnHover } from "../components/icons";
 import { setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
@@ -234,6 +235,16 @@ export class Launcher {
     // (a tab along the bottom has its icon in a box of its own, so it can grow when the tab is on)
     const pic = cls === "tab-link" ? h("span", { class: "tab-ic" }, icon(ic, 22)) : icon(ic, 22);
     const a = h("a", { class: cls, href: link(path), dataset: { path, sfx: "tab" } }, pic, h("span", null, label));
+    // The tab of the page you're on takes you back to its top (from a page inside it, such as a
+    // friend's chat under Social, it goes to the tab's own page as well, and starts at the top).
+    a.addEventListener("click", e => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const parts = currentRoute().parts;
+      if ((parts[0] ?? "") !== path && !(path === "social" && parts[0] === "players")) return;
+      if (parts.length <= 1 && (parts[0] ?? "") === path) e.preventDefault();
+      if (document.documentElement.classList.contains("chat-typing")) return;
+      window.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" });
+    });
     this.navLinks.push(a);
     return a;
   }
