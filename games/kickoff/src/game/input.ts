@@ -53,7 +53,7 @@ export class Input {
   usingPad = false;
   // the on-screen controls (ui/touch.ts): the stick (-1..1, down is positive like a pad's), the held buttons, and taps
   // waiting to be read once (each is a press of that button for one read)
-  touch = { x: 0, y: 0, jump: false, boost: false, drift: false, taps: { ballCam: 0, skip: 0, fp: 0, reset: 0 } };
+  touch = { x: 0, y: 0, jump: false, boost: false, drift: false, scoreboard: false, taps: { ballCam: 0, skip: 0, fp: 0, reset: 0 } };
   // the player's hands are on the screen (a phone or tablet): prompts name the on-screen buttons
   usingTouch = typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse)').matches;
   padIndex = -1;
@@ -236,6 +236,7 @@ export class Input {
       c.handbrake = c.handbrake || (t.drift && !inAir);
       skip = c.jump;
     }
+    if (t.scoreboard) out.scoreboardHeld = true;
     if (tap('ballCam')) ballCam = true;
     if (tap('skip')) skip = true;
     if (tap('reset')) reset = true;

@@ -97,6 +97,7 @@ npm run test:full -w games/kickoff # adds the slow ones: match stats, online pla
 | Powerslide, air roll | Square / X | Shift | Drift |
 | Air roll left, right | L1, R1 | Q, E | Hold Drift and steer |
 | Ball camera | Triangle / Y | Space | Cam |
+| Scoreboard | Press the left stick | Tab | Touch and hold the score |
 | Menu | Options / Menu | Esc | Pause button, top left |
 
 On a phone or tablet the touch controls show during play (`src/ui/touch.ts`): the stick appears

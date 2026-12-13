@@ -169,7 +169,7 @@ export class Hud {
         <path d="M24 2.500 33.500 15h-19Z" fill="#fff"/>
         <circle cx="24" cy="28" r="11.500" fill="#0b0e16" stroke="#fff" stroke-width="2.400"/>
         <circle cx="24" cy="28" r="4.600" fill="#fff"/></svg></div>
-      <div class="sb">
+      <div class="sb" data-touch="scoreboard">
         <div class="sb-row">
           <div class="sb-side l"><i class="sb-flash"></i><b class="sb-prev"></b><span class="sb-score">0</span><i class="sb-you"></i></div>
           <div class="sb-clock"><span class="sb-time">5:00</span><span class="sb-mins"><i></i><i></i><i></i><i></i><i></i></span></div>

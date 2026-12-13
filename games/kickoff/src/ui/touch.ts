@@ -6,7 +6,8 @@
 // with the stick pushed to dodge), Boost, Drift (a powerslide on the ground, free air roll in the air) and the ball
 // camera; Pause at the top. All of it goes into `game.input.touch`, which input.ts reads with the keys and the pad.
 //
-// Elsewhere on screen anything marked data-touch is a button too: free play's ball chips and a replay's Skip.
+// Elsewhere on screen anything marked data-touch is a button too: free play's ball chips, a replay's Skip, and the
+// score at the top (held: the scoreboard).
 
 import type { Game } from '../game/game.ts';
 
@@ -107,6 +108,15 @@ export class TouchControls {
       if (!el || !this.game.input.usingTouch) return;
       const t = this.game.input.touch.taps;
       const what = el.dataset.touch ?? '';
+      if (what === 'scoreboard') {
+        // held: everyone's stats for as long as the finger stays on the score
+        e.preventDefault();
+        this.game.input.touch.scoreboard = true;
+        const up = (): void => { this.game.input.touch.scoreboard = false; window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+        return;
+      }
       if (what === 'skip') t.skip++;
       else if (what === 'reset') t.reset++;
       else if (what.startsWith('fp')) t.fp = Number(what.slice(2));
@@ -151,7 +161,7 @@ export class TouchControls {
   private releaseAll(): void {
     this.releaseStick();
     const t = this.game.input.touch;
-    t.jump = t.boost = t.drift = false;
+    t.jump = t.boost = t.drift = t.scoreboard = false;
     this.root.querySelectorAll('.down').forEach((b) => b.classList.remove('down'));
   }
 

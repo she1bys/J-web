@@ -43,14 +43,14 @@
     { "action": "Powerslide, air roll", "keyboard": "[Shift]", "touch": "Hold Drift", "gamepad": "Square / X" },
     { "action": "Air roll left, right", "keyboard": "[Q], [E]", "touch": "Hold Drift and steer in the air", "gamepad": "L1, R1" },
     { "action": "Ball camera", "keyboard": "[Space]", "touch": "Cam", "gamepad": "Triangle / Y" },
-    { "action": "Scoreboard", "keyboard": "[Tab]", "touch": "", "gamepad": "Press the left stick" },
+    { "action": "Scoreboard", "keyboard": "[Tab]", "touch": "Touch and hold the score at the top", "gamepad": "Press the left stick" },
     { "action": "Menu", "keyboard": "[Esc]", "touch": "The pause button, top left", "gamepad": "Options / Menu" }
   ],
   "news": [
     {
       "date": "2026-12-13",
       "title": "Play on your phone",
-      "text": "KICKOFF now has touch controls. Drive with the stick on the left, which appears where your thumb lands, and use Jump, Boost, Drift and Cam on the right. Pause sits in the top corner."
+      "text": "KICKOFF now has touch controls. Drive with the stick on the left, which appears where your thumb lands, and use Jump, Boost, Drift and Cam on the right. Pause sits in the top corner, and touching and holding the score shows the scoreboard."
     },
     {
       "date": "2026-12-05",
