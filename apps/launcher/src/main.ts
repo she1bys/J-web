@@ -18,6 +18,7 @@ import "./styles/social.css";
 import "./styles/touch.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
+import { keepHomeTidy, tidyHomeUrl } from "./app/router";
 import { watchControllers } from "@joanagame/shared/padNotice";
 
 // iPhones only show what you're pressing (:active, styles/touch.css) once the page listens for touches.
@@ -27,12 +28,14 @@ document.addEventListener("touchstart", () => {}, { passive: true });
 if (/^#(error|access_token)=/.test(location.hash)) {
   const params = new URLSearchParams(location.hash.slice(1));
   const url = new URL(location.href);
-  url.hash = "#/";
+  url.hash = "";
   const desc = params.get("error_description");
   if (desc) url.searchParams.set("error_description", desc);
   history.replaceState(null, "", url.toString());
 }
 
+tidyHomeUrl();
+keepHomeTidy();
 listenForInstall();
 watchControllers();
 new Launcher(document.getElementById("app")!);

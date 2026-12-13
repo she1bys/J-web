@@ -20,7 +20,7 @@ import { ProfileView } from "../views/profile";
 import { SettingsView } from "../views/settings";
 import { SocialView } from "../views/social";
 import { loadPrefs, savePrefs, type Prefs } from "./prefs";
-import { currentRoute, link, navigate } from "./router";
+import { currentRoute, link, navigate, tidyHomeUrl } from "./router";
 
 const NAV = [
   { path: "", label: "Home", icon: "home" },
@@ -104,6 +104,7 @@ export class Launcher {
     });
 
     window.addEventListener("hashchange", () => {
+      tidyHomeUrl();
       // Remember the way here, so a controller's B button can go back along it.
       if (this.visited.at(-2) === location.hash) this.visited.pop();
       else this.visited.push(location.hash);
