@@ -227,9 +227,7 @@ html.dash .dash-home { justify-content: start; }
 /* a phone: two columns, the big tile on top and the row of games under it */
 @media (max-width: 720px) {
   html.dash { --u: calc((100vw - 32px - var(--gap)) / 2); --gap: 10px; }
-  html.dash .tabbar { background: rgb(240 242 244 / 0.96); border-top-color: rgb(0 0 0 / 0.08); }
-  html.dash .tab-link { color: var(--dash-quiet); text-transform: lowercase; font: 500 13px/1 var(--font); letter-spacing: 0; }
-  html.dash .tab-link[aria-current="page"] { color: var(--dash-ink); background: none; box-shadow: inset 0 3px 0 var(--dash-green); }
+  /* (the tabs along the bottom: x360.css) */
   html.dash .dash-home { justify-content: stretch; }
   .dash-grid {
     grid-template-columns: 1fr 1fr;

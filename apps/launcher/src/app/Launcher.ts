@@ -57,6 +57,8 @@ export class Launcher {
   private visited: string[] = [location.hash];
   /** Behind the tab that's on: a soft glow that glides along to the next one. */
   private tabBar = h("span", { class: "tab-bar", "aria-hidden": "true" });
+  /** The tabs along the bottom on a phone, and the glossy green light that slides to the one that's on. */
+  private bottomTabs = h("nav", { class: "tabbar", "aria-label": "Main" }, h("span", { class: "tab-glow", "aria-hidden": "true" }));
   /** Where the page shown sits in the strip of pages (the tabs' order; a game's page just after Games). */
   private place = -1;
   /** Where the controller's choice was on each page, to come back to it. */
@@ -194,7 +196,8 @@ export class Launcher {
     this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")), this.tabBar);
     window.addEventListener("resize", () => placeTabBar(this.pills, this.tabBar));
     void document.fonts?.ready.then(() => placeTabBar(this.pills, this.tabBar));
-    const tabbar = h("nav", { class: "tabbar", "aria-label": "Main" }, NAV.map(n => this.navLink(n.path, n.label, n.icon, "tab-link")));
+    const tabbar = this.bottomTabs;
+    tabbar.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "tab-link")));
     this.soundBtn.addEventListener("click", () => {
       this.setPrefs({ sound: !this.prefs.sound });
       if (this.prefs.sound) sfx("on");
@@ -226,7 +229,9 @@ export class Launcher {
   }
 
   private navLink(path: string, label: string, ic: string, cls: string): HTMLAnchorElement {
-    const a = h("a", { class: cls, href: link(path), dataset: { path, sfx: "tab" } }, icon(ic, 22), h("span", null, label));
+    // (a tab along the bottom has its icon in a socket, which lights up when it's the one that's on)
+    const pic = cls === "tab-link" ? h("span", { class: "tab-ic" }, icon(ic, 22)) : icon(ic, 22);
+    const a = h("a", { class: cls, href: link(path), dataset: { path, sfx: "tab" } }, pic, h("span", null, label));
     this.navLinks.push(a);
     return a;
   }
@@ -297,6 +302,9 @@ export class Launcher {
       if (p === section) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
+    const at = NAV.findIndex(n => n.path === section);
+    this.bottomTabs.style.setProperty("--i", String(Math.max(0, at)));
+    this.bottomTabs.toggleAttribute("data-none", at < 0);
     document.title = PLATFORM.name;
     placeTabBar(this.pills, this.tabBar);
     const ctx: ViewContext = { route, account: this.acct, prefs: this.prefs, setPrefs: this.setPrefs };
