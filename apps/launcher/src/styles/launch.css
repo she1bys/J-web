@@ -100,3 +100,13 @@
   .gl-ring, .gl-ring-lit, .gl-cover, .gl-dots i, .gl-bar > span::after { animation: none; }
   .gl-card { animation-duration: 0.01ms; }
 }
+
+/* a phone held sideways: a shorter card */
+@media (max-height: 460px) {
+  .gl-orb { width: 96px; height: 96px; margin: 14px auto 8px; }
+  .gl-cover { inset: 11px; }
+  .gl-title { font-size: 19px; }
+  .gl-status { margin-bottom: 10px; }
+  .gl-card { padding-bottom: 10px; }
+  .gl-cancel { margin-top: 4px; }
+}

@@ -125,10 +125,46 @@ export const GameView: View = ctx => {
           h("div", { class: "features" }, game.features.map(f =>
             h("div", { class: "feature" }, h("span", { class: "ic" }, icon(f.icon, 22)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
         howToPlay(game),
-        h("section", { class: "section" }, sectionHead("Updates"),
-          h("div", { class: "card card-pad news" }, game.news.map(n =>
-            h("article", { class: "news-item" }, h("time", { datetime: n.date }, formatDate(n.date)),
-              h("div", null, h("h3", null, n.title), h("p", null, n.text))))))),
+        updates(game)),
       h("aside", { class: "game-aside" }, playCard, progressCard(game, ctx), infoCard(game))),
+    playDock(game, ctx, [top.querySelector(".hero-actions"), playCard]),
   );
 };
+
+/** The game's updates, newest first. On a phone only the latest few show until you ask for all. */
+function updates(game: Game): HTMLElement {
+  const SHOWN = 3;
+  const list = h("div", { class: "card card-pad news" }, game.news.map((n, i) =>
+    h("article", { class: "news-item", hidden: i >= SHOWN || null, "data-later": i >= SHOWN || null }, h("time", { datetime: n.date }, formatDate(n.date)),
+      h("div", null, h("h3", null, n.title), h("p", null, n.text)))));
+  const more = game.news.length > SHOWN && h("button", { class: "btn news-more", type: "button", "data-sfx": "" },
+    `Show all ${game.news.length} updates`);
+  if (more) more.addEventListener("click", () => {
+    list.querySelectorAll<HTMLElement>("[data-later]").forEach(a => { a.hidden = false; });
+    more.remove();
+  });
+  return h("section", { class: "section" }, sectionHead("Updates"), list, more);
+}
+
+/**
+ * On a phone the page is long and Play is at the top: once both Play buttons are out of sight a
+ * strip docks above the tab bar with the game and its Play button (styles: pages.css).
+ */
+function playDock(game: Game, ctx: ViewContext, watch: (Element | null)[]): HTMLElement {
+  const dock = h("div", { class: "play-dock", inert: true },
+    h("span", { class: "play-dock-art", style: { backgroundImage: `url("${game.coverSmall}")` }, "aria-hidden": "true" }),
+    h("span", { class: "play-dock-name" }, game.title.toLowerCase(), h("small", null, game.players.label.toLowerCase())),
+    playLink(game, ctx.prefs, { className: "btn btn-accent play-dock-btn" }));
+  if (!("IntersectionObserver" in window)) return dock;
+  const seen = new Map<Element, boolean>();
+  const io = new IntersectionObserver(entries => {
+    if (!dock.isConnected && seen.size) return io.disconnect();
+    // (the top Play counts as in sight while it's still below the screen's top)
+    for (const e of entries) seen.set(e.target, e.isIntersecting || (e.target === watch[0] && e.boundingClientRect.top > 0));
+    const show = [...seen.values()].every(v => !v);
+    dock.classList.toggle("on", show);
+    dock.inert = !show;
+  });
+  for (const el of watch) if (el) io.observe(el);
+  return dock;
+}
