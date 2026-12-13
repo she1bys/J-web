@@ -1,11 +1,10 @@
-/* Everything that moves: your avatar, cards rising into view, confetti. */
+/* Everything that moves: your avatar, cards rising into view. */
 
 /* Cards that rise into view as you scroll. */
 .reveal:not(.in) { opacity: 0; transform: translateY(14px); }
 .reveal.in { transition: opacity 0.35s var(--ease) var(--d, 0s), transform 0.35s var(--ease) var(--d, 0s); }
 
 /* ---------- Confetti ---------- */
-.confetti { position: fixed; z-index: 300; width: 8px; height: 8px; pointer-events: none; }
 
 /* ---------- Keyframes ---------- */
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }

@@ -25,8 +25,6 @@
 .btn-lg { height: 56px; padding: 0 32px; font-size: 20px; }
 .btn-sm { height: 40px; padding: 0 16px; font-size: 15px; }
 .btn-block { width: 100%; }
-.launching { animation: launch 0.35s var(--ease); }
-@keyframes launch { 30% { opacity: 0.6; } 100% { opacity: 1; } }
 
 .icon-btn {
   display: inline-grid; place-items: center; width: 46px; height: 46px; padding: 0;

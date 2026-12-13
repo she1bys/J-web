@@ -5,7 +5,7 @@ import { append, h } from "../components/dom";
 import { icon } from "../components/icons";
 import { openLightbox } from "../components/lightbox";
 import { empty, hero, playLink, sectionHead, tint, type View, type ViewContext } from "./parts";
-import { celebrateLink } from "../components/fx";
+import { playOnClick } from "../components/launch";
 import { NotFoundView } from "./notFound";
 import { isIOS } from "../app/install";
 
@@ -59,8 +59,8 @@ function progressCard(game: Game, ctx: ViewContext): HTMLElement {
       recent.length > 0 && h("div", { style: { marginTop: "14px", display: "grid", gap: "8px" } },
         h("b", { style: { fontSize: "13px", color: "var(--muted)" } }, "Jump back in"),
         recent.map(a => {
-          const el = celebrateLink(h("a", { class: "btn btn-sm", href: playUrl(game, a.resume ?? ""), style: { justifyContent: "flex-start" } },
-            icon("play", 14), h("span", { style: { overflow: "hidden", textOverflow: "ellipsis" } }, a.title)));
+          const el = playOnClick(h("a", { class: "btn btn-sm", href: playUrl(game, a.resume ?? ""), style: { justifyContent: "flex-start" } },
+            icon("play", 14), h("span", { style: { overflow: "hidden", textOverflow: "ellipsis" } }, a.title)), game);
           if (ctx.prefs.openIn === "new") el.target = "_blank";
           return el;
         })),

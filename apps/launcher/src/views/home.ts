@@ -3,7 +3,7 @@ import { CONTROL_LABELS, GAMES, formatDate, gameById, playUrl } from "../catalog
 import { link, navigate } from "../app/router";
 import { myAvatarFrame } from "../components/avatar";
 import { h } from "../components/dom";
-import { celebrateLink } from "../components/fx";
+import { launchGame, playOnClick } from "../components/launch";
 import { currentInput, focusEl, moveFocus, onInputChange, onPadButton, onPadMove, type Dir } from "../components/gamepad";
 import { discordMark, icon, logoWord } from "../components/icons";
 import { openDiscord } from "../components/discord";
@@ -40,8 +40,8 @@ function dashboard(ctx: ViewContext): HTMLElement {
   const layers = [h("span", { class: "df-art on" }), h("span", { class: "df-art" })];
   let front = 0;
   const info = h("span", { class: "df-info", "aria-live": "polite" });
-  const feature = celebrateLink(h("a", { class: "dt dt-feature", href: "#", target: newTab ? "_blank" : null },
-    layers, h("span", { class: "df-shade" }), info));
+  const feature = playOnClick(h("a", { class: "dt dt-feature", href: "#", target: newTab ? "_blank" : null },
+    layers, h("span", { class: "df-shade" }), info), () => games[at]);
   const details = h("a", { class: "df-details", href: "#", "data-sfx": "nav", "data-pad-skip": "" }, icon("info", 18), h("span", null, "details"));
   const featureBox = h("div", { class: "dash-feature" }, feature, details);
 
@@ -70,12 +70,12 @@ function dashboard(ctx: ViewContext): HTMLElement {
 
   // ——— Your games, in a row under the big tile.
   const cards: HTMLAnchorElement[] = games.map((game, i) => {
-    const a = celebrateLink(h("a", {
+    const a = playOnClick(h("a", {
       class: "dt dt-game", href: playUrl(game), style: tint(game), "aria-label": `Play ${game.title}`, target: newTab ? "_blank" : null,
     },
     h("span", { class: "dt-art", style: bg(game.coverSmall) }),
     isNew(game) && h("span", { class: "dt-new" }, "new"),
-    h("span", { class: "dt-label" }, game.title.toLowerCase())));
+    h("span", { class: "dt-label" }, game.title.toLowerCase())), game);
     a.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") select(i); });
     a.addEventListener("focus", () => select(i));
     // On a touch screen the first tap picks the game and shows it big; the next one plays it.
@@ -121,10 +121,10 @@ function dashboard(ctx: ViewContext): HTMLElement {
   let back: HTMLElement;
   if (last) {
     const game = gameById(last.game)!;
-    back = celebrateLink(h("a", { class: "dt dt-back", href: playUrl(game, last.resume ?? ""), style: tint(game), target: newTab ? "_blank" : null, "aria-label": `Jump back in: ${last.title}, ${game.title}` },
+    back = playOnClick(h("a", { class: "dt dt-back", href: playUrl(game, last.resume ?? ""), style: tint(game), target: newTab ? "_blank" : null, "aria-label": `Jump back in: ${last.title}, ${game.title}` },
       h("span", { class: "dt-art", style: bg(game.coverSmall) }),
       h("span", { class: "dt-kicker" }, "jump back in"),
-      h("span", { class: "dt-label" }, last.title.toLowerCase(), h("small", null, `${game.title.toLowerCase()} · ${timeAgo(last.at)}`))));
+      h("span", { class: "dt-label" }, last.title.toLowerCase(), h("small", null, `${game.title.toLowerCase()} · ${timeAgo(last.at)}`))), game);
   } else {
     // nothing played yet: a game picked for you
     back = h("button", { class: "dt dt-dice", type: "button", "aria-label": "Surprise me: play a game picked for you" },
@@ -132,8 +132,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
       h("span", { class: "dt-label" }, "surprise me"));
     back.addEventListener("click", () => {
       const game = games[Math.floor(Math.random() * games.length)];
-      sfx("play");
-      location.assign(playUrl(game));
+      launchGame(game, playUrl(game), newTab);
     });
   }
 

@@ -44,7 +44,10 @@ after another (`preloadMain()` in `packages/shared/vite`, used by the launcher a
 Game pictures are WebP: tiles get a 640-wide copy, and only the big tile and the game page get
 the full 1280 one (`scripts/store-images.py` makes both). The first page shows at once, with no
 entrance animation. Turning between pages takes about a third of a second, and you can use the
-new page straight away. Pressing Play starts loading the game at once, and a game's page is
+new page straight away. Pressing Play brings up a loading card in the Xbox 360 dashboard's look
+(the screen dims; a silver card with a green blade, the game's cover in a ring of green light going
+round and a glossy bar filling) and the game opens 0.7 s later, at once if you chose less motion;
+*cancel*, Esc or B stops it (`apps/launcher/src/components/launch.ts`). A game's page is
 fetched ahead as soon as you point at it or move to it. The other games' big pictures load while
 the page is idle, unless the browser says data is short, so moving along the row is instant.
 Holding a direction on a controller repeats after 0.32 s, then every 0.095 s.

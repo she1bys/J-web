@@ -1,6 +1,7 @@
 import { account, recentActivity, timeAgo } from "@joanagame/shared";
 import { link } from "../app/router";
 import { gameById, playUrl } from "../catalog/catalog";
+import { playOnClick } from "./launch";
 import { myAvatarFrame } from "./avatar";
 import { buttonCap } from "./buttonHint";
 import { Dialog } from "./dialog";
@@ -52,7 +53,7 @@ export function toggleGuide(hooks: GuideHooks): void {
       recent.length > 0 && h("p", { class: "guide-label" }, "jump back in"),
       recent.map(a => {
         const g = gameById(a.game)!;
-        return row("play", g.title, playUrl(g, a.resume ?? ""), timeAgo(a.at), hooks.newTab() ? "_blank" : null);
+        return playOnClick(row("play", g.title, playUrl(g, a.resume ?? ""), timeAgo(a.at), hooks.newTab() ? "_blank" : null), g);
       }),
       h("p", { class: "guide-label" }, "this device"),
       sound,

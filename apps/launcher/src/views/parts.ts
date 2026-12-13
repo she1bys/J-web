@@ -3,7 +3,7 @@ import { CONTROL_LABELS, formatDate, playUrl, type Game } from "../catalog/catal
 import type { Prefs } from "../app/prefs";
 import { link, type Route } from "../app/router";
 import { h, type Child } from "../components/dom";
-import { celebrateLink } from "../components/fx";
+import { playOnClick } from "../components/launch";
 import { icon } from "../components/icons";
 
 /** What every page gets to draw itself. */
@@ -45,14 +45,14 @@ export function sectionHead(title: string, extra?: Child): HTMLElement {
   return h("div", { class: "section-head" }, h("h2", null, title), extra);
 }
 
-/** The Play button: a real link (so middle click works), which celebrates before going. */
+/** The Play button: a real link (so middle click works), which shows the loading card before going. */
 export function playLink(game: Game, prefs: Prefs, o: { resume?: string; label?: string; className?: string } = {}): HTMLAnchorElement {
   const a = h("a", { class: o.className ?? "btn btn-accent btn-lg btn-play", href: playUrl(game, o.resume) }, icon("play", 22), h("span", null, o.label ?? "Play"));
   if (prefs.openIn === "new") {
     a.target = "_blank";
     a.rel = "noopener";
   }
-  return celebrateLink(a);
+  return playOnClick(a, game);
 }
 
 export function isNew(game: Game, days = 21): boolean {

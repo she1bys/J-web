@@ -141,8 +141,6 @@ html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
    While you're on another tile, the chosen game keeps just its white frame.) */
 .dash-home:has(.dt:not(.dt-game):focus-visible, .dt:not(.dt-game):hover) .dt-game.on { transform: none; box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25); }
 .dt:active { transform: scale(1.01); }
-.dt.launching { animation: dash-launch 0.5s var(--ease) both; }
-@keyframes dash-launch { 40% { transform: scale(1.09); } 100% { transform: scale(1.02); opacity: 0.85; } }
 
 /* a picture filling the tile, darkened at the foot so the label reads */
 .dt-art { position: absolute; inset: 0; background: center / cover no-repeat var(--dash-tile); transition: transform 0.6s var(--ease); }
