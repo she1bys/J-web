@@ -9,7 +9,7 @@ import { h } from "../components/dom";
 import { icon } from "../components/icons";
 import { reducedMotion } from "../components/motion";
 import { toast } from "../components/toast";
-import { TROPHY_TIERS, trophySvg, type TrophyTier } from "../components/trophy";
+import { TROPHY_POINTS, TROPHY_TIERS, trophyScore, trophySvg, type TrophyTier } from "../components/trophy";
 import { bg, empty, sectionHead, shortTime, type View } from "./parts";
 
 
@@ -46,27 +46,95 @@ export function statsCard(load: Promise<Record<string, GameStats>>, title: strin
 }
 
 /**
- * Your trophies, in the Xbox 360 dashboard's way: a silver tile for each kind, platinum to bronze,
- * the trophy in a glossy orb lit in its metal's colour and a grey caption bar with how many you
- * have (green and glowing on the one you're on). Under them, the list your latest trophies go in,
- * like the console's achievements list. (How they're won comes later: everyone starts at none.)
+ * Your trophies, in the Xbox 360 dashboard's way. Across the top, your trophy score (each trophy
+ * adds its points, like a gamerscore), the level it makes with a bar to the next, and how many you
+ * have. Under it a silver tile for each kind, platinum to bronze: the trophy in a glossy black orb
+ * lit in its metal's colour, a light sweeping its glass when you point at it, and a grey caption bar
+ * with how many you have (green and glowing on the one you're on). Pressing a tile slides open its
+ * card: the trophy big, what it's worth and how rare it is. Under them the shelf your latest trophies
+ * go on, like the achievements list; until you have some, it holds the shapes of locked ones.
+ * (How they're won comes later: everyone starts at none.)
  */
+const TIER_NOTES: Record<TrophyTier, string> = {
+  platinum: "The rarest of all, and the top of every collection.",
+  gold: "Hard won. Few players have many.",
+  silver: "Takes some doing.",
+  bronze: "The first steps, and the most common.",
+};
 export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, gold: 0, silver: 0, bronze: 0 }, other?: string): HTMLElement {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  const tiles = TROPHY_TIERS.map(({ tier, name }) => {
-    const orb = h("span", { class: "tt-orb", "aria-hidden": "true" });
-    orb.innerHTML = trophySvg(tier, 80);
-    return h("li", { class: `tt tt-${tier}`, tabindex: "0", "aria-label": `${name} trophies: ${counts[tier]}` },
-      h("span", { class: "tt-stage" }, orb),
-      h("span", { class: "tt-bar", "aria-hidden": "true" }, h("span", null, name.toLowerCase()), h("b", null, String(counts[tier]))));
+  const { score, level, along, toNext } = trophyScore(counts);
+  const orbOf = (tier: TrophyTier, size: number, cls = "tt-orb") => {
+    const orb = h("span", { class: cls, "aria-hidden": "true" });
+    orb.innerHTML = trophySvg(tier, size);
+    return orb;
+  };
+
+  // the strip across the top: score, level, count
+  const summary = h("div", { class: "tc-summary" },
+    h("div", { class: "tc-score" }, h("span", { class: "tc-score-mark", "aria-hidden": "true" }, icon("trophy", 20)),
+      h("b", null, score.toLocaleString()), h("span", null, "trophy score")),
+    h("div", { class: "tc-level" },
+      h("div", { class: "tc-level-top" }, h("b", null, `level ${level}`), h("span", null, `${toNext} pts to level ${level + 1}`)),
+      h("div", { class: "tc-meter", role: "progressbar", "aria-label": `Level ${level}`, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(along * 100)) },
+        h("span", { style: { "--along": String(along) } }))),
+    h("div", { class: "tc-count" }, h("b", null, String(total)), h("span", null, total === 1 ? "trophy" : "trophies")));
+
+  // a kind's own card, opened by pressing its tile
+  const detail = h("div", { class: "tc-detail", inert: true });
+  let openTier: TrophyTier | null = null;
+  const show = (tier: TrophyTier, btn: HTMLButtonElement) => {
+    const closing = openTier === tier;
+    openTier = closing ? null : tier;
+    for (const b of buttons) b.setAttribute("aria-expanded", String(b === btn && !closing));
+    detail.classList.toggle("open", !closing);
+    detail.inert = closing;
+    if (closing) return;
+    const { name } = TROPHY_TIERS.find(t => t.tier === tier)!;
+    detail.dataset.tier = tier;
+    // (on a phone it opens below the screen: bring it up, clear of the tabs)
+    window.setTimeout(() => {
+      const r = detail.getBoundingClientRect(), room = window.innerHeight - 96;
+      if (r.bottom > room) window.scrollBy({ top: Math.min(r.bottom - room, r.top - 70), behavior: reducedMotion() ? "auto" : "smooth" });
+    }, 420);
+    detail.replaceChildren(h("div", { class: `tc-detail-in tt-${tier}` },
+      h("div", { class: "tc-detail-stage" }, orbOf(tier, 150, "tt-orb tt-orb-big")),
+      h("div", { class: "tc-detail-text" },
+        h("h3", null, `${name} trophy`),
+        h("p", null, TIER_NOTES[tier]),
+        h("ul", { class: "tc-facts", role: "list" },
+          h("li", null, h("b", null, `${TROPHY_POINTS[tier]}`), h("span", null, "points each")),
+          h("li", null, h("b", null, String(counts[tier])), h("span", null, other ? `${other} has` : "you have")),
+          h("li", null, h("b", null, String(counts[tier] * TROPHY_POINTS[tier])), h("span", null, "points from these"))),
+        h("p", { class: "tc-how" }, icon("info", 16), h("span", null, "Won in games. Ways to win them are coming soon.")))));
+  };
+
+  const buttons: HTMLButtonElement[] = [];
+  const tiles = TROPHY_TIERS.map(({ tier, name }, i) => {
+    const btn = h("button", {
+      class: `tt tt-${tier}`, type: "button", "aria-expanded": "false", "data-sfx": "pick", style: { "--i": String(i) },
+      "aria-label": `${name} trophies: ${counts[tier]}, ${TROPHY_POINTS[tier]} points each`,
+    },
+      h("span", { class: "tt-stage" }, orbOf(tier, 80), h("span", { class: "tt-pts" }, `${TROPHY_POINTS[tier]} pts`)),
+      h("span", { class: "tt-bar", "aria-hidden": "true" }, h("span", null, name.toLowerCase()), h("b", null, String(counts[tier])))) as HTMLButtonElement;
+    btn.addEventListener("click", () => show(tier, btn));
+    buttons.push(btn);
+    return h("li", null, btn);
   });
-  const lock = h("span", { class: "tl-icon", "aria-hidden": "true" }, icon("lock", 26));
+
+  // the shelf: locked shapes until there are trophies to put on it
+  const ghosts: TrophyTier[] = ["bronze", "silver", "bronze", "gold", "silver", "platinum"];
+  const shelf = h("ul", { class: "tl-shelf", role: "list", "aria-hidden": "true" }, ghosts.map((tier, i) =>
+    h("li", { class: "tl-ghost", style: { "--i": String(i) } }, orbOf(tier, 46, "tl-ghost-pic"), h("span", { class: "tl-lock" }, icon("lock", 14)))));
+
   return h("section", { class: "card card-pad trophy-card" },
     h("h2", { class: "card-title" }, icon("trophy", 20), "Trophies", h("span", { class: "tc-total" }, `${total} earned`)),
+    summary,
     h("ul", { class: "tt-row", role: "list", "data-pad-row": "" }, tiles),
+    detail,
     h("p", { class: "tl-head" }, "latest trophies"),
-    total === 0 && h("div", { class: "tl-row tl-locked" }, lock,
-      h("span", { class: "tl-text" }, h("b", null, "No trophies yet"), h("small", null, other ? `${other} hasn't earned any yet. Their latest ones will show here.` : "Play games to earn them. Your latest ones will show here."))));
+    total === 0 && h("div", { class: "tl-empty" }, shelf,
+      h("p", { class: "tl-text" }, h("b", null, "No trophies yet"), h("small", null, other ? `${other} hasn't earned any yet. Their latest ones will show here.` : "Play games to earn them. Your latest ones will show up on this shelf."))));
 }
 
 /**

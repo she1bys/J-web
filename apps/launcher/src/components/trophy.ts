@@ -13,6 +13,18 @@ export const TROPHY_TIERS: { tier: TrophyTier; name: string }[] = [
   { tier: "bronze", name: "Bronze" },
 ];
 
+/** What each kind adds to your trophy score (like a console's gamerscore). */
+export const TROPHY_POINTS: Record<TrophyTier, number> = { platinum: 300, gold: 90, silver: 30, bronze: 15 };
+/** Points from one trophy level to the next. */
+export const LEVEL_POINTS = 250;
+
+/** Your trophy score, and the level it makes (from 1), with how far along to the next one (0–1). */
+export function trophyScore(counts: Record<TrophyTier, number>): { score: number; level: number; along: number; toNext: number } {
+  const score = TROPHY_TIERS.reduce((sum, { tier }) => sum + (counts[tier] || 0) * TROPHY_POINTS[tier], 0);
+  const into = score % LEVEL_POINTS;
+  return { score, level: 1 + Math.floor(score / LEVEL_POINTS), along: into / LEVEL_POINTS, toNext: LEVEL_POINTS - into };
+}
+
 /** Each metal, darkest to lightest: shadow, deep, body, light, shine. */
 const METAL: Record<TrophyTier, [string, string, string, string, string]> = {
   platinum: ["#37415e", "#6c7ba6", "#b5c3e8", "#e3e9fb", "#ffffff"],
