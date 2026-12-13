@@ -98,7 +98,8 @@ export function openAuth(view: AuthView = "signin"): void {
         try {
           await account.signIn(email.input.value, pw.input.value);
           d.close();
-          toast(`Welcome back, ${account.displayName}`, "good");
+          const p = account.state.profile;
+          toast(p ? `Welcome back, ${p.display_name || p.username}` : "Welcome back!", "good");
         } catch (err) {
           showError((err as Error).message);
         } finally {

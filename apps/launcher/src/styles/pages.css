@@ -39,7 +39,6 @@ html.dash .btn-ghost:hover { background: rgb(255 255 255 / 0.7); box-shadow: non
 html.dash .btn:disabled { opacity: 0.5; background: #d5d9dd; color: var(--dash-ink); box-shadow: none; transform: none; }
 html.dash[data-input="pad"] .btn:focus { background: #fff; color: var(--dash-ink); box-shadow: var(--tile-on); outline: none; }
 html.dash[data-input="pad"] .btn-accent:focus, html.dash[data-input="pad"] .btn-primary:focus { background: #49b022; color: #fff; }
-html.dash .sound-btn { background: rgb(255 255 255 / 0.55); }
 
 /* ——— chips, stickers, choices ——— */
 html.dash .chip { border: 0; background: rgb(255 255 255 / 0.75); color: var(--ink-2); font: 500 14px/1 var(--font); letter-spacing: 0; text-transform: lowercase; box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }

@@ -227,8 +227,10 @@ class AccountStore {
 
   async signIn(email: string, password: string): Promise<void> {
     const sb = await this.client();
-    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
     if (error) throw new Error(friendlyError(error));
+    // Signed in once your profile's here too, so "Welcome back" has your name (not "Guest").
+    await this.useSession(data.session);
   }
 
   async signOut(): Promise<void> {

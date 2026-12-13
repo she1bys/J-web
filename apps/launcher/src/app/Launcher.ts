@@ -52,7 +52,6 @@ export class Launcher {
   private navLinks: HTMLAnchorElement[] = [];
   private chipSlot = h("div", { class: "chip-slot" });
   private topbar = h("header", { class: "topbar" });
-  private soundBtn = h("button", { type: "button", class: "icon-btn sound-btn", "data-sfx": "" });
   private prefs: Prefs = loadPrefs();
   private acct: AccountState = account.state;
   private lastKey = "";
@@ -78,7 +77,6 @@ export class Launcher {
     // a pale room with soft white ribbons behind every page
     root.replaceChildren(h("div", { class: "space", "aria-hidden": "true" }, h("i", { class: "glow glow-a" }), h("i", { class: "glow glow-b" }), h("i", { class: "glow glow-c" }), h("i", { class: "wave wave-a" }), h("i", { class: "wave wave-b" }), h("i", { class: "wave wave-c" })), this.frame());
     wireSounds(document.body);
-    this.drawSound();
     // G opens the guide too (not while typing, and not over another window).
     window.addEventListener("keydown", e => {
       if ((e.key ?? "").toLowerCase() !== "g" || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -98,7 +96,6 @@ export class Launcher {
       const was = this.prefs;
       this.prefs = loadPrefs();
       this.applyPrefs();
-      this.drawSound();
       const nowActivity = localStorage.getItem(`${PLATFORM.storagePrefix}.activity`);
       const section = currentRoute().parts[0] ?? "";
       const redraw = section === "settings" ? JSON.stringify(was) !== JSON.stringify(this.prefs)
@@ -223,16 +220,12 @@ export class Launcher {
     this.topbar.append(
       brand,
       this.pills,
-      h("div", { class: "top-right" }, this.soundBtn, this.chipSlot));
+      h("div", { class: "top-right" }, this.chipSlot));
     this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")), this.tabBar);
     window.addEventListener("resize", () => placeTabBar(this.pills, this.tabBar));
     void document.fonts?.ready.then(() => placeTabBar(this.pills, this.tabBar));
     const tabbar = this.bottomTabs;
     tabbar.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "tab-link")));
-    this.soundBtn.addEventListener("click", () => {
-      this.setPrefs({ sound: !this.prefs.sound });
-      if (this.prefs.sound) sfx("on");
-    });
 
     const drawHints = () => {
       const hint = (caps: HTMLElement[], text: string) => h("span", { class: "hint" }, ...caps, h("span", null, text));
@@ -275,13 +268,6 @@ export class Launcher {
     });
     this.navLinks.push(a);
     return a;
-  }
-
-  private drawSound(): void {
-    this.soundBtn.replaceChildren(icon(this.prefs.sound ? "soundOn" : "soundOff", 22));
-    this.soundBtn.setAttribute("aria-label", this.prefs.sound ? "Sounds on: click to mute" : "Sounds off: click to turn on");
-    this.soundBtn.setAttribute("aria-pressed", String(this.prefs.sound));
-    this.soundBtn.title = this.prefs.sound ? "Sounds on" : "Sounds off";
   }
 
   private drawChip(): void {
@@ -328,7 +314,6 @@ export class Launcher {
     this.prefs = { ...this.prefs, ...patch };
     savePrefs(this.prefs);
     this.applyPrefs();
-    if (patch.sound !== undefined) this.drawSound();
     // Only the Settings page shows these choices (and Play links read openIn).
     if (patch.openIn || currentRoute().parts[0] === "settings") this.render(false);
   };

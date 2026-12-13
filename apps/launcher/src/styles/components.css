@@ -32,8 +32,6 @@
   transition: background var(--fast) linear, color var(--fast) linear;
 }
 .icon-btn:hover { background: #fff; color: var(--on-light); }
-.sound-btn { background: var(--fill); color: var(--ink); }
-.sound-btn[aria-pressed="false"] { color: var(--muted); }
 .link-btn { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; color: var(--ink-2); font-size: 15px; }
 .link-btn:hover { color: var(--ink); }
 

@@ -28,7 +28,7 @@ html.dash .btn-danger { background: var(--x-red); color: #fff; box-shadow: var(-
 html.dash .btn-danger:hover, html.dash .btn-danger:focus-visible { background: var(--x-red); filter: brightness(1.1); color: #fff; }
 html.dash .btn-ghost { background: none; box-shadow: none; color: var(--x-ink); }
 html.dash .btn:disabled { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); filter: none; }
-html.dash .sound-btn, html.dash .icon-btn { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); }
+html.dash .icon-btn { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); }
 html.dash .icon-btn:hover, html.dash .icon-btn:focus-visible { background: var(--x-green); color: #fff; }
 html.dash .account-chip { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); }
 html.dash .account-chip:hover, html.dash .account-chip:focus-visible { background: var(--x-green); color: #fff; }

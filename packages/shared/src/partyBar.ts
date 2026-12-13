@@ -77,6 +77,7 @@ function button(cls: string, label: string, html: string, run: () => void): HTML
 
 class Bar {
   view: "closed" | "open" | "invite" = "closed";
+  private drawnView: Bar["view"] = "closed";
   private root = el("div", "tzp");
   private shown = "";
   private invited = new Set<string>();
@@ -210,6 +211,7 @@ class Bar {
     if (!on) {
       this.view = "closed";
       this.shown = "";
+      this.drawnView = "closed";
       this.root.replaceChildren();
       return;
     }
@@ -242,9 +244,26 @@ class Bar {
     top.append(pill, mic);
     const parts: HTMLElement[] = [top];
     if (s.needsTap && this.view === "closed") parts.push(el("div", "tzp-tip", "tap anywhere to hear the party"));
-    if (this.view !== "closed") parts.push(this.view === "invite" ? this.invitePanel(s) : this.panel(s));
+    if (this.view !== "closed") {
+      const panel = this.view === "invite" ? this.invitePanel(s) : this.panel(s);
+      parts.push(panel);
+    }
+    const opening = this.view !== "closed" && this.drawnView === "closed";
+    this.drawnView = this.view;
+    // the button you just pressed keeps the focus when it's drawn again
+    const buttons = () => [...this.root.querySelectorAll<HTMLElement>("button")];
+    const focused = this.root.contains(document.activeElement) ? document.activeElement?.getAttribute("aria-label") : null;
+    const at = focused ? buttons().indexOf(document.activeElement as HTMLElement) : -1;
+    const scroll = this.root.querySelector(".tzp-list")?.scrollTop ?? 0;
     this.root.replaceChildren(...parts);
+    const list = this.root.querySelector(".tzp-list");
+    if (list) list.scrollTop = scroll;
+    // (the same button, or the one in its place: Mute is "Mic on" once pressed)
+    if (focused) (buttons().find(b => b.getAttribute("aria-label") === focused) ?? buttons()[at])?.focus({ preventScroll: true });
     this.place();
+    // (it opens with a little zoom; redrawn because something changed, or turned to invite, it just
+    // changes. The zoom starts once it's placed, or the place would be measured mid-zoom.)
+    if (opening) this.root.querySelector(".tzp-panel")?.classList.add("tzp-opening");
   }
 
   private face(m: PartyMember, size: number): HTMLElement {
@@ -428,8 +447,8 @@ const CSS = `
   width: min(330px, calc(100vw - 24px)); max-height: min(470px, calc(100dvh - 90px)); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
   overflow: hidden; border-radius: 4px; background: var(--tzp-silver); color: #26292d;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.16), 0 22px 48px -14px rgb(0 0 0 / 0.6);
-  animation: tzp-in 0.28s cubic-bezier(0.2, 1.25, 0.4, 1);
 }
+.tzp-panel.tzp-opening { animation: tzp-in 0.28s cubic-bezier(0.2, 1.25, 0.4, 1); }
 .tzp[data-corner^="bottom"] .tzp-panel { transform-origin: 100% 100%; }
 .tzp[data-corner^="top"] .tzp-panel { transform-origin: 100% 0; }
 @keyframes tzp-in { from { opacity: 0; transform: scale(0.9) translateY(-6px); } }
@@ -486,5 +505,5 @@ const CSS = `
   .tzp-act:hover:not(:disabled):not(.on) { background: var(--tzp-silver); color: #525252 !important; text-shadow: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(0 0 0 / 0.2); }
   .tzp-act.danger:hover { color: #b3313a !important; }
 }
-@media (prefers-reduced-motion: reduce) { .tzp-panel, .tzp-tip { animation: none; } .tzp-dots i, .tzp-face.talking { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tzp-panel.tzp-opening, .tzp-tip { animation: none; } .tzp-dots i, .tzp-face.talking { animation: none; } }
 `;
