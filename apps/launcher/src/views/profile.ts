@@ -42,23 +42,27 @@ function statsCard(load: Promise<Record<string, GameStats>>, title: string): HTM
 }
 
 /**
- * Your trophies: a lit display case for each kind, platinum to bronze, with how many you have.
- * (How they're won comes later; for now everyone's case is empty.)
+ * Your trophies, in the Xbox 360 dashboard's way: a silver tile for each kind, platinum to bronze,
+ * the trophy in a glossy orb lit in its metal's colour and a grey caption bar with how many you
+ * have (green and glowing on the one you're on). Under them, the list your latest trophies go in,
+ * like the console's achievements list. (How they're won comes later: everyone starts at none.)
  */
 function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, gold: 0, silver: 0, bronze: 0 }): HTMLElement {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  const cases = TROPHY_TIERS.map(({ tier, name }) => {
-    const art = h("span", { class: "tc-art" });
-    art.innerHTML = trophySvg(tier, 96);
-    return h("li", { class: `tc-case tc-${tier}`, "aria-label": `${name}: ${counts[tier]}` },
-      h("span", { class: "tc-light", "aria-hidden": "true" }), art, h("span", { class: "tc-shelf", "aria-hidden": "true" }),
-      h("span", { class: "tc-count", "aria-hidden": "true" }, String(counts[tier])),
-      h("span", { class: "tc-name", "aria-hidden": "true" }, name.toLowerCase()));
+  const tiles = TROPHY_TIERS.map(({ tier, name }) => {
+    const orb = h("span", { class: "tt-orb", "aria-hidden": "true" });
+    orb.innerHTML = trophySvg(tier, 80);
+    return h("li", { class: `tt tt-${tier}`, tabindex: "0", "aria-label": `${name} trophies: ${counts[tier]}` },
+      h("span", { class: "tt-stage" }, orb),
+      h("span", { class: "tt-bar", "aria-hidden": "true" }, h("span", null, name.toLowerCase()), h("b", null, String(counts[tier]))));
   });
+  const lock = h("span", { class: "tl-icon", "aria-hidden": "true" }, icon("lock", 26));
   return h("section", { class: "card card-pad trophy-card" },
     h("h2", { class: "card-title" }, icon("trophy", 20), "Trophies", h("span", { class: "tc-total" }, `${total} earned`)),
-    h("ul", { class: "tc-cases", role: "list" }, cases),
-    total === 0 && h("p", { class: "tc-empty" }, "No trophies yet. The ones you earn in games will stand here."));
+    h("ul", { class: "tt-row", role: "list", "data-pad-row": "" }, tiles),
+    h("p", { class: "tl-head" }, "latest trophies"),
+    total === 0 && h("div", { class: "tl-row tl-locked" }, lock,
+      h("span", { class: "tl-text" }, h("b", null, "No trophies yet"), h("small", null, "Play games to earn them. Your latest ones will show here."))));
 }
 
 /**

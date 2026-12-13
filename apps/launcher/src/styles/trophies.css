@@ -1,65 +1,81 @@
-/* Trophies on the Me page (views/profile.ts, drawn in components/trophy.ts): a dark display case
-   for each kind, a spotlight from above in the metal's colour, the trophy on a lit glass shelf. */
+/* Trophies on the Me page (views/profile.ts; the trophies are drawn in components/trophy.ts),
+   in the Xbox 360 dashboard's way: silver tiles, the trophy in a glossy black orb with a ring lit
+   in its metal's colour, a grey caption bar that turns green with a glow on the tile you're on,
+   then the latest trophies in rows like the console's achievements list. */
 
 html.dash .trophy-card .card-title { flex-wrap: wrap; }
-.tc-total { margin-left: auto; font: 400 15px/1 var(--font); color: rgb(255 255 255 / 0.88); text-transform: none; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25); }
+.tc-total { margin-left: auto; font: 500 14px/1 var(--font); color: #fff; opacity: 0.92; text-transform: none; }
 
-.tc-cases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
-@media (max-width: 560px) { .tc-cases { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.tt-platinum { --glow: 170 196 255; }
+.tt-gold { --glow: 255 200 64; }
+.tt-silver { --glow: 214 222 232; }
+.tt-bronze { --glow: 226 140 80; }
 
-.tc-platinum { --glow: 183 201 255; --ink: #d9e3ff; }
-.tc-gold { --glow: 255 204 77; --ink: #ffe08a; }
-.tc-silver { --glow: 223 229 236; --ink: #eef1f4; }
-.tc-bronze { --glow: 224 145 90; --ink: #f2b88c; }
+.tt-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 4px 0 0; list-style: none; }
+@media (max-width: 560px) { .tt-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
 
-.tc-case {
-  position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: center;
-  padding: 18px 10px 16px; border-radius: 12px;
-  background: linear-gradient(180deg, #31363d 0%, #1d2024 62%, #131517 100%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.05), 0 10px 22px -12px rgb(0 0 0 / 0.6);
+/* the tile: silver with a gloss across its top, square corners softened a little */
+.tt {
+  position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 6px; outline: none;
+  background: var(--x-silver-hi); box-shadow: var(--x-edge), 0 6px 14px -8px rgb(0 0 0 / 0.35);
+  transition: transform 0.15s var(--ease), box-shadow 0.15s linear;
 }
-.tc-platinum { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(var(--glow) / 0.32), 0 10px 22px -12px rgb(0 0 0 / 0.6), 0 0 18px -6px rgb(var(--glow) / 0.6); }
-
-/* the spotlight: a glow at the top and a soft cone of light down onto the trophy */
-.tc-light {
-  position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(55% 40% at 50% 0%, rgb(var(--glow) / 0.42), transparent 100%);
+.tt::before {
+  content: ""; position: absolute; inset: 0 0 58% 0; pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0));
 }
-.tc-light::before {
-  content: ""; position: absolute; inset: 0 0 22% 0;
-  clip-path: polygon(40% 0, 60% 0, 88% 100%, 12% 100%);
-  background: linear-gradient(180deg, rgb(var(--glow) / 0.3), rgb(var(--glow) / 0.04));
+.tt-stage {
+  position: relative; display: grid; place-items: center; padding: 18px 0 16px;
+  background: radial-gradient(60% 70% at 50% 45%, rgb(var(--glow) / 0.28), transparent 70%);
 }
 
-.tc-art { display: block; line-height: 0; filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.55)); transition: transform 0.35s cubic-bezier(.2, .9, .3, 1.2); }
-.tc-art svg { width: clamp(76px, 22vw, 104px); height: auto; }
-
-/* the glass shelf it stands on, lit from above */
-.tc-shelf {
-  width: 78%; height: 10px; margin-top: -9px; border-radius: 50%;
-  background: radial-gradient(50% 50% at 50% 50%, rgb(var(--glow) / 0.5), transparent 100%);
-  box-shadow: 0 -1px 0 rgb(255 255 255 / 0.08);
+/* the orb: glossy black glass, a white rim, a ring of light in the metal's colour */
+.tt-orb {
+  position: relative; display: grid; place-items: center; width: clamp(96px, 26vw, 118px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #4a515a 0%, #24282d 48%, #0d0f11 100%);
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--glow) / 0.95), inset 0 0 14px 3px rgb(var(--glow) / 0.55), inset 0 -10px 18px rgb(0 0 0 / 0.5),
+    0 0 0 3px #fafafa, 0 0 0 4px #b9b9b9, 0 0 16px 3px rgb(var(--glow) / 0.45), 0 6px 12px rgb(0 0 0 / 0.35);
 }
-
-.tc-count { margin-top: 10px; font: 300 34px/1 var(--font); color: #fff; text-shadow: 0 0 14px rgb(var(--glow) / 0.7); font-variant-numeric: tabular-nums; }
-.tc-name { margin-top: 6px; font: 600 12.5px/1 var(--font); letter-spacing: 0.1em; color: var(--ink); }
-
-/* a glint that sweeps across the case when you point at it */
-.tc-case::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.16) 50%, transparent 62%);
-  transform: translateX(-110%); transition: transform 0.8s ease;
+.tt-orb::after { /* the gloss across its top half */
+  content: ""; position: absolute; left: 12%; right: 12%; top: 5%; height: 44%; border-radius: 50% / 60% 60% 40% 40%; pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.04));
 }
-.tc-case:hover::after { transform: translateX(110%); }
-.tc-case:hover .tc-art { transform: translateY(-5px) scale(1.05); }
+.tt-orb svg { position: relative; width: 70%; height: auto; margin-top: 2%; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.6)); }
+
+/* the caption bar: grey like the console's title bars; green on the tile you're on */
+.tt-bar {
+  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; margin-top: auto;
+  background: var(--x-dark); color: #fff; text-shadow: 0 1px 1px rgb(0 0 0 / 0.3);
+  font: 500 15px/1 var(--font); text-transform: lowercase;
+}
+.tt-bar b {
+  margin-left: auto; min-width: 26px; height: 24px; padding: 0 8px; display: grid; place-items: center; border-radius: 12px;
+  background: rgb(0 0 0 / 0.28); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 0 rgb(255 255 255 / 0.25);
+  font: 600 14px/1 var(--font); font-variant-numeric: tabular-nums;
+}
+.tt:hover, .tt:focus-visible, html.dash[data-input="pad"] .tt:focus { transform: scale(1.04); z-index: 1; box-shadow: var(--tile-glow); }
+.tt:hover .tt-bar, .tt:focus-visible .tt-bar, html.dash[data-input="pad"] .tt:focus .tt-bar { background: var(--x-green); }
 
 /* platinum's sparkles twinkle */
 .trophy .tr-sparkle path { transform-box: fill-box; transform-origin: center; animation: tr-twinkle 2.6s ease-in-out infinite; }
 @keyframes tr-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.5); } 50% { opacity: 1; transform: scale(1); } }
 
-.tc-empty { margin: 16px 0 0; text-align: center; color: var(--dash-ink-2); font-size: 14.5px; }
+/* ——— the latest trophies, as rows like the achievements list ——— */
+.tl-head { margin: 22px 0 8px; color: #6b6b6b; font: 600 13px/1 var(--font); letter-spacing: 0.04em; text-transform: lowercase; }
+.tl-row {
+  display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 6px;
+  background: rgb(255 255 255 / 0.55); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.tl-icon {
+  flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 4px; color: #fff;
+  background: linear-gradient(180deg, #a9a9a9, #7b7b7b); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.tl-text { display: grid; gap: 4px; min-width: 0; }
+.tl-text b { font: 600 16px/1.2 var(--font); color: var(--dash-ink); }
+.tl-text small { font: 400 13.5px/1.35 var(--font); color: #6b6b6b; }
 
 @media (prefers-reduced-motion: reduce) {
   .trophy .tr-sparkle path { animation: none; opacity: 0.9; }
-  .tc-case::after, .tc-art { transition: none; }
+  .tt { transition: none; }
 }
