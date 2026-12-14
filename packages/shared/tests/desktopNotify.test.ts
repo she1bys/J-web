@@ -19,3 +19,25 @@ describe("the desktop app's notifications", () => {
     expect(appCanNotify()).toBe(false);
   });
 });
+
+describe("Discord's status from the desktop app", () => {
+  const o = { origin: "https://www.tuckzed.com", since: 1_700_000_000_500, partySize: 0 };
+
+  it("shows the game, its picture, since when, and a link to play it", async () => {
+    const { presenceFor } = await import("../src/desktopPresence");
+    expect(presenceFor({ id: "kickoff", title: "KICKOFF" }, o)).toEqual({
+      details: "KICKOFF", state: "Playing on tuckzed",
+      image: "https://www.tuckzed.com/presence/kickoff.jpg", image_text: "KICKOFF",
+      start: 1_700_000_000, party: undefined, link: "https://www.tuckzed.com/game/kickoff",
+    });
+  });
+
+  it("shows the party, and the dashboard between games", async () => {
+    const { presenceFor } = await import("../src/desktopPresence");
+    const p = presenceFor(null, { ...o, partySize: 2 });
+    expect(p.details).toBe("Browsing games");
+    expect(p.state).toBe("In a party");
+    expect(p.party).toEqual([2, 6]);
+    expect(p.image).toBe("https://www.tuckzed.com/presence/tuckzed.jpg");
+  });
+});

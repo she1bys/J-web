@@ -6,7 +6,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!games/|assets/|avatars/|download/).*)",
+      "source": "/((?!games/|assets/|avatars/|download/|presence/).*)",
       "destination": "/index.html"
     }
   ]

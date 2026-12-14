@@ -15,5 +15,5 @@ export default defineConfig({
   },
   // Hover effects only where there's a pointer that hovers: on iPhones a tap would leave them stuck on.
   css: { postcss: { plugins: [hoverOnly()] } },
-  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the tuckzed launcher", skip: ["games/", "download/"] }), preloadMain(), avatarFiles({ emit: true, root: "/" })],
+  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the tuckzed launcher", skip: ["games/", "download/", "presence/"] }), preloadMain(), avatarFiles({ emit: true, root: "/" })],
 });

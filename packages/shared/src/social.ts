@@ -604,6 +604,10 @@ export function startPresence(playing: string | null): void {
   if (typeof window === "undefined") return;
   const first = beating === undefined;
   beating = playing;
+  // In the desktop app: what you're playing, in your Discord status too.
+  if ((globalThis as { __TUCKZED_APP__?: { can?: readonly string[] } }).__TUCKZED_APP__?.can?.includes("discord")) {
+    void import("./desktopPresence").then(m => m.showInDiscord(playing), () => {});
+  }
   const beat = async () => {
     if (noServer || document.visibilityState !== "visible" || account.state.status !== "signed-in") return;
     const sb = await supabase();

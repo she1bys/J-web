@@ -1,4 +1,4 @@
-import { AVATAR_PACKS, PLATFORM, account, appCanNotify, appNotify, setAppNotify, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
+import { AVATAR_PACKS, PLATFORM, account, appCanDiscord, appCanNotify, discordStatus, setDiscordStatus, appNotify, setAppNotify, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
 import { canInstall, install, installed, isIOS } from "../app/install";
 import { DEFAULT_PREFS, THEMES, type Prefs, type Theme } from "../app/prefs";
 import { buttonCap } from "../components/buttonHint";
@@ -302,6 +302,8 @@ export const SettingsView: View = ctx => {
         installRow,
         appCanNotify() && setting("Notifications", "When the app isn't in front, a friend's message or invite shows as your computer's own notification.",
           segmented<"on" | "off">("Notifications", appNotify() ? "on" : "off", [["on", "On"], ["off", "Off"]], v => setAppNotify(v === "on"))),
+        appCanDiscord() && setting("Show on Discord", "While the app's open, your Discord status shows the game you're playing, for how long, and your party.",
+          segmented<"on" | "off">("Show on Discord", discordStatus() ? "on" : "off", [["on", "On"], ["off", "Off"]], v => setDiscordStatus(v === "on"))),
         appCan("autostart") && setting("Open with your computer", "Start the app when you sign in, waiting in the taskbar or Dock until you want it.", autostartPicker()),
         inDesktopApp() && (appCan("uninstall")
           ? setting("Uninstall the app", `Remove ${PLATFORM.name} for ${appOs() === "mac" ? "Mac from this Mac" : "Windows from this PC"}. Your account and saves stay on ${PLATFORM.domain}.`,

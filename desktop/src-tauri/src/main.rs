@@ -34,6 +34,11 @@ const BACKGROUND: Color = Color(0xe4, 0xe7, 0xea, 0xff);
 /// How the app is started when it opens with the computer (it then waits in the taskbar or Dock).
 const AUTOSTART_ARG: &str = "--autostart";
 
+/// The Discord application whose name shows in your Discord status ("Playing tuckzed"): made in
+/// Discord's Developer Portal (discord.com/developers/applications), its Application ID. Empty:
+/// the app doesn't talk to Discord at all.
+const DISCORD_APP_ID: &str = "";
+
 /// What the page is told this app is.
 #[cfg(not(target_os = "macos"))]
 const PLATFORM: &str = "windows";
@@ -157,6 +162,133 @@ fn autostart(app: tauri::AppHandle, on: Option<bool>) -> Result<bool, String> {
     launch.is_enabled().map_err(|e| e.to_string())
 }
 
+/// What your Discord status shows while you're in the app (packages/shared/src/desktopPresence.ts
+/// sends it): the game, a picture of it, how long you've been playing, your party, and a button to
+/// play it on tuckzed.
+#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize)]
+struct Presence {
+    details: String,
+    state: Option<String>,
+    image: Option<String>,
+    image_text: Option<String>,
+    start: Option<i64>,
+    party: Option<[i32; 2]>,
+    link: Option<String>,
+}
+
+/// Only tuckzed's own pictures and pages (the page can't put anything else in your status).
+fn tuckzed_url(url: &Option<String>) -> Option<String> {
+    let url = url.as_deref()?;
+    let parsed = Url::parse(url).ok()?;
+    (parsed.scheme() == "https" && parsed.host_str().is_some_and(|h| HOSTS.contains(&h)) && url.len() <= 256).then(|| url.to_string())
+}
+
+/// Discord wants 2 to 128 characters.
+fn discord_text(text: &str) -> Option<String> {
+    let text: String = text.trim().chars().take(120).collect();
+    (text.chars().count() >= 2).then_some(text)
+}
+
+/// Talks to the Discord app on this computer, on its own thread: Discord may not be running, or
+/// may start or quit at any time, so it keeps what to show and shows it whenever Discord is there.
+fn discord_worker(rx: std::sync::mpsc::Receiver<Option<Presence>>) {
+    use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
+    use std::sync::mpsc::RecvTimeoutError;
+    let mut client = DiscordIpcClient::new(DISCORD_APP_ID);
+    let mut connected = false;
+    let mut want: Option<Presence> = None;
+    let mut dirty = false;
+    let mut quiet_ticks = 0u32;
+    loop {
+        match rx.recv_timeout(std::time::Duration::from_secs(15)) {
+            Ok(p) => {
+                if p != want || !connected {
+                    dirty = true;
+                }
+                want = p;
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                // (now and then, in case Discord restarted and forgot it)
+                quiet_ticks += 1;
+                if quiet_ticks % 4 == 0 && want.is_some() {
+                    dirty = true;
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+        if !dirty {
+            continue;
+        }
+        if !connected {
+            if want.is_none() || client.connect().is_err() {
+                continue;
+            }
+            connected = true;
+        }
+        let shown = match &want {
+            Some(p) => {
+                let mut a = activity::Activity::new().details(p.details.as_str());
+                if let Some(state) = &p.state {
+                    a = a.state(state.as_str());
+                }
+                let mut assets = activity::Assets::new();
+                if let Some(image) = &p.image {
+                    assets = assets.large_image(image.as_str());
+                    if let Some(text) = &p.image_text {
+                        assets = assets.large_text(text.as_str());
+                    }
+                }
+                a = a.assets(assets);
+                if let Some(start) = p.start {
+                    a = a.timestamps(activity::Timestamps::new().start(start));
+                }
+                if let Some(size) = p.party {
+                    a = a.party(activity::Party::new().size(size));
+                }
+                if let Some(link) = &p.link {
+                    a = a.buttons(vec![activity::Button::new("Play on tuckzed", link.as_str())]);
+                }
+                client.set_activity(a)
+            }
+            None => client.clear_activity(),
+        };
+        if shown.is_ok() {
+            dirty = false;
+        } else {
+            let _ = client.close();
+            connected = false;
+        }
+    }
+}
+
+static DISCORD: std::sync::OnceLock<std::sync::Mutex<std::sync::mpsc::Sender<Option<Presence>>>> = std::sync::OnceLock::new();
+
+/// Show this in your Discord status, or nothing (`presence` null).
+#[tauri::command]
+fn discord_presence(presence: Option<Presence>) -> Result<(), String> {
+    if DISCORD_APP_ID.is_empty() {
+        return Ok(());
+    }
+    let presence = match presence {
+        Some(p) => Some(Presence {
+            details: discord_text(&p.details).ok_or("what to show is too short")?,
+            state: p.state.as_deref().and_then(discord_text),
+            image_text: p.image_text.as_deref().and_then(discord_text),
+            image: tuckzed_url(&p.image),
+            link: tuckzed_url(&p.link),
+            start: p.start.filter(|t| *t > 0),
+            party: p.party.filter(|[n, max]| *n >= 1 && *max >= *n && *max <= 50),
+        }),
+        None => None,
+    };
+    let tx = DISCORD.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || discord_worker(rx));
+        std::sync::Mutex::new(tx)
+    });
+    tx.lock().map_err(|e| e.to_string())?.send(presence).map_err(|e| e.to_string())
+}
+
 /// The Mac: this app's bundle (…/tuckzed.app), when it's somewhere it can be replaced: not the
 /// disk image it came on, and not where macOS runs an app it hasn't moved yet.
 #[cfg(target_os = "macos")]
@@ -262,10 +394,16 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_ARG])))
-        .invoke_handler(tauri::generate_handler![update_app, uninstall_app, notify, autostart])
+        .invoke_handler(tauri::generate_handler![update_app, uninstall_app, notify, autostart, discord_presence])
         .setup(|app| {
+            // What the app can do for the page (Discord's status only once it has an application)
+            let mut can = vec!["update", "uninstall", "notify", "autostart"];
+            if !DISCORD_APP_ID.is_empty() {
+                can.push("discord");
+            }
+            let can = can.iter().map(|c| format!("\"{c}\"")).collect::<Vec<_>>().join(", ");
             let marker = format!(
-                "window.__TUCKZED_APP__ = Object.freeze({{ platform: \"{PLATFORM}\", version: \"{}\", can: Object.freeze([\"update\", \"uninstall\", \"notify\", \"autostart\"]) }});",
+                "window.__TUCKZED_APP__ = Object.freeze({{ platform: \"{PLATFORM}\", version: \"{}\", can: Object.freeze([{can}]) }});",
                 app.package_info().version
             );
             let handle = app.handle().clone();
