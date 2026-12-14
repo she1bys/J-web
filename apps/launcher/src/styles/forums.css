@@ -145,6 +145,8 @@ a.fm-name:hover { text-decoration: underline; }
 .fm-perma:hover { color: var(--x-ink); }
 .fm-answer-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 3px; background: #5aa82a; color: #fff; font-weight: 600; }
 .fm-replyto { display: inline-flex; align-items: center; gap: 6px; justify-self: start; max-width: 100%; padding: 4px 10px; border-radius: 3px; background: rgb(0 0 0 / 0.06); color: #4a4a4a; font-size: 13px; text-decoration: none; }
+.fm-replyto > span { flex: none; white-space: nowrap; }
+.fm-pmain { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .fm-replyto q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6b6b6b; min-width: 0; }
 .fm-replyto:hover { background: rgb(0 0 0 / 0.1); }
 
@@ -234,6 +236,38 @@ a.fm-name:hover { text-decoration: underline; }
 .fm-loading .skeleton { height: 52px; border-radius: 4px; }
 
 /* ——— narrower screens: the side list goes under, then everything stacks ——— */
+/* boards with something new since you last looked: a green dot, the name a little bolder */
+.fm-board { position: relative; }
+.fm-board.unread .fm-bt b { font-weight: 600; }
+.fm-readall {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; margin-left: auto; padding: 0 10px; border: 0; border-radius: 4px;
+  background: rgb(255 255 255 / 0.16); color: #fff; font: 500 13px/1 var(--font); text-transform: lowercase; cursor: pointer;
+}
+.fm-readall:hover, .fm-readall:focus-visible { background: var(--dash-green); outline: none; }
+/* pinned threads sit on a faint tint */
+.fm-row.pinned { background: rgb(43 123 214 / 0.05); }
+.fm-row.pinned:hover { background: rgb(255 255 255 / 0.55); }
+/* a game's board: play it from here */
+.fm-play { margin-top: 12px; }
+/* "joined" under a poster's name */
+.fm-joined { font-size: 12px !important; color: #8a8a8a !important; }
+/* the line above the first post you haven't seen */
+.fm-new-line { display: flex; align-items: center; gap: 12px; margin: 4px 0; color: #4f9a22; font: 600 12.5px/1 var(--font); text-transform: lowercase; letter-spacing: 0.03em; }
+.fm-new-line::before, .fm-new-line::after { content: ""; flex: 1; height: 2px; border-radius: 1px; background: #5aa82a; opacity: 0.55; }
+/* new replies arrived while you were reading */
+.fm-newbar {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 18px; border: 0; border-radius: 4px;
+  background: #e6f4dc; color: #2f6f12; font: 500 15px/1.2 var(--font); text-align: left; cursor: pointer;
+  box-shadow: inset 4px 0 0 #5aa82a; transition: background-color 0.12s linear;
+}
+.fm-newbar[hidden] { display: none; }
+.fm-newbar b { margin-left: auto; font-weight: 600; text-transform: lowercase; }
+.fm-newbar:hover, .fm-newbar:focus-visible { background: #d8eecb; outline: none; }
+html[data-input="pad"] .fm-newbar:focus { background: var(--dash-green); color: #fff; }
+/* the draft is kept: a quiet word that comes and goes */
+.fm-saved { display: inline-flex; align-items: center; gap: 4px; color: #6f9a55; font-size: 12.5px; opacity: 0; transition: opacity 0.25s linear; }
+.fm-saved.on { opacity: 1; }
+
 @media (max-width: 1100px) {
   .fm-front { grid-template-columns: minmax(0, 1fr); }
   .fm-side { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }

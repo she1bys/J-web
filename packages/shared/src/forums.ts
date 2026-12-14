@@ -17,6 +17,8 @@ export interface ForumAuthor {
   pic: number;
   /** a forum moderator (their posts carry a badge) */
   mod: boolean;
+  /** when they made their account */
+  joined: string | null;
 }
 
 export interface Board {
@@ -53,6 +55,8 @@ export interface Thread {
   following: boolean;
   /** something was posted since you last read it (only for threads you've opened) */
   unread: boolean;
+  /** when you last read it (null: never, or signed out) */
+  readAt: string | null;
 }
 
 export interface Post {
@@ -132,10 +136,10 @@ async function authors(c: SupabaseClient, ids: (string | null | undefined)[]): P
   const want = [...new Set(ids.filter((x): x is string => !!x && !people.has(x)))];
   const modSet = await modList(c);
   if (!want.length) return;
-  const { data, error } = await c.from("profiles").select("id, username, display_name, avatar").in("id", want);
+  const { data, error } = await c.from("profiles").select("id, username, display_name, avatar, created_at").in("id", want);
   if (error) throw fail(error);
   for (const r of data ?? []) {
-    people.set(r.id, { id: r.id, username: r.username, display_name: r.display_name || r.username, pic: avatarPic(r.avatar), mod: modSet.has(r.id) });
+    people.set(r.id, { id: r.id, username: r.username, display_name: r.display_name || r.username, pic: avatarPic(r.avatar), mod: modSet.has(r.id), joined: r.created_at ?? null });
   }
 }
 const who = (id: string | null | undefined): ForumAuthor | null => (id ? people.get(id) ?? null : null);
@@ -190,6 +194,7 @@ async function toThreads(c: SupabaseClient, rows: ThreadRow[]): Promise<Thread[]
       pinned: r.pinned, locked: r.locked, answer: r.answer,
       following: !!m?.following,
       unread: !!m?.read_at && Date.parse(r.last_post_at) > Date.parse(m.read_at) + 1000,
+      readAt: m?.read_at ?? null,
     };
   });
 }
@@ -280,6 +285,24 @@ export async function pageOfPost(thread: number, post: number): Promise<number> 
   const { count, error } = await c.from("forum_posts").select("id", { count: "exact", head: true }).eq("thread", thread).lte("id", post);
   if (error || !count) return 1;
   return Math.ceil(count / POSTS_PER_PAGE);
+}
+
+/** The first post in a thread written after `since` by someone else (where to pick up reading), or null. */
+export async function firstNewPost(thread: number, since: string): Promise<number | null> {
+  const c = await db();
+  let q = c.from("forum_posts").select("id").eq("thread", thread).is("deleted_at", null).gt("created_at", since);
+  const id = me();
+  if (id) q = q.neq("author", id);
+  const { data } = await q.order("id", { ascending: true }).limit(1);
+  return (data?.[0]?.id as number | undefined) ?? null;
+}
+
+/** A thread's reply count and latest post time, read cheaply (to notice new replies while reading). */
+export async function threadPulse(thread: number): Promise<{ replies: number; lastPostAt: string } | null> {
+  const c = await db();
+  const { data } = await c.from("forum_threads").select("reply_count, last_post_at, deleted_at").eq("id", thread).maybeSingle();
+  if (!data || data.deleted_at) return null;
+  return { replies: Number(data.reply_count) || 0, lastPostAt: String(data.last_post_at) };
 }
 
 /** A post's author and a little of what it says (for "in reply to"), whatever page it's on. */

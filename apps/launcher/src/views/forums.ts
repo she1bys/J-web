@@ -1,12 +1,13 @@
 import { PLATFORM, timeAgo } from "@joanagame/shared";
 import {
   ForumsUnavailable, POSTS_PER_PAGE, POST_MAX, THREADS_PER_PAGE, TITLE_MAX,
-  amModerator, boardThreads, closeReport, countView, deletePost, editPost, followThread, followedThreads, forumBoards,
+  amModerator, boardThreads, closeReport, countView, deletePost, editPost, firstNewPost, followThread, followedThreads, forumBoards,
   forumThread, forumsEnabled, latestThreads, likePost, loadDraft, markAnswer, moderateThread, newThread, openReports,
-  pageOfPost, parsePost, postPreview, postSnippet, quoteOf, replyTo, reportPost, saveDraft, searchThreads, threadPosts,
+  pageOfPost, parsePost, postPreview, postSnippet, quoteOf, replyTo, reportPost, saveDraft, searchThreads, threadPosts, threadPulse,
   type Board, type ForumAuthor, type Inline, type Post, type Thread, type ThreadSort,
 } from "@joanagame/shared/forums";
-import { gameById } from "../catalog/catalog";
+import { gameById, playUrl } from "../catalog/catalog";
+import { playOnClick } from "../components/launch";
 import { link, navigate } from "../app/router";
 import { avatar } from "../components/avatar";
 import { openAuth } from "../components/authDialog";
@@ -15,7 +16,7 @@ import { h, type Child } from "../components/dom";
 import { icon } from "../components/icons";
 import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
-import { bg, empty, type View, type ViewContext } from "./parts";
+import { bg, empty, type RoutedPage, type View, type ViewContext } from "./parts";
 import { profileLink } from "./social";
 
 /**
@@ -34,6 +35,19 @@ const SORTS: [ThreadSort, string][] = [["active", "active"], ["new", "newest"], 
 const ago = (iso: string): string => timeAgo(Date.parse(iso));
 const fullDate = (iso: string): string => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const joinedOn = (iso: string): string => new Date(iso).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+
+// ——— which boards have something new: when you last looked at each, kept on this device ———
+const SEEN_KEY = "jweb.forum.seen";
+function seenBoards(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}") as Record<string, string>; } catch { return {}; }
+}
+function markSeen(ids: string[]): void {
+  const seen = seenBoards();
+  const now = new Date().toISOString();
+  for (const id of ids) seen[id] = now;
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* (private mode: no dots, nothing lost) */ }
+}
 
 /** Something that may fail: a message on the toast, and false. */
 async function act(btn: HTMLButtonElement | null, work: () => Promise<unknown>, done?: string): Promise<boolean> {
@@ -74,7 +88,7 @@ function boardMark(b: { icon: string; game: string | null }): HTMLElement {
 
 function threadRow(t: Thread, boards?: Map<string, Board>): HTMLElement {
   const board = boards?.get(t.board);
-  return h("a", { class: `fm-row${t.unread ? " unread" : ""}`, href: link(`forums/t/${t.id}`), "data-sfx": "nav" },
+  return h("a", { class: `fm-row${t.unread ? " unread" : ""}${t.pinned ? " pinned" : ""}`, href: link(`forums/t/${t.id}`), "data-sfx": "nav" },
     t.author ? avatar(t.author.pic, "sm") : h("span", { class: "avatar avatar-sm fm-noone" }),
     h("span", { class: "fm-main" },
       h("span", { class: "fm-title" }, badges(t), h("span", { class: "fm-title-text" }, t.title)),
@@ -156,6 +170,7 @@ function composer(o: { draft: string; initial?: string; placeholder: string; sub
   const area = h("textarea", { class: "fm-area", rows: "6", maxlength: String(POST_MAX), placeholder: o.placeholder, "aria-label": o.placeholder });
   area.value = o.initial ?? loadDraft(o.draft);
   const count = h("span", { class: "fm-count", "aria-live": "polite" });
+  const saved = h("span", { class: "fm-saved" }, icon("check", 14), "draft saved");
   const preview = h("div", { class: "fm-preview", hidden: true });
   const writeBtn = h("button", { type: "button", "aria-pressed": "true" }, "write");
   const previewBtn = h("button", { type: "button", "aria-pressed": "false" }, "preview");
@@ -168,7 +183,8 @@ function composer(o: { draft: string; initial?: string; placeholder: string; sub
   area.addEventListener("input", () => {
     recount();
     window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => saveDraft(o.draft, area.value), 400);
+    saved.classList.remove("on");
+    saveTimer = window.setTimeout(() => { saveDraft(o.draft, area.value); if (area.value.trim() && !o.initial) saved.classList.add("on"); }, 700);
   });
   const showPreview = (on: boolean) => {
     writeBtn.setAttribute("aria-pressed", String(!on));
@@ -219,7 +235,7 @@ function composer(o: { draft: string; initial?: string; placeholder: string; sub
     area, preview,
     h("div", { class: "fm-compose-foot" },
       h("small", { class: "fm-hint hide-phone" }, "**bold**  *italic*  `code`  ||spoiler||  > quote  @name"),
-      count,
+      saved, count,
       o.onCancel && h("button", { class: "btn", type: "button", "data-sfx": "back", onclick: o.onCancel }, "Cancel"),
       send));
   form.addEventListener("submit", async e => {
@@ -229,6 +245,7 @@ function composer(o: { draft: string; initial?: string; placeholder: string; sub
     if (await o.onSubmit(text, send)) {
       saveDraft(o.draft, "");
       area.value = "";
+      saved.classList.remove("on");
       recount();
     }
   });
@@ -331,16 +348,18 @@ function searchForm(q = "", board?: string): HTMLFormElement {
   return f;
 }
 
-export const ForumsView: View = ctx => {
-  const [, sub, arg] = ctx.route.parts;
-  const page = h("div", { class: "page forums-page", dataset: { section: "forums" } });
-  const signedIn = ctx.account.status === "signed-in";
+export const ForumsView: View = first => {
+  const page: RoutedPage = h("div", { class: "page forums-page", dataset: { section: "forums" } });
+  const signedIn = first.account.status === "signed-in";
   if (!forumsEnabled()) {
     page.append(h("header", { class: "page-head" }, h("div", null, h("h1", null, "Forums"), h("p", null, "Talk games with everyone"))),
       trouble(new ForumsUnavailable("off"), () => undefined));
     return page;
   }
+  let ctx = first;
   const draw = (): void => {
+    const [, sub, arg] = ctx.route.parts;
+    document.title = `Forums · ${PLATFORM.name}`;
     if (!sub) front(page, ctx, signedIn);
     else if (sub === "t" && arg && /^\d+$/.test(arg)) threadPage(page, ctx, Number(arg), signedIn, draw);
     else if (sub === "new") newThreadPage(page, ctx, signedIn);
@@ -349,6 +368,15 @@ export const ForumsView: View = ctx => {
     else boardPage(page, ctx, sub, signedIn);
   };
   draw();
+  // Moving about inside the forums (a board, a thread, another page) changes this page in place:
+  // only going to another tab turns the page.
+  page.reroute = route => {
+    if ((route.parts[0] ?? "") !== "forums") return false;
+    ctx = { ...ctx, route };
+    if (!route.query.get("post")) window.scrollTo(0, 0);
+    draw();
+    return true;
+  };
   return page;
 };
 
@@ -374,16 +402,31 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
   void forumBoards().then(boards => {
     const map = new Map(boards.map(b => [b.id, b]));
     const total = boards.reduce((n, b) => n + b.posts, 0);
-    boardsBox.replaceChildren(
-      h("div", { class: "fm-boards-head" }, h("span", null, "boards"), h("small", null, `${plural(boards.reduce((n, b) => n + b.threads, 0), "thread")} · ${plural(total, "post")}`)),
-      h("div", { role: "list" }, boards.map(b => h("a", { class: "fm-board", href: link(`forums/${b.id}`), role: "listitem", "data-sfx": "nav" },
+    // (a board you've never looked at starts from now, so a first visit isn't all dots)
+    const seen = seenBoards();
+    const fresh = boards.filter(b => !seen[b.id]).map(b => b.id);
+    if (fresh.length) markSeen(fresh);
+    const isNew = (b: Board) => !!b.last && !!seen[b.id] && b.last.by?.id !== ctx.account.userId && Date.parse(b.last.at) > Date.parse(seen[b.id]!);
+    const rows = boards.map(b => h("a", { class: `fm-board${isNew(b) ? " unread" : ""}`, href: link(`forums/${b.id}`), role: "listitem", "data-sfx": "nav" },
+        isNew(b) && h("span", { class: "fm-dot", title: "New posts" }),
         boardMark(b),
         h("span", { class: "fm-bt" }, h("b", null, b.title, b.modsOnly && h("span", { class: "fm-badge lock", title: "Only moderators start threads here" }, icon("lock", 12))), h("small", null, b.blurb)),
         h("span", { class: "fm-num hide-phone" }, h("b", null, b.threads.toLocaleString()), h("small", null, b.threads === 1 ? "thread" : "threads")),
         h("span", { class: "fm-num hide-phone" }, h("b", null, b.posts.toLocaleString()), h("small", null, b.posts === 1 ? "post" : "posts")),
         h("span", { class: "fm-last" }, b.last
           ? [h("small", { class: "fm-last-title" }, b.last.title), h("small", null, `${ago(b.last.at)}${b.last.by ? ` · ${b.last.by.display_name}` : ""}`)]
-          : h("small", null, "no threads yet"))))));
+          : h("small", null, "no threads yet"))));
+    const readAll = boards.some(isNew) && h("button", {
+      class: "fm-readall", type: "button", "data-sfx": "pick",
+      onclick: (e: Event) => {
+        markSeen(boards.map(b => b.id));
+        for (const r of rows) { r.classList.remove("unread"); r.querySelector(".fm-dot")?.remove(); }
+        (e.currentTarget as HTMLElement).remove();
+      },
+    }, icon("check", 15), "mark all read");
+    boardsBox.replaceChildren(
+      h("div", { class: "fm-boards-head" }, h("span", null, "boards"), readAll, h("small", null, `${plural(boards.reduce((n, b) => n + b.threads, 0), "thread")} · ${plural(total, "post")}`)),
+      h("div", { role: "list" }, rows));
     void latestThreads(8).then(ts => latestBox.replaceChildren(sideList(ts, map, "Nothing posted yet.")), e => latestBox.replaceChildren(trouble(e, retry)));
     if (signedIn) void followedThreads().then(ts => followBox.replaceChildren(sideList(ts, map, "Threads you start, reply to or follow show up here.")), () => followBox.replaceChildren());
     void amModerator().then(mod => {
@@ -391,7 +434,7 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
       void openReports().then(rs => modSlot.replaceChildren(h("a", { class: `card fm-modlink${rs.length ? " hot" : ""}`, href: link("forums/reports"), "data-sfx": "nav" },
         icon("shield", 20), h("span", null, "Moderation"), h("b", null, rs.length ? plural(rs.length, "report") : "no reports"))), () => undefined);
     });
-  }, e => page.querySelector(".fm-front")!.replaceWith(trouble(e, retry)));
+  }, e => { if (boardsBox.isConnected) page.querySelector(".fm-front")?.replaceWith(trouble(e, retry)); });
 }
 
 /** A short list of threads for the side of the front page. */
@@ -418,14 +461,19 @@ function boardPage(page: HTMLElement, ctx: ViewContext, id: string, signedIn: bo
       SORTS.map(([s, label]) => h("a", { href: link(withQuery(`forums/${id}`, { sort: s })), "aria-pressed": String(s === sort), "data-sfx": "pick", role: "button" }, label))),
     list);
   void Promise.all([forumBoards(), boardThreads(id, sort, at), amModerator()]).then(([boards, { threads, total }, mod]) => {
+    if (!list.isConnected) return;
     const b = boards.find(x => x.id === id);
     if (!b) {
       page.replaceChildren(h("a", { class: "back", href: link("forums") }, icon("chevronLeft", 18), "forums"), empty("forum", "No board here", "It may have moved. Pick one from the forums.", h("a", { class: "btn btn-sm", href: link("forums") }, "All boards")));
       return;
     }
     document.title = `${b.title} · Forums · ${PLATFORM.name}`;
+    markSeen([id]);
     title.textContent = b.title;
     blurb.textContent = b.blurb;
+    // (a game's board: the game is one press away)
+    const game = b.game ? gameById(b.game) : undefined;
+    if (game) blurb.after(playOnClick(h("a", { class: "btn btn-sm fm-play", href: playUrl(game) }, icon("play", 15), `Play ${game.title}`), game));
     if (b.modsOnly && !mod) newBtn.remove();
     list.replaceChildren(
       h("div", { class: "fm-list-head" }, h("span", null, plural(total, "thread")), h("span", { class: "hide-phone" }, "replies"), h("span", { class: "hide-phone" }, "views"), h("span", { class: "hide-phone" }, "last post")),
@@ -484,7 +532,7 @@ function newThreadPage(page: HTMLElement, ctx: ViewContext, signedIn: boolean): 
 
 // /forums/t/<id>
 function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: boolean, redraw: () => void): void {
-  const goPost = Number(ctx.route.query.get("post")) || 0;
+  let goPost = Number(ctx.route.query.get("post")) || 0;
   const back = h("a", { class: "back", href: link("forums"), "data-sfx": "back" }, icon("chevronLeft", 18), "forums");
   const body = h("div", { class: "fm-thread" }, loading());
   page.replaceChildren(back, body);
@@ -492,14 +540,19 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
 
   void (async () => {
     const [t, boards, mod] = await Promise.all([forumThread(id), forumBoards(), amModerator()]);
+    if (!body.isConnected) return;
     if (!t) {
       body.replaceChildren(empty("forum", "This thread is gone", "It may have been deleted.", h("a", { class: "btn btn-sm", href: link("forums") }, "Back to the forums")));
       return;
     }
+    // (coming back to a thread with new replies: pick up at the first one you haven't seen)
+    const since = t.unread && t.readAt ? t.readAt : null;
+    if (since && !goPost && !ctx.route.query.get("page")) goPost = (await firstNewPost(id, since)) ?? 0;
     // (going to one post: the page it's on)
     let at = Math.max(1, Number(ctx.route.query.get("page")) || 1);
     if (goPost && !ctx.route.query.get("page")) at = await pageOfPost(id, goPost);
     const { posts, total } = await threadPosts(id, at);
+    if (!body.isConnected) return;
     void countView(id);
     const board = boards.find(b => b.id === t.board);
     back.href = link(`forums/${t.board}`);
@@ -535,7 +588,9 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
         h("span", null, icon("chat", 15), plural(t.replies, "reply", "replies")),
         h("span", null, icon("eye", 15), plural(t.views + 1, "view")),
         t.likes > 0 && h("span", null, icon("heart", 15), plural(t.likes, "like"))),
-      h("div", { class: "fm-thead-acts" }, followBtn, share, modTools));
+      h("div", { class: "fm-thead-acts" },
+        !t.locked || mod ? h("button", { class: "btn btn-sm", type: "button", onclick: () => { if (!reply) { openAuth("signin"); return; } replyBox.scrollIntoView({ behavior: "smooth", block: "center" }); reply.focus(); } }, icon("reply", 16), "Reply") : null,
+        followBtn, share, modTools));
 
     const answerNote = t.answer && h("a", { class: "fm-answer-note", href: link(withQuery(`forums/t/${id}`, { post: t.answer })) },
       icon("check", 18), h("span", null, "This thread has an answer"), h("b", null, "see it"));
@@ -581,7 +636,8 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
       const el = h("article", { class: `fm-post card${p.id === t.answer ? " is-answer" : ""}${p.deleted ? " deleted" : ""}`, id: `p${p.id}`, "aria-label": `Post ${n} by ${p.author?.display_name ?? "someone"}` });
       const who = h("aside", { class: "fm-author" },
         p.author ? h("a", { href: profileLink(p.author.username), "aria-hidden": "true", tabindex: "-1" }, avatar(p.author.pic, "md")) : h("span", { class: "avatar avatar-md fm-noone" }),
-        h("span", { class: "fm-who" }, nameOf(p.author), p.author && h("small", null, `@${p.author.username}`)),
+        h("span", { class: "fm-who" }, nameOf(p.author), p.author && h("small", null, `@${p.author.username}`),
+          p.author?.joined && h("small", { class: "fm-joined hide-phone" }, `joined ${joinedOn(p.author.joined)}`)),
         h("span", { class: "fm-roles" },
           isOp && h("span", { class: "fm-role op" }, "starter"),
           p.author?.mod && h("span", { class: "fm-role mod" }, icon("shield", 12), "mod")));
@@ -674,7 +730,36 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
     };
 
     list.append(...posts.map((p, i) => postEl(p, (at - 1) * POSTS_PER_PAGE + i + 1)));
-    body.replaceChildren(head, answerNote || "", pg ?? "", list, pager(total, POSTS_PER_PAGE, at, pageOf) ?? "", replyBox);
+    // (a line above the first post you haven't seen)
+    const firstNew = since ? posts.find(p => Date.parse(p.createdAt) > Date.parse(since) && p.author?.id !== me) : undefined;
+    if (firstNew) list.querySelector(`#p${firstNew.id}`)?.before(h("div", { class: "fm-new-line", role: "separator" }, h("span", null, "new since your last visit")));
+
+    // ——— replies that arrive while you read: a bar to see them (looked for every half minute)
+    const newBar = h("button", { class: "fm-newbar", type: "button", hidden: true, "data-sfx": "nav" });
+    const baseTitle = document.title;
+    let waiting = 0;
+    newBar.addEventListener("click", () => {
+      void firstNewPost(id, t.lastPostAt).then(pid => {
+        const last = Math.max(1, Math.ceil((t.replies + 1 + waiting) / POSTS_PER_PAGE));
+        navigate(withQuery(`forums/t/${id}`, pid ? { post: pid } : { page: last }));
+      }, () => redraw());
+    });
+    const poll = window.setInterval(() => {
+      if (!body.isConnected) { window.clearInterval(poll); document.title = document.title.replace(/^\(\d+\) /, ""); return; }
+      if (document.hidden) return;
+      void threadPulse(id).then(p => {
+        if (!p || !body.isConnected) return;
+        const n = p.replies - t.replies;
+        if (n <= 0 || n === waiting) return;
+        waiting = n;
+        newBar.hidden = false;
+        newBar.replaceChildren(icon("chat", 17), h("span", null, `${plural(n, "new reply", "new replies")}`), h("b", null, "show"));
+        document.title = `(${n}) ${baseTitle}`;
+        sfx("notify");
+      }, () => undefined);
+    }, 30_000);
+
+    body.replaceChildren(head, answerNote || "", pg ?? "", list, newBar, pager(total, POSTS_PER_PAGE, at, pageOf) ?? "", replyBox);
     if (goPost) requestAnimationFrame(() => { const el = document.getElementById(`p${goPost}`); if (el) flash(el, "auto"); });
   })().catch(e => body.replaceWith(trouble(e, () => threadPage(page, ctx, id, signedIn, redraw))));
 }
