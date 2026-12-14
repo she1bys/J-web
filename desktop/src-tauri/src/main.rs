@@ -4,7 +4,12 @@
 //! your account, friends, parties and the controller, with nothing to update by hand. What the app
 //! adds is the window: it starts maximised and comes back where you left it, F11 makes it full
 //! screen, opening it again brings back the one that's open, and links to other sites open in
-//! your browser (links that ask for a new window of tuckzed's own open in this one). The page is told it's in the app (`window.__TUCKZED_APP__`), so it doesn't offer
+//! your browser (links that ask for a new window of tuckzed's own open in this one).
+//!
+//! The site can also ask the app for two things (and only tuckzed.com can: capabilities/site.json):
+//! `update_app`, when the site has a newer app than this one: it fetches the installer from
+//! tuckzed.com, closes the app, and the installer puts the new one in and opens it again; and
+//! `uninstall_app`, from Settings: Windows' own uninstaller for it. The page is told it's in the app (`window.__TUCKZED_APP__`), so it doesn't offer
 //! the app's download, and opens games here rather than in new windows.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -15,6 +20,8 @@ use tauri_plugin_opener::OpenerExt;
 
 const SITE: &str = "https://tuckzed.com/";
 const HOSTS: [&str; 2] = ["tuckzed.com", "www.tuckzed.com"];
+/// Where a new version of the app comes from (fixed: the page can't point it anywhere else).
+const INSTALLER: &str = "https://tuckzed.com/download/tuckzed-setup.exe";
 
 /// Run in every page the window opens, before the page's own scripts.
 const INIT: &str = r#"
@@ -34,6 +41,57 @@ const INIT: &str = r#"
   }, true);
 })();
 "#;
+
+/// A command run without a console window flashing up.
+fn quiet(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+    #[allow(unused_mut)]
+    let mut cmd = std::process::Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    cmd
+}
+
+/// Fetch the newest installer and run it in its quiet mode: a small progress window, the app
+/// closed while it installs, and opened again after (`/P /UPDATE /R`).
+#[tauri::command]
+async fn update_app(app: tauri::AppHandle) -> Result<(), String> {
+    let file = std::env::temp_dir().join("tuckzed-update-setup.exe");
+    let _ = std::fs::remove_file(&file);
+    let got = tauri::async_runtime::spawn_blocking({
+        let file = file.clone();
+        move || quiet("curl.exe").args(["-fsSL", "--retry", "2", "-o"]).arg(&file).arg(INSTALLER).status()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| format!("couldn't download the update: {e}"))?;
+    if !got.success() {
+        return Err("couldn't download the update".into());
+    }
+    // (a Windows program, and not an error page)
+    let head = std::fs::read(&file).map_err(|e| e.to_string())?;
+    if head.len() < 200_000 || &head[..2] != b"MZ" {
+        return Err("the update didn't download properly".into());
+    }
+    quiet(&file).args(["/P", "/UPDATE", "/R"]).spawn().map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(())
+}
+
+/// Windows' uninstaller for the app (it asks first, and offers to remove its data too).
+#[tauri::command]
+fn uninstall_app(app: tauri::AppHandle) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let uninstaller = exe.parent().ok_or("no install folder")?.join("uninstall.exe");
+    if !uninstaller.exists() {
+        return Err("Uninstall it from Windows Settings: Apps, Installed apps, tuckzed.".into());
+    }
+    std::process::Command::new(uninstaller).spawn().map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(())
+}
 
 fn ours(url: &Url) -> bool {
     match url.scheme() {
@@ -57,9 +115,10 @@ fn main() {
         // Its size and place (and whether it was maximised), kept for next time.
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![update_app, uninstall_app])
         .setup(|app| {
             let marker = format!(
-                "window.__TUCKZED_APP__ = Object.freeze({{ platform: \"windows\", version: \"{}\" }});",
+                "window.__TUCKZED_APP__ = Object.freeze({{ platform: \"windows\", version: \"{}\", can: Object.freeze([\"update\", \"uninstall\"]) }});",
                 app.package_info().version
             );
             let handle = app.handle().clone();

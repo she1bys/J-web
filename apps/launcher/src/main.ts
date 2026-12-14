@@ -21,6 +21,7 @@ import "./styles/touch.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
 import { startRouter } from "./app/router";
+import { startAutoUpdate } from "./components/autoUpdate";
 import { watchControllers } from "@joanagame/shared/padNotice";
 import { registerOffline } from "@joanagame/shared/offline";
 
@@ -41,6 +42,8 @@ startRouter();
 listenForInstall();
 watchControllers();
 new Launcher(document.getElementById("app")!);
+// New versions load by themselves, at a moment that interrupts nothing.
+startAutoUpdate();
 
 // Starts fast and works offline (sw.js). (Main arrives after the page's load event, so this
 // registers at once rather than waiting for it, which never came.)

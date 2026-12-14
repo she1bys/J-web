@@ -2,26 +2,39 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "tuckzed",
   "mainBinaryName": "tuckzed",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "identifier": "com.tuckzed.desktop",
   "build": {
     "frontendDist": "https://tuckzed.com"
   },
   "app": {
     "windows": [],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "tuckzed",
     "category": "Game",
     "shortDescription": "tuckzed.: play games together",
     "longDescription": "The tuckzed. platform and its games in a window of their own, with your account, friends, parties and controller.",
     "copyright": "tuckzed",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.png"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
       "nsis": {
         "installMode": "currentUser",
         "installerIcon": "icons/icon.ico",

@@ -67,7 +67,16 @@ its built files on the first visit (Kickoff's songs and models are big, so `lazy
 as they're first used instead). Pages are fetched fresh when online and from the cache when offline;
 everything else is cached on first use. The cache's name has a hash of the file list and of public/'s
 contents, so a deploy that changes anything replaces it. Settings, System shows whether offline play
-is ready and checks for an update. Guest progress lives in the
+is ready and checks for an update.
+
+Updates arrive by themselves (`apps/launcher/src/components/autoUpdate.ts`): the launcher asks for
+a new service worker every 5 minutes and when the tab comes back, and once one has taken over it
+reloads at a moment that interrupts nothing: on moving to another page, after 45 seconds with no
+input (keyboard, mouse, touch or controller), or when the tab is hidden. Never with a dialog open,
+while typing or with unsent words, and (when idle or hidden) never in a party call. A toast then says
+it's the newest version. In the Windows app the same moments install a newer app (desktop/README.md).
+
+Guest progress lives in the
 browser; signed-in players' changes wait on the device and upload when they're back online.
 
 ## The database (`supabase/migrations`)

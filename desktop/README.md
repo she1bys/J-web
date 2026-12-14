@@ -5,7 +5,14 @@ a native window around Windows' own browser engine (WebView2, part of Windows 10
 **tuckzed.com** itself.
 
 - **Always up to date.** The window shows the live site, so every game, update and fix is there as
-  soon as the site has it. The app itself only needs a new version when the window changes.
+  soon as the site has it (the page loads its new version by itself at a quiet moment).
+- **Updates itself** (from 1.1.0). When the site offers a newer app than the one running, the page
+  asks the app to update at a quiet moment (a few seconds after it opens, on moving to another page,
+  or after 45 seconds of nobody doing anything): it downloads the installer from
+  `tuckzed.com/download/`, closes, installs it with a small progress bar (`/P /UPDATE /R`) and opens
+  again. Nobody has to download it from the website again. (1.0.0 can't; it was installed again.)
+- **Uninstall** is in Settings → Playing: it asks first, then opens Windows' own uninstaller.
+  (Windows Settings → Apps → Installed apps works too.)
 - **Everything works as on the site:** your account, friends, chat, parties, saves, the controller
   (View opens the guide), offline play once a game has been opened.
 - **What the window adds:** it starts maximised and comes back where you left it; F11 makes it full
@@ -45,8 +52,12 @@ apt-get install -y nsis lld llvm clang
 ```
 
 To release a new version, raise `version` in both `src-tauri/Cargo.toml` and
-`src-tauri/tauri.conf.json`, then build. The app's code is `src-tauri/src/main.rs`; what the site
-may ask of the window (full screen) is in `src-tauri/capabilities/site.json`.
+`src-tauri/tauri.conf.json`, then build and deploy the site: every installed app sees the new
+version number (`apps/launcher/src/catalog/desktopApp.ts`) and updates itself. The app's code is
+`src-tauri/src/main.rs`; what the site may ask of the app (full screen, `update_app`,
+`uninstall_app`; only tuckzed.com can) is in `src-tauri/capabilities/site.json`, and the page's
+side is `apps/launcher/src/components/desktopApp.ts` and `autoUpdate.ts`. The update always comes
+from `https://tuckzed.com/download/tuckzed-setup.exe`: the page can't point it anywhere else.
 
 ## Signing
 
