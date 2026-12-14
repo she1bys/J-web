@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import { avatarFiles, hoverOnly, preloadMain, serviceWorker } from "@joanagame/shared/vite";
+import { intro } from "./vite/intro";
 
 export default defineConfig({
   // The site's root, from every page: pages have plain addresses (/social/maya), so a relative
@@ -15,5 +16,5 @@ export default defineConfig({
   },
   // Hover effects only where there's a pointer that hovers: on iPhones a tap would leave them stuck on.
   css: { postcss: { plugins: [hoverOnly()] } },
-  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the tuckzed launcher", skip: ["games/", "download/", "presence/"] }), preloadMain(), avatarFiles({ emit: true, root: "/" })],
+  plugins: [intro(), serviceWorker({ cachePrefix: "launcher", label: "the tuckzed launcher", skip: ["games/", "download/", "presence/"] }), preloadMain(), avatarFiles({ emit: true, root: "/" })],
 });
