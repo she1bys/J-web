@@ -1,4 +1,5 @@
 import { PLATFORM, readJSON, writeJSON } from "@joanagame/shared";
+import { inDesktopApp } from "../components/desktopApp";
 
 /** Launcher preferences, kept on this device. */
 export interface Prefs {
@@ -42,7 +43,8 @@ export function loadPrefs(): Prefs {
   return {
     sound: typeof s.sound === "boolean" ? s.sound : d.sound,
     volume: pick(s.volume, ["low", "medium", "high"] as const, d.volume),
-    openIn: pick(s.openIn, ["same", "new"] as const, d.openIn),
+    // (in the Windows app, games open in its window: a new tab there would be a window of its own)
+    openIn: inDesktopApp() ? "same" : pick(s.openIn, ["same", "new"] as const, d.openIn),
     motion: pick(s.motion, ["auto", "less"] as const, d.motion),
     background: pick(s.background, ["moving", "still"] as const, d.background),
     theme: pick(s.theme, THEMES.map(t => t[0]), d.theme),

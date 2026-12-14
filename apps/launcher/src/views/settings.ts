@@ -11,6 +11,7 @@ import { toast } from "../components/toast";
 import { sfx } from "../components/sound";
 import type { View, ViewContext } from "./parts";
 import { GAMES } from "../catalog/catalog";
+import { inDesktopApp, offerDesktopApp, onWindowsPc, openDesktopApp } from "../components/desktopApp";
 
 function setting(title: string, text: Child, control: Child): HTMLElement {
   return h("div", { class: "setting" }, h("div", null, h("b", null, title), h("small", null, text)), control);
@@ -225,6 +226,7 @@ function systemCard(): HTMLElement {
 export const SettingsView: View = ctx => {
   const s = ctx.account;
   const installRow = (() => {
+    if (inDesktopApp()) return setting("App", `You're playing in ${PLATFORM.name} for Windows, version ${window.__TUCKZED_APP__!.version}. F11 makes it full screen.`, h("span", { class: "chip chip-good" }, icon("check", 14), "Windows app"));
     if (installed()) return setting("App", `${PLATFORM.name} is installed on this device.`, h("span", { class: "chip" }, icon("check", 14), "Installed"));
     if (canInstall()) {
       return setting("Install the app", "Play full screen, straight from your home screen or dock.",
@@ -272,8 +274,12 @@ export const SettingsView: View = ctx => {
           h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: shortcuts }, icon("keyboard", 16), "Show"))),
       h("section", { class: "card card-pad" },
         h("h2", { class: "card-title" }, icon("play", 18), "Playing"),
-        setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
+        !inDesktopApp() && setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
           segmented<Prefs["openIn"]>("Open games", ctx.prefs.openIn, [["same", "This tab"], ["new", "New tab"]], openIn => ctx.setPrefs({ openIn }))),
+        offerDesktopApp() && setting(`${PLATFORM.name} for Windows`, onWindowsPc()
+          ? "The whole platform in a window of its own on your PC, from the Start menu. It stays up to date with the site."
+          : "The whole platform in a window of its own, for Windows PCs.",
+          h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: openDesktopApp }, icon("download", 16), "Download")),
         installRow),
       systemCard(),
       h("section", { class: "card card-pad" },

@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "site",
+  "description": "What tuckzed.com may ask of the app's window: going full screen (F11) and back.",
+  "windows": ["main"],
+  "remote": { "urls": ["https://tuckzed.com/*", "https://www.tuckzed.com/*"] },
+  "permissions": ["core:window:allow-set-fullscreen", "core:window:allow-is-fullscreen"]
+}

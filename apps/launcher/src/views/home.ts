@@ -5,11 +5,12 @@ import { myAvatarFrame } from "../components/avatar";
 import { h } from "../components/dom";
 import { launchGame, playOnClick } from "../components/launch";
 import { currentInput, focusEl, moveFocus, onInputChange, onPadButton, onPadMove, type Dir } from "../components/gamepad";
-import { discordMark, icon, logoWord } from "../components/icons";
+import { discordMark, icon } from "../components/icons";
 import { openDiscord } from "../components/discord";
 import { sfx } from "../components/sound";
 import { buttonCap } from "../components/buttonHint";
 import { bg, greetingWord, isNew, shortTime, tint, type View, type ViewContext } from "./parts";
+import { offerDesktopApp, onWindowsPc, openDesktopApp } from "../components/desktopApp";
 
 const SELECTED_KEY = "jg.home.selected";
 
@@ -169,9 +170,11 @@ function dashboard(ctx: ViewContext): HTMLElement {
 
   const grid = h("div", { class: "dash-grid" },
     me, back, featureBox, all, settings, whatsNew, row);
-  // ——— The bar along the foot: the platform, and the community on Discord.
+  // ——— The bar along the foot: the platform's tagline, the Windows app and the community on Discord.
   const foot = h("footer", { class: "dash-foot" },
-    h("span", { class: "dash-foot-brand" }, logoWord(20), h("span", null, PLATFORM.tagline)),
+    h("span", { class: "dash-foot-brand" }, h("span", null, PLATFORM.tagline)),
+    offerDesktopApp() && onWindowsPc() && h("button", { type: "button", class: "foot-btn foot-app", "aria-label": `Get ${PLATFORM.name} for Windows`, "data-sfx": "open", onclick: openDesktopApp },
+      h("span", { class: "foot-orb foot-orb-app", "aria-hidden": "true" }, icon("download", 18)), h("span", null, "get the app")),
     h("button", { type: "button", class: "foot-btn foot-discord", "aria-label": "Discord: chat with other players", "data-sfx": "", onclick: openDiscord },
       h("span", { class: "foot-orb", "aria-hidden": "true" }, discordMark(20)), h("span", null, "discord")));
   const el = h("section", { class: "dash-home", "aria-label": "Home" }, grid, legend, foot);
@@ -191,10 +194,15 @@ function dashboard(ctx: ViewContext): HTMLElement {
       focusEl(next);
       return true;
     }
-    // the bar at the foot: up goes back to the game you were on; there's nothing beside its button
+    // the bar at the foot: up goes back to the game you were on; left and right, along its buttons
     if (active?.closest(".dash-foot")) {
       if (dir === "up" && cards[at] && active.getBoundingClientRect().top - cards[at].getBoundingClientRect().bottom < 120) { focusEl(cards[at]); return true; }
-      if (dir === "left" || dir === "right") { sfx("bump"); return true; }
+      if (dir === "left" || dir === "right") {
+        const btns = [...el.querySelectorAll<HTMLElement>(".dash-foot .foot-btn")];
+        const next = btns[btns.indexOf(active) + (dir === "right" ? 1 : -1)];
+        if (next) focusEl(next); else sfx("bump");
+        return true;
+      }
       return false;
     }
     // up from any tile along the top goes to the tabs, as it does from the big tile

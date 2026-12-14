@@ -335,3 +335,23 @@ html.dash .chip.chip-good { background: var(--x-green, #5db12f); color: #fff; }
 }
 @media (prefers-reduced-motion: reduce) { .corner-brand.away .wordmark .wm-l, .corner-brand.away .wordmark .wm-dot { animation: none; opacity: 0; } }
 html[data-motion="less"] .corner-brand.away .wordmark .wm-l, html[data-motion="less"] .corner-brand.away .wordmark .wm-dot { animation: none; opacity: 0; }
+
+/* ——— tuckzed. for Windows: the button on Home's foot bar, and its window ——— */
+.foot-app { margin-left: auto; }
+.foot-orb-app { background: radial-gradient(circle at 50% 30%, #b4ef7c 0%, #6fbf2f 55%, #3f8a18 100%); }
+html.dash .dialog.app-dialog { width: min(480px, calc(100vw - 32px)); }
+.app-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; padding-right: 36px; }
+.app-orb { flex: none; width: 64px; height: 64px; border-radius: 14px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 8px 18px -8px rgb(0 0 0 / 0.45); }
+.app-head b { display: block; font: 500 22px/1.15 var(--font); color: var(--dash-ink); }
+.app-head small { display: block; margin-top: 5px; color: var(--dash-ink-2); font-size: 14px; line-height: 1.45; }
+.app-steps { display: grid; gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; counter-reset: step; }
+.app-steps li { counter-increment: step; display: grid; grid-template-columns: 30px 1fr; column-gap: 12px; align-items: start; font-size: 14.5px; line-height: 1.45; color: var(--dash-ink-2); }
+.app-steps li::before {
+  content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--x-green); color: #fff; font: 700 14px/1 var(--font); box-shadow: var(--x-gloss);
+}
+.app-steps b { color: var(--dash-ink); font-weight: 600; }
+.app-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 16px; padding: 10px 12px; background: rgb(0 0 0 / 0.05); font-size: 14px; line-height: 1.4; color: var(--dash-ink-2); }
+.app-note svg { flex: none; margin-top: 1px; }
+.app-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.app-actions small { color: var(--dash-ink-2); font-size: 13px; }
