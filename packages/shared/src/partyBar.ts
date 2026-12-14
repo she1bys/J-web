@@ -100,6 +100,11 @@ class Bar {
       if (e.key === "Escape" && this.view !== "closed") { e.stopPropagation(); this.setView("closed"); }
     }, true);
     window.addEventListener("resize", () => this.place());
+    // Keys pressed on the bar's buttons are the bar's: a game listening on the whole window (Space
+    // to jump, Enter to shoot, arrows to steer) mustn't hear them, nor stop Space pressing a button.
+    for (const t of ["keydown", "keyup", "keypress"] as const) {
+      this.root.addEventListener(t, e => { if ((e as KeyboardEvent).key !== "Escape") e.stopPropagation(); });
+    }
     if (!o.mount) window.setInterval(() => this.dodge(), 1200);
   }
 
@@ -107,6 +112,8 @@ class Bar {
   private busy = 0;
   private dodge(): void {
     if (this.root.hidden || this.view !== "closed" || document.visibilityState !== "visible") return;
+    // (never out from under the pointer or a button that has the focus)
+    if (this.root.matches(":hover, :focus-within")) { this.busy = 0; return; }
     const now = `${this.root.dataset.corner}@${this.shift}`;
     const w = this.root.offsetWidth, h = this.root.offsetHeight;
     if (!w) return;

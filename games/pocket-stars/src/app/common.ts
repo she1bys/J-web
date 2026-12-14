@@ -41,7 +41,7 @@ export const HELP: [string, string][] = [
   ["Aim", "Drag on the table to turn the cue, or tap a ball or a spot to point straight at it. Arrow keys and the mouse wheel work too."],
   ["Fine aim", "Drag the ridged wheel on the right for tiny turns. Hold Shift with the arrows or the wheel for finer still."],
   ["Shoot", "Pull the power bar down and let go. Or hold Space and let go."],
-  ["Controller", "Plug in a game pad: the left stick turns the cue (the bumpers for tiny turns), squeeze the right trigger for power and let go to shoot, or hold A. X is spin, Y the camera, View the replay, Start pauses. In menus, the d-pad moves, A picks and B goes back."],
+  ["Controller", "Plug in a game pad: the left stick turns the cue (the bumpers for tiny turns), squeeze the right trigger for power and let go to shoot, or hold A. X is spin, Y the camera, pressing the left stick the replay, Start pauses, and View opens the tuckzed guide. In menus, the d-pad moves, A picks and B goes back."],
   ["Spin", "Tap the white ball at the top right (or press S) and pick where the cue hits it: low to screw back, high to follow, left or right to bend off cushions."],
   ["Chat", "Tap the speech bubble by your name (or press T) to send a face or a quick line. Against the computer, its bubble button mutes what it says."],
   ["Ball in hand", "After a foul, drag the cue ball anywhere. For the break it goes behind the line."],

@@ -2,13 +2,15 @@ import { account } from "./account";
 import { recentActivity, timeAgo } from "./activity";
 import { accountsEnabled } from "./config";
 import { myAvatarImg } from "./look";
-import { party } from "./party";
+import { avatarImg } from "./avatar";
+import { PARTY_MAX, party } from "./party";
 import { social } from "./social";
 
 /**
  * The guide, inside every game: the console's own panel over whatever you're playing, like the
- * Xbox 360's. It comes up with the Home key, by holding the controller's View button (the two
- * squares; Share on a PlayStation pad), or with the Xbox / PS button where the browser reports it.
+ * Xbox 360's. It comes up with the Home key, or the controller's View button (the two squares;
+ * Share on a PlayStation pad), as on the dashboard. Never the Xbox button: on a PC that opens
+ * Windows' Game Bar. View belongs to the system, so the games don't use it for anything else.
  * You and the time at the top, then: back to the game, home to the dashboard, your friends online,
  * messages, the party, the other games you played last and the settings. A picks, B (or Esc)
  * closes it, and the game sits paused underneath.
@@ -30,8 +32,6 @@ export const GUIDE_EVENT = "tuckzed:guide";
 /** The games' names, for the "jump back in" rows (the launcher's catalog has the rest). */
 const TITLES: Record<string, string> = { kickoff: "Kickoff", "pocket-stars": "Pocket Stars", chess: "Midnight Chess", gracia: "Gracia" };
 const titleOf = (id: string): string => TITLES[id] ?? id.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-
-const HOLD_MS = 450;
 
 let opts: GuideOptions | null = null;
 let panel: HTMLElement | null = null;
@@ -85,8 +85,6 @@ const isTyping = (e: KeyboardEvent): boolean => {
 // ——— the controller ———
 
 let raf = 0;
-let viewSince = 0;
-let viewUsed = false;
 const was: boolean[] = [];
 let repeatAt = 0;
 
@@ -100,14 +98,9 @@ function watchPads(): void {
     const axisY = pads.reduce((a, p) => (Math.abs(p.axes[1] ?? 0) > Math.abs(a) ? p.axes[1] ?? 0 : a), 0);
     const pressed = (i: number) => down(i) && !was[i];
     if (document.hasFocus()) {
-      // the Xbox / PS button, where the browser hands it over
-      if (pressed(16)) toggleSystemGuide();
-      // View held: open; a tap of View while open: close
-      if (down(8)) {
-        if (!viewSince) { viewSince = t; viewUsed = false; if (panel) { closeGuide(); viewUsed = true; } }
-        else if (!viewUsed && !panel && t - viewSince >= HOLD_MS) { viewUsed = true; openGuide(); }
-      } else viewSince = 0;
-      if (panel) {
+      // View: open, and again: close (not the Xbox button, which a PC keeps for its Game Bar)
+      if (pressed(8)) toggleSystemGuide();
+      else if (panel) {
         if (pressed(1)) closeGuide();
         else if (pressed(0)) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".tzg-row")?.click();
         const dir = down(13) || axisY > 0.55 ? 1 : down(12) || axisY < -0.55 ? -1 : 0;
@@ -143,6 +136,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""):
 }
 
 const ICONS: Record<string, string> = {
+  mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  micOff: '<path d="M15 9.3V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 4.6 2.5"/><path d="M5 11a7 7 0 0 0 11.3 5.5M19 11a7 7 0 0 1-.6 2.8M12 18v3M3 3l18 18"/>',
+  soundOff: '<path d="M4 14v-2a8 8 0 0 1 12.6-6.5M20 12v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><path d="M17 17v3M3 3l18 18"/>',
+  invite: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5.5 7-5.5 1.5 0 2.8.3 3.9.8M19 13v6M16 16h6"/>',
+  leave: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
   play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
   home: '<path d="M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.6 3.2-5.5 6.5-5.5s6 1.9 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>',
@@ -219,15 +218,32 @@ function openGuide(): void {
     }
     const unread = Object.values(s.unread).reduce((a, n) => a + n, 0);
     list.append(row("chat", "Messages", unread ? `${unread} new` : "", visit("social")));
-    const p = party.state;
-    const inParty = p.status === "in" || p.status === "joining";
-    if (p.status !== "off") {
-      list.append(row("party", inParty ? "Party" : "Start a party", inParty ? `${p.members.length} in it` : "talk while you play", () => {
-        closeGuide();
-        const openBar = () => document.querySelector<HTMLButtonElement>(".tzp:not([hidden]) .tzp-pill")?.click();
-        if (inParty) requestAnimationFrame(openBar);
-        else void party.create().then(() => setTimeout(openBar, 250), () => {});
-      }));
+    // the party, run from here with the controller as on the console: mic, sound, invites, leaving
+    if (party.state.status !== "off") {
+      const box = el("div", "tzg-party");
+      const draw = () => {
+        // (the choice stays on the same row, or the one now in its place)
+        const rows = [...box.querySelectorAll<HTMLElement>(".tzg-row")];
+        const had = rows.indexOf(document.activeElement as HTMLElement);
+        const name = (r: Element) => r.querySelector("span")?.textContent ?? "";
+        const label = had >= 0 ? name(rows[had]) : null;
+        box.replaceChildren(...partyRows());
+        if (had < 0) return;
+        const now = [...box.querySelectorAll<HTMLElement>(".tzg-row")];
+        (now.find(r => name(r) === label) ?? now[Math.min(had, now.length - 1)])?.focus({ focusVisible: true } as FocusOptions);
+      };
+      box.replaceChildren(...partyRows());
+      list.append(el("p", "tzg-label", "party"), box);
+      // (both call back at once, before the guide is up: those first calls are skipped; once it's
+      // closed, the next change lets go)
+      let live = false;
+      const follow = (subscribe: (f: () => void) => () => void) => {
+        let off: (() => void) | null = null;
+        off = subscribe(() => { if (!live) return; if (panel && box.isConnected) draw(); else off?.(); });
+      };
+      follow(f => party.subscribe(f));
+      follow(f => social.subscribe(f));
+      requestAnimationFrame(() => { live = true; });
     }
   }
 
@@ -254,6 +270,53 @@ function openGuide(): void {
   requestAnimationFrame(() => list.querySelector<HTMLElement>(".tzg-row")?.focus({ focusVisible: true } as FocusOptions));
 }
 
+/** Friends you asked to the party while the guide's been open (shown as invited, not again). */
+const invited = new Set<string>();
+const sameMembers = { key: "" };
+
+/** The party's rows: who's in it, your mic, the party's sound, friends to invite, and leaving. */
+function partyRows(): HTMLElement[] {
+  const p = party.state;
+  const key = p.members.map(m => m.id).join();
+  if (key !== sameMembers.key) { sameMembers.key = key; invited.clear(); }
+  if (p.status === "none") return [row("party", "Start a party", "talk while you play", () => void party.create().catch(() => {}))];
+  if (p.status === "elsewhere") return [row("party", "Talk here", "you're talking in another tab", () => void party.talkHere().catch(() => {}))];
+  const out: HTMLElement[] = [];
+  const names = p.members.filter(m => !m.me).map(m => m.display_name);
+  const who = el("div", "tzg-faces");
+  for (const m of p.members.slice(0, 6)) {
+    const f = el("span", `tzg-face${m.speaking ? " talking" : ""}${m.here ? "" : " away"}`);
+    f.append(avatarImg(m.pic, 30));
+    f.title = m.me ? "You" : m.display_name;
+    who.append(f);
+  }
+  who.append(el("small", "", p.status === "joining" ? "joining…" : names.length ? `with ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}` : "just you so far"));
+  out.push(who);
+  const quiet = p.muted || p.deafened;
+  const micOk = p.mic === "on";
+  const mic = row(quiet || !micOk ? "micOff" : "mic", quiet ? "Turn your mic on" : "Mute your mic",
+    p.mic === "blocked" ? "blocked in the browser" : p.mic === "none" ? "no microphone" : p.mic === "asking" ? "asking…" : quiet ? "muted" : "on",
+    () => { if (micOk) party.setMuted(!quiet); });
+  if (!micOk) mic.setAttribute("aria-disabled", "true");
+  out.push(mic);
+  out.push(row(p.deafened ? "soundOff" : "party", p.deafened ? "Turn the party's sound on" : "Turn the party's sound off", p.deafened ? "off" : "on", () => party.setDeafened(!p.deafened)));
+  const inIt = new Set(p.members.map(m => m.id));
+  const room = PARTY_MAX - p.members.length;
+  const asks = social.state.friends.filter(f => f.status === "friend" && f.online && !inIt.has(f.id)).slice(0, 4);
+  for (const f of asks) {
+    const done = invited.has(f.id);
+    out.push(row(done ? "check" : "invite", done ? `${f.display_name} invited` : `Invite ${f.display_name}`, done ? "" : room > 0 ? (f.playing ? `in ${titleOf(f.playing)}` : "online") : "party full", () => {
+      if (done || room <= 0) return;
+      invited.add(f.id);
+      party.invite(f.id).catch(() => { invited.delete(f.id); });
+      const box = panel?.querySelector(".tzg-party");
+      if (box) { const at = [...box.querySelectorAll(".tzg-row")].indexOf(document.activeElement as Element); box.replaceChildren(...partyRows()); (box.querySelectorAll<HTMLElement>(".tzg-row")[at])?.focus({ focusVisible: true } as FocusOptions); }
+    }, { "data-sub": "" }));
+  }
+  out.push(row("leave", "Leave the party", "", () => void party.leave().catch(() => {})));
+  return out;
+}
+
 function closeGuide(): void {
   const p = panel;
   if (!p) return;
@@ -277,6 +340,13 @@ function injectStyle(): void {
   st.textContent = `
 .tzg-scrim { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 16px;
   background: rgb(20 24 27 / 0.5); backdrop-filter: blur(2px); animation: tzg-fade .18s ease-out; font-family: "Barlow", system-ui, sans-serif; }
+.tzg-faces { display: flex; align-items: center; gap: 4px; padding: 6px 8px 4px; }
+.tzg-face { display: block; width: 30px; height: 30px; box-shadow: 0 0 0 2px #fff; transition: box-shadow .12s; }
+.tzg-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tzg-face.talking { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #6fd23c, 0 0 10px #6fd23c; }
+.tzg-face.away { opacity: .45; }
+.tzg-faces small { margin-left: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px/1.2 "Barlow", system-ui, sans-serif; color: #4b565c; text-transform: lowercase; }
+.tzg-row[aria-disabled="true"] { opacity: .55; }
 .tzg-scrim.tzg-out { animation: tzg-fade .16s ease-in reverse both; }
 @keyframes tzg-fade { from { opacity: 0; } }
 .tzg { width: min(380px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden;

@@ -63,7 +63,7 @@ export const defaultBinds = (): Binds => ({
     kickUp: [12], kickDown: [13], kickLeft: [14], kickRight: [15],
     block: [2], // in the air only: on the ground this button is the powerslide
     ballCam: [3], rearView: [11], lookLeft: [], lookRight: [], scoreboard: [10], // L3 held (blendi, 2026-11-24)
-    reset: [14, 8], fpFront: [13], fpCar: [12], fpPop: [15], fpShot: [],
+    reset: [14], fpFront: [13], fpCar: [12], fpPop: [15], fpShot: [],
     // quick chat on the d-pad, as the reference: up info, left praise, right reactions, down sorry (online matches only)
     qc1: [12], qc2: [14], qc3: [15], qc4: [13], chat: [], teamChat: [],
   },
@@ -94,7 +94,8 @@ export function matchLayout(pad: Binds['pad']): number {
 }
 
 // buttons that cannot be taken: pause / back on the controller, Escape on the keyboard
-export const PAD_RESERVED = new Set([9]);
+// (Menu pauses; View opens the console's guide and the Xbox button is the PC's Game Bar: never a game's)
+export const PAD_RESERVED = new Set([8, 9, 16]);
 export const KEY_RESERVED = new Set(['Escape']);
 
 export function mergeBinds(raw: unknown): Binds {
@@ -106,6 +107,11 @@ export function mergeBinds(raw: unknown): Binds {
     if (Array.isArray(k) && k.every((x) => typeof x === 'string')) d.keys[a] = k.slice(0, 2);
     const p = o.pad?.[a];
     if (Array.isArray(p) && p.every((x) => Number.isInteger(x))) d.pad[a] = p.slice(0, 2);
+    // (View is the console's guide now: a binding saved on it keeps only its other button, or the default)
+    if (d.pad[a].some((x) => PAD_RESERVED.has(x) && x !== 9)) {
+      const kept = d.pad[a].filter((x) => !PAD_RESERVED.has(x));
+      d.pad[a] = kept.length ? kept : defaultBinds().pad[a].filter((x) => !PAD_RESERVED.has(x));
+    }
     // the scoreboard was on Share until 2026-11-24: a binding still on that old default moves to L3
     if (a === 'scoreboard' && Array.isArray(p) && p.length === 1 && p[0] === 8) d.pad[a] = [10];
   }

@@ -90,8 +90,8 @@ in the middle of the screen, like the console's guide: who's signed in, Home, Ga
 last three games you played, the sound switch and Settings (`components/guide.ts`).
 
 **The guide inside a game**: every game carries the same system guide (`@joanagame/shared/guide`), the way a
-console's guide sits over whatever's playing. Open it with `Home` on the keyboard, or by holding View (Share)
-on a controller for half a second. The game pauses under it and stops hearing the keys and the pad until it
+console's guide sits over whatever's playing. Open it with `Home` on the keyboard, or View (Share) on a
+controller, the same button as on the dashboard (never the Xbox button, which a PC keeps for its Game Bar). The game pauses under it and stops hearing the keys and the pad until it
 closes. It has your name and picture and the time, Back to the game, tuckzed home, your friends online
 (each opens a chat), unread messages and the party, other games you played lately, Trophies and Settings.
 The launcher's pages open in a new tab, so the game carries on. A or `Enter` picks a row, B, `Esc` or

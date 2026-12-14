@@ -8,7 +8,8 @@
  *   A                   select · hold to charge a shot, let go to play it (like Space)
  *   RT                  squeeze for power, let go to play at the most you squeezed
  *   B / Start           back · pause
- *   X spin · Y camera · View (Back) replay
+ *   X spin · Y camera · L3 (press the left stick) replay
+ *   (View is the console's: it opens the tuckzed guide over the game, @joanagame/shared/guide)
  */
 
 /** What the table needs that keys can't give: smooth turns and the trigger's power. */
@@ -25,7 +26,7 @@ export interface PadTable {
   connected(name: string): void;
 }
 
-const KEYS: Record<number, string> = { 0: "Enter", 1: "Escape", 2: "s", 3: "c", 8: "r", 9: "Escape" };
+const KEYS: Record<number, string> = { 0: "Enter", 1: "Escape", 2: "s", 3: "c", 10: "r", 9: "Escape" };
 const ARROWS: Record<number, string> = { 12: "ArrowUp", 13: "ArrowDown", 14: "ArrowLeft", 15: "ArrowRight" };
 /** How long a held direction waits before it repeats, then how often (ms). */
 const DELAY = 380, REPEAT = 90;

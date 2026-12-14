@@ -15,7 +15,7 @@ export class PlayClock {
     startPresence(game);
     showMessageBanners({ launcherUrl: launcherUrl() });
     showPartyBar({ playing: game });
-    // the console's guide over the game: Home, or hold the controller's View button
+    // the console's guide over the game: Home, or the controller's View button
     startSystemGuide({ game, launcherUrl: launcherUrl() });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && this.since) {
