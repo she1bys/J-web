@@ -10,7 +10,7 @@ import { openDiscord } from "../components/discord";
 import { sfx } from "../components/sound";
 import { buttonCap } from "../components/buttonHint";
 import { bg, greetingWord, isNew, shortTime, tint, type View, type ViewContext } from "./parts";
-import { appForDevice, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
+import { offerDesktopApp, openDesktopApp } from "../components/desktopApp";
 
 const SELECTED_KEY = "jg.home.selected";
 
@@ -170,10 +170,10 @@ function dashboard(ctx: ViewContext): HTMLElement {
 
   const grid = h("div", { class: "dash-grid" },
     me, back, featureBox, all, settings, whatsNew, row);
-  // ——— The bar along the foot: the platform's tagline, the app (on Windows or a Mac) and the community on Discord.
+  // ——— The bar along the foot: the platform's tagline, the app (Windows or Mac) and the community on Discord.
   const foot = h("footer", { class: "dash-foot" },
     h("span", { class: "dash-foot-brand" }, h("span", null, PLATFORM.tagline)),
-    offerDesktopApp() && appForDevice() && h("button", { type: "button", class: "foot-btn foot-app", "aria-label": `Get ${PLATFORM.name} for ${appForDevice()!.name}`, "data-sfx": "open", onclick: openDesktopApp },
+    offerDesktopApp() && h("button", { type: "button", class: "foot-btn foot-app", "aria-label": `Get the ${PLATFORM.name} app for Windows or Mac`, "data-sfx": "open", onclick: openDesktopApp },
       h("span", { class: "foot-orb foot-orb-app", "aria-hidden": "true" }, icon("download", 18)), h("span", null, "get the app")),
     h("button", { type: "button", class: "foot-btn foot-discord", "aria-label": "Discord: chat with other players", "data-sfx": "", onclick: openDiscord },
       h("span", { class: "foot-orb", "aria-hidden": "true" }, discordMark(20)), h("span", null, "discord")));

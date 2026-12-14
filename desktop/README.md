@@ -28,8 +28,9 @@ app written in Rust: a native window around the computer's own browser engine (W
   `macos`): it doesn't offer the download there, opens games in the app's window instead of new
   tabs, and says so in Settings.
 
-People get it from the site: **Get the app** on Home's foot bar (on a Windows PC or a Mac shows that
-computer's app), or Settings → Playing. On any other computer the download window offers both.
+People get it from the site: **Get the app** on Home's foot bar, or Settings → Playing, on any
+computer (not phones). The window picks this computer's app by itself (Windows PC or Mac, from the
+browser), with the other one a click away; on a computer that's neither, it asks which.
 
 - **Windows:** `apps/launcher/public/download/tuckzed-setup.exe`. It installs for the current user
   (no admin prompt), adds a Start menu entry (its last page offers a desktop shortcut too) and

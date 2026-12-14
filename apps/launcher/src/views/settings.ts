@@ -11,7 +11,7 @@ import { toast } from "../components/toast";
 import { sfx } from "../components/sound";
 import type { View, ViewContext } from "./parts";
 import { GAMES } from "../catalog/catalog";
-import { appCan, appForDevice, appOs, confirmUninstall, desktopApps, inDesktopApp, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
+import { appCan, appOs, deviceOs, confirmUninstall, inDesktopApp, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
 
 function setting(title: string, text: Child, control: Child): HTMLElement {
   return h("div", { class: "setting" }, h("div", null, h("b", null, title), h("small", null, text)), control);
@@ -280,10 +280,8 @@ export const SettingsView: View = ctx => {
         h("h2", { class: "card-title" }, icon("play", 18), "Playing"),
         !inDesktopApp() && setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
           segmented<Prefs["openIn"]>("Open games", ctx.prefs.openIn, [["same", "This tab"], ["new", "New tab"]], openIn => ctx.setPrefs({ openIn }))),
-        offerDesktopApp() && setting(`${PLATFORM.name} for ${appForDevice()?.name ?? (desktopApps.mac ? "Windows and Mac" : "Windows")}`,
-          appForDevice()?.os === "windows" ? "The whole platform in a window of its own on your PC, from the Start menu. It stays up to date with the site, and updates itself."
-          : appForDevice()?.os === "mac" ? "The whole platform in a window of its own on your Mac, from Applications or the Dock. It stays up to date with the site, and updates itself."
-          : `The whole platform in a window of its own, for ${desktopApps.mac ? "Windows PCs and Macs" : "Windows PCs"}.`,
+        offerDesktopApp() && setting(`${PLATFORM.name} for Windows and Mac`,
+          `The whole platform in a window of its own on your computer${deviceOs() ? ` (this one's a ${deviceOs() === "mac" ? "Mac" : "Windows PC"})` : ""}. It stays up to date with the site, and updates itself.`,
           h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: openDesktopApp }, icon("download", 16), "Download")),
         installRow,
         inDesktopApp() && (appCan("uninstall")

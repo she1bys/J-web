@@ -116,48 +116,64 @@ export function onMac(): boolean {
   return /Macintosh|Mac OS X/.test(navigator.userAgent) && (navigator.maxTouchPoints ?? 0) <= 1;
 }
 
-/** The app for this computer, if there's one for it on the site. */
-export function appForDevice(): DesktopBuild | null {
-  if (onWindowsPc()) return desktopApps.windows;
-  if (onMac()) return desktopApps.mac;
-  return null;
-}
+/** This computer, if it's one there's an app for. */
+export const deviceOs = (): DesktopOs | null => (onWindowsPc() ? "windows" : onMac() ? "mac" : null);
 
 /** Offer the app: not inside it, and not on a phone or tablet (where it can't be had). */
 export const offerDesktopApp = (): boolean => !inDesktopApp() && !matchMedia("(pointer: coarse)").matches;
 
-/** The download, with how to install it (Windows and macOS ask about apps they don't know yet).
- * Shows this computer's app; on any other computer, every app there is. */
+/** How to install each one (Windows and macOS ask about apps they don't know yet). */
+const STEPS: Record<DesktopOs, (b: DesktopBuild) => [string, string][]> = {
+  windows: b => [
+    ["Download", `the installer (${b.sizeMb} MB).`],
+    ["Open it", "when it's done. If Windows says it protected your PC, choose More info, then Run anyway: the app is new, so Windows doesn't know it yet."],
+    ["Play", "from the Start menu or your desktop. Sign in once and you're set."],
+  ],
+  mac: b => [
+    ["Download", `the app (${b.sizeMb} MB), and open it from your Downloads.`],
+    ["Drag", "tuckzed into Applications, then open it from there (or from Launchpad)."],
+    ["The first time", "macOS says it can't check the app, because it's new: choose Done, then in System Settings, Privacy & Security, scroll down and choose Open Anyway. Only once."],
+  ],
+};
+
+const OS_NAMES: Record<DesktopOs, string> = { windows: "Windows", mac: "Mac" };
+
+/** Get the app: this computer's is picked for you (Windows or Mac, from the browser), and the other
+ * is one click away; on a computer that's neither, it asks which. Then the download and how to
+ * install it. */
 export function openDesktopApp(): void {
-  const mine = appForDevice();
-  const all = [desktopApps.windows, desktopApps.mac].filter((b): b is DesktopBuild => !!b);
-  const shown = mine ?? all[0]!;
-  const d = new Dialog(`tuckzed. for ${shown.name}`, "app-dialog");
-  const steps = shown.os === "mac"
-    ? [
-      ["Download", `the app (${shown.sizeMb} MB), and open it from your Downloads.`],
-      ["Drag", "tuckzed into Applications, then open it from there (or from Launchpad)."],
-      ["The first time", "macOS says it can't check the app, because it's new: choose Done, then in System Settings, Privacy & Security, scroll down and choose Open Anyway. Only once."],
-    ]
-    : [
-      ["Download", `the installer (${shown.sizeMb} MB).`],
-      ["Open it", "when it's done. If Windows says it protected your PC, choose More info, then Run anyway: the app is new, so Windows doesn't know it yet."],
-      ["Play", "from the Start menu or your desktop. Sign in once and you're set."],
-    ];
-  const button = (b: DesktopBuild, primary: boolean) => h("a", {
-    class: primary ? "btn btn-primary" : "btn", href: b.href, download: b.file, "data-sfx": "yay",
-    onclick: () => window.setTimeout(() => d.close(), 400),
-  }, icon("download", 18), `Download for ${b.name}`);
-  d.set(
-    h("header", { class: "app-head" },
-      h("img", { class: "app-orb", src: `${import.meta.env.BASE_URL}icons/icon-192.png`, alt: "", width: 64, height: 64 }),
-      h("span", null, h("b", null, `tuckzed. for ${mine ? shown.name : all.map(b => b.name).join(" and ")}`),
-        h("small", null, "Every game in a window of its own, with your account, friends, parties and controller. It's always up to date with the site, and updates itself."))),
-    mine && h("ol", { class: "app-steps" }, ...steps.map(([b, t]) => h("li", null, h("b", null, b), h("span", null, t)))),
-    !mine && h("p", { class: "app-note" }, icon("info", 16), h("span", null, `This one is for ${all.map(b => b === desktopApps.windows ? "Windows PCs" : "Macs").join(" and ")}. On this device, keep playing here in your browser.`)),
-    h("div", { class: "app-actions" },
-      ...(mine ? [button(mine, true)] : all.map((b, i) => button(b, i === 0))),
-      h("small", null, (mine ? [mine] : all).map(b => (mine ? b.label : `${b.name}: ${b.label}`)).join(" — "))),
-  );
+  const detected = deviceOs();
+  let os: DesktopOs | null = detected;
+  const d = new Dialog("Get the app", "app-dialog");
+
+  const draw = () => {
+    const b = os && desktopApps[os];
+    const pick = h("div", { class: "app-os", role: "radiogroup", "aria-label": "Your computer" },
+      ...(["windows", "mac"] as const).map(o => h("button", {
+        type: "button", class: "app-os-opt", role: "radio", "aria-checked": String(o === os), "data-sfx": "pick",
+        onclick: () => { if (os !== o) { os = o; draw(); d.el.querySelector<HTMLElement>(`.app-os-opt[aria-checked="true"]`)?.focus(); } },
+      },
+        icon(o === "windows" ? "monitor" : "laptop", 26),
+        h("span", null, h("b", null, o === "windows" ? "Windows PC" : "Mac"),
+          h("small", null, o === detected ? "this computer" : o === "windows" ? "Windows 10 and 11" : "macOS 11 or later")))));
+    d.set(
+      h("header", { class: "app-head" },
+        h("img", { class: "app-orb", src: `${import.meta.env.BASE_URL}icons/icon-192.png`, alt: "", width: 64, height: 64 }),
+        h("span", null, h("b", null, os ? `tuckzed. for ${OS_NAMES[os]}` : "tuckzed. for your computer"),
+          h("small", null, "Every game in a window of its own, with your account, friends, parties and controller. It's always up to date with the site, and updates itself."))),
+      !detected && !os && h("p", { class: "app-ask" }, "Which computer is it for?"),
+      pick,
+      os && os !== detected && detected && h("p", { class: "app-note" }, icon("info", 16), h("span", null, `This computer is a ${detected === "mac" ? "Mac" : "Windows PC"}: this one is for another computer.`)),
+      os && !b && h("p", { class: "app-note" }, icon("clock", 16), h("span", null, `The ${OS_NAMES[os]} app is being built: check back in a few minutes.`)),
+      b && h("ol", { class: "app-steps" }, ...STEPS[b.os](b).map(([t, text]) => h("li", null, h("b", null, t), h("span", null, text)))),
+      b && h("div", { class: "app-actions" },
+        h("a", {
+          class: "btn btn-primary", href: b.href, download: b.file, "data-sfx": "yay",
+          onclick: () => window.setTimeout(() => d.close(), 400),
+        }, icon("download", 18), `Download for ${b.name}`),
+        h("small", null, b.label)),
+    );
+  };
+  draw();
   d.open();
 }
