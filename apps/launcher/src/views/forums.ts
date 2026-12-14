@@ -1,0 +1,716 @@
+import { PLATFORM, timeAgo } from "@joanagame/shared";
+import {
+  ForumsUnavailable, POSTS_PER_PAGE, POST_MAX, THREADS_PER_PAGE, TITLE_MAX,
+  amModerator, boardThreads, closeReport, countView, deletePost, editPost, followThread, followedThreads, forumBoards,
+  forumThread, forumsEnabled, latestThreads, likePost, loadDraft, markAnswer, moderateThread, newThread, openReports,
+  pageOfPost, parsePost, postPreview, postSnippet, quoteOf, replyTo, reportPost, saveDraft, searchThreads, threadPosts,
+  type Board, type ForumAuthor, type Inline, type Post, type Thread, type ThreadSort,
+} from "@joanagame/shared/forums";
+import { gameById } from "../catalog/catalog";
+import { link, navigate } from "../app/router";
+import { avatar } from "../components/avatar";
+import { openAuth } from "../components/authDialog";
+import { Dialog } from "../components/dialog";
+import { h, type Child } from "../components/dom";
+import { icon } from "../components/icons";
+import { sfx } from "../components/sound";
+import { toast } from "../components/toast";
+import { bg, empty, type View, type ViewContext } from "./parts";
+import { profileLink } from "./social";
+
+/**
+ * The forums: boards (one per game, and general ones), each a list of threads, each thread a list
+ * of posts. Anyone can read; signed-in players post, reply, like, quote, follow and report, and
+ * moderators pin, lock, move and clear reports. Addresses:
+ *   /forums                 the boards, what's new and what you follow
+ *   /forums/<board>         a board's threads (?sort=, ?page=)
+ *   /forums/t/<id>          a thread (?page=, ?post= to go to one post)
+ *   /forums/new             start a thread (?board=)
+ *   /forums/search?q=       threads with these words
+ *   /forums/reports         moderators: reports to look at
+ */
+
+const SORTS: [ThreadSort, string][] = [["active", "active"], ["new", "newest"], ["top", "top"], ["replies", "most replies"], ["unanswered", "unanswered"]];
+const ago = (iso: string): string => timeAgo(Date.parse(iso));
+const fullDate = (iso: string): string => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** Something that may fail: a message on the toast, and false. */
+async function act(btn: HTMLButtonElement | null, work: () => Promise<unknown>, done?: string): Promise<boolean> {
+  if (btn) btn.disabled = true;
+  try {
+    await work();
+    if (done) toast(done, "good");
+    return true;
+  } catch (e) {
+    sfx("error");
+    toast((e as Error).message, "bad");
+    return false;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ——— small pieces ———
+
+function nameOf(a: ForumAuthor | null): Child {
+  return a ? h("a", { class: "fm-name", href: profileLink(a.username), "data-sfx": "nav" }, a.display_name) : h("span", { class: "fm-name gone" }, "someone");
+}
+
+function badges(t: Thread): HTMLElement {
+  return h("span", { class: "fm-badges" },
+    t.pinned && h("span", { class: "fm-badge pin", title: "Pinned" }, icon("pin", 14)),
+    t.locked && h("span", { class: "fm-badge lock", title: "Locked" }, icon("lock", 14)),
+    t.answer && h("span", { class: "fm-badge answered", title: "Answered" }, icon("check", 14)));
+}
+
+/** A board's little square: the game's picture for a game's board, its icon for the others. */
+function boardMark(b: { icon: string; game: string | null }): HTMLElement {
+  const game = b.game ? gameById(b.game) : null;
+  return game?.coverSmall
+    ? h("span", { class: "fm-ic art", style: bg(game.coverSmall), "aria-hidden": "true" })
+    : h("span", { class: "fm-ic", "aria-hidden": "true" }, icon(b.icon, 22));
+}
+
+function threadRow(t: Thread, boards?: Map<string, Board>): HTMLElement {
+  const board = boards?.get(t.board);
+  return h("a", { class: `fm-row${t.unread ? " unread" : ""}`, href: link(`forums/t/${t.id}`), "data-sfx": "nav" },
+    t.author ? avatar(t.author.pic, "sm") : h("span", { class: "avatar avatar-sm fm-noone" }),
+    h("span", { class: "fm-main" },
+      h("span", { class: "fm-title" }, badges(t), h("span", { class: "fm-title-text" }, t.title)),
+      h("small", null, board && h("span", { class: "fm-in" }, board.title), `by ${t.author?.display_name ?? "someone"} · ${ago(t.createdAt)}`)),
+    h("span", { class: "fm-num" }, h("b", null, t.replies.toLocaleString()), h("small", null, t.replies === 1 ? "reply" : "replies")),
+    h("span", { class: "fm-num hide-phone" }, h("b", null, t.views.toLocaleString()), h("small", null, t.views === 1 ? "view" : "views")),
+    h("span", { class: "fm-last" }, h("small", null, ago(t.lastPostAt)), h("small", null, t.lastPostBy ? `by ${t.lastPostBy.display_name}` : "")),
+    t.unread && h("span", { class: "fm-dot", title: "New posts" }));
+}
+
+function threadList(threads: Thread[], boards?: Map<string, Board>, none?: HTMLElement): HTMLElement {
+  return threads.length
+    ? h("div", { class: "fm-list", role: "list" }, threads.map(t => { const r = threadRow(t, boards); r.setAttribute("role", "listitem"); return r; }))
+    : none ?? empty("forum", "Nothing here yet", "Be the first to start a thread.");
+}
+
+/** Pages 1 … n, with the ones near this one; `href` makes each page's address. */
+function pager(total: number, per: number, at: number, href: (n: number) => string): HTMLElement | null {
+  const pages = Math.max(1, Math.ceil(total / per));
+  if (pages <= 1) return null;
+  const want = new Set([1, pages, at - 1, at, at + 1].filter(n => n >= 1 && n <= pages));
+  const nums = [...want].sort((a, b) => a - b);
+  const items: Child[] = [];
+  nums.forEach((n, i) => {
+    if (i && n - nums[i - 1]! > 1) items.push(h("span", { class: "fm-gap" }, "…"));
+    items.push(h("a", { class: "fm-pg", href: href(n), "aria-current": n === at ? "page" : null, "aria-label": `Page ${n}` }, String(n)));
+  });
+  return h("nav", { class: "fm-pager", "aria-label": "Pages" },
+    at > 1 ? h("a", { class: "fm-pg fm-step", href: href(at - 1), "aria-label": "Previous page" }, icon("chevronLeft", 16)) : null,
+    items,
+    at < pages ? h("a", { class: "fm-pg fm-step", href: href(at + 1), "aria-label": "Next page" }, icon("chevronRight", 16)) : null);
+}
+
+function withQuery(path: string, q: Record<string, string | number | null>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== null && v !== "" && !(k === "page" && v === 1) && !(k === "sort" && v === "active")) p.set(k, String(v));
+  const s = p.toString();
+  return s ? `${path}?${s}` : path;
+}
+
+// ——— what a post says ———
+
+function inline(parts: Inline[]): Child[] {
+  return parts.map(p => {
+    switch (p.t) {
+      case "text": return p.v;
+      case "b": return h("strong", null, p.v);
+      case "i": return h("em", null, p.v);
+      case "code": return h("code", null, p.v);
+      case "link": return h("a", { href: p.href, target: "_blank", rel: "noopener noreferrer nofollow ugc" }, p.v);
+      case "mention": return h("a", { class: "fm-mention", href: profileLink(p.v) }, `@${p.v}`);
+      case "spoiler": {
+        const s = h("span", { class: "fm-spoiler", tabindex: "0", role: "button", "aria-label": "Spoiler: press to show" }, p.v);
+        const show = () => { s.classList.add("shown"); s.removeAttribute("role"); s.removeAttribute("tabindex"); s.removeAttribute("aria-label"); };
+        s.addEventListener("click", show);
+        s.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); } });
+        return s;
+      }
+    }
+  });
+}
+
+function lines(ls: Inline[][]): Child[] {
+  return ls.flatMap((l, i) => (i ? [h("br"), ...inline(l)] : inline(l)));
+}
+
+export function postText(body: string): HTMLElement {
+  return h("div", { class: "fm-text" }, parsePost(body).map(b =>
+    b.t === "p" ? h("p", null, lines(b.lines))
+      : b.t === "quote" ? h("blockquote", { class: "fm-quote" }, b.who && h("cite", null, `@${b.who} wrote`), h("p", null, lines(b.lines)))
+        : h("pre", null, h("code", null, b.v))));
+}
+
+// ——— writing: a box with a few marks, a preview, and a draft kept on this device ———
+
+interface Composer { el: HTMLElement; text: () => string; set: (t: string) => void; focus: () => void; clear: () => void }
+
+function composer(o: { draft: string; initial?: string; placeholder: string; submit: string; onSubmit: (text: string, btn: HTMLButtonElement) => Promise<boolean>; onCancel?: () => void; extra?: HTMLElement }): Composer {
+  const area = h("textarea", { class: "fm-area", rows: "6", maxlength: String(POST_MAX), placeholder: o.placeholder, "aria-label": o.placeholder });
+  area.value = o.initial ?? loadDraft(o.draft);
+  const count = h("span", { class: "fm-count", "aria-live": "polite" });
+  const preview = h("div", { class: "fm-preview", hidden: true });
+  const writeBtn = h("button", { type: "button", "aria-pressed": "true" }, "write");
+  const previewBtn = h("button", { type: "button", "aria-pressed": "false" }, "preview");
+  const recount = () => {
+    const n = area.value.length;
+    count.textContent = n > POST_MAX - 500 ? `${(POST_MAX - n).toLocaleString()} left` : "";
+    send.disabled = !area.value.trim();
+  };
+  let saveTimer = 0;
+  area.addEventListener("input", () => {
+    recount();
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => saveDraft(o.draft, area.value), 400);
+  });
+  const showPreview = (on: boolean) => {
+    writeBtn.setAttribute("aria-pressed", String(!on));
+    previewBtn.setAttribute("aria-pressed", String(on));
+    area.hidden = on;
+    tools.hidden = on;
+    preview.hidden = !on;
+    if (on) preview.replaceChildren(area.value.trim() ? postText(area.value) : h("p", { class: "muted" }, "Nothing to show yet."));
+    else area.focus();
+  };
+  writeBtn.addEventListener("click", () => showPreview(false));
+  previewBtn.addEventListener("click", () => showPreview(true));
+
+  /** Put marks around what's chosen (or `fill` when nothing is). */
+  const wrap = (before: string, after: string, fill: string) => {
+    const { selectionStart: a, selectionEnd: b, value } = area;
+    const chosen = value.slice(a, b) || fill;
+    area.setRangeText(before + chosen + after, a, b, "end");
+    area.setSelectionRange(a + before.length, a + before.length + chosen.length);
+    area.focus();
+    area.dispatchEvent(new Event("input"));
+  };
+  /** Start each chosen line with "> ". */
+  const quoteLines = () => {
+    const { selectionStart: a, selectionEnd: b, value } = area;
+    const from = value.lastIndexOf("\n", a - 1) + 1;
+    const text = value.slice(from, b) || "quote";
+    area.setRangeText(text.split("\n").map(l => `> ${l}`).join("\n"), from, b, "end");
+    area.focus();
+    area.dispatchEvent(new Event("input"));
+  };
+  const tool = (ic: string, label: string, run: () => void) =>
+    h("button", { class: "fm-tool", type: "button", title: label, "aria-label": label, "data-sfx": "pick", onclick: run }, icon(ic, 17));
+  const tools = h("div", { class: "fm-tools", role: "toolbar", "aria-label": "Formatting" },
+    tool("bold", "Bold", () => wrap("**", "**", "bold")),
+    tool("italic", "Italic", () => wrap("*", "*", "italic")),
+    tool("code", "Code", () => wrap("`", "`", "code")),
+    tool("spoiler", "Spoiler", () => wrap("||", "||", "spoiler")),
+    tool("quote", "Quote", quoteLines),
+    tool("link", "Link", () => wrap("", "", "https://")));
+
+  const send = h("button", { class: "btn btn-accent", type: "submit" }, icon("send", 18), o.submit);
+  const form = h("form", { class: "fm-compose" },
+    o.extra,
+    h("div", { class: "fm-compose-top" },
+      h("div", { class: "segmented fm-mode", role: "group", "aria-label": "Write or preview" }, writeBtn, previewBtn),
+      tools),
+    area, preview,
+    h("div", { class: "fm-compose-foot" },
+      h("small", { class: "fm-hint hide-phone" }, "**bold**  *italic*  `code`  ||spoiler||  > quote  @name"),
+      count,
+      o.onCancel && h("button", { class: "btn", type: "button", "data-sfx": "back", onclick: o.onCancel }, "Cancel"),
+      send));
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const text = area.value.trim();
+    if (!text) return;
+    if (await o.onSubmit(text, send)) {
+      saveDraft(o.draft, "");
+      area.value = "";
+      recount();
+    }
+  });
+  // (Ctrl or ⌘ and Enter sends it)
+  area.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); }
+  });
+  recount();
+  return {
+    el: form,
+    text: () => area.value,
+    set: t => { area.value = t; recount(); saveDraft(o.draft, t); },
+    focus: () => { showPreview(false); area.focus(); area.setSelectionRange(area.value.length, area.value.length); },
+    clear: () => { area.value = ""; recount(); },
+  };
+}
+
+// ——— dialogs ———
+
+function confirmBox(title: string, text: string, ok: string, run: (btn: HTMLButtonElement) => Promise<boolean>): void {
+  const d = new Dialog(title, "confirm");
+  d.set(h("h2", null, title), h("p", null, text),
+    h("div", { class: "dialog-actions" },
+      h("button", { class: "btn", type: "button", "data-sfx": "back", onclick: () => d.close() }, "Keep it"),
+      h("button", { class: "btn btn-danger", type: "button", onclick: async (e: Event) => { if (await run(e.currentTarget as HTMLButtonElement)) d.close(); } }, icon("trash", 18), ok)));
+  d.open();
+}
+
+const REASONS = ["Spam or advertising", "Rude or hurtful", "Not safe for everyone", "Sharing private details", "Something else"];
+
+function reportBox(post: Post): void {
+  const d = new Dialog("Report this post", "fm-report");
+  const pick = h("select", { class: "select", "aria-label": "What's wrong" }, REASONS.map(r => h("option", { value: r }, r)));
+  const more = h("textarea", { class: "fm-area", rows: "3", maxlength: "240", placeholder: "Anything the moderators should know (optional)" });
+  d.set(h("h2", null, "Report this post"),
+    h("p", null, "The moderators will look at it. Whoever wrote it won't know it was you."),
+    h("label", { class: "fm-field" }, h("span", null, "What's wrong"), pick),
+    h("label", { class: "fm-field" }, h("span", null, "More"), more),
+    h("div", { class: "dialog-actions" },
+      h("button", { class: "btn", type: "button", "data-sfx": "back", onclick: () => d.close() }, "Cancel"),
+      h("button", {
+        class: "btn btn-accent", type: "button",
+        onclick: async (e: Event) => {
+          const reason = more.value.trim() ? `${pick.value}: ${more.value.trim()}` : pick.value;
+          if (await act(e.currentTarget as HTMLButtonElement, () => reportPost(post.id, reason), "Thanks. The moderators will take a look")) d.close();
+        },
+      }, icon("flag", 18), "Send report")));
+  d.open();
+}
+
+function moveBox(t: Thread, boards: Board[], done: () => void): void {
+  const d = new Dialog("Move this thread", "fm-move");
+  const pick = h("select", { class: "select", "aria-label": "Board" }, boards.map(b => h("option", { value: b.id, selected: b.id === t.board }, b.title)));
+  d.set(h("h2", null, "Move this thread"),
+    h("label", { class: "fm-field" }, h("span", null, "To the board"), pick),
+    h("div", { class: "dialog-actions" },
+      h("button", { class: "btn", type: "button", "data-sfx": "back", onclick: () => d.close() }, "Cancel"),
+      h("button", {
+        class: "btn btn-accent", type: "button",
+        onclick: async (e: Event) => {
+          if (await act(e.currentTarget as HTMLButtonElement, () => moderateThread(t.id, { board: pick.value }), "Moved")) { d.close(); done(); }
+        },
+      }, icon("move", 18), "Move")));
+  d.open();
+}
+
+// ——— the page ———
+
+function loading(): HTMLElement {
+  return h("div", { class: "fm-loading", "aria-busy": "true" }, Array.from({ length: 5 }, () => h("span", { class: "skeleton" })));
+}
+
+/** The forums can't be shown: accounts off, not set up, or something went wrong. */
+function trouble(e: unknown, retry: () => void): HTMLElement {
+  if (e instanceof ForumsUnavailable) {
+    return h("section", { class: "card fm-gate" },
+      empty("forum", e.why === "off" ? "Forums are coming" : "Forums aren't set up yet",
+        e.why === "off" ? "The forums need accounts, and accounts aren't switched on for this site yet." : "The site's database doesn't have the forums yet (supabase/migrations/0010_forums.sql)."));
+  }
+  return empty("info", "Couldn't load the forums", (e as Error)?.message ?? "Something went wrong.", h("button", { class: "btn btn-sm", type: "button", onclick: retry }, "Try again"));
+}
+
+function signInBox(what: string): HTMLElement {
+  return h("div", { class: "card fm-signin" },
+    h("span", { class: "fm-ic" }, icon("user", 22)),
+    h("p", null, `Sign in ${what}.`),
+    h("button", { class: "btn btn-accent", type: "button", onclick: () => openAuth("signin") }, "Sign in"),
+    h("button", { class: "btn", type: "button", onclick: () => openAuth("signup") }, "Make an account"));
+}
+
+function searchForm(q = "", board?: string): HTMLFormElement {
+  const input = h("input", { type: "search", value: q, placeholder: board ? "Search this board…" : "Search the forums…", "aria-label": "Search the forums", enterkeyhint: "search", autocomplete: "off" });
+  const f = h("form", { class: "big-search fm-search", role: "search" }, icon("search", 20), input);
+  f.addEventListener("submit", e => {
+    e.preventDefault();
+    const v = input.value.trim();
+    if (v.length >= 2) navigate(withQuery("forums/search", { q: v, board: board ?? null }));
+    else toast("Type at least two letters", "info");
+  });
+  return f;
+}
+
+export const ForumsView: View = ctx => {
+  const [, sub, arg] = ctx.route.parts;
+  const page = h("div", { class: "page forums-page", dataset: { section: "forums" } });
+  const signedIn = ctx.account.status === "signed-in";
+  if (!forumsEnabled()) {
+    page.append(h("header", { class: "page-head" }, h("div", null, h("h1", null, "Forums"), h("p", null, "Talk games with everyone"))),
+      trouble(new ForumsUnavailable("off"), () => undefined));
+    return page;
+  }
+  const draw = (): void => {
+    if (!sub) front(page, ctx, signedIn);
+    else if (sub === "t" && arg && /^\d+$/.test(arg)) threadPage(page, ctx, Number(arg), signedIn, draw);
+    else if (sub === "new") newThreadPage(page, ctx, signedIn);
+    else if (sub === "search") searchPage(page, ctx);
+    else if (sub === "reports") reportsPage(page, draw);
+    else boardPage(page, ctx, sub, signedIn);
+  };
+  draw();
+  return page;
+};
+
+// /forums
+function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
+  const boardsBox = h("section", { class: "card fm-boards", "aria-label": "Boards" }, loading());
+  const latestBox = h("div", null, loading());
+  const followBox = h("div", null, loading());
+  const modSlot = h("div", { class: "fm-modslot" });
+  page.replaceChildren(
+    h("header", { class: "page-head fm-head" },
+      h("div", null, h("h1", null, "Forums"), h("p", null, "Talk games with everyone: tips, questions, ideas and news")),
+      h("div", { class: "head-tools" }, searchForm(),
+        h("a", { class: "btn btn-accent btn-lg", href: link("forums/new"), "data-sfx": "nav" }, icon("plus", 20), "New thread"))),
+    h("div", { class: "fm-front" },
+      boardsBox,
+      h("aside", { class: "fm-side" },
+        modSlot,
+        signedIn && h("section", { class: "card" }, h("h2", { class: "card-title" }, icon("bell", 20), "Following"), followBox),
+        h("section", { class: "card" }, h("h2", { class: "card-title" }, icon("clock", 20), "Latest"), latestBox))));
+
+  const retry = () => front(page, ctx, signedIn);
+  void forumBoards().then(boards => {
+    const map = new Map(boards.map(b => [b.id, b]));
+    const total = boards.reduce((n, b) => n + b.posts, 0);
+    boardsBox.replaceChildren(
+      h("div", { class: "fm-boards-head" }, h("span", null, "boards"), h("small", null, `${plural(boards.reduce((n, b) => n + b.threads, 0), "thread")} · ${plural(total, "post")}`)),
+      h("div", { role: "list" }, boards.map(b => h("a", { class: "fm-board", href: link(`forums/${b.id}`), role: "listitem", "data-sfx": "nav" },
+        boardMark(b),
+        h("span", { class: "fm-bt" }, h("b", null, b.title, b.modsOnly && h("span", { class: "fm-badge lock", title: "Only moderators start threads here" }, icon("lock", 12))), h("small", null, b.blurb)),
+        h("span", { class: "fm-num hide-phone" }, h("b", null, b.threads.toLocaleString()), h("small", null, b.threads === 1 ? "thread" : "threads")),
+        h("span", { class: "fm-num hide-phone" }, h("b", null, b.posts.toLocaleString()), h("small", null, b.posts === 1 ? "post" : "posts")),
+        h("span", { class: "fm-last" }, b.last
+          ? [h("small", { class: "fm-last-title" }, b.last.title), h("small", null, `${ago(b.last.at)}${b.last.by ? ` · ${b.last.by.display_name}` : ""}`)]
+          : h("small", null, "no threads yet"))))));
+    void latestThreads(8).then(ts => latestBox.replaceChildren(sideList(ts, map, "Nothing posted yet.")), e => latestBox.replaceChildren(trouble(e, retry)));
+    if (signedIn) void followedThreads().then(ts => followBox.replaceChildren(sideList(ts, map, "Threads you start, reply to or follow show up here.")), () => followBox.replaceChildren());
+    void amModerator().then(mod => {
+      if (!mod) return;
+      void openReports().then(rs => modSlot.replaceChildren(h("a", { class: `card fm-modlink${rs.length ? " hot" : ""}`, href: link("forums/reports"), "data-sfx": "nav" },
+        icon("shield", 20), h("span", null, "Moderation"), h("b", null, rs.length ? plural(rs.length, "report") : "no reports"))), () => undefined);
+    });
+  }, e => page.querySelector(".fm-front")!.replaceWith(trouble(e, retry)));
+}
+
+/** A short list of threads for the side of the front page. */
+function sideList(ts: Thread[], boards: Map<string, Board>, none: string): HTMLElement {
+  if (!ts.length) return h("p", { class: "fm-none" }, none);
+  return h("div", { class: "fm-mini", role: "list" }, ts.map(t => h("a", { class: `fm-mini-row${t.unread ? " unread" : ""}`, href: link(`forums/t/${t.id}`), role: "listitem", "data-sfx": "nav" },
+    h("span", { class: "fm-title" }, badges(t), h("span", { class: "fm-title-text" }, t.title)),
+    h("small", null, `${boards.get(t.board)?.title ?? ""} · ${plural(t.replies, "reply", "replies")} · ${ago(t.lastPostAt)}`),
+    t.unread && h("span", { class: "fm-dot", title: "New posts" }))));
+}
+
+// /forums/<board>
+function boardPage(page: HTMLElement, ctx: ViewContext, id: string, signedIn: boolean): void {
+  const sort = (SORTS.find(s => s[0] === ctx.route.query.get("sort"))?.[0]) ?? "active";
+  const at = Math.max(1, Number(ctx.route.query.get("page")) || 1);
+  const list = h("section", { class: "card fm-threads" }, loading());
+  const title = h("h1", null, "…");
+  const blurb = h("p", null, "");
+  const newBtn = h("a", { class: "btn btn-accent btn-lg", href: link(withQuery("forums/new", { board: id })), "data-sfx": "nav" }, icon("plus", 20), "New thread");
+  page.replaceChildren(
+    h("a", { class: "back", href: link("forums"), "data-sfx": "back" }, icon("chevronLeft", 18), "forums"),
+    h("header", { class: "page-head fm-head" }, h("div", null, title, blurb), h("div", { class: "head-tools" }, searchForm("", id), newBtn)),
+    h("div", { class: "fm-sorts segmented", role: "group", "aria-label": "Order" },
+      SORTS.map(([s, label]) => h("a", { href: link(withQuery(`forums/${id}`, { sort: s })), "aria-pressed": String(s === sort), "data-sfx": "pick", role: "button" }, label))),
+    list);
+  void Promise.all([forumBoards(), boardThreads(id, sort, at), amModerator()]).then(([boards, { threads, total }, mod]) => {
+    const b = boards.find(x => x.id === id);
+    if (!b) {
+      page.replaceChildren(h("a", { class: "back", href: link("forums") }, icon("chevronLeft", 18), "forums"), empty("forum", "No board here", "It may have moved. Pick one from the forums.", h("a", { class: "btn btn-sm", href: link("forums") }, "All boards")));
+      return;
+    }
+    document.title = `${b.title} · Forums · ${PLATFORM.name}`;
+    title.textContent = b.title;
+    blurb.textContent = b.blurb;
+    if (b.modsOnly && !mod) newBtn.remove();
+    list.replaceChildren(
+      h("div", { class: "fm-list-head" }, h("span", null, plural(total, "thread")), h("span", { class: "hide-phone" }, "replies"), h("span", { class: "hide-phone" }, "views"), h("span", { class: "hide-phone" }, "last post")),
+      threadList(threads, undefined, empty("forum", sort === "unanswered" ? "Everything has an answer" : "No threads yet", sort === "unanswered" ? "Every thread here has a reply." : "Start the first one.")));
+    const p = pager(total, THREADS_PER_PAGE, at, n => link(withQuery(`forums/${id}`, { sort, page: n })));
+    if (p) list.after(p);
+  }, e => list.replaceWith(trouble(e, () => boardPage(page, ctx, id, signedIn))));
+}
+
+// /forums/search?q=
+function searchPage(page: HTMLElement, ctx: ViewContext): void {
+  const q = ctx.route.query.get("q") ?? "";
+  const board = ctx.route.query.get("board") ?? undefined;
+  const list = h("section", { class: "card fm-threads" }, loading());
+  page.replaceChildren(
+    h("a", { class: "back", href: link(board ? `forums/${board}` : "forums"), "data-sfx": "back" }, icon("chevronLeft", 18), board ? "back to the board" : "forums"),
+    h("header", { class: "page-head fm-head" }, h("div", null, h("h1", null, "Search"), h("p", null, q ? `Threads about “${q}”` : "Find a thread")), h("div", { class: "head-tools" }, searchForm(q, board))),
+    list);
+  if (q.trim().length < 2) { list.replaceChildren(empty("search", "What are you looking for?", "Type at least two letters.")); return; }
+  void Promise.all([searchThreads(q, board), forumBoards()]).then(([ts, boards]) => {
+    list.replaceChildren(threadList(ts, new Map(boards.map(b => [b.id, b])), empty("search", "Nothing found", "Try other words, or start a thread about it.", h("a", { class: "btn btn-sm", href: link(withQuery("forums/new", { board: board ?? null })) }, "New thread"))));
+  }, e => list.replaceWith(trouble(e, () => searchPage(page, ctx))));
+}
+
+// /forums/new
+function newThreadPage(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
+  const want = ctx.route.query.get("board") ?? "general";
+  const box = h("section", { class: "card fm-new" }, loading());
+  page.replaceChildren(
+    h("a", { class: "back", href: link(want ? `forums/${want}` : "forums"), "data-sfx": "back" }, icon("chevronLeft", 18), "back"),
+    h("header", { class: "page-head fm-head" }, h("div", null, h("h1", null, "New thread"), h("p", null, "Ask, share or start a conversation"))),
+    box);
+  if (!signedIn) { box.replaceWith(signInBox("to start a thread")); return; }
+  void Promise.all([forumBoards(), amModerator()]).then(([boards, mod]) => {
+    const open = boards.filter(b => mod || !b.modsOnly);
+    const pick = h("select", { class: "select", "aria-label": "Board" }, open.map(b => h("option", { value: b.id, selected: b.id === want }, b.title)));
+    const title = h("input", { class: "field fm-title-in", type: "text", maxlength: String(TITLE_MAX), placeholder: "A short title that says what it's about", "aria-label": "Title", value: loadDraft("new-title") });
+    title.addEventListener("input", () => saveDraft("new-title", title.value));
+    const c = composer({
+      draft: "new", placeholder: "Write your post", submit: "Post thread",
+      extra: h("div", { class: "fm-new-top" },
+        h("label", { class: "fm-field" }, h("span", null, "Board"), pick),
+        h("label", { class: "fm-field grow" }, h("span", null, "Title"), title)),
+      onSubmit: async (text, btn) => {
+        if (title.value.trim().length < 3) { sfx("error"); toast("Give your thread a title", "bad"); title.focus(); return false; }
+        let id = 0;
+        const ok = await act(btn, async () => { id = await newThread(pick.value, title.value, text); }, "Your thread is up");
+        if (ok) { saveDraft("new-title", ""); sfx("yay"); navigate(`forums/t/${id}`); }
+        return ok;
+      },
+    });
+    box.replaceChildren(c.el);
+    title.focus();
+  }, e => box.replaceWith(trouble(e, () => newThreadPage(page, ctx, signedIn))));
+}
+
+// /forums/t/<id>
+function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: boolean, redraw: () => void): void {
+  const goPost = Number(ctx.route.query.get("post")) || 0;
+  const back = h("a", { class: "back", href: link("forums"), "data-sfx": "back" }, icon("chevronLeft", 18), "forums");
+  const body = h("div", { class: "fm-thread" }, loading());
+  page.replaceChildren(back, body);
+  const me = ctx.account.userId;
+
+  void (async () => {
+    const [t, boards, mod] = await Promise.all([forumThread(id), forumBoards(), amModerator()]);
+    if (!t) {
+      body.replaceChildren(empty("forum", "This thread is gone", "It may have been deleted.", h("a", { class: "btn btn-sm", href: link("forums") }, "Back to the forums")));
+      return;
+    }
+    // (going to one post: the page it's on)
+    let at = Math.max(1, Number(ctx.route.query.get("page")) || 1);
+    if (goPost && !ctx.route.query.get("page")) at = await pageOfPost(id, goPost);
+    const { posts, total } = await threadPosts(id, at);
+    void countView(id);
+    const board = boards.find(b => b.id === t.board);
+    back.href = link(`forums/${t.board}`);
+    back.replaceChildren(icon("chevronLeft", 18), board?.title.toLowerCase() ?? "forums");
+    document.title = `${t.title} · Forums · ${PLATFORM.name}`;
+    const pageOf = (n: number) => link(withQuery(`forums/t/${id}`, { page: n }));
+
+    // ——— the top: title, what it is, and what you can do with it
+    let following = t.following;
+    const followBtn = h("button", { class: "btn btn-sm", type: "button", "aria-pressed": String(following), "data-sfx": "" },
+      icon("bell", 16), h("span", null, following ? "Following" : "Follow"));
+    followBtn.addEventListener("click", () => {
+      if (!signedIn) { openAuth("signin"); return; }
+      void act(followBtn, () => followThread(id, !following)).then(ok => {
+        if (!ok) return;
+        following = !following;
+        sfx(following ? "on" : "off");
+        followBtn.setAttribute("aria-pressed", String(following));
+        followBtn.lastElementChild!.textContent = following ? "Following" : "Follow";
+        toast(following ? "You'll see new replies on the forums' front page" : "Not following any more", "info");
+      });
+    });
+    const share = h("button", { class: "btn btn-sm", type: "button", onclick: () => copyLink(location.origin + link(`forums/t/${id}`)) }, icon("link", 16), "Copy link");
+    const modTools = mod && h("div", { class: "fm-modtools" },
+      h("button", { class: "btn btn-sm", type: "button", onclick: (e: Event) => void act(e.currentTarget as HTMLButtonElement, () => moderateThread(id, { pinned: !t.pinned }), t.pinned ? "Unpinned" : "Pinned").then(ok => ok && redraw()) }, icon("pin", 16), t.pinned ? "Unpin" : "Pin"),
+      h("button", { class: "btn btn-sm", type: "button", onclick: (e: Event) => void act(e.currentTarget as HTMLButtonElement, () => moderateThread(id, { locked: !t.locked }), t.locked ? "Unlocked" : "Locked").then(ok => ok && redraw()) }, icon(t.locked ? "unlock" : "lock", 16), t.locked ? "Unlock" : "Lock"),
+      h("button", { class: "btn btn-sm", type: "button", onclick: () => moveBox(t, boards, redraw) }, icon("move", 16), "Move"));
+
+    const head = h("header", { class: "fm-thead card" },
+      h("div", { class: "fm-thead-title" }, board && boardMark(board), h("h1", null, badges(t), t.title)),
+      h("p", { class: "fm-meta" },
+        h("span", null, "started by ", nameOf(t.author), ` · ${ago(t.createdAt)}`),
+        h("span", null, icon("chat", 15), plural(t.replies, "reply", "replies")),
+        h("span", null, icon("eye", 15), plural(t.views + 1, "view")),
+        t.likes > 0 && h("span", null, icon("heart", 15), plural(t.likes, "like"))),
+      h("div", { class: "fm-thead-acts" }, followBtn, share, modTools));
+
+    const answerNote = t.answer && h("a", { class: "fm-answer-note", href: link(withQuery(`forums/t/${id}`, { post: t.answer })) },
+      icon("check", 18), h("span", null, "This thread has an answer"), h("b", null, "see it"));
+
+    const list = h("div", { class: "fm-posts" });
+    const pg = pager(total, POSTS_PER_PAGE, at, pageOf);
+
+    // ——— replying (quotes put the quoted post's text in here)
+    let replyingTo: number | null = null;
+    const replyChip = h("div", { class: "fm-replying", hidden: true });
+    const setReplying = (p: Post | null) => {
+      replyingTo = p?.id ?? null;
+      replyChip.hidden = !p;
+      replyChip.replaceChildren(...(p ? [icon("reply", 16), h("span", null, `Replying to ${p.author?.display_name ?? "a post"}`), h("button", { class: "icon-btn", type: "button", "aria-label": "Don't reply to it", onclick: () => setReplying(null) }, icon("x", 16))] : []));
+    };
+    let reply: Composer | null = null;
+    let replyBox: HTMLElement;
+    if (t.locked && !mod) {
+      replyBox = h("div", { class: "card fm-locked" }, icon("lock", 20), h("p", null, "This thread is locked: no more replies."));
+    } else if (!signedIn) {
+      replyBox = signInBox("to reply");
+    } else {
+      reply = composer({
+        draft: `t${id}`, placeholder: "Write a reply", submit: "Reply",
+        extra: replyChip,
+        onSubmit: async (text, btn) => {
+          let pid = 0;
+          const ok = await act(btn, async () => { pid = await replyTo(id, text, replyingTo); });
+          if (ok) {
+            sfx("press");
+            const last = Math.max(1, Math.ceil((total + 1) / POSTS_PER_PAGE));
+            navigate(withQuery(`forums/t/${id}`, { page: last, post: pid }), { replace: at === last });
+          }
+          return ok;
+        },
+      });
+      replyBox = h("section", { class: "card fm-reply", id: "reply" }, h("h2", { class: "card-title" }, icon("reply", 20), "Reply"), reply.el);
+    }
+
+    const postEl = (p: Post, n: number): HTMLElement => {
+      const isOp = !!p.author && p.author.id === t.author?.id;
+      const mine = !!me && p.author?.id === me;
+      const el = h("article", { class: `fm-post card${p.id === t.answer ? " is-answer" : ""}${p.deleted ? " deleted" : ""}`, id: `p${p.id}`, "aria-label": `Post ${n} by ${p.author?.display_name ?? "someone"}` });
+      const who = h("aside", { class: "fm-author" },
+        p.author ? h("a", { href: profileLink(p.author.username), "aria-hidden": "true", tabindex: "-1" }, avatar(p.author.pic, "md")) : h("span", { class: "avatar avatar-md fm-noone" }),
+        h("span", { class: "fm-who" }, nameOf(p.author), p.author && h("small", null, `@${p.author.username}`)),
+        h("span", { class: "fm-roles" },
+          isOp && h("span", { class: "fm-role op" }, "starter"),
+          p.author?.mod && h("span", { class: "fm-role mod" }, icon("shield", 12), "mod")));
+      const stamp = h("header", { class: "fm-stamp" },
+        h("time", { datetime: p.createdAt, title: fullDate(p.createdAt) }, ago(p.createdAt)),
+        p.editedAt && !p.deleted && h("span", { title: `Edited ${fullDate(p.editedAt)}` }, "· edited"),
+        p.id === t.answer && h("span", { class: "fm-answer-tag" }, icon("check", 14), "answer"),
+        h("a", { class: "fm-perma", href: link(withQuery(`forums/t/${id}`, { post: p.id })), title: "Link to this post", onclick: (e: Event) => { e.preventDefault(); copyLink(location.origin + link(withQuery(`forums/t/${id}`, { post: p.id }))); } }, `#${n}`));
+      const text: HTMLElement = p.deleted ? h("p", { class: "fm-gone" }, icon("trash", 16), "This post was deleted.") : postText(p.body);
+      const replyRef = p.replyTo && !p.deleted ? h("a", { class: "fm-replyto", href: link(withQuery(`forums/t/${id}`, { post: p.replyTo })) }, icon("reply", 14), "in reply to…") : null;
+      if (replyRef && p.replyTo) {
+        const target = posts.find(x => x.id === p.replyTo);
+        const say = (a: ForumAuthor | null, b: string) => replyRef.replaceChildren(icon("reply", 14), h("span", null, `in reply to ${a?.display_name ?? "a post"}`), b && h("q", null, postSnippet(b, 60)));
+        if (target) say(target.author, target.body);
+        else void postPreview(p.replyTo).then(x => x && say(x.author, x.body), () => undefined);
+        // (on this page: glide to it instead of loading the page again)
+        replyRef.addEventListener("click", e => {
+          const there = document.getElementById(`p${p.replyTo}`);
+          if (!there) return;
+          e.preventDefault();
+          flash(there);
+        });
+      }
+
+      // ——— what you can do with it
+      const acts = h("footer", { class: "fm-acts" });
+      if (!p.deleted) {
+        const like = h("button", { class: `fm-act fm-like${p.liked ? " on" : ""}`, type: "button", "aria-pressed": String(p.liked), "aria-label": `Like (${p.likes})`, "data-sfx": "" },
+          icon("heart", 17), h("span", null, p.likes ? String(p.likes) : "like"));
+        if (mine) { like.disabled = true; like.title = "Your post"; }
+        like.addEventListener("click", () => {
+          if (!signedIn) { openAuth("signin"); return; }
+          const on = !p.liked;
+          void act(like, () => likePost(p.id, on).then(n => { p.liked = on; p.likes = n; })).then(ok => {
+            if (!ok) return;
+            sfx(on ? "pick" : "off");
+            like.classList.toggle("on", on);
+            like.setAttribute("aria-pressed", String(on));
+            like.setAttribute("aria-label", `Like (${p.likes})`);
+            like.lastElementChild!.textContent = p.likes ? String(p.likes) : "like";
+            if (on) { like.classList.remove("pop"); void like.offsetWidth; like.classList.add("pop"); }
+          });
+        });
+        acts.append(like);
+        if (reply) {
+          acts.append(h("button", {
+            class: "fm-act", type: "button",
+            onclick: () => {
+              reply!.set(reply!.text().trimEnd() ? `${reply!.text().trimEnd()}\n\n${quoteOf(p.author?.username ?? null, p.body)}` : quoteOf(p.author?.username ?? null, p.body));
+              setReplying(p);
+              replyBox.scrollIntoView({ behavior: "smooth", block: "center" });
+              reply!.focus();
+            },
+          }, icon("quote", 17), h("span", null, "quote")));
+        }
+        if (!p.first && ((me && t.author?.id === me) || mod)) {
+          const isAnswer = p.id === t.answer;
+          acts.append(h("button", { class: `fm-act${isAnswer ? " on" : ""}`, type: "button", onclick: (e: Event) => void act(e.currentTarget as HTMLButtonElement, () => markAnswer(id, isAnswer ? null : p.id), isAnswer ? "Not the answer any more" : "Marked as the answer").then(ok => ok && redraw()) },
+            icon("check", 17), h("span", null, isAnswer ? "answer" : "mark answer")));
+        }
+        const more: Child[] = [];
+        if (mine || mod) {
+          more.push(h("button", { class: "fm-act", type: "button", onclick: () => startEdit() }, icon("edit", 16), h("span", null, "edit")));
+          more.push(h("button", {
+            class: "fm-act danger", type: "button",
+            onclick: () => confirmBox(p.first ? "Delete this thread?" : "Delete this post?", p.first ? "The whole thread goes, with every reply in it. This can't be undone." : "It's gone for everyone. This can't be undone.", "Delete",
+              btn => act(btn, () => deletePost(p.id), p.first ? "Thread deleted" : "Post deleted").then(ok => { if (ok) { if (p.first) navigate(`forums/${t.board}`); else redraw(); } return ok; })),
+          }, icon("trash", 16), h("span", null, "delete")));
+        }
+        if (signedIn && !mine) more.push(h("button", { class: "fm-act", type: "button", onclick: () => reportBox(p) }, icon("flag", 16), h("span", null, "report")));
+        if (more.length) acts.append(h("span", { class: "fm-acts-end" }, more));
+      }
+
+      // ——— changing it, in place
+      const startEdit = () => {
+        const titleIn = p.first ? h("input", { class: "field fm-title-in", type: "text", maxlength: String(TITLE_MAX), value: t.title, "aria-label": "Title" }) : null;
+        const ed = composer({
+          draft: `edit${p.id}`, initial: p.body, placeholder: "Your post", submit: "Save",
+          extra: titleIn ? h("label", { class: "fm-field grow" }, h("span", null, "Title"), titleIn) : undefined,
+          onCancel: () => { ed.el.replaceWith(text); acts.hidden = false; },
+          onSubmit: (body, btn) => act(btn, () => editPost(p.id, body, titleIn ? titleIn.value : null), "Saved").then(ok => { if (ok) redraw(); return ok; }),
+        });
+        text.replaceWith(ed.el);
+        acts.hidden = true;
+        ed.focus();
+      };
+
+      el.append(who, h("div", { class: "fm-pmain" }, stamp, replyRef, text, acts));
+      return el;
+    };
+
+    list.append(...posts.map((p, i) => postEl(p, (at - 1) * POSTS_PER_PAGE + i + 1)));
+    body.replaceChildren(head, answerNote || "", pg ?? "", list, pager(total, POSTS_PER_PAGE, at, pageOf) ?? "", replyBox);
+    if (goPost) requestAnimationFrame(() => { const el = document.getElementById(`p${goPost}`); if (el) flash(el, "auto"); });
+  })().catch(e => body.replaceWith(trouble(e, () => threadPage(page, ctx, id, signedIn, redraw))));
+}
+
+/** Bring a post into view and light it up for a moment. */
+function flash(el: HTMLElement, behavior: ScrollBehavior = "smooth"): void {
+  el.scrollIntoView({ behavior, block: "center" });
+  el.classList.remove("flash");
+  void el.offsetWidth;
+  el.classList.add("flash");
+}
+
+function copyLink(url: string): void {
+  if (!navigator.clipboard) { toast(url, "info", 6000); return; }
+  void navigator.clipboard.writeText(url).then(() => toast("Link copied", "good"), () => toast(url, "info", 6000));
+}
+
+// /forums/reports (moderators)
+function reportsPage(page: HTMLElement, redraw: () => void): void {
+  const box = h("section", { class: "card fm-reports" }, loading());
+  page.replaceChildren(
+    h("a", { class: "back", href: link("forums"), "data-sfx": "back" }, icon("chevronLeft", 18), "forums"),
+    h("header", { class: "page-head fm-head" }, h("div", null, h("h1", null, "Moderation"), h("p", null, "Posts people reported"))),
+    box);
+  void amModerator().then(async mod => {
+    if (!mod) { box.replaceChildren(empty("shield", "For moderators", "Only the forums' moderators can see reports.")); return; }
+    const rs = await openReports();
+    if (!rs.length) { box.replaceChildren(empty("check", "All clear", "There are no reports to look at.")); return; }
+    box.replaceChildren(h("div", { role: "list" }, rs.map(r => h("div", { class: "fm-report-row", role: "listitem" },
+      h("div", { class: "fm-report-main" },
+        h("b", null, r.reason),
+        h("small", null, `reported by ${r.reporter?.display_name ?? "someone"} · ${ago(r.createdAt)}`),
+        h("blockquote", { class: "fm-quote" }, h("cite", null, `${r.author?.display_name ?? "someone"} in “${r.threadTitle}”`), h("p", null, postSnippet(r.body, 220) || "(deleted)"))),
+      h("div", { class: "fm-report-acts" },
+        r.thread && h("a", { class: "btn btn-sm", href: link(withQuery(`forums/t/${r.thread}`, { post: r.post })) }, "See it"),
+        h("button", { class: "btn btn-sm", type: "button", onclick: (e: Event) => void act(e.currentTarget as HTMLButtonElement, () => closeReport(r.id), "Closed").then(ok => ok && redraw()) }, icon("check", 16), "It's fine"),
+        h("button", { class: "btn btn-sm btn-danger", type: "button", onclick: () => confirmBox("Delete this post?", "It's gone for everyone, and its reports close.", "Delete", btn => act(btn, () => deletePost(r.post), "Deleted").then(ok => { if (ok) redraw(); return ok; })) }, icon("trash", 16), "Delete"))))));
+  }).catch(e => box.replaceWith(trouble(e, redraw)));
+}

@@ -61,6 +61,20 @@ const PATHS: Record<string, string> = {
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 15-4.5-4.5L7 20"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-.8 1.3-1.8-.4-1.2.3-2.2 1.6-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/>',
+  forum: '<path d="M3 4h12v9H8l-5 4z"/><path d="M15 8h6v9l-3-2.5h-7V13"/>',
+  megaphone: '<path d="M3 10v4h4l9 5V5L7 10z"/><path d="M7 14v5h3"/><path d="M19.5 9.5a3.5 3.5 0 0 1 0 5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17.2h.01"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M8.5 14.5A6 6 0 1 1 15.5 14.5c-.8.7-1.5 1.6-1.5 2.5h-4c0-.9-.7-1.8-1.5-2.5z"/>',
+  coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3v3M12 3v3"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4.5L17 13H5"/>',
+  quote: '<path d="M4 18v-5c0-4 2-6.5 5-7.5"/><path d="M4 13h5v5H4zM14 18v-5c0-4 2-6.5 5-7.5"/><path d="M14 13h5v5h-5z"/>',
+  code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  bold: '<path d="M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z"/>',
+  italic: '<path d="M10 4h8M6 20h8M14 4 10 20"/>',
+  spoiler: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 20 20 4"/>',
+  move: '<path d="M4 12h16M14 6l6 6-6 6"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
 };
 
 export function icon(name: keyof typeof PATHS | string, size = 20): DocumentFragment {

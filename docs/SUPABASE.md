@@ -143,6 +143,33 @@ illegal move or claim a checkmate. It's a game between friends, and the database
 moving out of turn, in someone else's game, or after the end. There are no clocks: a game waits as
 long as it takes.
 
+### Forums
+
+And a tenth:
+[`supabase/migrations/0010_forums.sql`](../supabase/migrations/0010_forums.sql)
+(safe to run again). It adds the **Forums** page: `forum_boards` (filled with a board for news,
+general chat, help, each game, ideas and off-topic), `forum_threads`, `forum_posts`, likes,
+reports, and `forum_marks` (which threads you follow and how far you've read). Anyone, signed in or
+not, can read the boards, threads and posts. Nobody writes to the tables directly: functions do it,
+and each checks the caller. You can start a thread (three every ten minutes), reply (eight every two
+minutes, not in a locked thread), edit or delete your own posts, like other people's, follow a
+thread, mark the reply that answered your question, and report a post (ten reports an hour). Only
+moderators start threads in *Announcements*.
+
+Moderators can pin, lock and move threads, delete any post, and see and close reports (the
+**Moderation** link on the Forums page). To make someone a moderator, run this in the SQL editor
+with their username in lower case:
+
+```sql
+insert into public.forum_mods (user_id)
+select id from public.profiles where lower(username) = 'their_username'
+on conflict do nothing;
+```
+
+To take it away: `delete from public.forum_mods where user_id = (select id from public.profiles where lower(username) = 'their_username');`
+
+Without it, the Forums page says the forums aren't set up yet.
+
 ## 3. Set up sign-in
 
 In **Authentication**:
@@ -205,6 +232,9 @@ The build bakes them in.
   device sends what was played there as a guest up to a new account. Data another account left on
   a shared device is never sent into yours. Guests, and sites without Supabase, never wait.
   Songs added to Gracia stay on the device (they're audio files).
+- `packages/shared/src/forums.ts`: the forums (boards, threads, posts, likes, follows, reports and
+  moderation), and the small text format posts are written in (**bold**, *italic*, `code`,
+  ||spoilers||, quotes, links and @mentions).
 - `packages/shared/src/social.ts`: friends, requests, chat and who's online (`social`, `startPresence`).
   The launcher and every game call `startPresence` (with the game's id in a game), which tells the
   server "I'm here" once a minute while the page is in view, and "I've gone" when the last page of

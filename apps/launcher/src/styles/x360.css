@@ -242,7 +242,7 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
    grow bigger. */
 @media (max-width: 720px) {
   html.dash .tabbar {
-    --n: 5;
+    --n: 6;
     isolation: isolate; gap: 0;
     height: calc(var(--tabs-h) + 4px + env(safe-area-inset-bottom));
     padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
@@ -276,8 +276,8 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
     pointer-events: none;
   }
   html.dash .tabbar[data-none] .tab-glow { opacity: 0; }
-  /* (a sixth tab while you're in a party: the glow is a sixth wide) */
-  html.dash .tabbar:has(.tzp:not([hidden])) { --n: 6; }
+  /* (a seventh tab while you're in a party: the glow is a seventh wide) */
+  html.dash .tabbar:has(.tzp:not([hidden])) { --n: 7; }
   /* its light, fading down over the tab */
   html.dash .tab-glow::before {
     content: ""; position: absolute; left: 6%; right: 6%; top: 0; height: calc(var(--tabs-h) - 6px);

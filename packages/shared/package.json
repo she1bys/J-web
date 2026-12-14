@@ -18,6 +18,7 @@
     "./guide": "./src/systemGuide.ts",
     "./offline": "./src/offline.ts",
     "./trophies": "./src/trophies.ts",
+    "./forums": "./src/forums.ts",
     "./ui.css": "./ui/ui.css"
   },
   "scripts": {

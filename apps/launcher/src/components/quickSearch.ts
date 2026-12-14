@@ -83,6 +83,7 @@ function items(hooks: SearchHooks): Item[] {
   const pages: [string, string, string, string][] = [
     ["Home", "", "home", "dashboard start"],
     ["Games", "games", "grid", "library all games store"],
+    ["Forums", "forums", "forum", "forum boards threads posts questions help community"],
     ["Social", "social", "users", "friends chat messages party"],
     ["Me", "profile", "user", "profile avatar trophies stats account"],
     ["Settings", "settings", "gear", "options preferences"],

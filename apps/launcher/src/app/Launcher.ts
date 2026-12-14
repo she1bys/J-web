@@ -26,12 +26,14 @@ import { PlayerView } from "../views/player";
 import { ProfileView } from "../views/profile";
 import { SettingsView } from "../views/settings";
 import { SocialView } from "../views/social";
+import { ForumsView } from "../views/forums";
 import { loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { ROUTE_EVENT, currentRoute, link, navigate, routeKey } from "./router";
 
 const NAV = [
   { path: "", label: "Home", icon: "home" },
   { path: "games", label: "Games", icon: "grid" },
+  { path: "forums", label: "Forums", icon: "forum" },
   { path: "social", label: "Social", icon: "users" },
   { path: "profile", label: "Me", icon: "user" },
   { path: "settings", label: "Settings", icon: "gear" },
@@ -41,6 +43,7 @@ function viewFor(section: string): View {
   switch (section) {
     case "": return HomeView;
     case "games": return currentRoute().parts[1] ? GameView : GamesView;
+    case "forums": return ForumsView;
     case "social": return SocialView;
     case "players": return PlayerView;
     case "profile": return ProfileView;
@@ -167,10 +170,10 @@ export class Launcher {
       // Esc on a game's page (or a player's): back to where you came from, like B on a controller
       // (and on a phone, from a settings category back to the list)
       const phoneSettings = section === "settings" && !!sub && matchMedia("(max-width: 760px)").matches;
-      if (e.key === "Escape" && plain && !typing && !dialog && ((section === "games" && sub) || section === "players" || phoneSettings)) {
+      if (e.key === "Escape" && plain && !typing && !dialog && ((section === "games" && sub) || (section === "forums" && sub) || section === "players" || phoneSettings)) {
         e.preventDefault();
         if (phoneSettings) navigate("settings");
-        else if (this.visited.length > 1) history.back(); else navigate(section === "games" ? "games" : "social");
+        else if (this.visited.length > 1) history.back(); else navigate(section === "games" ? "games" : section === "forums" ? "forums" : "social");
         sfx("back");
         return;
       }

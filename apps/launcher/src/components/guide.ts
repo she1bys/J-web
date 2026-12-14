@@ -76,6 +76,7 @@ export function toggleGuide(hooks: GuideHooks): void {
         h("p", { class: "guide-label" }, "go to"),
         row("home", "Home", link("")),
         row("grid", "Games", link("games")),
+        row("forum", "Forums", link("forums")),
         row("users", "Social", link("social")),
         row("user", "Me", link("profile")),
         row("gear", "Settings", link("settings"))),
