@@ -318,3 +318,20 @@ html.dash .chip.chip-good { background: var(--x-green, #5db12f); color: #fff; }
 .fh-row:hover, .fh-row:focus-visible { background: linear-gradient(#8be04e, #4c9a22); color: #fff; }
 .fh-name { flex: 1; min-width: 0; display: grid; gap: 2px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fh-name small { font-weight: 500; font-size: 13px; opacity: 0.75; }
+
+/* the wordmark, in the window's top-left corner (components in app/Launcher.ts): its letters rise in
+   one by one, sink away one by one as you scroll down, and rise again when you scroll back up */
+.brand.corner-brand { position: fixed; z-index: 26; top: calc(14px + env(safe-area-inset-top)); left: max(18px, env(safe-area-inset-left)); height: 44px; }
+.corner-brand.away { pointer-events: none; }
+.corner-brand.away .wordmark .wm-l, .corner-brand.away .wordmark .wm-dot { animation: wm-out 0.32s cubic-bezier(0.5, 0, 0.75, 0) calc(var(--i) * 30ms) both; }
+@keyframes wm-out { to { opacity: 0; transform: translateY(-70%) scale(0.85); } }
+/* (the tabs start clear of it where they aren't centred) */
+@media (min-width: 721px) { html.dash .topbar { padding-left: max(190px, calc((100% - var(--max)) / 2 + 24px)); } }
+@media (max-width: 720px) {
+  .brand.corner-brand { top: calc(10px + env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); }
+  .corner-brand .wordmark { height: 26px; width: auto; }
+  /* (on phones the bar is only on Home; the wordmark comes with it) */
+  html:not([data-section="home"]) .corner-brand { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .corner-brand.away .wordmark .wm-l, .corner-brand.away .wordmark .wm-dot { animation: none; opacity: 0; } }
+html[data-motion="less"] .corner-brand.away .wordmark .wm-l, html[data-motion="less"] .corner-brand.away .wordmark .wm-dot { animation: none; opacity: 0; }

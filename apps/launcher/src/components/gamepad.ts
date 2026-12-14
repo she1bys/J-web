@@ -33,7 +33,7 @@ interface Hooks {
 }
 
 type MoveHandler = (dir: Dir) => boolean;
-type ButtonHandler = (button: "a" | "x" | "y") => boolean;
+type ButtonHandler = (button: "a" | "b" | "x" | "y") => boolean;
 // The newest handler asks first: a window opened over a page takes the moves until it closes.
 const moveHandlers: MoveHandler[] = [];
 const buttonHandlers: ButtonHandler[] = [];
@@ -50,12 +50,12 @@ const pushHandler = <T>(list: T[], f: T): (() => void) => {
 /** Let the current page handle moves before the general focus movement does. Returns an undo. */
 export const onPadMove = (f: MoveHandler): (() => void) => pushHandler(moveHandlers, f);
 
-/** Let the current page handle A, X or Y before the default does. Returns an undo. */
+/** Let the current page handle A, B, X or Y before the default does. Returns an undo. */
 export const onPadButton = (f: ButtonHandler): (() => void) => pushHandler(buttonHandlers, f);
 
 // Each asks in turn, newest first, until one takes it (a page's that has gone lets go when asked).
 const moveHandler = (dir: Dir): boolean => [...moveHandlers].reverse().some(f => f(dir));
-const buttonHandler = (b: "a" | "x" | "y"): boolean => [...buttonHandlers].reverse().some(f => f(b));
+const buttonHandler = (b: "a" | "b" | "x" | "y"): boolean => [...buttonHandlers].reverse().some(f => f(b));
 
 /** Hear when the input in use (or the kind of pad) changes, to redraw button hints. */
 export function onInputChange(f: () => void): () => void {
@@ -277,7 +277,8 @@ export function startGamepad(hooks: Hooks): void {
         return;
       case 1: // B / Circle
         if (dialog) dialog.close();
-        else hooks.back();
+        // (a page can close something of its own first, like an open trophy card)
+        else if (!buttonHandler("b")) hooks.back();
         return;
       case 8: // View (the two squares) / Share: the guide, from anywhere. (Not the Xbox button: on
         // a PC that opens Windows' Game Bar.) Over another window, it closes that one first.

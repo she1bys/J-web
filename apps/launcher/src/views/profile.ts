@@ -8,6 +8,8 @@ import { openAuth } from "../components/authDialog";
 import { h } from "../components/dom";
 import { icon } from "../components/icons";
 import { reducedMotion } from "../components/motion";
+import { onPadButton } from "../components/gamepad";
+import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
 import { TROPHY_POINTS, TROPHY_TIERS, trophyScore, trophySvg, type TrophyTier } from "../components/trophy";
 import { bg, empty, sectionHead, shortTime, type View } from "./parts";
@@ -81,15 +83,33 @@ export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, g
     h("div", { class: "tc-count" }, h("b", null, String(total)), h("span", null, total === 1 ? "trophy" : "trophies")));
 
   // a kind's own card, opened by pressing its tile
-  const detail = h("div", { class: "tc-detail", inert: true });
+  // (the card sits in a box of its own that folds to nothing: the card's padding can't)
+  const fold = h("div", { class: "tc-fold" });
+  const detail = h("div", { class: "tc-detail", inert: true }, fold);
   let openTier: TrophyTier | null = null;
+  let emptyAt = 0;
+  const close = (focusTile = true) => {
+    if (!openTier) return false;
+    const was = buttons[TROPHY_TIERS.findIndex(t => t.tier === openTier)];
+    openTier = null;
+    for (const b of buttons) b.setAttribute("aria-expanded", "false");
+    detail.classList.remove("open");
+    detail.inert = true;
+    sfx("close");
+    // (emptied once it has folded away, so nothing of it is left to read or reach)
+    window.clearTimeout(emptyAt);
+    emptyAt = window.setTimeout(() => { if (!openTier) fold.replaceChildren(); }, reducedMotion() ? 0 : 420);
+    if (focusTile && detail.contains(document.activeElement)) was?.focus({ preventScroll: true });
+    return true;
+  };
   const show = (tier: TrophyTier, btn: HTMLButtonElement) => {
-    const closing = openTier === tier;
-    openTier = closing ? null : tier;
-    for (const b of buttons) b.setAttribute("aria-expanded", String(b === btn && !closing));
-    detail.classList.toggle("open", !closing);
-    detail.inert = closing;
-    if (closing) return;
+    if (openTier === tier) { close(); return; }
+    const switching = openTier !== null;
+    openTier = tier;
+    window.clearTimeout(emptyAt);
+    for (const b of buttons) b.setAttribute("aria-expanded", String(b === btn));
+    detail.classList.add("open");
+    detail.inert = false;
     const { name } = TROPHY_TIERS.find(t => t.tier === tier)!;
     detail.dataset.tier = tier;
     // (on a phone it opens below the screen: bring it up, clear of the tabs)
@@ -97,7 +117,9 @@ export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, g
       const r = detail.getBoundingClientRect(), room = window.innerHeight - 96;
       if (r.bottom > room) window.scrollBy({ top: Math.min(r.bottom - room, r.top - 70), behavior: reducedMotion() ? "auto" : "smooth" });
     }, 420);
-    detail.replaceChildren(h("div", { class: `tc-detail-in tt-${tier}` },
+    const share = total ? Math.round((counts[tier] / total) * 100) : 0;
+    fold.replaceChildren(h("div", { class: `tc-detail-in tt-${tier}${switching ? " switched" : ""}` },
+      h("button", { class: "tc-close", type: "button", "aria-label": "Close", title: "Close (Esc)", "data-sfx": "", onclick: () => close() }, icon("x", 18)),
       h("div", { class: "tc-detail-stage" }, orbOf(tier, 150, "tt-orb tt-orb-big")),
       h("div", { class: "tc-detail-text" },
         h("h3", null, `${name} trophy`),
@@ -105,7 +127,8 @@ export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, g
         h("ul", { class: "tc-facts", role: "list" },
           h("li", null, h("b", null, `${TROPHY_POINTS[tier]}`), h("span", null, "points each")),
           h("li", null, h("b", null, String(counts[tier])), h("span", null, other ? `${other} has` : "you have")),
-          h("li", null, h("b", null, String(counts[tier] * TROPHY_POINTS[tier])), h("span", null, "points from these"))),
+          h("li", null, h("b", null, String(counts[tier] * TROPHY_POINTS[tier])), h("span", null, "points from these")),
+          h("li", null, h("b", null, `${share}%`), h("span", null, "of the collection"))),
         h("p", { class: "tc-how" }, icon("info", 16), h("span", null, "Won in games. Ways to win them are coming soon.")))));
   };
 
@@ -127,7 +150,18 @@ export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, g
   const shelf = h("ul", { class: "tl-shelf", role: "list", "aria-hidden": "true" }, ghosts.map((tier, i) =>
     h("li", { class: "tl-ghost", style: { "--i": String(i) } }, orbOf(tier, 46, "tl-ghost-pic"), h("span", { class: "tl-lock" }, icon("lock", 14)))));
 
-  return h("section", { class: "card card-pad trophy-card" },
+  // Esc, or B on a controller, folds the card away (and the choice goes back to its tile)
+  const keys = (e: KeyboardEvent) => {
+    if (!card.isConnected) return void window.removeEventListener("keydown", keys);
+    if (e.key === "Escape" && !document.querySelector("dialog[open]") && close()) e.preventDefault();
+  };
+  window.addEventListener("keydown", keys);
+  const offB = onPadButton(b => {
+    if (!card.isConnected) { offB(); return false; }
+    return b === "b" && close();
+  });
+
+  const card = h("section", { class: "card card-pad trophy-card" },
     h("h2", { class: "card-title" }, icon("trophy", 20), "Trophies", h("span", { class: "tc-total" }, `${total} earned`)),
     summary,
     h("ul", { class: "tt-row", role: "list", "data-pad-row": "" }, tiles),
@@ -135,6 +169,7 @@ export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, g
     h("p", { class: "tl-head" }, "latest trophies"),
     total === 0 && h("div", { class: "tl-empty" }, shelf,
       h("p", { class: "tl-text" }, h("b", null, "No trophies yet"), h("small", null, other ? `${other} hasn't earned any yet. Their latest ones will show here.` : "Play games to earn them. Your latest ones will show up on this shelf."))));
+  return card;
 }
 
 /**

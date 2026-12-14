@@ -52,6 +52,7 @@ export class Launcher {
   private navLinks: HTMLAnchorElement[] = [];
   private chipSlot = h("div", { class: "chip-slot" });
   private topbar = h("header", { class: "topbar" });
+  private cornerBrand!: HTMLAnchorElement;
   /** (computers: the voice party you're in, in the bottom-left corner) */
   private partyDock = h("div", { class: "party-dock" });
   private prefs: Prefs = loadPrefs();
@@ -217,10 +218,24 @@ export class Launcher {
   }
 
   private frame(): HTMLElement {
-    const brand = h("a", { class: "brand", href: link(""), "aria-label": `${PLATFORM.name} home`, title: PLATFORM.name, "data-sfx": "nav" }, logoWord(30, true));
+    // the wordmark, in the window's top-left corner (outside the bar): its letters rise in, sink
+    // away as you scroll down the page, and rise again as soon as you scroll back up
+    const brand = h("a", { class: "brand corner-brand", href: link(""), "aria-label": `${PLATFORM.name} home`, title: PLATFORM.name, "data-sfx": "nav" }, logoWord(30, true));
     waveOnHover(brand);
+    let lastY = window.scrollY;
+    const follow = () => {
+      const y = window.scrollY;
+      const away = y > 40 && y > lastY + 2 ? true : y < lastY - 2 || y <= 40 ? false : brand.classList.contains("away");
+      lastY = y;
+      if (away === brand.classList.contains("away")) return;
+      brand.classList.toggle("away", away);
+      brand.inert = away;
+    };
+    window.addEventListener("scroll", follow, { passive: true });
+    // (a new page starts at the top, with it showing)
+    window.addEventListener("hashchange", () => requestAnimationFrame(follow));
+    this.cornerBrand = brand;
     this.topbar.append(
-      brand,
       this.pills,
       h("div", { class: "top-right" }, this.clock(), this.chipSlot));
     this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")), this.tabBar);
@@ -247,6 +262,7 @@ export class Launcher {
 
     return h("div", { class: "shell" },
       h("a", { class: "skip-link", href: "#main", onclick: (e: Event) => { e.preventDefault(); this.main.focus(); } }, "Skip to content"),
+      this.cornerBrand,
       this.topbar,
       this.main,
       tabbar,

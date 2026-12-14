@@ -135,15 +135,23 @@ button.tt { width: 100%; padding: 0; border: 0; font: inherit; color: inherit; t
 .tc-count b { font: 300 30px/1 var(--font); font-variant-numeric: tabular-nums; }
 
 /* a kind's card, sliding open under the tiles */
-.tc-detail { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.4s var(--ease), margin 0.4s var(--ease); }
-.tc-detail.open { grid-template-rows: 1fr; margin-top: 16px; }
-.tc-detail > * { min-height: 0; overflow: hidden; }
+/* (the card folds away whole: its box has no padding of its own, so it can go to nothing) */
+.tc-detail { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.4s var(--ease), margin 0.4s var(--ease), opacity 0.25s linear; }
+.tc-detail.open { grid-template-rows: 1fr; margin-top: 16px; opacity: 1; }
+.tc-fold { min-height: 0; overflow: hidden; }
+.tc-detail:not(.open) .tc-fold { visibility: hidden; transition: visibility 0s 0.4s; }
 .tc-detail-in {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 24px; padding: 20px 24px; border-radius: 6px;
   background: radial-gradient(60% 120% at 12% 50%, rgb(var(--glow) / 0.35), transparent 70%), var(--x-silver-hi);
   box-shadow: var(--x-edge), inset 0 0 0 1px rgb(255 255 255 / 0.6);
 }
+.tc-detail-in { position: relative; }
 .tc-detail.open .tc-detail-in { animation: tc-detail-in 0.45s var(--ease) both; }
+/* another kind picked while one is open: the card changes over, it doesn't fold and unfold */
+.tc-detail.open .tc-detail-in.switched { animation: tc-detail-swap 0.3s var(--ease) both; }
+@keyframes tc-detail-swap { from { opacity: 0; transform: translateX(-12px); } }
+.tc-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 4px; background: rgb(255 255 255 / 0.7); color: var(--dash-ink); cursor: pointer; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08); transition: background var(--fast, 0.12s), color var(--fast, 0.12s); }
+.tc-close:hover, .tc-close:focus-visible { background: linear-gradient(#8be04e, #4c9a22); color: #fff; }
 @keyframes tc-detail-in { from { opacity: 0; transform: translateY(-10px); } }
 .tt-orb-big { width: 150px; }
 .tc-detail.open .tt-orb-big svg { animation: tc-turn 0.8s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
@@ -181,15 +189,17 @@ button.tt { width: 100%; padding: 0; border: 0; font: inherit; color: inherit; t
   .tc-summary { grid-template-columns: auto minmax(0, 1fr); padding: 14px; }
   .tc-level { grid-column: 1 / -1; grid-row: 2; }
   .tc-detail-in { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 20px 16px; }
-  .tc-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; } .tc-facts li { min-width: 0; padding: 10px 6px; } .tc-facts b { font-size: 22px; } .tc-facts span { font-size: 11.5px; }
+  .tc-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } .tc-facts li { min-width: 0; padding: 10px 6px; } .tc-facts b { font-size: 22px; } .tc-facts span { font-size: 11.5px; }
   .tc-how { justify-content: center; }
   .tt-orb-big { width: 120px; }
   .tl-shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
   .tl-shelf .tl-ghost:nth-child(n + 4) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tt, .tl-ghost, .tc-meter span, .tc-detail.open .tc-detail-in, .tc-detail.open .tt-orb-big svg { animation: none; }
+  .tt, .tl-ghost, .tc-meter span, .tc-detail.open .tc-detail-in, .tc-detail.open .tc-detail-in.switched, .tc-detail.open .tt-orb-big svg { animation: none; }
   .tc-detail, .tt-orb svg { transition: none; }
   .tt:hover .tt-orb::before, .tt:focus-visible .tt-orb::before { animation: none; }
 }
 html[data-motion="less"] .tc-detail { transition: none; }
+.tc-detail-text h3 { padding-right: 44px; }
+@media (max-width: 720px) { .tc-detail-text h3 { padding: 0 40px; } }
