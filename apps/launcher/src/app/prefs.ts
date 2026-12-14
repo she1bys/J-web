@@ -29,6 +29,12 @@ export const THEMES = [
   ["dusk", "Dusk"],
   ["orbs", "Orbs"],
   ["silver", "Silver"],
+  ["mint", "Mint"],
+  ["sunrise", "Sunrise"],
+  ["blossom", "Blossom"],
+  ["ocean", "Ocean"],
+  ["lavender", "Lavender"],
+  ["aurora", "Aurora"],
 ] as const;
 export type Theme = (typeof THEMES)[number][0];
 

@@ -41,6 +41,53 @@
   --sc-g1: rgb(255 255 255 / 0.9); --sc-g2: rgb(255 255 255 / 0.45); --sc-g3: transparent;
   --sc-w1: rgb(255 255 255 / 0.42); --sc-w2: transparent; --sc-w3: transparent;
 }
+/* cool mint and aqua, fresh as a glass of water */
+[data-scene="mint"] {
+  --sc-bg: linear-gradient(180deg, #effaf6 0%, #d3efe6 50%, #a9dccb 100%);
+  --sc-g1: rgb(255 255 255 / 0.95); --sc-g2: rgb(240 255 250 / 0.7); --sc-g3: rgb(60 200 170 / 0.22);
+  --sc-w1: rgb(255 255 255 / 0.8); --sc-w2: rgb(230 252 244 / 0.7); --sc-w3: rgb(40 184 150 / 0.32);
+}
+/* a golden morning, warm light from the top */
+[data-scene="sunrise"] {
+  --sc-bg: linear-gradient(180deg, #fff8e8 0%, #fde6bf 48%, #f5c48c 100%);
+  --sc-g1: rgb(255 250 220 / 0.98); --sc-g2: rgb(255 255 255 / 0.6); --sc-g3: rgb(255 170 50 / 0.26);
+  --sc-w1: rgb(255 252 240 / 0.8); --sc-w2: rgb(255 240 210 / 0.7); --sc-w3: rgb(240 140 40 / 0.32);
+}
+/* cherry blossom pink */
+[data-scene="blossom"] {
+  --sc-bg: linear-gradient(180deg, #fff3f6 0%, #fbdde6 50%, #f0b9cb 100%);
+  --sc-g1: rgb(255 248 250 / 0.95); --sc-g2: rgb(255 255 255 / 0.65); --sc-g3: rgb(240 110 160 / 0.2);
+  --sc-w1: rgb(255 255 255 / 0.78); --sc-w2: rgb(255 236 242 / 0.7); --sc-w3: rgb(226 96 146 / 0.3);
+}
+/* the sea in the shallows: turquoise into deep blue */
+[data-scene="ocean"] {
+  --sc-bg: linear-gradient(180deg, #ecf8fb 0%, #c5e6ef 48%, #8cc3d8 100%);
+  --sc-g1: rgb(255 255 255 / 0.92); --sc-g2: rgb(220 246 255 / 0.6); --sc-g3: rgb(30 150 200 / 0.22);
+  --sc-w1: rgb(255 255 255 / 0.85); --sc-w2: rgb(214 244 255 / 0.75); --sc-w3: rgb(20 130 190 / 0.34);
+}
+/* soft lavender fields */
+[data-scene="lavender"] {
+  --sc-bg: linear-gradient(180deg, #f6f3fd 0%, #e3dcf6 50%, #c3b6e8 100%);
+  --sc-g1: rgb(255 255 255 / 0.95); --sc-g2: rgb(248 244 255 / 0.65); --sc-g3: rgb(150 110 230 / 0.2);
+  --sc-w1: rgb(255 255 255 / 0.78); --sc-w2: rgb(240 234 255 / 0.7); --sc-w3: rgb(132 96 220 / 0.3);
+}
+/* northern lights: green and violet curtains swaying over a pale night-blue */
+[data-scene="aurora"] {
+  --sc-bg: linear-gradient(180deg, #eef3fa 0%, #d6e2f0 52%, #b7c8de 100%);
+  --sc-g1: rgb(255 255 255 / 0.9); --sc-g2: rgb(150 120 240 / 0.22); --sc-g3: rgb(80 230 160 / 0.26);
+  --sc-w1: rgb(80 220 140 / 0.62); --sc-w2: rgb(150 110 240 / 0.52); --sc-w3: rgb(60 200 220 / 0.55);
+}
+
+/* aurora: the ribbons stand up as tall soft curtains of light that sway */
+html.dash[data-scene="aurora"] .space .wave { height: 70%; border-top-width: 70px; filter: blur(22px); animation: dash-curtain 15s ease-in-out infinite alternate; }
+html.dash[data-scene="aurora"] .wave-a { top: 8%; rotate: -14deg; }
+html.dash[data-scene="aurora"] .wave-b { top: 20%; rotate: 9deg; border-top-width: 54px; animation-duration: 19s; animation-direction: alternate-reverse; }
+html.dash[data-scene="aurora"] .wave-c { top: 34%; rotate: -4deg; border-top-width: 40px; animation-duration: 12s; animation-delay: -5s; }
+@keyframes dash-curtain {
+  0% { transform: translate(-8%, 0) scaleY(0.8) skewX(-8deg); opacity: 0.75; }
+  50% { transform: translate(2%, -6%) scaleY(1.35) skewX(6deg); opacity: 1; }
+  100% { transform: translate(10%, 3%) scaleY(0.95) skewX(-4deg); opacity: 0.8; }
+}
 
 /* orbs: smaller round lights, and the ribbons as three more */
 html.dash[data-scene="orbs"] .glow-a { width: 38vmax; height: 38vmax; left: 52%; top: -8vmax; }
@@ -78,4 +125,6 @@ html.dash[data-scene="silver"] .wave-b, html.dash[data-scene="silver"] .wave-c, 
   background: radial-gradient(circle at 22% 30%, var(--sc-w1) 0 9%, transparent 16%), radial-gradient(circle at 78% 26%, var(--sc-g1) 0 12%, transparent 20%),
               radial-gradient(circle at 60% 74%, var(--sc-w3) 0 10%, transparent 17%), radial-gradient(circle at 18% 78%, var(--sc-g2) 0 13%, transparent 22%); }
 .scene-swatch[data-scene="orbs"] i:last-child::after { display: none; }
+.scene-swatch[data-scene="aurora"] i:last-child { top: 12%; height: 120%; border-top-width: 9px; filter: blur(3px); rotate: -12deg; }
+.scene-swatch[data-scene="aurora"] i:last-child::after { inset: 14% 0 0; border-top: 7px solid var(--sc-w2); filter: blur(3px); }
 @media (max-width: 520px) { .scene-pick { grid-template-columns: repeat(2, 1fr); } }
