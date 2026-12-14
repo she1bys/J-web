@@ -4,7 +4,7 @@
  * pentatonic), gentle starts, no bright edges, a slow chord that blooms for the bigger moments,
  * all in a dark, quiet room.
  */
-export type Sfx = "glide" | "hover" | "press" | "nav" | "back" | "tab" | "on" | "off" | "play" | "boing" | "open" | "close" | "guide" | "guideClose" | "bump" | "error" | "pick" | "yay";
+export type Sfx = "glide" | "hover" | "press" | "nav" | "back" | "tab" | "on" | "off" | "play" | "boing" | "open" | "close" | "guide" | "guideClose" | "bump" | "error" | "pick" | "yay" | "notify";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -184,9 +184,20 @@ export async function introChime(): Promise<void> {
   mallet(C6, { at: Math.max(0, glint) + 0.08, gain: 0.03, dur: 0.8 });
 }
 
+let lastSound = 0;
+
 export function sfx(name: Sfx): void {
   if (!enabled) return;
+  const now = performance.now();
+  // (a notification right after another sound, such as the one for what you just did, stays quiet)
+  if (name === "notify" && now - lastSound < 250) return;
+  if (name !== "hover") lastSound = now;
   switch (name) {
+    case "notify":
+      // a message slides up: two warm notes, rising, and a soft bloom under them
+      mallet(A5, { gain: 0.05, dur: 0.4 });
+      mallet(E5 * 2, { at: 0.09, gain: 0.04, dur: 0.6 });
+      return bloom([A4, E5], { at: 0.05, spread: 0.03, dur: 0.9, gain: 0.02 });
     case "glide":
       // the intro's wordmark gliding to its corner: a breath of air, one note as it lands
       air({ dur: 0.6, gain: 0.03, from: 900, to: 260 });

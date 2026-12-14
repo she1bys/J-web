@@ -13,7 +13,8 @@ import { icon, logoWord } from "../components/icons";
 import { VOLUMES, setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
 import { welcomeBack } from "../components/welcomeBack";
-import { TROPHY_EVENT, startTrophySync } from "@joanagame/shared/trophies";
+import { TROPHY_EVENT, startTrophySync, trophyCounts } from "@joanagame/shared/trophies";
+import { trophyScore } from "../components/trophy";
 import { searchButton, openQuickSearch, wireQuickSearch, type SearchHooks } from "../components/quickSearch";
 import { gameById } from "../catalog/catalog";
 import { GameView } from "../views/game";
@@ -115,6 +116,7 @@ export class Launcher {
     startTrophySync();
     let trophyTimer = 0;
     const trophiesChanged = () => {
+      this.drawChip();
       window.clearTimeout(trophyTimer);
       trophyTimer = window.setTimeout(() => {
         const [section, sub] = currentRoute().parts;
@@ -371,12 +373,17 @@ export class Launcher {
     return a;
   }
 
+  /** Your name with your trophy score under it, like the gamer card in the corner of an old console. */
+  private who(name: string): HTMLElement {
+    const { score } = trophyScore(trophyCounts());
+    return h("span", { class: "who hide-phone" }, h("b", null, name), h("small", null, icon("trophy", 12), String(score)));
+  }
+
   private drawChip(): void {
     const s = this.acct;
     if (s.status === "signed-in" || (s.status === "loading" && s.profile)) {
       this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Your profile", "data-sfx": "nav" },
-        myAvatarFrame("sm"),
-        h("span", { class: "who hide-phone" }, account.displayName)));
+        myAvatarFrame("sm"), this.who(account.displayName)));
     } else if (s.status === "loading") {
       this.chipSlot.replaceChildren(h("span", { class: "skeleton", style: { width: "110px", height: "44px" } }));
     } else if (accountsEnabled()) {
@@ -385,7 +392,7 @@ export class Launcher {
         h("button", { class: "btn btn-sm btn-accent", type: "button", onclick: () => openAuth("signup") }, "Join"));
     } else {
       this.chipSlot.replaceChildren(h("a", { class: "account-chip", href: link("profile"), "aria-label": "Playing as a guest", "data-sfx": "nav" },
-        myAvatarFrame("sm"), h("span", { class: "who hide-phone" }, "Guest")));
+        myAvatarFrame("sm"), this.who("Guest")));
     }
   }
 
