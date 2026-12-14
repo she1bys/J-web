@@ -113,9 +113,14 @@ self.addEventListener("fetch", event => {
  * without holding text back, and preloading them slowed a phone on 4G by competing with the code.)
  */
 export function preloadMain(): Plugin {
+  // (the app's base: "./" for a game in its folder, "/" for the launcher, whose pages have addresses of their own)
+  let base = "./";
   return {
     name: "preload-main",
     apply: "build",
+    configResolved(config) {
+      base = config.base.endsWith("/") ? config.base : `${config.base}/`;
+    },
     transformIndexHtml: {
       order: "post",
       handler(html, ctx) {
@@ -132,7 +137,7 @@ export function preloadMain(): Plugin {
           c.imports.forEach(walk);
         };
         walk(main.fileName);
-        const href = (f: string) => `./${f}`;
+        const href = (f: string) => `${base}${f}`;
         // (crossorigin on both: Vite loads the CSS and the modules with it, and a preload only counts when it matches)
         const tags = [
           ...[...css].map(f => ({ tag: "link", attrs: { rel: "preload", as: "style", crossorigin: true, href: href(f) }, injectTo: "head" as const })),

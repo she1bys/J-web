@@ -61,7 +61,8 @@ export const gameById = (id: string): Game | undefined => GAMES.find(g => g.id =
 
 /** The address that opens a game (optionally straight into something, e.g. "?world=abc"). */
 export function playUrl(game: Game, resume = ""): string {
-  const base = import.meta.env.DEV && game.devUrl ? game.devUrl : game.path;
+  // (from the site's root: the launcher's own pages have addresses of their own, /social/maya)
+  const base = import.meta.env.DEV && game.devUrl ? game.devUrl : `${import.meta.env.BASE_URL}${game.path}`;
   return base + resume;
 }
 

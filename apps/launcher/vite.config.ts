@@ -2,8 +2,9 @@ import { defineConfig } from "vite";
 import { avatarFiles, hoverOnly, preloadMain, serviceWorker } from "@joanagame/shared/vite";
 
 export default defineConfig({
-  // Relative paths, so the site works at a domain root or in a sub-folder (GitHub Pages).
-  base: "./",
+  // The site's root, from every page: pages have plain addresses (/social/maya), so a relative
+  // path would be read from inside them (src/app/router.ts).
+  base: "/",
   // One .env.local at the repository root (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) serves every app.
   envDir: "../..",
   build: {
@@ -14,5 +15,5 @@ export default defineConfig({
   },
   // Hover effects only where there's a pointer that hovers: on iPhones a tap would leave them stuck on.
   css: { postcss: { plugins: [hoverOnly()] } },
-  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the tuckzed launcher", skip: ["games/", "download/"] }), preloadMain(), avatarFiles({ emit: true })],
+  plugins: [serviceWorker({ cachePrefix: "launcher", label: "the tuckzed launcher", skip: ["games/", "download/"] }), preloadMain(), avatarFiles({ emit: true, root: "/" })],
 });

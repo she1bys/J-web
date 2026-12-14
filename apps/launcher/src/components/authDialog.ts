@@ -9,7 +9,8 @@ import { toast } from "./toast";
 export type AuthView = "signin" | "signup" | "forgot" | "recover";
 
 /** Where Supabase sends people back to after confirming their email or resetting a password. */
-const returnUrl = () => `${location.origin}${location.pathname}`;
+// (the site's root, the address Supabase is set to send people back to: see docs/SUPABASE.md)
+const returnUrl = () => `${location.origin}${import.meta.env.BASE_URL}`;
 
 function field(o: {
   label: string; name: string; type?: string; autocomplete?: string; placeholder?: string; hint?: string; maxLength?: number;

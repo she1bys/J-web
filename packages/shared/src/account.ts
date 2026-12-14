@@ -39,7 +39,7 @@ export function supabase(): Promise<SupabaseClient | null> {
   clientPromise ??= import("@supabase/supabase-js")
     .then(({ createClient }) =>
       createClient(SUPABASE.url, SUPABASE.anonKey, {
-        // PKCE puts "?code=" in the query string, which leaves the launcher's #/routes alone.
+        // PKCE puts "?code=" in the query string; it's taken off the address once read.
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
       }),
     )

@@ -20,7 +20,7 @@ import "./styles/trophies.css";
 import "./styles/touch.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
-import { keepHomeTidy, tidyHomeUrl } from "./app/router";
+import { startRouter } from "./app/router";
 import { watchControllers } from "@joanagame/shared/padNotice";
 import { registerOffline } from "@joanagame/shared/offline";
 
@@ -37,12 +37,11 @@ if (/^#(error|access_token)=/.test(location.hash)) {
   history.replaceState(null, "", url.toString());
 }
 
-tidyHomeUrl();
-keepHomeTidy();
+startRouter();
 listenForInstall();
 watchControllers();
 new Launcher(document.getElementById("app")!);
 
 // Starts fast and works offline (sw.js). (Main arrives after the page's load event, so this
 // registers at once rather than waiting for it, which never came.)
-registerOffline();
+registerOffline(`${import.meta.env.BASE_URL}sw.js`);

@@ -79,7 +79,7 @@ async function show(m: Message, o: BannerOptions): Promise<void> {
 
   const banner = el("div", "tzm");
   const launcher = o.launcherUrl ?? new URL("../../", location.href).href;
-  const chat = `${launcher}#/social/${encodeURIComponent(f?.username ?? "")}`;
+  const chat = new URL(`social/${encodeURIComponent(f?.username ?? "")}`, launcher).href;
   banner.tabIndex = 0;
   banner.setAttribute("role", "button");
   banner.setAttribute("aria-label", `Message from ${name}: ${text}. Open the chat in a new tab`);

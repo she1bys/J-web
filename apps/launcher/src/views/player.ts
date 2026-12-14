@@ -10,7 +10,7 @@ import { ProfileView, statsCard, trophyCase } from "./profile";
 import { act, confirmRemove, signedOut, statusLine } from "./social";
 
 /**
- * Another player's profile (#/players/<username>): their gamercard (big avatar on its lit stage,
+ * Another player's profile (/players/<username>): their gamercard (big avatar on its lit stage,
  * name, when they joined, what they're doing if you're friends, and what you can do: message,
  * add, accept), their trophies, and their games with play time. Your own name shows your Me page.
  */

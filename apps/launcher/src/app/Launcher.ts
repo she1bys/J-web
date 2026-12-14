@@ -23,7 +23,7 @@ import { ProfileView } from "../views/profile";
 import { SettingsView } from "../views/settings";
 import { SocialView } from "../views/social";
 import { loadPrefs, savePrefs, type Prefs } from "./prefs";
-import { currentRoute, link, navigate, tidyHomeUrl } from "./router";
+import { ROUTE_EVENT, currentRoute, link, navigate, routeKey } from "./router";
 
 const NAV = [
   { path: "", label: "Home", icon: "home" },
@@ -60,7 +60,7 @@ export class Launcher {
   private lastKey = "";
   private askedRecovery = false;
   private drawn = false;
-  private visited: string[] = [location.hash];
+  private visited: string[] = [routeKey()];
   /** Behind the tab that's on: a soft glow that glides along to the next one. */
   private tabBar = h("span", { class: "tab-bar", "aria-hidden": "true" });
   /** The tabs along the bottom on a phone, and the glowing green line that slides to the one that's on. */
@@ -69,7 +69,7 @@ export class Launcher {
   private place = -1;
   /** Where the controller's choice was on each page, to come back to it. */
   private spots = new Map<string, number>();
-  private shownHash = location.hash;
+  private shownHash = routeKey();
   /** What the controller's buttons do, at the foot of every page but Home (which has its own). */
   private padHints = h("div", { class: "pad-hints", "aria-hidden": "true" });
 
@@ -120,11 +120,10 @@ export class Launcher {
       },
     });
 
-    window.addEventListener("hashchange", () => {
-      tidyHomeUrl();
+    window.addEventListener(ROUTE_EVENT, () => {
       // Remember the way here, so a controller's B button can go back along it.
-      if (this.visited.at(-2) === location.hash) this.visited.pop();
-      else this.visited.push(location.hash);
+      if (this.visited.at(-2) === routeKey()) this.visited.pop();
+      else this.visited.push(routeKey());
       this.render(true);
     });
     // The top bar gets a solid backing once the page scrolls under it.
@@ -233,7 +232,7 @@ export class Launcher {
     };
     window.addEventListener("scroll", follow, { passive: true });
     // (a new page starts at the top, with it showing)
-    window.addEventListener("hashchange", () => requestAnimationFrame(follow));
+    window.addEventListener(ROUTE_EVENT, () => requestAnimationFrame(follow));
     this.cornerBrand = brand;
     this.topbar.append(
       this.pills,
@@ -258,7 +257,7 @@ export class Launcher {
     };
     onInputChange(drawHints);
     drawHints();
-    window.addEventListener("hashchange", drawHints);
+    window.addEventListener(ROUTE_EVENT, drawHints);
 
     return h("div", { class: "shell" },
       h("a", { class: "skip-link", href: "#main", onclick: (e: Event) => { e.preventDefault(); this.main.focus(); } }, "Skip to content"),
@@ -378,7 +377,7 @@ export class Launcher {
     // A page that follows the change itself (another friend on Social) isn't drawn again.
     const shown = this.main.lastElementChild as RoutedPage | null;
     if (navigated && shown && !shown.classList.contains("turning-out") && shown.dataset.section === section && shown.reroute?.(route)) {
-      this.shownHash = location.hash;
+      this.shownHash = routeKey();
       this.place = Math.max(0, NAV.findIndex(n => n.path === tab)) + (route.parts[1] ? 0.5 : 0);
       if (currentInput() === "pad" && !shown.contains(document.activeElement)) requestAnimationFrame(() => padStart(shown));
       return;
@@ -387,7 +386,7 @@ export class Launcher {
     // Remember where the controller's choice was on the page being left.
     const leaving = this.main.lastElementChild as HTMLElement | null;
     if (navigated && leaving) this.spots.set(this.shownHash, focusIndex(leaving));
-    this.shownHash = location.hash;
+    this.shownHash = routeKey();
     const page = viewFor(section)(ctx);
     // Arrive with motion on a new page; redraws of the same page (sign-in, settings) stay still.
     const animate = navigated || !this.drawn;
@@ -414,7 +413,7 @@ export class Launcher {
     reveal(page);
     if (navigated) this.main.focus({ preventScroll: true });
     // With a controller, choose something on the new page straight away.
-    requestAnimationFrame(() => padStart(page, this.spots.get(location.hash) ?? -1));
+    requestAnimationFrame(() => padStart(page, this.spots.get(routeKey()) ?? -1));
   }
 
   /** The tab before or after the one that's on, round in a loop. */

@@ -165,7 +165,7 @@ function row(icon: string, label: string, note: string, run: () => void, attrs: 
   return b;
 }
 
-const launcher = (path = ""): string => new URL(path ? `#/${path}` : "", opts!.launcherUrl).href;
+const launcher = (path = ""): string => new URL(path, opts!.launcherUrl).href;
 /** Somewhere in the launcher, in a new tab, so the game carries on here. */
 const visit = (path: string) => () => { window.open(launcher(path), "_blank", "noopener"); closeGuide(); };
 
