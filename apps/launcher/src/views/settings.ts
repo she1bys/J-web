@@ -11,7 +11,7 @@ import { toast } from "../components/toast";
 import { sfx } from "../components/sound";
 import type { View, ViewContext } from "./parts";
 import { GAMES } from "../catalog/catalog";
-import { appCan, confirmUninstall, inDesktopApp, offerDesktopApp, onWindowsPc, openDesktopApp } from "../components/desktopApp";
+import { appCan, appForDevice, appOs, confirmUninstall, desktopApps, inDesktopApp, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
 
 function setting(title: string, text: Child, control: Child): HTMLElement {
   return h("div", { class: "setting" }, h("div", null, h("b", null, title), h("small", null, text)), control);
@@ -226,7 +226,11 @@ function systemCard(): HTMLElement {
 export const SettingsView: View = ctx => {
   const s = ctx.account;
   const installRow = (() => {
-    if (inDesktopApp()) return setting("App", `You're playing in ${PLATFORM.name} for Windows, version ${window.__TUCKZED_APP__!.version}. It updates itself, and F11 makes it full screen.`, h("span", { class: "chip chip-good" }, icon("check", 14), "Windows app"));
+    if (inDesktopApp()) {
+      const mac = appOs() === "mac";
+      return setting("App", `You're playing in ${PLATFORM.name} for ${mac ? "Mac" : "Windows"}, version ${window.__TUCKZED_APP__!.version}. It updates itself, and ${mac ? "Control-Command-F" : "F11"} makes it full screen.`,
+        h("span", { class: "chip chip-good" }, icon("check", 14), mac ? "Mac app" : "Windows app"));
+    }
     if (installed()) return setting("App", `${PLATFORM.name} is installed on this device.`, h("span", { class: "chip" }, icon("check", 14), "Installed"));
     if (canInstall()) {
       return setting("Install the app", "Play full screen, straight from your home screen or dock.",
@@ -276,15 +280,16 @@ export const SettingsView: View = ctx => {
         h("h2", { class: "card-title" }, icon("play", 18), "Playing"),
         !inDesktopApp() && setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
           segmented<Prefs["openIn"]>("Open games", ctx.prefs.openIn, [["same", "This tab"], ["new", "New tab"]], openIn => ctx.setPrefs({ openIn }))),
-        offerDesktopApp() && setting(`${PLATFORM.name} for Windows`, onWindowsPc()
-          ? "The whole platform in a window of its own on your PC, from the Start menu. It stays up to date with the site."
-          : "The whole platform in a window of its own, for Windows PCs.",
+        offerDesktopApp() && setting(`${PLATFORM.name} for ${appForDevice()?.name ?? (desktopApps.mac ? "Windows and Mac" : "Windows")}`,
+          appForDevice()?.os === "windows" ? "The whole platform in a window of its own on your PC, from the Start menu. It stays up to date with the site, and updates itself."
+          : appForDevice()?.os === "mac" ? "The whole platform in a window of its own on your Mac, from Applications or the Dock. It stays up to date with the site, and updates itself."
+          : `The whole platform in a window of its own, for ${desktopApps.mac ? "Windows PCs and Macs" : "Windows PCs"}.`,
           h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: openDesktopApp }, icon("download", 16), "Download")),
         installRow,
         inDesktopApp() && (appCan("uninstall")
-          ? setting("Uninstall the app", `Remove ${PLATFORM.name} for Windows from this PC. Your account and saves stay on ${PLATFORM.domain}.`,
+          ? setting("Uninstall the app", `Remove ${PLATFORM.name} for ${appOs() === "mac" ? "Mac from this Mac" : "Windows from this PC"}. Your account and saves stay on ${PLATFORM.domain}.`,
             h("button", { class: "btn btn-sm btn-danger", type: "button", "data-sfx": "open", onclick: confirmUninstall }, icon("trash", 16), "Uninstall"))
-          : setting("Uninstall the app", "In Windows Settings: Apps, then Installed apps, then tuckzed, then Uninstall.", null))),
+          : setting("Uninstall the app", appOs() === "mac" ? "Quit the app, then drag tuckzed from Applications to the Trash." : "In Windows Settings: Apps, then Installed apps, then tuckzed, then Uninstall.", null))),
       systemCard(),
       h("section", { class: "card card-pad" },
         h("h2", { class: "card-title" }, icon("history", 18), "Data on this device"),

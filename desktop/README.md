@@ -1,40 +1,67 @@
-# tuckzed. for Windows
+# tuckzed. for Windows and Mac
 
-The platform in a window of its own on a Windows PC. It is a small [Tauri](https://tauri.app) app:
-a native window around Windows' own browser engine (WebView2, part of Windows 10 and 11), showing
-**tuckzed.com** itself.
+The platform in a window of its own on a Windows PC or a Mac. It is a small [Tauri](https://tauri.app)
+app written in Rust: a native window around the computer's own browser engine (WebView2 on Windows
+10 and 11, WebKit on macOS), showing **tuckzed.com** itself. One code base, `src-tauri/`, makes both.
 
 - **Always up to date.** The window shows the live site, so every game, update and fix is there as
   soon as the site has it (the page loads its new version by itself at a quiet moment).
-- **Updates itself** (from 1.1.0). When the site offers a newer app than the one running, the page
-  asks the app to update at a quiet moment (a few seconds after it opens, on moving to another page,
-  or after 45 seconds of nobody doing anything): it downloads the installer from
-  `tuckzed.com/download/`, closes, installs it with a small progress bar (`/P /UPDATE /R`) and opens
-  again. Nobody has to download it from the website again. (1.0.0 can't; it was installed again.)
-- **Uninstall** is in Settings → Playing: it asks first, then opens Windows' own uninstaller.
-  (Windows Settings → Apps → Installed apps works too.)
-- **Everything works as on the site:** your account, friends, chat, parties, saves, the controller
-  (View opens the guide), offline play once a game has been opened.
-- **What the window adds:** it starts maximised and comes back where you left it; F11 makes it full
-  screen; opening the app again brings back the window that's open; links to other sites open in
-  your browser.
-- **The site knows it's in the app** (`window.__TUCKZED_APP__`): it doesn't offer the download
-  there, opens games in the app's window instead of new tabs, and says so in Settings.
+- **Updates itself** (Windows from 1.1.0, Mac from its first version). When the site offers a newer
+  app for that system than the one running, the page asks the app to update at a quiet moment (a
+  few seconds after it opens, on moving to another page, or after 45 seconds of nobody doing
+  anything). It downloads the new one from `tuckzed.com/download/`, closes, and:
+  - **Windows:** the installer puts it in with a small progress bar (`/P /UPDATE /R`) and opens it.
+  - **Mac:** the new `tuckzed.app` takes the old one's place and opens. (It has to be in
+    Applications, not run from the disk image; the app says so if it isn't.)
 
-People get it from the site: **Get the app** on Home's foot bar (on Windows), or Settings → Playing →
-tuckzed for Windows. The installer is served from `apps/launcher/public/download/tuckzed-setup.exe`.
-It installs for the current user (no admin prompt), adds a Start menu entry (its last page offers a
-desktop shortcut too) and fetches WebView2 if the PC somehow lacks it.
+  Nobody has to download it from the website again. (Windows 1.0.0 couldn't; it was installed again.)
+- **Uninstall** is in Settings → Playing: it asks first. On Windows it opens Windows' own
+  uninstaller (Windows Settings → Apps → Installed apps works too); on a Mac the app quits and goes
+  to the Trash, with what it kept on the Mac (its window's place, the page's offline copy).
+- **Everything works as on the site:** your account, friends, chat, parties (the Mac asks once for
+  the microphone), saves, the controller (View opens the guide), offline play once a game has been
+  opened.
+- **What the window adds:** it starts maximised and comes back where you left it; F11 (Windows) or
+  Control-Command-F and the green button (Mac) make it full screen; opening the app again brings back
+  the window that's open; links to other sites open in your browser.
+- **The site knows it's in the app** (`window.__TUCKZED_APP__`, with `platform` `windows` or
+  `macos`): it doesn't offer the download there, opens games in the app's window instead of new
+  tabs, and says so in Settings.
 
-## Building it
+People get it from the site: **Get the app** on Home's foot bar (on a Windows PC or a Mac shows that
+computer's app), or Settings → Playing. On any other computer the download window offers both.
+
+- **Windows:** `apps/launcher/public/download/tuckzed-setup.exe`. It installs for the current user
+  (no admin prompt), adds a Start menu entry (its last page offers a desktop shortcut too) and
+  fetches WebView2 if the PC somehow lacks it.
+- **Mac:** `apps/launcher/public/download/tuckzed-mac.dmg`: drag tuckzed into Applications. One app
+  for Apple silicon and Intel Macs, macOS 11 or later. Installed apps update from
+  `tuckzed-mac.app.tar.gz` beside it.
+
+## Releasing a new version
+
+1. Raise `version` in both `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
+2. Build Windows: `./desktop/build-windows.sh` (below), and commit what it changes.
+3. Push to main. GitHub builds the Mac app on one of its Macs (`.github/workflows/mac-app.yml`
+   runs `./desktop/build-mac.sh`) and commits it to main a few minutes later.
+
+Each system's version is kept on its own (`apps/launcher/src/catalog/desktopApp.ts` for Windows,
+`desktopAppMac.ts` for the Mac), so an app only updates once the site really has its new build.
+Vercel deploys the site, and every installed app sees the new number and updates itself.
+
+The app's code is `src-tauri/src/main.rs`; what the site may ask of the app (full screen,
+`update_app`, `uninstall_app`; only tuckzed.com can) is in `src-tauri/capabilities/site.json`, and
+the page's side is `apps/launcher/src/components/desktopApp.ts` and `autoUpdate.ts`. Updates always
+come from `https://tuckzed.com/download/`: the page can't point the app anywhere else.
+
+## Building Windows
 
 ```bash
 ./desktop/build-windows.sh
 ```
 
 It builds the installer and copies it to `apps/launcher/public/download/`, writing its version and
-size into `apps/launcher/src/catalog/desktopApp.ts` for the download window. Commit both, and the
-site serves the new installer once it's deployed.
+size into `apps/launcher/src/catalog/desktopApp.ts` for the download window.
 
 On Windows it needs Rust and `cargo install tauri-cli --version "^2"`. On Linux it cross-builds,
 which also needs:
@@ -51,17 +78,29 @@ cargo install --locked cargo-xwin tauri-cli --version "^2"
 apt-get install -y nsis lld llvm clang
 ```
 
-To release a new version, raise `version` in both `src-tauri/Cargo.toml` and
-`src-tauri/tauri.conf.json`, then build and deploy the site: every installed app sees the new
-version number (`apps/launcher/src/catalog/desktopApp.ts`) and updates itself. The app's code is
-`src-tauri/src/main.rs`; what the site may ask of the app (full screen, `update_app`,
-`uninstall_app`; only tuckzed.com can) is in `src-tauri/capabilities/site.json`, and the page's
-side is `apps/launcher/src/components/desktopApp.ts` and `autoUpdate.ts`. The update always comes
-from `https://tuckzed.com/download/tuckzed-setup.exe`: the page can't point it anywhere else.
+## Building the Mac app
+
+Apple's tools only run on a Mac, so GitHub builds it (above): pushing a raised version to main is
+enough, and **Actions → Mac app → Run workflow** builds it by hand (tick *rebuild* to replace the
+same version). On a Mac of your own, with Rust and `cargo install tauri-cli --version "^2"`:
+
+```bash
+./desktop/build-mac.sh
+```
+
+It writes the disk image, the update archive and `apps/launcher/src/catalog/desktopAppMac.ts`.
 
 ## Signing
 
-The installer isn't code-signed, so Windows SmartScreen says it "protected your PC" the first
-times people run it; they choose **More info → Run anyway** (the download window tells them). A
-code-signing certificate removes that: set `bundle.windows.certificateThumbprint` (or a
-`signCommand`) in `tauri.conf.json` and build on Windows.
+Neither app is signed by a paid certificate, so the first time:
+
+- **Windows** SmartScreen says it "protected your PC": **More info → Run anyway** (the download
+  window says so). A code-signing certificate removes that: set
+  `bundle.windows.certificateThumbprint` (or a `signCommand`) in `tauri.conf.json` and build on
+  Windows.
+- **macOS** says it can't check the app: **Done**, then System Settings → Privacy & Security →
+  **Open Anyway**, once (the download window says so). The app is signed ad hoc
+  (`signingIdentity: "-"`), which Apple silicon needs to run it. An Apple Developer ID ($99 a year)
+  and notarising remove the warning: set `bundle.macOS.signingIdentity` and the notarising
+  credentials as the workflow's secrets. Updates don't ask again either way: the app downloads them
+  itself, so macOS doesn't hold them back.

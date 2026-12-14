@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into the Mac app's own Info.plist when it's built. -->
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Party voice chat: talk with your friends while you play.</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.games</string>
+</dict>
+</plist>

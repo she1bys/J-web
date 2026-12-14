@@ -74,7 +74,7 @@ a new service worker every 5 minutes and when the tab comes back, and once one h
 reloads at a moment that interrupts nothing: on moving to another page, after 45 seconds with no
 input (keyboard, mouse, touch or controller), or when the tab is hidden. Never with a dialog open,
 while typing or with unsent words, and (when idle or hidden) never in a party call. A toast then says
-it's the newest version. In the Windows app the same moments install a newer app (desktop/README.md).
+it's the newest version. In the Windows or Mac app the same moments install a newer app (desktop/README.md).
 
 Guest progress lives in the
 browser; signed-in players' changes wait on the device and upload when they're back online.
