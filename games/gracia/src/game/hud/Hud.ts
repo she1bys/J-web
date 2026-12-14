@@ -148,8 +148,9 @@ export class Hud {
 
   private achTimer = 0;
 
-  achievement(name: string, description: string): void {
+  achievement(name: string, description: string, kicker = "Achievement"): void {
     const el = this.root.querySelector<HTMLElement>(".h-ach")!;
+    el.querySelector(".h-ach-kicker")!.textContent = kicker;
     el.querySelector(".h-ach-name")!.textContent = name;
     el.querySelector(".h-ach-desc")!.textContent = description;
     el.classList.remove("show");

@@ -7,6 +7,7 @@ import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
 import { empty, playLink, shortTime, type View } from "./parts";
 import { ProfileView, statsCard, trophyCase } from "./profile";
+import { playerTrophies, type EarnedTrophy } from "@joanagame/shared/trophies";
 import { act, confirmRemove, signedOut, statusLine } from "./social";
 
 /**
@@ -39,9 +40,12 @@ export const PlayerView: View = ctx => {
     }
     document.title = `${p.display_name} (@${p.username})`;
     const stats: Promise<GameStats[] | null> = social.playerStats(p.id).catch(() => null);
+    const trophies: Promise<EarnedTrophy[] | null> = playerTrophies(p.id).catch(() => null);
+    const shelf = h("div", { class: "section" }, trophyCase([], p.display_name));
+    void trophies.then(list => { if (list?.length && shelf.isConnected) shelf.replaceChildren(trophyCase(list, p.display_name)); });
     body.replaceChildren(
-      gamercard(p, ctx.prefs, stats),
-      h("div", { class: "section" }, trophyCase(undefined, p.display_name)),
+      gamercard(p, ctx.prefs, stats, trophies),
+      shelf,
       h("div", { class: "section" }, statsCard(stats.then(list => Object.fromEntries((list ?? []).map(g => [g.game, g]))), `${p.display_name}'s games`, p.display_name)));
   }).catch((e: Error) => {
     if (body.isConnected) body.replaceChildren(h("section", { class: "card card-pad" }, empty("users", "Couldn't open this profile", e.message)));
@@ -55,7 +59,7 @@ const relation = (id: string): Friend | undefined => {
   return [...st.friends, ...st.incoming, ...st.outgoing].find(f => f.id === id);
 };
 
-function gamercard(p: PlayerCard, prefs: Parameters<View>[0]["prefs"], stats: Promise<GameStats[] | null>): HTMLElement {
+function gamercard(p: PlayerCard, prefs: Parameters<View>[0]["prefs"], stats: Promise<GameStats[] | null>, trophies: Promise<EarnedTrophy[] | null>): HTMLElement {
   const card = h("div", { class: "me-avatar" });
   const stage = h("div", { class: "me-stage" });
   const title = h("h1", null, p.display_name);
@@ -124,10 +128,11 @@ function gamercard(p: PlayerCard, prefs: Parameters<View>[0]["prefs"], stats: Pr
 
   // The gamercard's numbers: trophies, games played, play time.
   const num = (value: string, label: string) => h("div", { class: "pc-num" }, h("b", null, value), h("span", null, label));
-  numbers.replaceChildren(num("0", "trophies"), num("–", "games"), num("–", "played"));
-  void stats.then(list => {
+  numbers.replaceChildren(num("–", "trophies"), num("–", "games"), num("–", "played"));
+  void Promise.all([stats, trophies]).then(([list, won]) => {
     const games = (list ?? []).filter(g => gameById(g.game));
-    numbers.replaceChildren(num("0", "trophies"), num(list ? String(games.length) : "–", games.length === 1 ? "game" : "games"),
+    const n = won?.length ?? 0;
+    numbers.replaceChildren(num(String(n), n === 1 ? "trophy" : "trophies"), num(list ? String(games.length) : "–", games.length === 1 ? "game" : "games"),
       num(list ? shortTime(games.reduce((t, g) => t + g.play_seconds, 0)) : "–", "played"));
   });
 

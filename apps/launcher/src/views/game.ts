@@ -1,4 +1,6 @@
 import { PLATFORM, accountStats, accountsEnabled, avatarImg, formatPlayTime, recentActivity, social, timeAgo, type SocialState } from "@joanagame/shared";
+import { earnedTrophies, trophyProgress, trophySet } from "@joanagame/shared/trophies";
+import { gameTrophies } from "../components/trophyList";
 import { CONTROL_LABELS, formatDate, gameById, playUrl, type Control, type Game } from "../catalog/catalog";
 import { link } from "../app/router";
 import { append, h } from "../components/dom";
@@ -84,6 +86,22 @@ function howToPlay(game: Game): HTMLElement {
   return h("section", { class: "section" }, sectionHead("How to play"), h("div", { class: "card card-pad" }, tabs, body));
 }
 
+/** The game's trophies: how far along you are, then every one (earned first), with how to win it. */
+function trophiesSection(game: Game): HTMLElement | false {
+  const earned = earnedTrophies(game.id);
+  const list = gameTrophies(game.id, earned);
+  if (!list) return false;
+  const p = trophyProgress(game.id, earned);
+  return h("section", { class: "section", id: "trophies" },
+    sectionHead("Trophies", h("span", { class: "count" }, `${p.earned}/${p.total}`)),
+    h("div", { class: "card card-pad tg-card" },
+      h("div", { class: "tg-head" },
+        h("span", { class: "gs-bar", role: "progressbar", "aria-label": "Trophy progress", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(p.share * 100)) },
+          h("i", { style: { width: `${Math.round(p.share * 100)}%` } })),
+        h("b", null, `${Math.round(p.share * 100)}%`)),
+      list));
+}
+
 function progressCard(game: Game, ctx: ViewContext): HTMLElement {
   const body = h("div", { class: "skeleton", style: { height: "110px" } });
   void accountStats().then(all => {
@@ -95,7 +113,8 @@ function progressCard(game: Game, ctx: ViewContext): HTMLElement {
       h("dl", { class: "facts" },
         h("div", null, h("dt", null, icon("clock", 16), "Play time"), h("dd", null, formatPlayTime(s?.play_seconds ?? 0))),
         h("div", null, h("dt", null, icon("history", 16), "Sessions"), h("dd", null, String(s?.sessions ?? 0))),
-        h("div", null, h("dt", null, icon("calendar", 16), "Last played"), h("dd", null, s?.last_played ? timeAgo(new Date(s.last_played).getTime()) : "Never"))),
+        h("div", null, h("dt", null, icon("calendar", 16), "Last played"), h("dd", null, s?.last_played ? timeAgo(new Date(s.last_played).getTime()) : "Never")),
+        trophySet(game.id) && h("div", null, h("dt", null, icon("trophy", 16), "Trophies"), h("dd", null, (p => `${p.earned} of ${p.total}`)(trophyProgress(game.id))))),
       recent.length > 0 && h("div", { style: { marginTop: "14px", display: "grid", gap: "8px" } },
         h("b", { style: { fontSize: "13px", color: "var(--muted)" } }, "Jump back in"),
         recent.map(a => {
@@ -165,6 +184,7 @@ export const GameView: View = ctx => {
         h("section", { class: "section" }, sectionHead("Features"),
           h("div", { class: "features" }, game.features.map(f =>
             h("div", { class: "feature" }, h("span", { class: "ic" }, icon(f.icon, 22)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
+        trophiesSection(game),
         howToPlay(game),
         updates(game)),
       h("aside", { class: "game-aside" }, playCard, friendsHere(game), progressCard(game, ctx), infoCard(game))),

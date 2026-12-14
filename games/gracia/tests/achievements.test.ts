@@ -51,3 +51,11 @@ describe("achievements", () => {
     for (const t of SURVIVAL_TIPS) expect(t.done({ inv, got, touch: false, time: 0 })).toBe(true);
   });
 });
+
+describe("achievements are the platform's trophies", () => {
+  it("each has its trophy, by the same id, and every trophy but the platinum has its achievement", async () => {
+    const { trophySet } = await import("@joanagame/shared/trophies");
+    const set = trophySet("gracia")!.trophies.filter(t => t.tier !== "platinum").map(t => t.id).sort();
+    expect([...ACHIEVEMENTS].map(a => a.id).sort()).toEqual(set);
+  });
+});

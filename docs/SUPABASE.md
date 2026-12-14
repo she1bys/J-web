@@ -113,6 +113,17 @@ Metered or Cloudflare). To add one, set `VITE_ICE_SERVERS` to its details as JSO
 details end up in the site's code, like the anon key, so use a relay's short-lived or
 restricted credentials.
 
+### Trophies
+
+And an eighth:
+[`supabase/migrations/0008_trophies.sql`](../supabase/migrations/0008_trophies.sql)
+(safe to run again). It adds `trophies`: one row for each trophy a player has earned in a game, with
+its metal and when. The games send each trophy up as it's earned, and signing in on another device
+brings them all there (and sends up any earned on that device first, as a guest too). Anyone signed
+in can read anyone's, so they show on players' profiles; a player can only add their own, and
+nobody can change or delete one. Without it, trophies are still earned and shown, but stay on the
+device they were earned on, and other players' profiles show none.
+
 ## 3. Set up sign-in
 
 In **Authentication**:

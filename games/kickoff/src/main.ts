@@ -42,6 +42,7 @@ load('nobot', async () => { const m = await import('./game/bot.ts'); game.botFn 
 load('nocrowd', async () => { const m = await import('./render/crowd.ts'); game.addSystem(new m.CrowdLife()); });
 load('noscreens', async () => { const m = await import('./render/screens.ts'); game.addSystem(new m.StadiumScreens()); });
 load('norumble', async () => { const m = await import('./game/rumble.ts'); game.addSystem(new m.Rumble()); });
+load('notrophies', async () => { const m = await import('./game/trophies.ts'); game.addSystem(new m.Trophies()); });
 load('noautoq', async () => { const m = await import('./render/autoquality.ts'); game.addSystem(new m.AutoQuality()); });
 const ENV_GAIN = Number(params.get('envk')) || 0.8;
 let carLib: { loaded: string[]; has(s: string): boolean } | null = null;

@@ -4,6 +4,7 @@ import { PLATFORM } from "@joanagame/shared";
 import { loadHighlights } from "../highlights";
 import { LEVEL_PRIZE, levelOf, loadXp, titleOf } from "../xp";
 import { ACHIEVEMENTS, loadAwards } from "../achievements";
+import { TIER_NAME } from "@joanagame/shared/trophies";
 import { CPU_NAMES } from "../../ui/avatars";
 import { FORM_KEEP, loadForm, rateOf, streakText } from "../form";
 import { LEVEL_RATING, START_RATING, ratingBand } from "../../core/rating";
@@ -72,8 +73,8 @@ export function showStats(app: App): void {
         desc: "Your best shots, to watch again: doubles, combinations, banks, kicks and long pots.", run: () => showHighlights(app),
       },
       {
-        label: "Achievements", tag: `${Object.keys(loadAwards()).length} of ${ACHIEVEMENTS.length}`,
-        desc: "Badges for great shots, runs and wins. See them all.", run: () => showAwards(app),
+        label: "Trophies", tag: `${Object.keys(loadAwards()).length} of ${ACHIEVEMENTS.length}`,
+        desc: "Trophies for great shots, runs and wins, on your profile too. See them all.", run: () => showAwards(app),
       },
       { label: "Done", run: back },
     ],
@@ -105,11 +106,11 @@ export function showAwards(app: App): void {
   const back = () => showStats(app);
   const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   app.menu.show({
-    kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Achievements", back,
+    kicker: PLATFORM.name, title: TITLE, subtitle: "Pool", head: "Trophies", back,
     badge: document.createTextNode(`${Object.keys(got).length}/${ACHIEVEMENTS.length}`),
     items: [
       ...ACHIEVEMENTS.map(a => ({
-        label: a.name, tag: got[a.id] ? "★" : "",
+        label: a.name, tag: `${got[a.id] ? "★ " : ""}${TIER_NAME[a.tier]}`,
         desc: got[a.id] ? `${a.text} Won ${day(got[a.id])}.` : a.text, run: () => undefined,
       })),
       { label: "Done", run: back },

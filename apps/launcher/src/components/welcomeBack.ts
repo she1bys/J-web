@@ -4,6 +4,7 @@ import { h } from "./dom";
 import { icon } from "./icons";
 import { playOnClick } from "./launch";
 import { sfx } from "./sound";
+import { TROPHY_TIERS, earnedTrophies, trophyDef, trophySvg } from "@joanagame/shared/trophies";
 
 /**
  * "Welcome back": when you come back to the launcher from a game, a card along the bottom says
@@ -64,6 +65,11 @@ export function welcomeBack(newTab: boolean): void {
   const resume = last?.resume ?? "";
   const doing = last ? [last.title, last.detail].filter(Boolean).join(" · ") : "";
   const total = stats?.play_seconds ?? 0;
+  // trophies earned in it meanwhile: how many, the best one's cup and their names
+  const won = earnedTrophies(away.game).filter(t => t.at >= away.at - 1000).map(t => trophyDef(t.game, t.id)!).filter(Boolean);
+  const best = TROPHY_TIERS.find(t => won.some(w => w.tier === t.tier))?.tier;
+  const cup = h("span", { class: "wb-cup", "aria-hidden": "true" });
+  if (best) cup.innerHTML = trophySvg(best, 18);
 
   card?.remove();
   const close = () => {
@@ -77,7 +83,9 @@ export function welcomeBack(newTab: boolean): void {
     h("div", { class: "wb-text" },
       h("small", null, "welcome back"),
       h("b", null, `${formatPlayTime(seconds)} in ${game.title}`),
-      h("span", null, doing || (total > seconds + 59 ? `${formatPlayTime(total)} played in all` : "nice game"))),
+      h("span", null, doing || (total > seconds + 59 ? `${formatPlayTime(total)} played in all` : "nice game")),
+      won.length > 0 && h("span", { class: "wb-tr", title: won.map(w => w.name).join(", ") }, cup,
+        h("b", null, won.length === 1 ? "1 trophy" : `${won.length} trophies`), ` · ${won.map(w => w.name).join(", ")}`)),
     go,
     h("button", { class: "wb-x", type: "button", "aria-label": "Close", "data-sfx": "", onclick: close }, icon("x", 16)));
   card = el;

@@ -37,6 +37,7 @@ import { oakTree, pineTree } from "./maps/shared/structures";
 import { blockDrops, miningInfo } from "./items/drops";
 import { Vitals } from "./survival/Vitals";
 import { ACHIEVEMENTS, Achievements } from "./progress/Achievements";
+import { TIER_NAME, TROPHY_POINTS, earnTrophy, startTrophySync, trophyDef } from "@joanagame/shared/trophies";
 import { CREATIVE_TIPS, SURVIVAL_TIPS } from "./progress/Tips";
 import { createCommands } from "./commands/builtin";
 import type { CommandContext } from "./commands/types";
@@ -196,7 +197,9 @@ export class Game {
     }
     this.progress = new Achievements(
       a => {
-        this.hud?.achievement(a.name, a.description);
+        earnTrophy("gracia", a.id, { popup: false }); // the game's own notice, below
+        const tier = trophyDef("gracia", a.id)?.tier;
+        this.hud?.achievement(a.name, a.description, tier ? `${TIER_NAME[tier]} trophy · +${TROPHY_POINTS[tier]}` : undefined);
         this.opts.audio.play("craft");
         this.dirty = true;
       },
@@ -204,6 +207,9 @@ export class Game {
       a => !a.survival || this.mode === "survival",
     );
     this.tipStep = save?.progress?.tip ?? 0;
+    // achievements earned in this world before they were trophies count as trophies too
+    startTrophySync();
+    for (const id of this.progress.got) earnTrophy("gracia", id, { popup: false });
     // Light the world, and find anything still growing.
     this.lighting = new Lighting(this.world);
     const { data } = this.world;

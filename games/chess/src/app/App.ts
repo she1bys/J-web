@@ -1,5 +1,6 @@
 import { PLATFORM, account, forgetActivity, recordActivity } from "@joanagame/shared";
 import { Menu, type MenuItem } from "@joanagame/shared/menu";
+import { earnTrophies, startTrophySync } from "@joanagame/shared/trophies";
 import type { Level } from "../core/ai";
 import { BISHOP, KNIGHT, QUEEN, ROOK, START_FEN, type Color, type Status } from "../core/chess";
 import { Game, type Mode } from "../game/Game";
@@ -57,10 +58,13 @@ export class App {
   private viewFlipped = false;
   private promoting = false;
   private resigned: Color | 0 = 0;
+  /** A move was taken back in this game (for the "No take-backs" trophy). */
+  private tookBack = false;
   /** Names typed for two-player games. */
   private localNames: [string, string] = ["Player 1", "Player 2"];
 
   constructor(private readonly root: HTMLElement) {
+    startTrophySync();
     setSound(this.settings.sound);
     this.game = new Game({
       update: () => this.updateHud(),
@@ -151,6 +155,7 @@ export class App {
 
   private takeBack(): void {
     if (this.game.undo()) {
+      this.tookBack = true;
       sfxTap();
       this.store();
       this.updateHud();
@@ -230,6 +235,7 @@ export class App {
     this.menu.hide();
     this.hud.hidden = false;
     this.game.start(mode, moves, fen);
+    if (!moves.length) this.tookBack = false;
     this.updateHud();
     this.clock.start(moves.length === 0);
     this.note("Playing");
@@ -276,11 +282,32 @@ export class App {
     const g = this.game;
     const cpu = g.mode.kind === "cpu" ? g.mode : null;
     const youWon = cpu ? winner === cpu.you : null;
-    if (cpu) addResult(cpu.level, winner === 0 ? "drawn" : youWon ? "won" : "lost");
+    const stats = cpu ? addResult(cpu.level, winner === 0 ? "drawn" : youWon ? "won" : "lost") : null;
+    this.trophies(status, winner, cpu, stats);
     const winnerName = winner ? this.names[winner > 0 ? 0 : 1] : "";
     this.note(winner === 0 ? "Draw" : cpu ? (youWon ? "You won" : `${winnerName} won`) : `${winnerName} won`);
     sfxResult(winner === 0 ? null : cpu ? !!youWon : true);
     window.setTimeout(() => this.showOver(status, winner), 1100);
+  }
+
+  /** The trophies a finished game earns (each shows the platform's "Trophy unlocked"). */
+  private trophies(status: Status, winner: Color | 0, cpu: Extract<Mode, { kind: "cpu" }> | null, stats: ReturnType<typeof addResult> | null): void {
+    const ids: string[] = [];
+    if (!cpu || !stats) {
+      if (this.game.chess.plies >= 2) ids.push("two-player");
+    } else {
+      ids.push("first-game");
+      if (winner === 0) ids.push("draw");
+      if (winner === cpu.you) {
+        ids.push({ easy: "beat-pip", normal: "beat-nova", hard: "beat-orion" }[cpu.level]);
+        if (status === "checkmate" && !this.resigned && this.game.chess.plies <= 50) ids.push("quick-mate");
+        if (cpu.level !== "easy" && !this.tookBack) ids.push("no-takebacks");
+        if (stats.easy.won + stats.normal.won + stats.hard.won >= 10) ids.push("wins10");
+        if (stats.hard.won >= 5) ids.push("orion5");
+      }
+    }
+    // after the result has sunk in
+    window.setTimeout(() => earnTrophies(GAME_ID, ids), 1400);
   }
 
   /** Ask which piece a pawn on the last rank becomes. */
@@ -289,6 +316,7 @@ export class App {
       this.promoting = true;
       const pick = (type: number) => {
         this.promoting = false;
+        earnTrophies(GAME_ID, ["promote"]);
         this.menu.hide();
         resolve(type);
       };

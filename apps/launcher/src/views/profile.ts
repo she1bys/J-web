@@ -12,6 +12,8 @@ import { onPadButton } from "../components/gamepad";
 import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
 import { TROPHY_POINTS, TROPHY_TIERS, trophyScore, trophySvg, type TrophyTier } from "../components/trophy";
+import { TROPHY_SETS, earnedTrophies, trophyCounts, type EarnedTrophy } from "@joanagame/shared/trophies";
+import { gameProgressList, latestShelf } from "../components/trophyList";
 import { bg, empty, sectionHead, shortTime, type View } from "./parts";
 
 
@@ -57,8 +59,8 @@ export function statsCard(load: Promise<Record<string, GameStats>>, title: strin
  * lit in its metal's colour, a light sweeping its glass when you point at it, and a grey caption bar
  * with how many you have (green and glowing on the one you're on). Pressing a tile slides open its
  * card: the trophy big, what it's worth and how rare it is. Under them the shelf your latest trophies
- * go on, like the achievements list; until you have some, it holds the shapes of locked ones.
- * (How they're won comes later: everyone starts at none.)
+ * go on, like the achievements list (until you have some, it holds the shapes of locked ones), and
+ * each game's progress. The games award them (@joanagame/shared/trophies).
  */
 const TIER_NOTES: Record<TrophyTier, string> = {
   platinum: "The rarest of all, and the top of every collection.",
@@ -66,8 +68,10 @@ const TIER_NOTES: Record<TrophyTier, string> = {
   silver: "Takes some doing.",
   bronze: "The first steps, and the most common.",
 };
-export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, gold: 0, silver: 0, bronze: 0 }, other?: string): HTMLElement {
+export function trophyCase(earned: EarnedTrophy[] = [], other?: string): HTMLElement {
+  const counts = trophyCounts(earned);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const ofTier = (tier: TrophyTier) => TROPHY_SETS.reduce((n, s) => n + s.trophies.filter(t => t.tier === tier).length, 0);
   const { score, level, along, toNext } = trophyScore(counts);
   const orbOf = (tier: TrophyTier, size: number, cls = "tt-orb") => {
     const orb = h("span", { class: cls, "aria-hidden": "true" });
@@ -132,7 +136,7 @@ export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, g
           h("li", null, h("b", null, String(counts[tier])), h("span", null, other ? `${other} has` : "you have")),
           h("li", null, h("b", null, String(counts[tier] * TROPHY_POINTS[tier])), h("span", null, "points from these")),
           h("li", null, h("b", null, `${share}%`), h("span", null, "of the collection"))),
-        h("p", { class: "tc-how" }, icon("info", 16), h("span", null, "Won in games. Ways to win them are coming soon.")))));
+        h("p", { class: "tc-how" }, icon("info", 16), h("span", null, `${counts[tier]} of the ${ofTier(tier)} there are across the games. Each game's page lists them, and how to win them.`)))));
   };
 
   const buttons: HTMLButtonElement[] = [];
@@ -170,8 +174,12 @@ export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, g
     h("ul", { class: "tt-row", role: "list", "data-pad-row": "" }, tiles),
     detail,
     h("p", { class: "tl-head" }, "latest trophies"),
-    total === 0 && h("div", { class: "tl-empty" }, shelf,
-      h("p", { class: "tl-text" }, h("b", null, "No trophies yet"), h("small", null, other ? `${other} hasn't earned any yet. Their latest ones will show here.` : "Play games to earn them. Your latest ones will show up on this shelf."))));
+    total === 0
+      ? h("div", { class: "tl-empty" }, shelf,
+        h("p", { class: "tl-text" }, h("b", null, "No trophies yet"), h("small", null, other ? `${other} hasn't earned any yet. Their latest ones will show here.` : "Play games to earn them. Your latest ones will show up on this shelf.")))
+      : latestShelf(earned),
+    h("p", { class: "tl-head" }, "by game"),
+    gameProgressList(earned));
   return card;
 }
 
@@ -384,7 +392,7 @@ function meCard(title: string, subtitle: HTMLElement, name?: string, extra?: HTM
     stage,
     h("div", { class: "me-side" },
       h("div", { class: "me-name" }, h("h1", null, title), subtitle),
-      trophyBadges(),
+      trophyBadges(trophyCounts()),
       extra,
       actions,
       panel));
@@ -396,7 +404,7 @@ function meCard(title: string, subtitle: HTMLElement, name?: string, extra?: HTM
  * and (signed in) your friends: how many, who's on, a tap to Social.
  */
 function gamerLine(load: Promise<Record<string, GameStats>>, withFriends: boolean): HTMLElement {
-  const { score, level } = trophyScore({ platinum: 0, gold: 0, silver: 0, bronze: 0 });
+  const { score, level } = trophyScore(trophyCounts());
   const time = h("b", null, "–"), games = h("b", null, "–");
   void load.then(st => {
     const all = Object.values(st).filter(x => gameById(x.game));
@@ -479,7 +487,7 @@ export const ProfileView: View = ctx => {
     const local = Promise.resolve(localStats());
     return h("div", { class: "page" },
       meCard("Guest", h("p", { class: "muted" }, "Your avatar and progress are kept on this device."), undefined, gamerLine(local, false)),
-      h("div", { class: "section" }, trophyCase()),
+      h("div", { class: "section" }, trophyCase(earnedTrophies())),
       canJoin && h("section", { class: "card card-pad join-card" },
         h("div", null, h("h2", null, "Keep everything, everywhere"), h("p", null, "A free account saves your worlds in the cloud and puts your name and avatar in every game.")),
         h("div", { class: "join-actions" },
@@ -492,7 +500,7 @@ export const ProfileView: View = ctx => {
   return h("div", { class: "page" },
     meCard(p.display_name || p.username,
       h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`), p.display_name, gamerLine(mine, true)),
-    h("div", { class: "section" }, trophyCase()),
+    h("div", { class: "section" }, trophyCase(earnedTrophies())),
     h("div", { class: "section" }, statsCard(mine, "Your games")),
     h("section", { class: "section" }, sectionHead("Account"),
       h("p", { class: "note" }, icon("gear", 18), h("span", null, "Change your password, sign out or delete your account in ", h("a", { href: link("settings") }, "Settings"), "."))),

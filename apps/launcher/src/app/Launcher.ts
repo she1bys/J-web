@@ -13,6 +13,7 @@ import { icon, logoWord, waveOnHover } from "../components/icons";
 import { VOLUMES, setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
 import { welcomeBack } from "../components/welcomeBack";
+import { TROPHY_EVENT, startTrophySync } from "@joanagame/shared/trophies";
 import { searchButton, openQuickSearch, wireQuickSearch, type SearchHooks } from "../components/quickSearch";
 import { gameById } from "../catalog/catalog";
 import { GameView } from "../views/game";
@@ -109,6 +110,21 @@ export class Launcher {
       const typing = (document.activeElement as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
       if (redraw && !typing) this.render(false);
     });
+    // Trophies: the account's arriving after you sign in, or a game in another tab earning one.
+    // Only the pages that show them are drawn again (and not under your fingers).
+    startTrophySync();
+    let trophyTimer = 0;
+    const trophiesChanged = () => {
+      window.clearTimeout(trophyTimer);
+      trophyTimer = window.setTimeout(() => {
+        const [section, sub] = currentRoute().parts;
+        const typing = (document.activeElement as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable], .tc-detail.open");
+        if (!typing && (section === "profile" || (section === "games" && sub))) this.render(false);
+      }, 300);
+    };
+    window.addEventListener(TROPHY_EVENT, trophiesChanged);
+    window.addEventListener("storage", e => { if (e.key?.startsWith(`${PLATFORM.storagePrefix}.trophies.`)) trophiesChanged(); });
+    window.addEventListener("pageshow", e => { if (e.persisted) trophiesChanged(); });
     startGamepad({
       page: step => this.step(step),
       settings: () => { sfx("nav"); navigate("settings"); },

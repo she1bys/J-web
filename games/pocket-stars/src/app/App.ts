@@ -16,6 +16,7 @@ import { clockText, newTimeAttack, type TimeAttack } from "../core/timeAttack";
 import { LEVEL_PRIZE, XP, addXp, levelOf, loadXp, titleOf } from "./xp";
 import { buzzFoul, buzzWin, setHaptics } from "../ui/haptics";
 import { ACHIEVEMENTS, award } from "./achievements";
+import { TIER_NAME, TROPHY_POINTS, startTrophySync } from "@joanagame/shared/trophies";
 import { setSound, sfxCallout, sfxBack, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { cpuSays, type ChatEvent } from "./chat";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
@@ -165,6 +166,7 @@ export class App {
   private coachPhase = "";
 
   constructor(readonly root: HTMLElement) {
+    startTrophySync(); // (and badges won before they were trophies count as trophies)
     // someone who has played before needs no first-game tips
     if (!this.settings.coached && (loadCareer().shots > 0 || Object.values(loadStats()).some(r => r.played > 0))) {
       this.settings.coached = true;
@@ -1290,7 +1292,8 @@ export class App {
   awards(ids: string[]): void {
     for (const id of ids) {
       if (!award(id)) continue;
-      this.awardQueue.push({ kicker: "Achievement", name: ACHIEVEMENTS.find(x => x.id === id)!.name });
+      const a = ACHIEVEMENTS.find(x => x.id === id)!;
+      this.awardQueue.push({ kicker: `${TIER_NAME[a.tier]} trophy · +${TROPHY_POINTS[a.tier]}`, name: a.name });
       this.gainXp(XP.badge);
     }
     if (!this.awardTimer) this.nextAward();

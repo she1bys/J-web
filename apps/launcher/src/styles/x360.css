@@ -386,6 +386,9 @@ html.dash .dialog.app-dialog { width: min(480px, calc(100vw - 32px)); }
 .wb-text small { font: 600 11px/1.2 var(--font); letter-spacing: 0.16em; text-transform: uppercase; color: #a9e27a; }
 .wb-text b { font: 600 17px/1.2 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wb-text span { font: 400 13px/1.3 var(--font); color: #cfd4d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-text .wb-tr { display: flex; align-items: center; gap: 5px; color: #e8d9a6; }
+.wb-text .wb-tr b { font: 600 13px/1.3 var(--font); flex: none; }
+.wb-cup { display: grid; flex: none; } .wb-cup svg { display: block; }
 .wb-go {
   flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; margin-left: 6px; border-radius: 6px;
   background: var(--x-green); color: #fff; font: 700 14px/1 var(--font); text-decoration: none; text-shadow: 0 1px 1px rgb(0 0 0 / 0.3);
