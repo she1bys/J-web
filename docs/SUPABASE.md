@@ -250,6 +250,10 @@ The build bakes them in.
 
 ## Checking it works
 
+To check every migration is in place, run [`supabase/check.sql`](../supabase/check.sql) in the SQL
+editor: it only reads, and lists each table, function and setting as OK or MISSING (missing ones
+first, with the migration that adds them).
+
 1. Open the launcher, click **Create account**, fill in the form.
 2. Open the link in the email: you're sent back to the launcher, signed in.
 3. In **Table Editor → profiles**, your row is there. Change your avatar on the **Profile** page and
