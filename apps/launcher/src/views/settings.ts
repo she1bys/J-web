@@ -51,6 +51,7 @@ function shortcuts(): void {
         [key("←", "↑", "→", "↓"), "Move on Home"],
         [key("Enter"), "Choose, play"],
         [key("I"), "The chosen game's page (Home)"],
+        [key(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl", "K"), "Quick search: games, friends, settings"],
         [key("/"), "Search games"],
         [key("G"), "The guide: pages, recent games, sound"],
         [key("Home"), "In a game: the guide over it"],

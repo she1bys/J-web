@@ -2,6 +2,7 @@ import type { Game } from "../catalog/catalog";
 import { h } from "./dom";
 import { reducedMotion as reduced } from "./motion";
 import { sfx } from "./sound";
+import { noteLeaving } from "./welcomeBack";
 
 /** How long the loading card shows before the game's page is asked for (it stays up until that
  *  page paints, so on a slow line it simply keeps spinning). */
@@ -40,6 +41,7 @@ export function launchGame(game: Game | undefined, url: string, newTab = false):
     window.addEventListener("pageshow", e => { if (e.persisted) close(); });
   }
   sfx("play");
+  if (game) noteLeaving(game.id, newTab);
   if (newTab) window.open(url, "_blank", "noopener");
 
   const ring = h("span", { class: "gl-orb" });

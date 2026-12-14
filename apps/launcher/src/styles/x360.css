@@ -370,3 +370,98 @@ html.dash .dialog.app-dialog { width: min(480px, calc(100vw - 32px)); }
 .app-note svg { flex: none; margin-top: 1px; }
 .app-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .app-actions small { color: var(--dash-ink-2); font-size: 13px; }
+
+/* ——— "welcome back" after a game (components/welcomeBack.ts): a console notification along the
+   bottom, the game's cover, how long you played and what you were doing, and back in */
+.wb {
+  position: fixed; z-index: 120; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); translate: -50% 0;
+  display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 10px 10px 10px;
+  background: linear-gradient(180deg, #4a4f55, #2c3034); color: #fff; border-radius: 10px; border-bottom: 3px solid #8edb46;
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.14);
+  animation: wb-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15);
+}
+.wb.out { opacity: 0; translate: -50% 14px; transition: opacity 0.3s, translate 0.3s; }
+.wb-cover { flex: none; width: 58px; height: 58px; border-radius: 6px; background: var(--tint, #555) center / cover; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.18); }
+.wb-text { display: grid; gap: 2px; min-width: 0; }
+.wb-text small { font: 600 11px/1.2 var(--font); letter-spacing: 0.16em; text-transform: uppercase; color: #a9e27a; }
+.wb-text b { font: 600 17px/1.2 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-text span { font: 400 13px/1.3 var(--font); color: #cfd4d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-go {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; margin-left: 6px; border-radius: 6px;
+  background: var(--x-green); color: #fff; font: 700 14px/1 var(--font); text-decoration: none; text-shadow: 0 1px 1px rgb(0 0 0 / 0.3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 2px 6px rgb(0 0 0 / 0.3);
+}
+.wb-go:hover, .wb-go:focus-visible { filter: brightness(1.1); }
+.wb-x { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 6px; background: none; color: #cfd4d9; cursor: pointer; }
+.wb-x:hover, .wb-x:focus-visible { background: rgb(255 255 255 / 0.1); color: #fff; }
+@keyframes wb-in { from { opacity: 0; translate: -50% 30px; scale: 0.94; } }
+/* (toasts move up out of its way) */
+body:has(.wb:not(.out)) .toasts { bottom: calc(110px + env(safe-area-inset-bottom)); }
+@media (max-width: 720px) {
+  .wb { bottom: calc(var(--tabs-h) + 14px + env(safe-area-inset-bottom)); gap: 10px; }
+  .wb-cover { width: 46px; height: 46px; }
+  .wb-text b { font-size: 15px; }
+  .wb-go { padding: 0 12px; }
+  body:has(.wb:not(.out)) .toasts { bottom: calc(var(--tabs-h) + 100px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .wb { animation: none; } }
+html[data-motion="less"] .wb { animation: none; }
+
+/* ——— quick search (components/quickSearch.ts): the guide's window, wider, near the top, a box to
+   type in and what it finds; the one you're on lit green ——— */
+.qs-btn {
+  display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 6px; cursor: pointer;
+  background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge);
+}
+.qs-btn:hover, .qs-btn:focus-visible { background: #fff; color: #111; }
+html.dash .dialog.qs {
+  width: min(620px, calc(100vw - 24px)); margin: max(8vh, 20px) auto auto; padding: 0;
+  border: 3px solid #6c7880; border-radius: 0; background: linear-gradient(#eef1f3, #cfd6db); overflow: hidden;
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.5);
+}
+html.dash .dialog.qs[open] { animation: guide-in 0.24s var(--ease); }
+html.dash .dialog.qs::backdrop { background: rgb(20 24 27 / 0.4); backdrop-filter: blur(2px); }
+html.dash .dialog.qs .dialog-close { display: none; }
+html.dash .dialog.qs .dialog-body { padding: 0; display: grid; }
+html.dash .dialog.qs .dialog-body::before { display: none; }
+.qs-box { display: flex; align-items: center; gap: 12px; padding: 0 18px; background: #2c3539; color: #c8d0d5; }
+.qs-input {
+  flex: 1; min-width: 0; height: 62px; border: 0; outline: 0; background: none; color: #fff; font: 500 21px/1 var(--font);
+}
+.qs-input::placeholder { color: #8f9aa1; }
+.qs-input::-webkit-search-cancel-button { filter: invert(1); }
+.qs-list { display: grid; max-height: min(56vh, 520px); overflow-y: auto; padding: 6px; overscroll-behavior: contain; }
+.qs-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 7px 10px; border: 0; border-radius: 4px;
+  background: none; color: var(--x-ink, #222); text-align: left; cursor: pointer; font: inherit;
+}
+.qs-item.on { background: var(--x-green); color: #fff; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3); }
+.qs-cover, .qs-face, .qs-icon, .qs-swatch { flex: none; width: 54px; height: 38px; border-radius: 3px; }
+.qs-cover { background: #555 center / cover; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15); }
+.qs-face { width: 38px; margin: 0 8px; overflow: hidden; }
+.qs-face img { width: 100%; height: 100%; display: block; }
+.qs-icon { display: grid; place-items: center; color: #56616a; }
+.qs-item.on .qs-icon { color: #fff; }
+.qs-swatch { aspect-ratio: auto; }
+.qs-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.qs-text b { font: 600 17px/1.2 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qs-text small { font: 400 13px/1.25 var(--font); color: #626b72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qs-item.on .qs-text small { color: rgb(255 255 255 / 0.9); }
+.qs-kind { flex: none; padding: 4px 8px; border-radius: 3px; background: rgb(0 0 0 / 0.07); color: #5a646b; font: 600 11px/1 var(--font); letter-spacing: 0.1em; text-transform: uppercase; }
+.qs-item.on .qs-kind { background: rgb(0 0 0 / 0.18); color: #fff; }
+.qs-empty { margin: 0; padding: 26px 20px; color: #5a646b; font: 500 16px/1.4 var(--font); text-align: center; }
+.qs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 9px 16px; background: #2c3539; color: #aab4ba; font: 500 12px/1 var(--font); }
+.qs-foot > span { display: inline-flex; align-items: center; gap: 5px; }
+.qs-foot kbd { min-width: 20px; padding: 3px 5px; border-radius: 3px; background: #4a555b; color: #fff; font: 600 11px/1 var(--font); text-align: center; }
+.qs-open-with { margin-left: auto; }
+/* (on a touch screen: no keys to show) */
+@media (pointer: coarse) { .qs-foot { display: none; } }
+@media (max-width: 720px) {
+  html.dash .dialog.qs { margin-top: max(env(safe-area-inset-top), 12px); }
+  .qs-input { height: 56px; font-size: 18px; }
+  .qs-kind { display: none; }
+}
+/* a setting it took you to: lit up for a moment */
+.card.qs-found { animation: qs-found 1.6s ease-out; }
+@keyframes qs-found { 0%, 30% { box-shadow: 0 0 0 4px #8edb46, 0 12px 26px -14px rgb(0 0 0 / 0.35); } }
+html.dash .dialog.qs.previewing::backdrop { background: transparent; backdrop-filter: none; transition: background 0.2s; }

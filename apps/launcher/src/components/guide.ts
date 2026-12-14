@@ -13,6 +13,8 @@ export interface GuideHooks {
   soundOn(): boolean;
   toggleSound(): void;
   newTab(): boolean;
+  /** Quick search (components/quickSearch.ts). */
+  search?(): void;
 }
 
 let open: Dialog | null = null;
@@ -46,6 +48,8 @@ export function toggleGuide(hooks: GuideHooks): void {
   d.set(
     h("header", { class: "guide-top" }, myAvatarFrame("sm"), h("span", null, h("b", null, name), h("small", null, "tuckzed"))),
     h("nav", { class: "guide-list", "aria-label": "Guide" },
+      hooks.search && h("button", { type: "button", class: "guide-row", "data-sfx": "nav", onclick: () => { d.close(); hooks.search?.(); } },
+        icon("search", 20), h("span", null, "Search"), h("small", null, "games, friends, settings")),
       row("home", "Home", link("")),
       row("grid", "Games", link("games")),
       row("users", "Social", link("social")),

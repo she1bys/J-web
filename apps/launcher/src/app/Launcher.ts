@@ -12,6 +12,8 @@ import { homeParty, partySlot } from "../components/partySlot";
 import { icon, logoWord, waveOnHover } from "../components/icons";
 import { VOLUMES, setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
+import { welcomeBack } from "../components/welcomeBack";
+import { searchButton, openQuickSearch, wireQuickSearch, type SearchHooks } from "../components/quickSearch";
 import { gameById } from "../catalog/catalog";
 import { GameView } from "../views/game";
 import { GamesView } from "../views/games";
@@ -146,6 +148,15 @@ export class Launcher {
       }
     });
 
+    // Quick search: Ctrl+K (⌘K) anywhere, the button in the top bar, or Search in the guide.
+    wireQuickSearch(this.search);
+
+    // Back from a game: a word about it (and once the intro, if any, has made way).
+    const back = () => welcomeBack(this.prefs.openIn === "new");
+    window.setTimeout(back, document.documentElement.classList.contains("intro") ? 2900 : 500);
+    window.addEventListener("pageshow", e => { if (e.persisted) back(); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") back(); });
+
     window.addEventListener(AVATAR_EVENT, () => this.drawChip());
     account.subscribe(s => {
       this.acct = s;
@@ -238,7 +249,7 @@ export class Launcher {
     this.cornerBrand = brand;
     this.topbar.append(
       this.pills,
-      h("div", { class: "top-right" }, this.clock(), this.chipSlot));
+      h("div", { class: "top-right" }, searchButton(this.search), this.clock(), this.chipSlot));
     this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")), this.tabBar);
     window.addEventListener("resize", () => placeTabBar(this.pills, this.tabBar));
     void document.fonts?.ready.then(() => placeTabBar(this.pills, this.tabBar));
@@ -328,6 +339,7 @@ export class Launcher {
       soundOn: () => this.prefs.sound,
       toggleSound: () => { this.setPrefs({ sound: !this.prefs.sound }); if (this.prefs.sound) sfx("on"); },
       newTab: () => this.prefs.openIn === "new",
+      search: () => openQuickSearch(this.search),
     });
   }
 
@@ -343,6 +355,12 @@ export class Launcher {
     root.dataset.hints = p.hints ? "on" : "off";
     setPadStyle(p.buttons === "auto" ? null : p.buttons);
   }
+
+  private readonly search: SearchHooks = {
+    prefs: () => this.prefs,
+    setPrefs: patch => this.setPrefs(patch),
+    signIn: () => openAuth("signin"),
+  };
 
   private setPrefs = (patch: Partial<Prefs>): void => {
     this.prefs = { ...this.prefs, ...patch };
