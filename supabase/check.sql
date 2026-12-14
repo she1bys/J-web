@@ -58,7 +58,7 @@ checks(migration, what, ok) as (
   union all
   select '0010', 'the 9 forum boards are there',
     case when to_regclass('public.forum_boards') is null then false
-         else (xpath('/row/n/text()', query_to_xml('select count(*) as n from public.forum_boards', false, false, '')))[1]::text::int >= 9 end
+         else (xpath('//n/text()', query_to_xml('select count(*) as n from public.forum_boards', false, false, '')))[1]::text::int >= 9 end
   union all
   select '0010', 'guests can read the forums (forum_overview)',
     exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
