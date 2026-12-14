@@ -30,7 +30,7 @@ app written in Rust: a native window around the computer's own browser engine (W
   Notification Centre), and the taskbar button or Dock icon asks for attention. In front, the
   page's own banners show it. Off and on in Settings → Playing (the page asks the app:
   `packages/shared/src/desktopNotify.ts`, on the launcher and in every game).
-- **Discord status** (once the app has a Discord application: below). While the app's open, your
+- **Discord status** (from 1.3.0; the Discord application is below). While the app's open, your
   Discord status says what you're playing: *Playing tuckzed*, the game (or *Browsing games*), *In a
   party* with how many (of 6), for how long, the game's picture and a **Play on tuckzed** button.
   Discord has to be running on the same computer. Off and on in Settings → Playing (the page tells
@@ -113,6 +113,7 @@ It writes the disk image, the update archive and `apps/launcher/src/catalog/desk
    the tuckzed icon if you like (`desktop/src-tauri/icons/icon.png`).
 2. Copy its **Application ID** (General Information) into `DISCORD_APP_ID` in
    `src-tauri/src/main.rs`. It isn't a secret: every app that shows a Discord status carries one.
+   tuckzed's is `1582021686063136921` (in the app since 1.3.0).
 3. Raise the version and release (above). Installed apps update, and Settings shows *Show on Discord*.
 
 ## Signing

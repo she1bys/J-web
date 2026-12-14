@@ -35,9 +35,9 @@ const BACKGROUND: Color = Color(0xe4, 0xe7, 0xea, 0xff);
 const AUTOSTART_ARG: &str = "--autostart";
 
 /// The Discord application whose name shows in your Discord status ("Playing tuckzed"): made in
-/// Discord's Developer Portal (discord.com/developers/applications), its Application ID. Empty:
-/// the app doesn't talk to Discord at all.
-const DISCORD_APP_ID: &str = "";
+/// Discord's Developer Portal (discord.com/developers/applications), its Application ID (not a
+/// secret). Empty: the app doesn't talk to Discord at all.
+const DISCORD_APP_ID: &str = "1582021686063136921";
 
 /// What the page is told this app is.
 #[cfg(not(target_os = "macos"))]
