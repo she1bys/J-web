@@ -4,7 +4,9 @@
  * where the dashboard's own sits, and the dashboard comes up through the fading light. Any key,
  * click, touch or controller button ends it straight away.
  */
-const MIN_MS = 1700;
+import { sfx } from "./sound";
+
+const MIN_MS = 2000;
 const CALM_MS = 350;
 
 export function finishIntro(): void {
@@ -33,6 +35,7 @@ export function finishIntro(): void {
     if (word && to && to.width > 0 && !calm) {
       word.getAnimations({ subtree: true }).forEach(a => a.finish());
       const from = word.getBoundingClientRect();
+      sfx("glide");
       word.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`;
     } else {
       el.classList.add("fade"); // nowhere to go: it fades where it is
@@ -43,6 +46,7 @@ export function finishIntro(): void {
       // the corner's own wordmark takes over, in the same frame, exactly where the glide ended
       el.remove();
       root.classList.remove("intro", "intro-leaving", "intro-calm");
+      for (const v of ["--in-bg1", "--in-bg2", "--in-bg3", "--in-a", "--in-a2", "--in-ink"]) root.style.removeProperty(v);
     }, calm ? 220 : 740);
   };
 

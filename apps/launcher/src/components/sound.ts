@@ -4,7 +4,7 @@
  * pentatonic), gentle starts, no bright edges, a slow chord that blooms for the bigger moments,
  * all in a dark, quiet room.
  */
-export type Sfx = "hover" | "press" | "nav" | "back" | "tab" | "on" | "off" | "play" | "boing" | "open" | "close" | "guide" | "guideClose" | "bump" | "error" | "pick" | "yay";
+export type Sfx = "glide" | "hover" | "press" | "nav" | "back" | "tab" | "on" | "off" | "play" | "boing" | "open" | "close" | "guide" | "guideClose" | "bump" | "error" | "pick" | "yay";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -13,6 +13,8 @@ let enabled = true;
 let lastHover = 0;
 
 let volume = 0.5;
+/** The volume setting's levels, from 0 to 1. */
+export const VOLUMES = { low: 0.22, medium: 0.5, high: 0.85 } as const;
 
 export function setSoundEnabled(on: boolean): void {
   enabled = on;
@@ -153,9 +155,42 @@ function air(o: { at?: number; dur: number; gain: number; from: number; to: numb
   src.start(t);
 }
 
+/**
+ * The intro's chime (vite/intro.ts): a soft note as each letter of the wordmark rises, a chord
+ * that blooms as the full stop lands, and a glint as the shine reaches it. Timed against the
+ * intro's own animation, so it keeps with the letters however late this is loaded; silent where
+ * the browser won't play sound before you've pressed something (the desktop app always can).
+ */
+export async function introChime(): Promise<void> {
+  const c = audio();
+  if (!c) return;
+  if (c.state !== "running") await Promise.race([c.resume(), new Promise(r => setTimeout(r, 150))]);
+  if (c.state !== "running") return;
+  // when the letters' animation began, on the page's clock (seconds)
+  const begun = document.querySelector("#intro .in-l")?.getAnimations()[0]?.startTime;
+  const zero = (typeof begun === "number" ? begun : 0) / 1000;
+  const at = (t: number) => zero + t - performance.now() / 1000;
+  [C4, E4, G4, A4, C5, D5, E5].forEach((f, i) => {
+    const t = at(0.36 + i * 0.06);
+    if (t >= 0) mallet(f, { at: t, gain: 0.05, dur: 0.7 });
+  });
+  const land = at(1.14);
+  if (land < -0.1) return;
+  air({ at: Math.max(0, land - 0.35), dur: 0.6, gain: 0.03, from: 220, to: 1300 });
+  bloom([C4, G4, E5], { at: Math.max(0, land), spread: 0.03, dur: 2.4, gain: 0.028 });
+  mallet(C5, { at: Math.max(0, land), gain: 0.07, dur: 0.9 });
+  const glint = at(1.66);
+  mallet(G5, { at: Math.max(0, glint), gain: 0.035, dur: 0.6 });
+  mallet(C6, { at: Math.max(0, glint) + 0.08, gain: 0.03, dur: 0.8 });
+}
+
 export function sfx(name: Sfx): void {
   if (!enabled) return;
   switch (name) {
+    case "glide":
+      // the intro's wordmark gliding to its corner: a breath of air, one note as it lands
+      air({ dur: 0.6, gain: 0.03, from: 900, to: 260 });
+      return mallet(E5, { at: 0.55, gain: 0.04, dur: 0.5 });
     case "hover": {
       // moving: a small, soft "tup"
       const now = performance.now();

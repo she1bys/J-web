@@ -10,7 +10,7 @@ import { reducedMotion as reduced } from "../components/motion";
 import { placeTabBar, turnPage } from "../components/pageTurn";
 import { homeParty, partySlot } from "../components/partySlot";
 import { icon, logoWord, waveOnHover } from "../components/icons";
-import { setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
+import { VOLUMES, setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
 import { gameById } from "../catalog/catalog";
 import { GameView } from "../views/game";
@@ -336,7 +336,7 @@ export class Launcher {
     const p = this.prefs;
     const root = document.documentElement;
     setSoundEnabled(p.sound);
-    setSoundVolume({ low: 0.22, medium: 0.5, high: 0.85 }[p.volume]);
+    setSoundVolume(VOLUMES[p.volume]);
     root.dataset.motion = p.motion;
     root.dataset.bg = p.background;
     root.dataset.scene = p.theme;
