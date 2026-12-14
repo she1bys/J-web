@@ -54,9 +54,6 @@ html.dash .trophy-card .card-title { flex-wrap: wrap; }
 .tt:hover, .tt:focus-visible, html.dash[data-input="pad"] .tt:focus { transform: scale(1.04); z-index: 1; box-shadow: var(--tile-glow); }
 .tt:hover .tt-bar, .tt:focus-visible .tt-bar, html.dash[data-input="pad"] .tt:focus .tt-bar { background: var(--x-green); }
 
-/* platinum's sparkles twinkle */
-.trophy .tr-sparkle path { transform-box: fill-box; transform-origin: center; animation: tr-twinkle 2.6s ease-in-out infinite; }
-@keyframes tr-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.5); } 50% { opacity: 1; transform: scale(1); } }
 
 /* ——— the latest trophies, as rows like the achievements list ——— */
 .tl-head { margin: 22px 0 8px; color: #6b6b6b; font: 600 13px/1 var(--font); letter-spacing: 0.04em; text-transform: lowercase; }
@@ -96,7 +93,7 @@ button.tt { width: 100%; padding: 0; border: 0; font: inherit; color: inherit; t
   background: rgb(255 255 255 / 0.7); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
 }
 .tt-orb { overflow: hidden; }
-.tt-orb svg { transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.tt-orb svg { transition: transform 0.35s var(--ease); }
 .tt-orb::before { /* the light that sweeps the glass */
   content: ""; position: absolute; z-index: 2; inset: -20% auto -20% -60%; width: 40%; pointer-events: none;
   background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55), transparent); transform: skewX(-18deg) translateX(0); opacity: 0;
@@ -154,7 +151,7 @@ button.tt { width: 100%; padding: 0; border: 0; font: inherit; color: inherit; t
 .tc-close:hover, .tc-close:focus-visible { background: linear-gradient(#8be04e, #4c9a22); color: #fff; }
 @keyframes tc-detail-in { from { opacity: 0; transform: translateY(-10px); } }
 .tt-orb-big { width: 150px; }
-.tc-detail.open .tt-orb-big svg { animation: tc-turn 0.8s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+.tc-detail.open .tt-orb-big svg { animation: tc-turn 0.8s var(--ease) both; }
 @keyframes tc-turn { from { transform: rotateY(90deg) scale(0.8); opacity: 0; } }
 .tc-detail-text { display: grid; gap: 10px; min-width: 0; }
 .tc-detail-text h3 { margin: 0; font: 300 32px/1.1 var(--font); letter-spacing: 0; text-transform: lowercase; color: var(--dash-ink); }

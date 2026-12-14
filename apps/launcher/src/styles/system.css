@@ -1,0 +1,82 @@
+/*
+ * Settings, laid out like the console's System page: a blade of categories on the left (the chosen
+ * one lit green) and that category's panel beside it. On a phone: the list, then the category.
+ */
+.sys { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: 24px; align-items: start; }
+
+/* the list */
+.sys-list {
+  display: grid; padding: 8px 0; background: var(--x-silver);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16), 0 12px 26px -14px rgb(0 0 0 / 0.35);
+  position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top) + 12px);
+}
+.sys-item {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) 18px; align-items: center; gap: 14px;
+  min-height: 64px; padding: 8px 14px 8px 16px; color: var(--x-ink); text-decoration: none;
+  transition: background-color 0.12s linear, color 0.12s linear;
+}
+.sys-ic {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 4px;
+  background: var(--x-dark); color: #fff; box-shadow: var(--x-gloss);
+}
+.sys-text { min-width: 0; }
+.sys-text b { display: block; font: 500 19px/1.15 var(--font); text-transform: lowercase; color: #3a3a3a; }
+.sys-text small { display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6b6b6b; font-size: 13.5px; }
+.sys-go { color: #8a8a8a; opacity: 0; transition: opacity 0.12s linear; }
+.sys-item:hover { background: rgb(255 255 255 / 0.55); }
+.sys-item:hover .sys-go { opacity: 1; }
+/* the chosen one, lit like the console's highlight */
+.sys-item[aria-current] { background: var(--x-green); color: #fff; box-shadow: var(--x-gloss); }
+.sys-item[aria-current] .sys-ic { background: rgb(255 255 255 / 0.22); box-shadow: none; }
+.sys-item[aria-current] .sys-text b, .sys-item[aria-current] .sys-text small { color: #fff; }
+.sys-item[aria-current] .sys-go { opacity: 1; color: #fff; }
+.sys-item:focus-visible, html[data-input="pad"] .sys-item:focus { outline: 3px solid var(--dash-ink); outline-offset: -3px; }
+
+/* the panel */
+.sys-panel { padding: 0; min-height: 320px; }
+.sys-head {
+  display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 28px;
+  background: var(--x-dark); color: #fff; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+}
+.sys-head h2 { margin: 0; font: 400 21px/1 var(--font); text-transform: lowercase; }
+.sys-back { display: none; }
+.sys-body { padding: 10px 28px 26px; }
+.sys-body > .note { margin-top: 16px; }
+.sys-body > .setting:first-child { padding-top: 16px; }
+/* a new category slides in from the right, the way the console's blades did */
+.sys-panel.sys-in .sys-body, .sys-panel.sys-in .sys-head { animation: sys-in 0.22s var(--ease) both; }
+@keyframes sys-in { from { opacity: 0; transform: translateX(18px); } }
+html[data-motion="less"] .sys-panel.sys-in :is(.sys-body, .sys-head) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .sys-panel.sys-in :is(.sys-body, .sys-head) { animation: none; } }
+
+.setting-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.setting.setting-danger b { color: #a3262f; }
+
+/* About: the platform, then each game and its version */
+.about-id { display: flex; align-items: center; gap: 16px; padding: 18px 0 16px; border-bottom: 1px solid rgb(0 0 0 / 0.1); }
+.about-id img { border-radius: 12px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); }
+.about-id b { display: block; font: 500 22px/1.1 var(--font); }
+.about-id small { display: block; margin-top: 4px; color: #6b6b6b; }
+.about-games { list-style: none; margin: 0; padding: 6px 0; border-bottom: 1px solid rgb(0 0 0 / 0.1); }
+.about-games li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; }
+.about-games small { color: #6b6b6b; font-variant-numeric: tabular-nums; }
+.sys-body .credits { padding-top: 14px; }
+
+/* phones: two screens */
+@media (max-width: 760px) {
+  .sys { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sys-list { position: static; }
+  .sys.has-panel .sys-list { display: none; }
+  .sys:not(.has-panel) .sys-panel { display: none; }
+  .sys-go { opacity: 1; }
+  .sys-item[aria-current] { background: none; color: inherit; box-shadow: none; }
+  .sys-item[aria-current] .sys-ic { background: var(--x-dark); box-shadow: var(--x-gloss); }
+  .sys-item[aria-current] .sys-text b { color: #3a3a3a; }
+  .sys-item[aria-current] .sys-text small { color: #6b6b6b; }
+  .sys-item[aria-current] .sys-go { color: #8a8a8a; }
+  .sys-back { display: grid; place-items: center; width: 40px; height: 40px; margin-left: -12px; color: #fff; }
+  .sys-head { padding: 0 20px; }
+  .sys-body { padding: 6px 20px 22px; }
+}
+/* the themes: four across in the panel on a wide screen, so the choice fits at a glance */
+@media (min-width: 1000px) { .sys-body .scene-pick { grid-template-columns: repeat(4, 1fr); } }

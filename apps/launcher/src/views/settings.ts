@@ -9,7 +9,8 @@ import { h, type Child } from "../components/dom";
 import { icon } from "../components/icons";
 import { toast } from "../components/toast";
 import { sfx } from "../components/sound";
-import type { View, ViewContext } from "./parts";
+import type { RoutedPage, View, ViewContext } from "./parts";
+import { link } from "../app/router";
 import { GAMES } from "../catalog/catalog";
 import { appAutostart, appCan, appOs, deviceOs, confirmUninstall, inDesktopApp, setAppAutostart, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
 
@@ -120,27 +121,27 @@ function deleteAccount(username: string): void {
   d.open();
 }
 
-function accountCard(ctx: ViewContext): HTMLElement {
+function accountRows(ctx: ViewContext): Child[] {
   const s = ctx.account;
-  const title = h("h2", { class: "card-title" }, icon("user", 18), "Account");
   if (s.status === "disabled") {
-    return h("section", { class: "card card-pad" }, title,
-      h("p", { class: "note" }, icon("info", 16), "Accounts aren't switched on for this site yet. Everything you play is saved on this device."));
+    return [h("p", { class: "note" }, icon("info", 16), "Accounts aren't switched on for this site yet. Everything you play is saved on this device.")];
   }
   if (s.status !== "signed-in") {
-    return h("section", { class: "card card-pad" }, title,
-      setting("You're playing as a guest", "Sign in to save your progress in the cloud and use your name in every game.",
-        h("div", { style: { display: "flex", gap: "8px" } },
-          h("button", { class: "btn btn-sm btn-primary", type: "button", onclick: () => openAuth("signin") }, "Sign in"),
-          h("button", { class: "btn btn-sm", type: "button", onclick: () => openAuth("signup") }, "Create account"))));
+    return [setting("You're playing as a guest", "Sign in to keep your saves and trophies in the cloud, and use your name in every game.",
+      h("div", { class: "setting-btns" },
+        h("button", { class: "btn btn-sm btn-primary", type: "button", onclick: () => openAuth("signin") }, "Sign in"),
+        h("button", { class: "btn btn-sm", type: "button", onclick: () => openAuth("signup") }, "Create account")))];
   }
-  return h("section", { class: "card card-pad" }, title,
+  return [
     setting("Email", s.email ?? "", h("span", { class: "chip" }, icon("lock", 14), "Private")),
     setting("Username", s.profile ? `@${s.profile.username}. Usernames can't be changed.` : "", null),
-    setting("Password", "Choose a new password for signing in.", h("button", { class: "btn btn-sm", type: "button", onclick: changePassword }, "Change")),
-    setting("Sign out", "Your worlds stay saved in your account.",
+    setting("Password", "Choose a new password for signing in.", h("button", { class: "btn btn-sm", type: "button", onclick: changePassword }, icon("lock", 16), "Change")),
+    setting("Sign out", "Your saves and trophies stay in your account.",
       h("button", { class: "btn btn-sm", type: "button", onclick: async () => { await account.signOut(); toast("Signed out"); } }, icon("logout", 16), "Sign out")),
-  );
+    s.profile && h("div", { class: "setting setting-danger" },
+      h("div", null, h("b", null, "Delete your account"), h("small", null, "Removes your profile, cloud saves and play time for good.")),
+      h("button", { class: "btn btn-sm btn-danger", type: "button", onclick: () => deleteAccount(s.profile!.username) }, icon("trash", 16), "Delete")),
+  ];
 }
 
 /** Which controller is plugged in, kept up to date, and the way to the controller test. */
@@ -165,7 +166,7 @@ function padRow(): HTMLElement {
 const mb = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(bytes < 100 * 1024 * 1024 ? 1 : 0)} MB`;
 
 /** The console's System page: whether it plays offline, updates, and what it keeps on this device. */
-function systemCard(): HTMLElement {
+function systemRows(ctx: ViewContext): Child[] {
   const offline = h("span", { class: "chip" }, "Checking");
   const storage = h("small", null, "Adding it up…");
   const sw = navigator.serviceWorker;
@@ -223,11 +224,21 @@ function systemCard(): HTMLElement {
     toast("Update ready: restart to use it", "good");
   });
 
-  return h("section", { class: "card card-pad" },
-    h("h2", { class: "card-title" }, icon("info", 18), "System"),
+  const activityCount = recentActivity().length;
+  return [
+    setting("Clock", "How the time in the top bar is written.",
+      segmented<Prefs["clock"]>("Clock", ctx.prefs.clock, [["auto", "Auto"], ["12", "12-hour"], ["24", "24-hour"]], clock => ctx.setPrefs({ clock }))),
     setting("Offline play", "The launcher opens without the internet. Each game plays offline too, once you've opened it here.", offline),
     setting("Updates", "New versions arrive by themselves and load when they interrupt nothing. Check now if you like.", update),
-    h("div", { class: "setting" }, h("div", null, h("b", null, "Storage"), storage)));
+    h("div", { class: "setting" }, h("div", null, h("b", null, "Storage"), storage)),
+    setting("Recently played", `${activityCount} ${activityCount === 1 ? "entry" : "entries"} in "Continue playing". Your saves aren't touched.`,
+      h("button", {
+        class: "btn btn-sm", type: "button", disabled: !activityCount,
+        onclick: (e: Event) => { for (const g of GAMES) forgetActivity(g.id); (e.currentTarget as HTMLButtonElement).disabled = true; toast("Cleared"); },
+      }, icon("eraser", 16), "Clear")),
+    setting("Reset settings", "Put sound, look and theme, controller and playing choices back as they came. Your games and saves aren't touched.",
+      resetButton(ctx)),
+  ];
 }
 
 /** Greys out a setting that can't apply right now (volume, with sounds off). */
@@ -287,103 +298,174 @@ function autostartPicker(): HTMLElement {
   return box;
 }
 
-export const SettingsView: View = ctx => {
-  const s = ctx.account;
-  const installRow = (() => {
-    if (inDesktopApp()) {
-      const mac = appOs() === "mac";
-      return setting("App", `You're playing in ${PLATFORM.name} for ${mac ? "Mac" : "Windows"}, version ${window.__TUCKZED_APP__!.version}. It updates itself, and ${mac ? "Control-Command-F" : "F11"} makes it full screen.`,
-        h("span", { class: "chip chip-good" }, icon("check", 14), mac ? "Mac app" : "Windows app"));
-    }
-    if (installed()) return setting("App", `${PLATFORM.name} is installed on this device.`, h("span", { class: "chip" }, icon("check", 14), "Installed"));
-    if (canInstall()) {
-      return setting("Install the app", "Play full screen, straight from your home screen or dock.",
-        h("button", { class: "btn btn-sm", type: "button", onclick: async () => { if (await install()) toast("Installed", "good"); } }, icon("download", 16), "Install"));
-    }
-    return setting("Install the app", isIOS()
-      ? "Tap the Share button (in Safari it may be under ⋯), then \"Add to Home Screen\". It opens full screen, like an app."
-      : "Use your browser's menu and choose \"Install\" or \"Add to Home Screen\".", null);
-  })();
+/** The settings, one category at a time, like the console's System blade. */
+const CATEGORIES = [
+  { id: "account", label: "Account", icon: "user" },
+  { id: "sound", label: "Sound", icon: "soundOn" },
+  { id: "look", label: "Look", icon: "palette" },
+  { id: "controller", label: "Controller", icon: "gamepad" },
+  { id: "playing", label: "Playing", icon: "play" },
+  { id: "system", label: "System", icon: "monitor" },
+  { id: "about", label: "About", icon: "info" },
+] as const;
+type Category = (typeof CATEGORIES)[number]["id"];
 
-  const activityCount = recentActivity().length;
-  return h("div", { class: "page" },
-    h("header", { class: "page-head" }, h("div", null, h("h1", null, "Settings"), h("p", null, "Your account and how the launcher works on this device"))),
-    h("div", { class: "settings" },
-      accountCard(ctx),
-      h("section", { class: "card card-pad" },
-        h("h2", { class: "card-title" }, icon("soundOn", 18), "Sound"),
-        setting("Sounds", "Little pops and dings when you point at and press things.",
-          segmented<"on" | "off">("Sounds", ctx.prefs.sound ? "on" : "off", [["on", "On"], ["off", "Off"]], v => {
-            ctx.setPrefs({ sound: v === "on" });
-            if (v === "on") sfx("on");
-          })),
-        dimIf(!ctx.prefs.sound, setting("Volume", ctx.prefs.sound ? "How loud those sounds are. Each game has its own volume." : "Turn sounds on to choose how loud they are. Each game has its own volume.",
-          segmented<Prefs["volume"]>("Volume", ctx.prefs.volume, [["low", "Low"], ["medium", "Medium"], ["high", "High"]], volume => {
-            ctx.setPrefs({ volume });
-            sfx("pick");
-          }, !ctx.prefs.sound)))),
-      h("section", { class: "card card-pad" },
-        h("h2", { class: "card-title" }, icon("eye", 18), "Look and motion"),
-        setting("Motion", "Less: pages swap without sliding, tiles don't sweep or pop in, and nothing bounces.",
-          segmented<Prefs["motion"]>("Motion", ctx.prefs.motion, [["auto", "Full"], ["less", "Less"]], motion => ctx.setPrefs({ motion }))),
-        h("div", { class: "setting setting-wide" },
-          h("div", null, h("b", null, "Theme"), h("small", null, "The scene behind every page.")),
-          themePicker(ctx.prefs.theme, theme => ctx.setPrefs({ theme }))),
-        setting("Background", "Whether the theme's lights and ribbons drift slowly, or hold still.",
-          segmented<Prefs["background"]>("Background", ctx.prefs.background, [["moving", "Moving"], ["still", "Still"]], background => ctx.setPrefs({ background })))),
-      h("section", { class: "card card-pad" },
-        h("h2", { class: "card-title" }, icon("gamepad", 18), "Controller"),
-        setting("Button icons", "Which buttons the hints show: the controller you're holding, or always one kind.",
-          segmented<Prefs["buttons"]>("Button icons", ctx.prefs.buttons, [["auto", "Auto"], ["xbox", "Xbox"], ["ps", "PlayStation"]], buttons => ctx.setPrefs({ buttons }))),
-        setting("Button hints", "What each button does, along the foot of the page while you use a controller.",
-          segmented<"on" | "off">("Button hints", ctx.prefs.hints ? "on" : "off", [["on", "Show"], ["off", "Hide"]], v => ctx.setPrefs({ hints: v === "on" }))),
-        padRow(),
-        setting("Shortcuts", "Every key and button, on one card.",
-          h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: shortcuts }, icon("keyboard", 16), "Show"))),
-      h("section", { class: "card card-pad" },
-        h("h2", { class: "card-title" }, icon("play", 18), "Playing"),
-        !inDesktopApp() && setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
-          segmented<Prefs["openIn"]>("Open games", ctx.prefs.openIn, [["same", "This tab"], ["new", "New tab"]], openIn => ctx.setPrefs({ openIn }))),
-        offerDesktopApp() && setting(`${PLATFORM.name} for Windows and Mac`,
-          `The whole platform in a window of its own on your computer${deviceOs() ? ` (this one's a ${deviceOs() === "mac" ? "Mac" : "Windows PC"})` : ""}. It stays up to date with the site, and updates itself.`,
-          h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: openDesktopApp }, icon("download", 16), "Download")),
-        installRow,
-        appCanNotify() && setting("Notifications", "When the app isn't in front, a friend's message or invite shows as your computer's own notification.",
-          segmented<"on" | "off">("Notifications", appNotify() ? "on" : "off", [["on", "On"], ["off", "Off"]], v => setAppNotify(v === "on"))),
-        appCanDiscord() && setting("Show on Discord", "While the app's open, your Discord status shows the game you're playing, for how long, and your party.",
-          segmented<"on" | "off">("Show on Discord", discordStatus() ? "on" : "off", [["on", "On"], ["off", "Off"]], v => setDiscordStatus(v === "on"))),
-        appCan("autostart") && setting("Open with your computer", "Start the app when you sign in, waiting in the taskbar or Dock until you want it.", autostartPicker()),
-        inDesktopApp() && (appCan("uninstall")
-          ? setting("Uninstall the app", `Remove ${PLATFORM.name} for ${appOs() === "mac" ? "Mac from this Mac" : "Windows from this PC"}. Your account and saves stay on ${PLATFORM.domain}.`,
-            h("button", { class: "btn btn-sm btn-danger", type: "button", "data-sfx": "open", onclick: confirmUninstall }, icon("trash", 16), "Uninstall"))
-          : setting("Uninstall the app", appOs() === "mac" ? "Quit the app, then drag tuckzed from Applications to the Trash." : "In Windows Settings: Apps, then Installed apps, then tuckzed, then Uninstall.", null))),
-      systemCard(),
-      h("section", { class: "card card-pad" },
-        h("h2", { class: "card-title" }, icon("history", 18), "Data on this device"),
-        setting("Recently played", `${activityCount} ${activityCount === 1 ? "entry" : "entries"} in "Continue playing". Your saves aren't touched.`,
-          h("button", {
-            class: "btn btn-sm", type: "button", disabled: !activityCount,
-            onclick: (e: Event) => { for (const g of GAMES) forgetActivity(g.id); (e.currentTarget as HTMLButtonElement).disabled = true; toast("Cleared"); },
-          }, "Clear")),
-        setting("Launcher settings", "Put sound, look and theme, controller and playing choices back as they came. Your games and saves aren't touched.",
-          resetButton(ctx))),
-      s.status === "signed-in" && s.profile && h("section", { class: "card card-pad danger-zone" },
-        h("h2", { class: "card-title" }, icon("trash", 18), "Delete account"),
-        setting("Delete your account", "Removes your profile, cloud saves and play time for good.",
-          h("button", { class: "btn btn-sm btn-danger", type: "button", onclick: () => deleteAccount(s.profile!.username) }, "Delete"))),
-      h("section", { class: "card card-pad" },
-        h("h2", { class: "card-title" }, icon("info", 18), "About"),
-        h("div", { class: "credits" },
-          h("p", null, h("b", null, PLATFORM.name), ` · ${PLATFORM.domain}`),
-          h("p", null, `${GAMES.length} ${GAMES.length === 1 ? "game" : "games"}: ${GAMES.map(g => `${g.title} ${g.version}`).join(", ")}`),
-          h("p", null, "Most games, music and sounds are made for this site. Some games and 3D models come from other creators and are used under their licences, credited on each game's page."),
-          h("details", { class: "avatar-credits" },
-            h("summary", null, `Avatars: ${AVATAR_PACKS.length} packs by ${new Set(AVATAR_PACKS.map(p => p.credit.by)).size} artists, put together with DiceBear`),
-            h("ul", null, ...AVATAR_PACKS.map(p => h("li", null,
-              h("b", null, p.name), ": ",
-              h("a", { href: p.credit.url, target: "_blank", rel: "noopener" }, p.credit.work), ` by ${p.credit.by} (${p.credit.license})`))),
-            h("p", null, "On coloured backgrounds made for this site.")),
-          s.status === "disabled" && h("p", { class: "muted" }, "Accounts aren't set up on this copy of the site, so everything stays on this device."))),
-    ),
-  );
+const isCategory = (v: string | undefined): v is Category => CATEGORIES.some(c => c.id === v);
+const PHONE = "(max-width: 760px)";
+
+/** One line under each category in the list: what it's set to now. */
+function summary(id: Category, ctx: ViewContext): string {
+  const p = ctx.prefs;
+  const s = ctx.account;
+  switch (id) {
+    case "account": return s.status === "signed-in" && s.profile ? `@${s.profile.username}` : s.status === "disabled" ? "Saved on this device" : "Playing as a guest";
+    case "sound": return p.sound ? `On · ${p.volume}` : "Off";
+    case "look": return `${THEMES.find(t => t[0] === p.theme)?.[1] ?? "Ribbons"} · ${p.motion === "less" ? "less motion" : p.background}`;
+    case "controller": return p.buttons === "auto" ? "Button icons to match" : p.buttons === "ps" ? "PlayStation buttons" : "Xbox buttons";
+    case "playing": return inDesktopApp() ? "In the app" : p.openIn === "new" ? "Games open in a new tab" : "Games open in this tab";
+    case "system": return "Clock, offline, updates, storage";
+    case "about": return `${GAMES.length} games · credits`;
+  }
+}
+
+function installRow(): HTMLElement {
+  if (inDesktopApp()) {
+    const mac = appOs() === "mac";
+    return setting("App", `You're playing in ${PLATFORM.name} for ${mac ? "Mac" : "Windows"}, version ${window.__TUCKZED_APP__!.version}. It updates itself, and ${mac ? "Control-Command-F" : "F11"} makes it full screen.`,
+      h("span", { class: "chip chip-good" }, icon("check", 14), mac ? "Mac app" : "Windows app"));
+  }
+  if (installed()) return setting("App", `${PLATFORM.name} is installed on this device.`, h("span", { class: "chip" }, icon("check", 14), "Installed"));
+  if (canInstall()) {
+    return setting("Install the app", "Play full screen, straight from your home screen or dock.",
+      h("button", { class: "btn btn-sm", type: "button", onclick: async () => { if (await install()) toast("Installed", "good"); } }, icon("download", 16), "Install"));
+  }
+  return setting("Install the app", isIOS()
+    ? "Tap the Share button (in Safari it may be under ⋯), then \"Add to Home Screen\". It opens full screen, like an app."
+    : "Use your browser's menu and choose \"Install\" or \"Add to Home Screen\".", null);
+}
+
+/** What each category holds. */
+function rows(id: Category, ctx: ViewContext): Child[] {
+  const s = ctx.account;
+  switch (id) {
+    case "account": return accountRows(ctx);
+    case "sound": return [
+      setting("Sounds", "Little clicks and chimes when you point at and press things.",
+        segmented<"on" | "off">("Sounds", ctx.prefs.sound ? "on" : "off", [["on", "On"], ["off", "Off"]], v => {
+          ctx.setPrefs({ sound: v === "on" });
+          if (v === "on") sfx("on");
+        })),
+      dimIf(!ctx.prefs.sound, setting("Volume", ctx.prefs.sound ? "How loud those sounds are. Each game has its own volume." : "Turn sounds on to choose how loud they are. Each game has its own volume.",
+        segmented<Prefs["volume"]>("Volume", ctx.prefs.volume, [["low", "Low"], ["medium", "Medium"], ["high", "High"]], volume => {
+          ctx.setPrefs({ volume });
+          sfx("pick");
+        }, !ctx.prefs.sound))),
+    ];
+    case "look": return [
+      h("div", { class: "setting setting-wide" },
+        h("div", null, h("b", null, "Theme"), h("small", null, "The scene behind every page.")),
+        themePicker(ctx.prefs.theme, theme => ctx.setPrefs({ theme }))),
+      setting("Background", "Whether the theme's lights and ribbons drift slowly, or hold still.",
+        segmented<Prefs["background"]>("Background", ctx.prefs.background, [["moving", "Moving"], ["still", "Still"]], background => ctx.setPrefs({ background }))),
+      setting("Motion", "Less: pages swap without sliding, and nothing moves that doesn't have to.",
+        segmented<Prefs["motion"]>("Motion", ctx.prefs.motion, [["auto", "Full"], ["less", "Less"]], motion => ctx.setPrefs({ motion }))),
+    ];
+    case "controller": return [
+      setting("Button icons", "Which buttons the hints show: the controller you're holding, or always one kind.",
+        segmented<Prefs["buttons"]>("Button icons", ctx.prefs.buttons, [["auto", "Auto"], ["xbox", "Xbox"], ["ps", "PlayStation"]], buttons => ctx.setPrefs({ buttons }))),
+      setting("Button hints", "What each button does, along the foot of the page while you use a controller.",
+        segmented<"on" | "off">("Button hints", ctx.prefs.hints ? "on" : "off", [["on", "Show"], ["off", "Hide"]], v => ctx.setPrefs({ hints: v === "on" }))),
+      padRow(),
+      setting("Shortcuts", "Every key and button, on one card.",
+        h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: shortcuts }, icon("keyboard", 16), "Show")),
+    ];
+    case "playing": return [
+      !inDesktopApp() && setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
+        segmented<Prefs["openIn"]>("Open games", ctx.prefs.openIn, [["same", "This tab"], ["new", "New tab"]], openIn => ctx.setPrefs({ openIn }))),
+      offerDesktopApp() && setting(`${PLATFORM.name} for Windows and Mac`,
+        `The whole platform in a window of its own on your computer${deviceOs() ? ` (this one's a ${deviceOs() === "mac" ? "Mac" : "Windows PC"})` : ""}. It stays up to date with the site, and updates itself.`,
+        h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: openDesktopApp }, icon("download", 16), "Download")),
+      installRow(),
+      appCanNotify() && setting("Notifications", "When the app isn't in front, a friend's message or invite shows as your computer's own notification.",
+        segmented<"on" | "off">("Notifications", appNotify() ? "on" : "off", [["on", "On"], ["off", "Off"]], v => setAppNotify(v === "on"))),
+      appCanDiscord() && setting("Show on Discord", "While the app's open, your Discord status shows the game you're playing, for how long, and your party.",
+        segmented<"on" | "off">("Show on Discord", discordStatus() ? "on" : "off", [["on", "On"], ["off", "Off"]], v => setDiscordStatus(v === "on"))),
+      appCan("autostart") && setting("Open with your computer", "Start the app when you sign in, waiting in the taskbar or Dock until you want it.", autostartPicker()),
+      inDesktopApp() && (appCan("uninstall")
+        ? setting("Uninstall the app", `Remove ${PLATFORM.name} for ${appOs() === "mac" ? "Mac from this Mac" : "Windows from this PC"}. Your account and saves stay on ${PLATFORM.domain}.`,
+          h("button", { class: "btn btn-sm btn-danger", type: "button", "data-sfx": "open", onclick: confirmUninstall }, icon("trash", 16), "Uninstall"))
+        : setting("Uninstall the app", appOs() === "mac" ? "Quit the app, then drag tuckzed from Applications to the Trash." : "In Windows Settings: Apps, then Installed apps, then tuckzed, then Uninstall.", null)),
+    ];
+    case "system": return systemRows(ctx);
+    case "about": return [
+      h("div", { class: "about-id" },
+        h("img", { src: `${import.meta.env.BASE_URL}icons/icon-192.png`, alt: "", width: 56, height: 56 }),
+        h("div", null, h("b", null, PLATFORM.name), h("small", null, PLATFORM.domain))),
+      h("ul", { class: "about-games" }, GAMES.map(g => h("li", null, h("span", null, g.title), h("small", null, `version ${g.version}`)))),
+      h("div", { class: "credits" },
+        h("p", null, "Most games, music and sounds are made for this site. Some games and 3D models come from other creators and are used under their licences, credited on each game's page."),
+        h("details", { class: "avatar-credits" },
+          h("summary", null, `Avatars: ${AVATAR_PACKS.length} packs by ${new Set(AVATAR_PACKS.map(p => p.credit.by)).size} artists, put together with DiceBear`),
+          h("ul", null, ...AVATAR_PACKS.map(p => h("li", null,
+            h("b", null, p.name), ": ",
+            h("a", { href: p.credit.url, target: "_blank", rel: "noopener" }, p.credit.work), ` by ${p.credit.by} (${p.credit.license})`))),
+          h("p", null, "On coloured backgrounds made for this site.")),
+        s.status === "disabled" && h("p", { class: "muted" }, "Accounts aren't set up on this copy of the site, so everything stays on this device.")),
+    ];
+  }
+}
+
+/**
+ * Settings, the way the console laid out its System page: the categories in a list, and the one
+ * you've chosen beside it. On a phone they're two screens: the list, then the category, with Back.
+ */
+export const SettingsView: View = ctx => {
+  const wanted = ctx.route.parts[1];
+  let chosen: Category | null = isCategory(wanted) ? wanted : null;
+  // (with none chosen, a wide screen opens on the first; a phone shows the list)
+  const shownId = () => chosen ?? (matchMedia(PHONE).matches ? null : "account");
+
+  const list = h("nav", { class: "sys-list", "aria-label": "Settings" },
+    CATEGORIES.map(c => h("a", { class: "sys-item", href: link(`settings/${c.id}`), "data-id": c.id, "data-sfx": "pick" },
+      h("span", { class: "sys-ic", "aria-hidden": "true" }, icon(c.icon, 22)),
+      h("span", { class: "sys-text" }, h("b", null, c.label), h("small", null, summary(c.id, ctx))),
+      h("span", { class: "sys-go", "aria-hidden": "true" }, icon("chevronRight", 18)))));
+  const panel = h("section", { class: "sys-panel card" });
+  const wrap = h("div", { class: "sys" }, list, panel);
+
+  const draw = (animate: boolean) => {
+    const id = shownId();
+    wrap.classList.toggle("has-panel", !!id);
+    for (const a of list.querySelectorAll<HTMLElement>(".sys-item")) {
+      if (a.dataset.id === id) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+    if (!id) return void panel.replaceChildren();
+    const c = CATEGORIES.find(x => x.id === id)!;
+    panel.replaceChildren(
+      h("header", { class: "sys-head" },
+        h("a", { class: "sys-back", href: link("settings"), "aria-label": "All settings" }, icon("chevronLeft", 20)),
+        icon(c.icon, 22), h("h2", null, c.label)),
+      h("div", { class: "sys-body" }, rows(id, ctx)));
+    if (animate) {
+      panel.classList.remove("sys-in");
+      void panel.offsetWidth;
+      panel.classList.add("sys-in");
+    }
+  };
+  draw(false);
+
+  const page = h("div", { class: "page page-settings", "data-section": "settings" },
+    h("header", { class: "page-head" }, h("div", null, h("h1", null, "Settings"), h("p", null, "Your account, and how tuckzed works on this device"))),
+    wrap) as RoutedPage;
+  // Another category: the list stays, only the panel changes.
+  page.reroute = route => {
+    if ((route.parts[0] ?? "") !== "settings") return false;
+    const next = route.parts[1];
+    chosen = isCategory(next) ? next : null;
+    draw(true);
+    if (matchMedia(PHONE).matches) window.scrollTo(0, 0);
+    return true;
+  };
+  return page;
 };

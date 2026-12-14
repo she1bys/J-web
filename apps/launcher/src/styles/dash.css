@@ -41,17 +41,17 @@ html.dash .space {
 }
 html.dash .space i { position: absolute; display: block; pointer-events: none; will-change: transform; }
 html.dash .space .glow { border-radius: 50%; }
-html.dash .glow-a { width: 80vmax; height: 60vmax; left: 40%; top: -30vmax; background: radial-gradient(closest-side, var(--sc-g1), transparent); animation: dash-wander-a 19s ease-in-out infinite alternate; }
-html.dash .glow-b { width: 70vmax; height: 50vmax; left: -25vmax; bottom: -25vmax; background: radial-gradient(closest-side, var(--sc-g2), transparent); animation: dash-wander-b 23s ease-in-out infinite alternate; }
-html.dash .glow-c { width: 50vmax; height: 40vmax; left: 30%; top: 35%; background: radial-gradient(closest-side, var(--sc-g3), transparent); animation: dash-wander-c 16s ease-in-out infinite alternate; }
+html.dash .glow-a { width: 80vmax; height: 60vmax; left: 40%; top: -30vmax; background: radial-gradient(closest-side, var(--sc-g1), transparent); animation: dash-wander-a 30s ease-in-out infinite alternate; }
+html.dash .glow-b { width: 70vmax; height: 50vmax; left: -25vmax; bottom: -25vmax; background: radial-gradient(closest-side, var(--sc-g2), transparent); animation: dash-wander-b 36s ease-in-out infinite alternate; }
+html.dash .glow-c { width: 50vmax; height: 40vmax; left: 30%; top: 35%; background: radial-gradient(closest-side, var(--sc-g3), transparent); animation: dash-wander-c 26s ease-in-out infinite alternate; }
 html.dash .space .wave {
   left: -30%; width: 160%; height: 50%; border-radius: 50%;
   border-top: 40px solid var(--sc-w1); filter: blur(9px);
-  animation: dash-flow 13s ease-in-out infinite alternate;
+  animation: dash-flow 22s ease-in-out infinite alternate;
 }
 html.dash .wave-a { top: 30%; rotate: -7deg; }
-html.dash .wave-b { top: 50%; rotate: -3deg; border-top-width: 22px; border-top-color: var(--sc-w2); animation-duration: 17s; animation-direction: alternate-reverse; }
-html.dash .wave-c { top: 64%; rotate: 4deg; border-top-width: 10px; border-top-color: var(--sc-w3); filter: blur(4px); animation-duration: 11s; animation-delay: -6s; }
+html.dash .wave-b { top: 50%; rotate: -3deg; border-top-width: 22px; border-top-color: var(--sc-w2); animation-duration: 28s; animation-direction: alternate-reverse; }
+html.dash .wave-c { top: 64%; rotate: 4deg; border-top-width: 10px; border-top-color: var(--sc-w3); filter: blur(4px); animation-duration: 18s; animation-delay: -9s; }
 @keyframes dash-flow {
   0% { transform: translate(-10%, 4%) scaleY(0.75); }
   50% { transform: translate(1%, -8%) scaleY(1.25); }
@@ -262,7 +262,7 @@ html.dash .dash-home { justify-content: start; }
   html.dash .account-chip .who, html.dash .chip-slot .btn-ghost { display: none; }
 }
 /* the settings cog turns by one tooth when you're on its tile */
-.dt-settings .dt-icon svg { transition: transform 0.5s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.dt-settings .dt-icon svg { transition: transform 0.5s var(--ease); }
 .dt-settings:hover .dt-icon svg, .dt-settings:focus-visible .dt-icon svg, html[data-input="pad"] .dt-settings:focus .dt-icon svg { transform: rotate(45deg); }
 
 /* What's new on a short tile (a tablet, a phone held sideways): its words step back line by line

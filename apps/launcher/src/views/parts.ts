@@ -41,8 +41,9 @@ export function genreChip(genre: string): HTMLElement {
   return h("span", { class: "chip chip-candy", style: { "--c": candyFor(genre) } }, genre);
 }
 
-export function sectionHead(title: string, extra?: Child): HTMLElement {
-  return h("div", { class: "section-head" }, h("h2", null, title), extra);
+/** A section's heading, with its icon (the same family as the panels' title bars). */
+export function sectionHead(title: string, extra?: Child, ic?: string): HTMLElement {
+  return h("div", { class: "section-head" }, h("h2", null, ic && icon(ic, 24), title), extra);
 }
 
 /** The Play button: a real link (so middle click works), which shows the loading card before going. */

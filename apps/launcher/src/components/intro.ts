@@ -30,14 +30,12 @@ export function finishIntro(): void {
 
     // the wordmark, to where the corner's is (when there's one on this page and room for it)
     const word = el.querySelector<SVGSVGElement>(".in-word");
-    let glided = false;
     const corner = document.querySelector<SVGSVGElement>(".corner-brand .wordmark");
     const to = corner?.getBoundingClientRect();
     if (word && to && to.width > 0 && !calm) {
       word.getAnimations({ subtree: true }).forEach(a => a.finish());
       const from = word.getBoundingClientRect();
       sfx("glide");
-      glided = true;
       word.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`;
     } else {
       el.classList.add("fade"); // nowhere to go: it fades where it is
@@ -49,10 +47,6 @@ export function finishIntro(): void {
       // the corner's own wordmark takes over, in the same frame, exactly where the glide ended
       el.remove();
       root.classList.remove("intro", "intro-leaving", "intro-calm");
-      // the corner's wordmark waves as it lands
-      const wm = glided ? document.querySelector(".corner-brand .wordmark") : null;
-      wm?.classList.add("wm-hop");
-      window.setTimeout(() => wm?.classList.remove("wm-hop"), 900);
       for (const v of ["--in-bg1", "--in-bg2", "--in-bg3", "--in-a", "--in-a2", "--in-ink"]) root.style.removeProperty(v);
     }, calm ? 220 : 740);
   };
@@ -84,12 +78,12 @@ function cascade(): void {
   let els = onScreen(`${bar}, #main .dash-feature, #main .dt, #main .dash-foot`);
   if (els.length < 8) els = onScreen(`${bar}, #main .card, #main section`);
   if (els.length < 4) {
-    document.getElementById("app")?.animate([{ opacity: 0, transform: "scale(1.025)" }, { opacity: 1, transform: "none" }], { duration: 700, easing: "cubic-bezier(.2,.7,.2,1)" });
+    document.getElementById("app")?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "cubic-bezier(.2,.7,.2,1)" });
     return;
   }
   for (const e of els) {
     const r = e.getBoundingClientRect();
-    const delay = 20 + (r.left / innerWidth) * 240 + (r.top / innerHeight) * 220;
-    e.animate([{ opacity: 0, transform: "translateY(22px) scale(.95)" }, { opacity: 1, transform: "none" }], { duration: 520, delay, easing: "cubic-bezier(.2,.8,.25,1.08)", fill: "backwards" });
+    const delay = 20 + (r.left / innerWidth) * 160 + (r.top / innerHeight) * 140;
+    e.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" });
   }
 }

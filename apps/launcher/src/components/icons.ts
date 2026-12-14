@@ -59,6 +59,7 @@ const PATHS: Record<string, string> = {
   headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>',
   eraser: '<path d="m4 15 9-9 7 7-6 6H8z"/><path d="M9 19h11M9.5 9.5l7 7"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 15-4.5-4.5L7 20"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-.8 1.3-1.8-.4-1.2.3-2.2 1.6-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/>',
 };
 
@@ -98,18 +99,6 @@ export function logoWord(size = 28, idle = false, still = false): SVGSVGElement 
     svg.append(arrive);
   });
   return svg;
-}
-
-/** Set the wordmarks inside `el` waving when it's pointed at or chosen. */
-export function waveOnHover(el: HTMLElement): void {
-  const go = () => {
-    const svg = el.querySelector<SVGSVGElement>(".wordmark");
-    if (!svg || svg.classList.contains("wm-hop")) return;
-    svg.classList.add("wm-hop");
-    setTimeout(() => svg.classList.remove("wm-hop"), 900);
-  };
-  el.addEventListener("pointerenter", go);
-  el.addEventListener("focus", go);
 }
 
 /** The Discord mark (from Simple Icons, CC0), in the current text colour. */

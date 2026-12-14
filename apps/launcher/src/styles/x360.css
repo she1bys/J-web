@@ -220,8 +220,8 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
     background: none; box-shadow: none; text-shadow: none;
     transition: color 0.25s var(--ease);
   }
-  html.dash .tab-link > span:last-child { display: inline-block; transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
-  html.dash .tab-ic { display: grid; place-items: center; width: 40px; height: 28px; transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+  html.dash .tab-link > span:last-child { display: inline-block; transition: transform 0.35s var(--ease); }
+  html.dash .tab-ic { display: grid; place-items: center; width: 40px; height: 28px; transition: transform 0.35s var(--ease); }
   html.dash .tab-ic svg { width: 22px; height: 22px; }
   html.dash .tab-link[aria-current="page"] { color: var(--dash-ink); font-weight: 600; background: none; box-shadow: none; }
   html.dash .tab-link[aria-current="page"] .tab-ic { transform: translateY(-2px) scale(1.28); }
@@ -235,7 +235,7 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
     left: max(4px, env(safe-area-inset-left));
     width: calc((100% - max(4px, env(safe-area-inset-left)) - max(4px, env(safe-area-inset-right))) / var(--n));
     transform: translateX(calc(var(--i, 0) * 100%));
-    transition: transform 0.45s cubic-bezier(0.32, 1.25, 0.42, 1), opacity 0.2s;
+    transition: transform 0.45s var(--ease), opacity 0.2s;
     pointer-events: none;
   }
   html.dash .tabbar[data-none] .tab-glow { opacity: 0; }
@@ -250,11 +250,9 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
     content: ""; position: absolute; left: 10%; right: 10%; top: -1px; height: 3px; border-radius: 0 0 3px 3px;
     background: linear-gradient(90deg, transparent, rgb(142 219 70 / 0.55) 22%, rgb(214 250 180 / 0.95) 50%, rgb(142 219 70 / 0.55) 78%, transparent);
     box-shadow: 0 0 10px 1px rgb(142 219 70 / 0.35);
-    transition: transform 0.45s cubic-bezier(0.32, 1.25, 0.42, 1);
-    animation: ring-glow 2.8s ease-in-out infinite;
+    transition: transform 0.45s var(--ease);
   }
   html.dash .tabbar.moving .tab-glow::after { transform: scaleX(1.5); transition-duration: 0.18s; }
-  @keyframes ring-glow { 50% { opacity: 0.7; } }
   html.dash .tab-link .nav-badge { top: 4px; right: calc(50% - 30px); }
 }
 @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
@@ -320,20 +318,20 @@ html.dash .chip.chip-good { background: var(--x-green, #5db12f); color: #fff; }
 .fh-name { flex: 1; min-width: 0; display: grid; gap: 2px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fh-name small { font-weight: 500; font-size: 13px; opacity: 0.75; }
 
-/* the wordmark, in the window's top-left corner (components in app/Launcher.ts): its letters rise in
-   one by one, sink away one by one as you scroll down, and rise again when you scroll back up */
+/* the wordmark, in the window's top-left corner (components in app/Launcher.ts): it rises in once a
+   visit, fades up out of the way as you scroll down, and back as soon as you scroll up */
 .brand.corner-brand { position: fixed; z-index: 26; top: calc(14px + env(safe-area-inset-top)); left: max(18px, env(safe-area-inset-left)); height: 44px; }
-.corner-brand.away { pointer-events: none; }
-.corner-brand.away .wordmark .wm-l, .corner-brand.away .wordmark .wm-dot { animation: wm-out 0.32s cubic-bezier(0.5, 0, 0.75, 0) calc(var(--i) * 30ms) both; }
-@keyframes wm-out { to { opacity: 0; transform: translateY(-70%) scale(0.85); } }
+.brand.corner-brand { transition: opacity 0.2s linear, translate 0.25s var(--ease); }
+.corner-brand.away { pointer-events: none; opacity: 0; translate: 0 -8px; }
 /* (the tabs start clear of it where they aren't centred) */
 @media (min-width: 721px) { html.dash .topbar { padding-left: max(190px, calc((100% - var(--max)) / 2 + 24px)); } }
 @media (max-width: 720px) {
   .brand.corner-brand { top: calc(10px + env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); }
   .corner-brand .wordmark { height: 26px; width: auto; }
 }
-@media (prefers-reduced-motion: reduce) { .corner-brand.away .wordmark .wm-l, .corner-brand.away .wordmark .wm-dot { animation: none; opacity: 0; } }
-html[data-motion="less"] .corner-brand.away .wordmark .wm-l, html[data-motion="less"] .corner-brand.away .wordmark .wm-dot { animation: none; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .brand.corner-brand { transition: opacity 0.2s linear; } .corner-brand.away { translate: none; } }
+html[data-motion="less"] .brand.corner-brand { transition: opacity 0.2s linear; }
+html[data-motion="less"] .corner-brand.away { translate: none; }
 
 /* ——— tuckzed. for Windows: the button on Home's foot bar, and its window ——— */
 .foot-app { margin-left: auto; }
@@ -377,7 +375,7 @@ html.dash .dialog.app-dialog { width: min(480px, calc(100vw - 32px)); }
   display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 10px 10px 10px;
   background: linear-gradient(180deg, #4a4f55, #2c3034); color: #fff; border-radius: 10px; border-bottom: 3px solid #8edb46;
   box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.14);
-  animation: wb-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15);
+  animation: wb-in 0.5s var(--ease);
 }
 .wb.out { opacity: 0; translate: -50% 14px; transition: opacity 0.3s, translate 0.3s; }
 .wb-cover { flex: none; width: 58px; height: 58px; border-radius: 6px; background: var(--tint, #555) center / cover; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.18); }

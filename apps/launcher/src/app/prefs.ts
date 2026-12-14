@@ -19,6 +19,8 @@ export interface Prefs {
   buttons: "auto" | "xbox" | "ps";
   /** The strip of controller hints at the foot of the page (and the legend on Home). */
   hints: boolean;
+  /** The clock in the top bar: as this device writes the time, or always 12- or 24-hour. */
+  clock: "auto" | "12" | "24";
 }
 
 /** The scenes to choose from, and what they're called. */
@@ -39,7 +41,7 @@ export const THEMES = [
 export type Theme = (typeof THEMES)[number][0];
 
 const KEY = `${PLATFORM.storagePrefix}.prefs`;
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: "medium", openIn: "same", motion: "auto", background: "moving", theme: "ribbons", buttons: "auto", hints: true };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: "medium", openIn: "same", motion: "auto", background: "moving", theme: "ribbons", buttons: "auto", hints: true, clock: "auto" };
 
 const pick = <T>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
 
@@ -56,6 +58,7 @@ export function loadPrefs(): Prefs {
     theme: pick(s.theme, THEMES.map(t => t[0]), d.theme),
     buttons: pick(s.buttons, ["auto", "xbox", "ps"] as const, d.buttons),
     hints: typeof s.hints === "boolean" ? s.hints : d.hints,
+    clock: pick(s.clock, ["auto", "12", "24"] as const, d.clock),
   };
 }
 export const savePrefs = (p: Prefs): void => void writeJSON(KEY, p);

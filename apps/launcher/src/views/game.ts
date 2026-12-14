@@ -86,7 +86,7 @@ function howToPlay(game: Game): HTMLElement {
   const touch = matchMedia("(pointer: coarse)").matches;
   const pad = navigator.getGamepads?.().some(Boolean);
   show(pad && controls.includes("gamepad") ? "gamepad" : touch && controls.includes("touch") ? "touch" : controls[0]);
-  return h("section", { class: "section" }, sectionHead("How to play"), h("div", { class: "card card-pad" }, tabs, body));
+  return h("section", { class: "section" }, sectionHead("How to play", undefined, "gamepad"), h("div", { class: "card card-pad" }, tabs, body));
 }
 
 /** The game's trophies: how far along you are, then every one (earned first), with how to win it. */
@@ -96,7 +96,7 @@ function trophiesSection(game: Game): HTMLElement | false {
   if (!list) return false;
   const p = trophyProgress(game.id, earned);
   return h("section", { class: "section", id: "trophies" },
-    sectionHead("Trophies", h("span", { class: "count" }, `${p.earned}/${p.total}`)),
+    sectionHead("Trophies", h("span", { class: "count" }, `${p.earned}/${p.total}`), "trophy"),
     h("div", { class: "card card-pad tg-card" },
       h("div", { class: "tg-head" },
         h("span", { class: "gs-bar", role: "progressbar", "aria-label": "Trophy progress", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(p.share * 100)) },
@@ -178,15 +178,15 @@ export const GameView: View = ctx => {
     touchNote(game),
     h("div", { class: "game-layout" },
       h("div", null,
-        h("section", { class: "about" }, sectionHead("About"), game.description.map(p => h("p", null, p))),
+        h("section", { class: "about" }, sectionHead("About", undefined, "info"), game.description.map(p => h("p", null, p))),
         h("section", { class: "section" },
-          sectionHead("Screenshots", h("span", { class: "count" }, String(game.shots.length))),
+          sectionHead("Screenshots", h("span", { class: "count" }, String(game.shots.length)), "image"),
           game.shots.length
             ? h("div", { class: "gallery" }, game.shots.map((s, i) =>
               h("button", { type: "button", class: "shot", "aria-label": `View screenshot: ${s.caption}`, "data-sfx": "open", onclick: () => openLightbox(game.shots, i) },
                 h("img", { src: s.small, srcset: `${s.small} 640w, ${s.url} 1280w`, sizes: "(min-width: 900px) 50vw, 100vw", alt: s.caption, loading: "lazy", decoding: "async" }), h("span", null, s.caption))))
             : empty("eye", "No screenshots yet", "Screenshots will appear here.")),
-        h("section", { class: "section" }, sectionHead("Features"),
+        h("section", { class: "section" }, sectionHead("Features", undefined, "spark"),
           h("div", { class: "features" }, game.features.map(f =>
             h("div", { class: "feature" }, h("span", { class: "ic" }, icon(f.icon, 22)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
         trophiesSection(game),
@@ -209,7 +209,7 @@ function updates(game: Game): HTMLElement {
     list.querySelectorAll<HTMLElement>("[data-later]").forEach(a => { a.hidden = false; });
     more.remove();
   });
-  return h("section", { class: "section" }, sectionHead("Updates"), list, more);
+  return h("section", { class: "section" }, sectionHead("Updates", undefined, "history"), list, more);
 }
 
 /**

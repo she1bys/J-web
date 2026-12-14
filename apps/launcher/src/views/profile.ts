@@ -506,7 +506,7 @@ export const ProfileView: View = ctx => {
       h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`), p.display_name, gamerLine(mine, true)),
     h("div", { class: "section" }, trophyCase(earnedTrophies())),
     h("div", { class: "section" }, statsCard(mine, "Your games")),
-    h("section", { class: "section" }, sectionHead("Account"),
+    h("section", { class: "section" }, sectionHead("Account", undefined, "user"),
       h("p", { class: "note" }, icon("gear", 18), h("span", null, "Change your password, sign out or delete your account in ", h("a", { href: link("settings") }, "Settings"), "."))),
   );
 };

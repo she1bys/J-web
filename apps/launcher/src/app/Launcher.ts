@@ -9,7 +9,7 @@ import { reveal } from "../components/fx";
 import { reducedMotion as reduced } from "../components/motion";
 import { placeTabBar, turnPage } from "../components/pageTurn";
 import { homeParty, partySlot } from "../components/partySlot";
-import { icon, logoWord, waveOnHover } from "../components/icons";
+import { icon, logoWord } from "../components/icons";
 import { VOLUMES, setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../components/sound";
 import { toast } from "../components/toast";
 import { welcomeBack } from "../components/welcomeBack";
@@ -163,9 +163,12 @@ export class Launcher {
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.defaultPrevented;
       const [section, sub] = currentRoute().parts;
       // Esc on a game's page (or a player's): back to where you came from, like B on a controller
-      if (e.key === "Escape" && plain && !typing && !dialog && ((section === "games" && sub) || section === "players")) {
+      // (and on a phone, from a settings category back to the list)
+      const phoneSettings = section === "settings" && !!sub && matchMedia("(max-width: 760px)").matches;
+      if (e.key === "Escape" && plain && !typing && !dialog && ((section === "games" && sub) || section === "players" || phoneSettings)) {
         e.preventDefault();
-        if (this.visited.length > 1) history.back(); else navigate(section === "games" ? "games" : "social");
+        if (phoneSettings) navigate("settings");
+        else if (this.visited.length > 1) history.back(); else navigate(section === "games" ? "games" : "social");
         sfx("back");
         return;
       }
@@ -268,14 +271,13 @@ export class Launcher {
   }
 
   private frame(): HTMLElement {
-    // the wordmark, in the window's top-left corner (outside the bar): its letters rise in, sink
-    // away as you scroll down the page, and rise again as soon as you scroll back up
+    // the wordmark, in the window's top-left corner (outside the bar): it fades out of the way as
+    // you scroll down the page, and back as soon as you scroll up
     // (it rises in letter by letter once a visit; after that it's simply there, whole, when a page opens)
     let seen = false;
     try { seen = sessionStorage.getItem("jweb.wordmark") === "1"; sessionStorage.setItem("jweb.wordmark", "1"); } catch { /* private mode */ }
-    const word = logoWord(30, true, seen);
+    const word = logoWord(30, false, seen);
     const brand = h("a", { class: "brand corner-brand", href: link(""), "aria-label": `${PLATFORM.name} home`, title: PLATFORM.name, "data-sfx": "nav" }, word);
-    waveOnHover(brand);
     let lastY = window.scrollY;
     const follow = () => {
       const y = window.scrollY;
@@ -284,8 +286,6 @@ export class Launcher {
       if (away === brand.classList.contains("away")) return;
       brand.classList.toggle("away", away);
       brand.inert = away;
-      // (once it has sunk away, coming back is the letters rising in again)
-      word.classList.remove("wm-still");
     };
     window.addEventListener("scroll", follow, { passive: true });
     // (a new page starts at the top, with it showing)
@@ -331,12 +331,21 @@ export class Launcher {
   }
 
   /** The time, in the top bar's corner as on the console (wide screens only: styles/x360.css). */
+  /** Writes the top bar's clock again (a new 12/24-hour choice shows at once). */
+  private drawClock: (() => void) | null = null;
+
   private clock(): HTMLElement {
     const el = h("time", { class: "top-clock", "aria-hidden": "true" });
+    const draw = () => {
+      const now = new Date();
+      const c = this.prefs.clock;
+      el.textContent = now.toLocaleTimeString([], { hour: c === "24" ? "2-digit" : "numeric", minute: "2-digit", ...(c === "auto" ? {} : { hour12: c === "12" }) }).toLowerCase();
+      el.dateTime = now.toISOString();
+    };
+    this.drawClock = draw;
     const tick = () => {
       const now = new Date();
-      el.textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).toLowerCase();
-      el.dateTime = now.toISOString();
+      draw();
       // (again just after the next minute turns)
       window.setTimeout(tick, 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
     };
@@ -395,6 +404,7 @@ export class Launcher {
     const p = this.prefs;
     const root = document.documentElement;
     setSoundEnabled(p.sound);
+    this.drawClock?.();
     setSoundVolume(VOLUMES[p.volume]);
     root.dataset.motion = p.motion;
     root.dataset.bg = p.background;
