@@ -1,27 +1,28 @@
 {
   "id": "chess",
   "title": "Midnight Chess",
-  "tagline": "Chess on a carved 3D wooden set, against the computer or a friend",
+  "tagline": "Chess on a carved 3D wooden set, against the computer or a friend, on one device or online",
   "description": [
     "Midnight Chess sets a carved wooden chess set out on a table under a warm lamp. Sit in your chair and look down across the board: tap a piece to see where it can go, then tap a square or drag the piece there.",
     "Every rule of real chess is here: castling, en passant, promotion, check and checkmate, and every kind of draw, from stalemate to threefold repetition.",
-    "Play three computer players, from friendly Pip to deep-thinking Orion, as white or black, or pass the device back and forth with a friend while the board turns to face whoever is to move. Take back a move when you slip, and come back to an unfinished game any time."
+    "Play three computer players, from friendly Pip to deep-thinking Orion, as white or black, or pass the device back and forth with a friend while the board turns to face whoever is to move. Take back a move when you slip, and come back to an unfinished game any time.",
+    "Signed in, challenge a friend to a game online. They get a message to join, you each play on your own device, and every move arrives on the other board as it's made. Offer a draw, resign or ask for a rematch, and pick a game up again whenever you like: there are no clocks."
   ],
   "path": "games/chess/",
   "devUrl": "http://localhost:5176/",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "released": "2026-12-05",
-  "updated": "2026-12-05",
+  "updated": "2026-12-14",
   "developer": "tuckzed",
   "accent": "#ffd24a",
   "genres": ["Board", "Strategy", "Classic"],
-  "modes": ["Vs computer", "Two players"],
-  "players": { "min": 1, "max": 2, "label": "1 or 2 players on one device" },
+  "modes": ["Vs computer", "Two players", "Online with friends"],
+  "players": { "min": 1, "max": 2, "label": "1 or 2 players, on one device or online" },
   "controls": ["touch", "keyboard"],
   "offline": true,
-  "saves": "Unfinished games and your record, on this device",
+  "saves": "Unfinished games and your record on this device; online games in your account",
   "features": [
-    { "icon": "users", "title": "Computer or a friend", "text": "Three computer players from easy to hard, or pass and play on one device." },
+    { "icon": "users", "title": "Computer or a friend", "text": "Three computer players from easy to hard, pass and play on one device, or a friend online." },
     { "icon": "trophy", "title": "Every rule", "text": "Castling, en passant, promotion, checkmate and all the draws." },
     { "icon": "eye", "title": "See your moves", "text": "Pick up a piece and its moves light up, with rings round the pieces you can take." },
     { "icon": "history", "title": "Take backs", "text": "Slipped? Take your move back and try again." },
@@ -43,6 +44,11 @@
     { "action": "Pause", "keyboard": "[Esc]", "touch": "Menu button", "gamepad": "" }
   ],
   "news": [
+    {
+      "date": "2026-12-14",
+      "title": "Play a friend online",
+      "text": "Challenge a friend from Play a friend online: they get a message to join, and you each play on your own device with the moves arriving live. Offer a draw, resign, ask for a rematch, and win the new Online victory trophy."
+    },
     {
       "date": "2026-12-05",
       "title": "Midnight Chess is here",

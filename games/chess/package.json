@@ -1,6 +1,6 @@
 {
   "name": "@joanagame/chess",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Midnight Chess: chess on a carved 3D set. Runs inside tuckzed at /games/chess/.",
   "type": "module",
