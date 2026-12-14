@@ -14,7 +14,8 @@ import { toast } from "../components/toast";
 import { TROPHY_POINTS, TROPHY_TIERS, trophyScore, trophySvg, type TrophyTier } from "../components/trophy";
 import { TROPHY_SETS, earnedTrophies, trophyCounts, type EarnedTrophy } from "@joanagame/shared/trophies";
 import { gameProgressList, latestShelf } from "../components/trophyList";
-import { bg, empty, sectionHead, shortTime, type View } from "./parts";
+import { bg, empty, shortTime, type View } from "./parts";
+import { pivot } from "../components/pivot";
 
 
 function gameStatsList(stats: Record<string, GameStats>, other?: string): HTMLElement {
@@ -491,22 +492,28 @@ export const ProfileView: View = ctx => {
     const local = Promise.resolve(localStats());
     return h("div", { class: "page" },
       meCard("Guest", h("p", { class: "muted" }, "Your avatar and progress are kept on this device."), undefined, gamerLine(local, false)),
-      h("div", { class: "section" }, trophyCase(earnedTrophies())),
       canJoin && h("section", { class: "card card-pad join-card" },
         h("div", null, h("h2", null, "Keep everything, everywhere"), h("p", null, "A free account keeps your games, trophies and play time in the cloud, and puts your name and avatar in every game.")),
         h("div", { class: "join-actions" },
           h("button", { class: "btn btn-accent", type: "button", onclick: () => openAuth("signup") }, icon("heart", 18), "Make an account"),
           h("button", { class: "btn", type: "button", onclick: () => openAuth("signin") }, "Sign in"))),
-      h("div", { class: "section" }, statsCard(local, "Played on this device")),
+      mePivots(ctx.route.query.get("tab"), local, "Played on this device"),
     );
   }
   const mine = accountStats();
-  return h("div", { class: "page" },
-    meCard(p.display_name || p.username,
-      h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`), p.display_name, gamerLine(mine, true)),
-    h("div", { class: "section" }, trophyCase(earnedTrophies())),
-    h("div", { class: "section" }, statsCard(mine, "Your games")),
-    h("section", { class: "section" }, sectionHead("Account", undefined, "user"),
-      h("p", { class: "note" }, icon("gear", 18), h("span", null, "Change your password, sign out or delete your account in ", h("a", { href: link("settings") }, "Settings"), "."))),
-  );
+  const card = meCard(p.display_name || p.username,
+    h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`), p.display_name, gamerLine(mine, true));
+  // (password, sign out and the rest live in Settings, a press away)
+  card.querySelector(".me-actions")?.append(
+    h("a", { class: "btn btn-sm", href: link("settings/account"), "data-sfx": "nav" }, icon("gear", 18), "Account settings"));
+  return h("div", { class: "page" }, card, mePivots(ctx.route.query.get("tab"), mine, "Your games"));
 };
+
+/** Under your gamercard, your trophies and what you've played, one at a time. */
+function mePivots(tab: string | null, stats: Promise<Record<string, GameStats>>, playedTitle: string): HTMLElement {
+  const earned = earnedTrophies();
+  return h("div", { class: "section" }, pivot([
+    { id: "trophies", label: "Trophies", icon: "trophy", count: String(earned.length), build: () => trophyCase(earned) },
+    { id: "played", label: "Played", icon: "clock", build: () => statsCard(stats, playedTitle) },
+  ], tab, { label: "Your profile", className: "me-pivot" }));
+}

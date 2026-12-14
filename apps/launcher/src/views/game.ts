@@ -11,6 +11,7 @@ import { playOnClick } from "../components/launch";
 import { NotFoundView } from "./notFound";
 import { isIOS } from "../app/install";
 import { toast } from "../components/toast";
+import { pivot } from "../components/pivot";
 
 /** Send the game's page to someone: the share sheet where there is one, else the link is copied. */
 async function share(game: Game, btn: HTMLButtonElement): Promise<void> {
@@ -86,7 +87,7 @@ function howToPlay(game: Game): HTMLElement {
   const touch = matchMedia("(pointer: coarse)").matches;
   const pad = navigator.getGamepads?.().some(Boolean);
   show(pad && controls.includes("gamepad") ? "gamepad" : touch && controls.includes("touch") ? "touch" : controls[0]);
-  return h("section", { class: "section" }, sectionHead("How to play", undefined, "gamepad"), h("div", { class: "card card-pad" }, tabs, body));
+  return h("div", { class: "card card-pad" }, tabs, body);
 }
 
 /** The game's trophies: how far along you are, then every one (earned first), with how to win it. */
@@ -95,8 +96,7 @@ function trophiesSection(game: Game): HTMLElement | false {
   const list = gameTrophies(game.id, earned);
   if (!list) return false;
   const p = trophyProgress(game.id, earned);
-  return h("section", { class: "section", id: "trophies" },
-    sectionHead("Trophies", h("span", { class: "count" }, `${p.earned}/${p.total}`), "trophy"),
+  return h("div", { id: "trophies" },
     h("div", { class: "card card-pad tg-card" },
       h("div", { class: "tg-head" },
         h("span", { class: "gs-bar", role: "progressbar", "aria-label": "Trophy progress", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(p.share * 100)) },
@@ -177,21 +177,25 @@ export const GameView: View = ctx => {
     top,
     touchNote(game),
     h("div", { class: "game-layout" },
-      h("div", null,
-        h("section", { class: "about" }, sectionHead("About", undefined, "info"), game.description.map(p => h("p", null, p))),
-        h("section", { class: "section" },
-          sectionHead("Screenshots", h("span", { class: "count" }, String(game.shots.length)), "image"),
-          game.shots.length
-            ? h("div", { class: "gallery" }, game.shots.map((s, i) =>
-              h("button", { type: "button", class: "shot", "aria-label": `View screenshot: ${s.caption}`, "data-sfx": "open", onclick: () => openLightbox(game.shots, i) },
-                h("img", { src: s.small, srcset: `${s.small} 640w, ${s.url} 1280w`, sizes: "(min-width: 900px) 50vw, 100vw", alt: s.caption, loading: "lazy", decoding: "async" }), h("span", null, s.caption))))
-            : empty("eye", "No screenshots yet", "Screenshots will appear here.")),
-        h("section", { class: "section" }, sectionHead("Features", undefined, "spark"),
-          h("div", { class: "features" }, game.features.map(f =>
-            h("div", { class: "feature" }, h("span", { class: "ic" }, icon(f.icon, 22)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
-        trophiesSection(game),
-        howToPlay(game),
-        updates(game)),
+      // The game's page in pivots, as the console's Marketplace had them: one part at a time.
+      pivot([
+        { id: "overview", label: "Overview", icon: "info", build: () => [
+          h("section", { class: "about" }, game.description.map(p => h("p", null, p))),
+          h("section", { class: "section" },
+            sectionHead("Screenshots", h("span", { class: "count" }, String(game.shots.length)), "image"),
+            game.shots.length
+              ? h("div", { class: "gallery" }, game.shots.map((s, i) =>
+                h("button", { type: "button", class: "shot", "aria-label": `View screenshot: ${s.caption}`, "data-sfx": "open", onclick: () => openLightbox(game.shots, i) },
+                  h("img", { src: s.small, srcset: `${s.small} 640w, ${s.url} 1280w`, sizes: "(min-width: 900px) 50vw, 100vw", alt: s.caption, loading: "lazy", decoding: "async" }), h("span", null, s.caption))))
+              : empty("eye", "No screenshots yet", "Screenshots will appear here.")),
+          h("section", { class: "section" }, sectionHead("Features", undefined, "spark"),
+            h("div", { class: "features" }, game.features.map(f =>
+              h("div", { class: "feature" }, h("span", { class: "ic" }, icon(f.icon, 22)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
+        ] },
+        ...(trophySet(game.id) ? [{ id: "trophies", label: "Trophies", icon: "trophy", count: (p => `${p.earned}/${p.total}`)(trophyProgress(game.id)), build: () => trophiesSection(game) }] : []),
+        { id: "howto", label: "How to play", icon: "gamepad", build: () => howToPlay(game) },
+        { id: "updates", label: "Updates", icon: "history", count: String(game.news.length), build: () => updates(game) },
+      ], ctx.route.query.get("tab") ?? (location.hash === "#trophies" ? "trophies" : null), { label: game.title, className: "game-pivot" }),
       h("aside", { class: "game-aside" }, playCard, friendsHere(game), progressCard(game, ctx), infoCard(game))),
     playDock(game, ctx, [top.querySelector(".hero-actions"), playCard]),
   );
@@ -209,7 +213,7 @@ function updates(game: Game): HTMLElement {
     list.querySelectorAll<HTMLElement>("[data-later]").forEach(a => { a.hidden = false; });
     more.remove();
   });
-  return h("section", { class: "section" }, sectionHead("Updates", undefined, "history"), list, more);
+  return h("div", null, list, more);
 }
 
 /**

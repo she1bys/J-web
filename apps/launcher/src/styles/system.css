@@ -80,3 +80,37 @@ html[data-motion="less"] .sys-panel.sys-in :is(.sys-body, .sys-head) { animation
 }
 /* the themes: four across in the panel on a wide screen, so the choice fits at a glance */
 @media (min-width: 1000px) { .sys-body .scene-pick { grid-template-columns: repeat(4, 1fr); } }
+
+/* ——— pivots (components/pivot.ts): the console's row of lowercase words over a page's parts ——— */
+.pivot-tabs {
+  display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 0 0 22px; padding: 0 2px 2px;
+  border-bottom: 1px solid rgb(0 0 0 / 0.1);
+}
+.pivot-tab {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 2px;
+  border: 0; background: none; cursor: pointer; color: #8a8f95;
+  font: 400 23px/1 var(--font); text-transform: lowercase; transition: color 0.15s linear;
+}
+.pivot-tab svg { color: inherit; opacity: 0.85; }
+.pivot-tab small { font: 500 13px/1 var(--font); color: #8a8f95; font-variant-numeric: tabular-nums; }
+.pivot-tab:hover { color: var(--dash-ink); }
+.pivot-tab[aria-selected="true"] { color: var(--dash-ink); }
+.pivot-tab[aria-selected="true"] svg { color: var(--dash-green); opacity: 1; }
+.pivot-tab::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 3px; border-radius: 3px;
+  background: #8edb46; box-shadow: 0 0 8px rgb(142 219 70 / 0.55); transform: scaleX(0); transition: transform 0.2s var(--ease);
+}
+.pivot-tab[aria-selected="true"]::after { transform: none; }
+.pivot-tab:focus-visible, html[data-input="pad"] .pivot-tab:focus { outline: 3px solid var(--dash-ink); outline-offset: 2px; }
+.pivot-part > :first-child { margin-top: 0; }
+.pivot-part.pivot-in { animation: pivot-in 0.22s var(--ease) both; }
+@keyframes pivot-in { from { opacity: 0; transform: translateX(var(--from, 18px)); } }
+html[data-motion="less"] .pivot-part.pivot-in { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pivot-part.pivot-in { animation: none; } }
+@media (max-width: 720px) {
+  .pivot-tabs { gap: 0 18px; }
+  .pivot-tab { font-size: 19px; height: 44px; gap: 6px; }
+  .pivot-tab svg { width: 16px; height: 16px; }
+}
+/* (inside a pivot, a panel's own title bar would only say the pivot's word again) */
+.me-pivot .pivot-part > .card-pad > .card-title:first-child { display: none; }

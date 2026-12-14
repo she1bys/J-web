@@ -81,43 +81,80 @@ html.dash .toast { background: var(--x-dark); color: #fff; border-bottom: 3px so
 html.dash .toast svg { color: #fff; }
 html.dash .pad-hints { background: var(--x-dark); color: #fff; text-shadow: 0 1px 1px rgb(0 0 0 / 0.3); backdrop-filter: none; }
 
-/* ——— the guide: a square panel in the middle, with dark bars top and bottom, the row you're on green ——— */
+/* ——— the guide (components/guide.ts): a wide silver panel in the middle, a dark gamercard bar over it
+   and a dark prompt bar under it, two columns of rows between; the row you're on lit green ——— */
 html.dash .dialog.guide {
-  width: min(360px, calc(100vw - 24px)); margin: auto;
-  border: 3px solid #6c7880; border-radius: 0; background: linear-gradient(#e8ecef, #b8c2c8); overflow: hidden;
-  box-shadow: 0 14px 34px rgb(0 0 0 / 0.55);
+  width: min(640px, calc(100vw - 24px)); margin: auto;
+  border: 0; border-radius: 6px; overflow: hidden;
+  background: linear-gradient(180deg, #eef1f3 0%, #dde3e7 55%, #c6cfd5 100%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25), 0 0 0 4px rgb(255 255 255 / 0.18), 0 24px 60px -10px rgb(0 0 0 / 0.6);
 }
-html.dash .dialog.guide[open] { animation: guide-in 0.28s var(--ease); }
-@keyframes guide-in { from { opacity: 0; transform: scale(0.96); } }
-html.dash .dialog.guide::backdrop { background: rgb(20 24 27 / 0.45); backdrop-filter: blur(2px); }
+html.dash .dialog.guide[open] { animation: guide-in 0.22s var(--ease); }
+@keyframes guide-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+html.dash .dialog.guide::backdrop { background: rgb(20 24 27 / 0.5); backdrop-filter: blur(3px); }
 html.dash .dialog.guide .dialog-close { display: none; }
 html.dash .dialog.guide .dialog-body { padding: 0; }
 html.dash .dialog.guide .dialog-body::before { display: none; }
 /* (right across: the guide has no close button to leave room for) */
 .dialog-body > .guide-top:first-child { margin-right: 0; }
-.guide-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #2c3539; color: #fff; }
-.guide-top .avatar { width: 40px; height: 40px; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85); }
-.guide-top > span { display: grid; gap: 3px; }
-.guide-top b { font: 600 17px/1.1 var(--font); }
-.guide-top small { font: 500 12px/1 var(--font); color: #aab4ba; text-transform: lowercase; letter-spacing: 0.04em; }
-.guide-list { display: grid; gap: 4px; padding: 8px; max-height: min(62vh, 520px); overflow-y: auto; }
-.guide-label { margin: 8px 6px 2px; font: 600 12px/1 var(--font); color: #56636b; text-transform: lowercase; letter-spacing: 0.05em; }
+
+/* the gamercard bar: your picture, name, trophy score and level, and the time */
+.guide-top {
+  position: relative; display: flex; align-items: center; gap: 16px; padding: 18px 22px;
+  background: linear-gradient(180deg, #3a4449, #232b2f); color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -3px 0 #8edb46;
+}
+.guide-top .avatar { width: 60px; height: 60px; flex: none; border-radius: 4px; box-shadow: 0 0 0 2px #fff, 0 4px 12px rgb(0 0 0 / 0.45); }
+.guide-who { display: grid; gap: 6px; min-width: 0; flex: 1; }
+.guide-who b { font: 500 24px/1.05 var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-who small { display: flex; align-items: center; gap: 6px; font: 500 13px/1 var(--font); color: #b9c3c9; text-transform: lowercase; }
+.guide-who small svg { color: #8edb46; }
+.guide-who small i { font-style: normal; opacity: 0.6; }
+.guide-time { display: grid; justify-items: end; gap: 5px; flex: none; font: 300 28px/1 var(--font); color: #fff; }
+.guide-time small { font: 500 12px/1 var(--font); color: #b9c3c9; }
+
+/* the rows */
+.guide-row.guide-search { width: calc(100% - 28px); margin: 14px 14px 0; }
+.guide-cols { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; padding: 4px 14px 16px; }
+.guide-list { display: grid; align-content: start; gap: 4px; }
+.guide-label { margin: 12px 4px 4px; font: 600 12px/1 var(--font); color: #56636b; text-transform: lowercase; letter-spacing: 0.06em; }
 .guide-row {
-  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; border-radius: 0;
-  background: rgb(255 255 255 / 0.6); color: #222; font: 500 16px/1.1 var(--font); text-align: left; text-decoration: none; cursor: pointer;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 8px 14px; border: 0; border-radius: 3px;
+  background: rgb(255 255 255 / 0.7); color: #222; font: 500 17px/1.1 var(--font); text-align: left; text-decoration: none; cursor: pointer;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.06);
+  transition: background-color 0.1s linear;
 }
 .guide-row svg { flex: none; color: #56636b; }
-.guide-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: lowercase; }
-.guide-row small { color: #56636b; font: 500 12px/1 var(--font); }
+.guide-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: lowercase; }
+.guide-row small { color: #56636b; font: 500 12px/1 var(--font); white-space: nowrap; }
 .guide-row:hover, .guide-row:focus-visible, html[data-input="pad"] .guide-row:focus {
-  outline: 0; background: linear-gradient(#8ce038, #57a616); color: #fff; font-weight: 600;
+  outline: 0; background: linear-gradient(#8ce038, #57a616); color: #fff;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6); text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
 }
 .guide-row:hover svg, .guide-row:focus-visible svg, html[data-input="pad"] .guide-row:focus svg,
 .guide-row:hover small, .guide-row:focus-visible small, html[data-input="pad"] .guide-row:focus small { color: #fff; }
-.guide-prompts { display: flex; align-items: center; gap: 8px; padding: 9px 16px; background: #2c3539; color: #ddd; font: 500 13px/1 var(--font); text-transform: lowercase; }
+/* a game you played last: its cover, its name, and when */
+.guide-game { min-height: 62px; padding: 7px 14px 7px 7px; }
+.guide-cover { flex: none; width: 76px; height: 46px; border-radius: 2px; background: center / cover no-repeat #3a3f45; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15); }
+.guide-game > span { display: grid; gap: 5px; }
+.guide-game > span small { text-transform: lowercase; }
+
+/* the prompt bar */
+.guide-prompts { display: flex; align-items: center; gap: 8px; padding: 10px 22px; background: #232b2f; color: #ddd; font: 500 13px/1 var(--font); text-transform: lowercase; }
 .guide-prompts span + .cap { margin-left: 10px; }
 .guide-prompts .cap-x360 svg { width: 20px; height: 20px; }
+.guide-brand { margin-left: auto; font-weight: 600; letter-spacing: 0.04em; color: #8a969d; }
+
+/* a phone: one column, and the date gives way */
+@media (max-width: 560px) {
+  .guide-top { padding: 14px 16px; gap: 12px; }
+  .guide-top .avatar { width: 48px; height: 48px; }
+  .guide-who b { font-size: 20px; }
+  .guide-time { font-size: 22px; }
+  .guide-time small { display: none; }
+  .guide-cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  html.dash .dialog.guide { max-height: calc(100dvh - 24px); overflow-y: auto; }
+}
 
 /* ——— the on-screen keyboard: silver keys, the one you're on green ——— */
 html.dash .kb-key { background: var(--x-silver); color: var(--x-ink); box-shadow: var(--x-edge); border-radius: 0; }
