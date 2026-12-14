@@ -61,8 +61,13 @@ TypeScript used directly from source (no build step).
 
 ## Offline
 
-Each app has its own service worker, limited to its own folder. Pages are fetched fresh when online
-and from the cache when offline; everything else is cached on first use. Guest progress lives in the
+Each app has its own service worker, limited to its own folder (the launcher's leaves `games/` to
+the games), registered with `registerOffline()` from `@joanagame/shared/offline`. Each one stores
+its built files on the first visit (Kickoff's songs and models are big, so `lazyPublic` keeps those
+as they're first used instead). Pages are fetched fresh when online and from the cache when offline;
+everything else is cached on first use. The cache's name has a hash of the file list and of public/'s
+contents, so a deploy that changes anything replaces it. Settings, System shows whether offline play
+is ready and checks for an update. Guest progress lives in the
 browser; signed-in players' changes wait on the device and upload when they're back online.
 
 ## The database (`supabase/migrations`)

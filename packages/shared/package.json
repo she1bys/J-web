@@ -16,6 +16,7 @@
     "./party": "./src/party.ts",
     "./partyBar": "./src/partyBar.ts",
     "./guide": "./src/systemGuide.ts",
+    "./offline": "./src/offline.ts",
     "./ui.css": "./ui/ui.css"
   },
   "scripts": {

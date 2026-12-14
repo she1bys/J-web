@@ -4,6 +4,7 @@ import { DEFAULT_PREFS, THEMES, type Prefs, type Theme } from "../app/prefs";
 import { buttonCap } from "../components/buttonHint";
 import { openAuth } from "../components/authDialog";
 import { Dialog } from "../components/dialog";
+import { openPadTest } from "../components/padTest";
 import { h, type Child } from "../components/dom";
 import { icon } from "../components/icons";
 import { toast } from "../components/toast";
@@ -51,6 +52,7 @@ function shortcuts(): void {
         [key("I"), "The chosen game's page (Home)"],
         [key("/"), "Search games"],
         [key("G"), "The guide: pages, recent games, sound"],
+        [key("Home"), "In a game: the guide over it"],
         [key("Esc"), "Close"],
       ])),
       h("section", null, h("h3", null, icon("gamepad", 18), "Controller"), table([
@@ -62,6 +64,7 @@ function shortcuts(): void {
         [pad("rs"), "Scroll (or the triggers)"],
         [pad("start"), "Settings"],
         [h("span", { class: "keys" }, h("kbd", null, "View / Share")), "The guide"],
+        [h("span", { class: "keys" }, h("kbd", null, "Hold View / Share")), "In a game: the guide over it"],
       ]))));
   d.open();
 }
@@ -139,6 +142,87 @@ function accountCard(ctx: ViewContext): HTMLElement {
   );
 }
 
+/** Which controller is plugged in, kept up to date, and the way to the controller test. */
+function padRow(): HTMLElement {
+  const text = h("small");
+  const draw = () => {
+    if (!text.isConnected && drawn) return void (window.removeEventListener("gamepadconnected", draw), window.removeEventListener("gamepaddisconnected", draw));
+    const pads = navigator.getGamepads?.().filter((p): p is Gamepad => !!p?.connected) ?? [];
+    text.textContent = pads.length
+      ? `Connected: ${pads.map(p => p.id.replace(/\s*\(.*?\)\s*/g, " ").trim() || "a controller").join(", ")}. Try every button and stick.`
+      : "No controller connected. Plug one in or pair it over Bluetooth, then press a button.";
+    drawn = true;
+  };
+  let drawn = false;
+  draw();
+  window.addEventListener("gamepadconnected", draw);
+  window.addEventListener("gamepaddisconnected", draw);
+  return h("div", { class: "setting" }, h("div", null, h("b", null, "Controller test"), text),
+    h("button", { class: "btn btn-sm", type: "button", onclick: openPadTest }, icon("gamepad", 16), "Test"));
+}
+
+const mb = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(bytes < 100 * 1024 * 1024 ? 1 : 0)} MB`;
+
+/** The console's System page: whether it plays offline, updates, and what it keeps on this device. */
+function systemCard(): HTMLElement {
+  const offline = h("span", { class: "chip" }, "Checking");
+  const storage = h("small", null, "Adding it up…");
+  const sw = navigator.serviceWorker;
+  const drawOffline = () => {
+    const ready = !!sw?.controller;
+    offline.replaceChildren(icon(ready ? "check" : "offline", 14), ready ? "Ready" : sw ? "Getting ready" : "Not in this browser");
+    offline.classList.toggle("chip-good", ready);
+  };
+  drawOffline();
+  const onController = () => (offline.isConnected ? drawOffline() : sw?.removeEventListener("controllerchange", onController));
+  sw?.addEventListener("controllerchange", onController);
+  void navigator.storage?.estimate?.().then(e => {
+    storage.textContent = `${mb(e.usage ?? 0)} kept on this device: the launcher, the games you've opened and their saves, so they start fast and play offline.`;
+  }).catch(() => { storage.textContent = "Your browser doesn't say."; });
+
+  const update = h("button", { class: "btn btn-sm", type: "button" }, icon("download", 16), h("span", null, "Check"));
+  const label = (t: string) => { update.lastElementChild!.textContent = t; };
+  let ready = false;
+  update.addEventListener("click", async () => {
+    if (ready) return location.reload();
+    const reg = await sw?.getRegistration().catch(() => undefined);
+    if (!reg) return void toast("Updates come by themselves here: reload the page to get the newest.");
+    update.disabled = true;
+    label("Checking");
+    try {
+      await reg.update();
+    } catch {
+      update.disabled = false;
+      label("Check");
+      return void toast(navigator.onLine ? "Couldn't check just now. Try again in a moment." : "You're offline: connect to check.", "bad");
+    }
+    const incoming = reg.installing ?? reg.waiting;
+    if (!incoming) {
+      update.disabled = false;
+      label("Check");
+      return void toast("You have the newest version", "good");
+    }
+    label("Downloading");
+    await new Promise<void>(done => {
+      const t = window.setTimeout(done, 30_000);
+      const settle = () => { if (incoming.state === "activated" || incoming.state === "redundant") { clearTimeout(t); done(); } };
+      incoming.addEventListener("statechange", settle);
+      settle();
+    });
+    ready = true;
+    update.disabled = false;
+    update.classList.add("btn-accent");
+    label("Restart");
+    toast("Update ready: restart to use it", "good");
+  });
+
+  return h("section", { class: "card card-pad" },
+    h("h2", { class: "card-title" }, icon("info", 18), "System"),
+    setting("Offline play", "Once a game has been opened here, it plays without the internet too.", offline),
+    setting("Updates", `You have ${PLATFORM.name} ${PLATFORM.version}. New versions arrive by themselves; check now if you like.`, update),
+    h("div", { class: "setting" }, h("div", null, h("b", null, "Storage"), storage)));
+}
+
 export const SettingsView: View = ctx => {
   const s = ctx.account;
   const installRow = (() => {
@@ -184,6 +268,7 @@ export const SettingsView: View = ctx => {
           segmented<Prefs["buttons"]>("Button icons", ctx.prefs.buttons, [["auto", "Auto"], ["xbox", "Xbox"], ["ps", "PlayStation"]], buttons => ctx.setPrefs({ buttons }))),
         setting("Button hints", "What each button does, along the foot of the page while you use a controller.",
           segmented<"on" | "off">("Button hints", ctx.prefs.hints ? "on" : "off", [["on", "Show"], ["off", "Hide"]], v => ctx.setPrefs({ hints: v === "on" }))),
+        padRow(),
         setting("Shortcuts", "Every key and button, on one card.",
           h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: shortcuts }, icon("keyboard", 16), "Show"))),
       h("section", { class: "card card-pad" },
@@ -191,6 +276,7 @@ export const SettingsView: View = ctx => {
         setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
           segmented<Prefs["openIn"]>("Open games", ctx.prefs.openIn, [["same", "This tab"], ["new", "New tab"]], openIn => ctx.setPrefs({ openIn }))),
         installRow),
+      systemCard(),
       h("section", { class: "card card-pad" },
         h("h2", { class: "card-title" }, icon("history", 18), "Data on this device"),
         setting("Recently played", `${activityCount} ${activityCount === 1 ? "entry" : "entries"} in "Continue playing". Your saves aren't touched.`,

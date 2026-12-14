@@ -222,7 +222,7 @@ export class Launcher {
     this.topbar.append(
       brand,
       this.pills,
-      h("div", { class: "top-right" }, this.chipSlot));
+      h("div", { class: "top-right" }, this.clock(), this.chipSlot));
     this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")), this.tabBar);
     window.addEventListener("resize", () => placeTabBar(this.pills, this.tabBar));
     void document.fonts?.ready.then(() => placeTabBar(this.pills, this.tabBar));
@@ -253,6 +253,20 @@ export class Launcher {
       this.padHints,
       this.partyDock,
     );
+  }
+
+  /** The time, in the top bar's corner as on the console (wide screens only: styles/x360.css). */
+  private clock(): HTMLElement {
+    const el = h("time", { class: "top-clock", "aria-hidden": "true" });
+    const tick = () => {
+      const now = new Date();
+      el.textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).toLowerCase();
+      el.dateTime = now.toISOString();
+      // (again just after the next minute turns)
+      window.setTimeout(tick, 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
+    };
+    tick();
+    return el;
   }
 
   private navLink(path: string, label: string, ic: string, cls: string): HTMLAnchorElement {

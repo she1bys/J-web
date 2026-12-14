@@ -1,11 +1,9 @@
+import { registerOffline } from "@joanagame/shared/offline";
+
 /** Register the service worker (production builds only), so the game works offline. */
 export function enableOffline(): void {
-  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
-  addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {
-      /* offline support is a bonus; the game works without it */
-    });
-  });
+  // (works after the load event too: main is imported by boot.ts, often once it has fired)
+  registerOffline();
 }
 
 /**

@@ -1,10 +1,12 @@
+import { accountStats, recentActivity, type GameStats } from "@joanagame/shared";
 import { GAMES, type Game } from "../catalog/catalog";
 import { h } from "../components/dom";
 import { icon } from "../components/icons";
 import { sfx } from "../components/sound";
 import { empty, gameTile, soonTile, type View, candyFor } from "./parts";
 
-type Sort = "updated" | "released" | "az";
+type Sort = "updated" | "recent" | "most" | "released" | "az";
+const SORT_KEY = "jg.games.sort";
 
 const matches = (g: Game, q: string) => {
   if (!q) return true;
@@ -16,6 +18,13 @@ export const GamesView: View = ctx => {
   const genres = [...new Set(GAMES.flatMap(g => g.genres))].sort();
   let genre = ctx.route.query.get("genre") ?? "";
   let sort: Sort = "updated";
+  try { sort = (sessionStorage.getItem(SORT_KEY) as Sort | null) ?? "updated"; } catch { /* private mode */ }
+  // (when you last played each, and for how long, for those two orders)
+  const played = recentActivity().map(a => a.game);
+  const lastAt = (g: Game) => { const i = played.indexOf(g.id); return i < 0 ? 999 : i; };
+  let stats: Record<string, GameStats> = {};
+  void accountStats().then(got => { stats = got; if (sort === "most" && grid.isConnected) draw(); });
+  const secs = (g: Game) => stats[g.id]?.play_seconds ?? 0;
   let q = ctx.route.query.get("q") ?? "";
 
   const grid = h("div", { class: "tiles" });
@@ -24,7 +33,8 @@ export const GamesView: View = ctx => {
 
   const draw = () => {
     const list = GAMES.filter(g => (!genre || g.genres.includes(genre)) && matches(g, q)).sort((a, b) =>
-      sort === "az" ? a.title.localeCompare(b.title) : sort === "released" ? b.released.localeCompare(a.released) : b.updated.localeCompare(a.updated));
+      (sort === "recent" ? lastAt(a) - lastAt(b) : sort === "most" ? secs(b) - secs(a) : 0) ||
+      (sort === "az" ? a.title.localeCompare(b.title) : sort === "released" ? b.released.localeCompare(a.released) : b.updated.localeCompare(a.updated)));
     count.textContent = q || genre
       ? `${list.length} ${list.length === 1 ? "game" : "games"} found`
       : `${GAMES.length} ${GAMES.length === 1 ? "game" : "games"}`;
@@ -54,9 +64,18 @@ export const GamesView: View = ctx => {
 
   const sortSel = h("select", { class: "select", "aria-label": "Sort by" },
     h("option", { value: "updated" }, "Recently updated"),
+    h("option", { value: "recent" }, "Recently played"),
+    h("option", { value: "most" }, "Most played"),
     h("option", { value: "released" }, "Newest"),
     h("option", { value: "az" }, "A to Z"));
-  sortSel.addEventListener("change", () => { sort = sortSel.value as Sort; sfx("pick"); draw(); });
+  sortSel.value = sort;
+  if (sortSel.value !== sort) sortSel.value = sort = "updated";
+  sortSel.addEventListener("change", () => {
+    sort = sortSel.value as Sort;
+    try { sessionStorage.setItem(SORT_KEY, sort); } catch { /* fine */ }
+    sfx("pick");
+    draw();
+  });
 
   drawChips();
   draw();

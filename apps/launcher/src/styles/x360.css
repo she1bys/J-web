@@ -260,3 +260,61 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
   html.dash .tab-glow, html.dash .tab-glow::after, html.dash .tab-ic, html.dash .tab-link > span:last-child { transition: none; }
   html.dash .tab-glow::after { animation: none; }
 }
+
+/* the time, in the top bar's corner as on the console (only where the tabs leave room for it) */
+.top-clock { font: 500 19px/1 var(--font); color: var(--dash-ink, var(--ink)); letter-spacing: 0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; opacity: 0.85; padding: 0 6px; }
+@media (max-width: 1180px) { .top-clock { display: none; } }
+
+/* the controller test (components/padTest.ts): the buttons laid out as they sit on the pad */
+.pad-test .dialog-body { width: min(560px, 100%); }
+.pt-name { margin: 0 0 12px; color: var(--dash-ink-2, var(--muted)); font-size: 15px; overflow-wrap: anywhere; }
+.pt-board { display: grid; gap: 14px; padding: 16px; background: linear-gradient(#f4f6f7, #cfd5d9); border: 2px solid #9aa3a9; box-shadow: inset 0 1px 0 #fff; transition: opacity 0.2s; }
+.pt-board.off { opacity: 0.5; }
+.pt-row { display: flex; align-items: center; gap: 8px; }
+.pt-mid { justify-content: space-between; }
+.pt-gap { flex: 1; }
+.pt-btn { display: inline-grid; place-items: center; min-width: 44px; height: 34px; padding: 0 8px; background: #fff; border: 1px solid #a8b0b6; color: #2b2e33; font: 600 14px/1 var(--font); transition: background 0.08s, color 0.08s, transform 0.08s; }
+.pt-btn.on { background: var(--x-green, #5db12f); border-color: #2f6b13; color: #fff; transform: scale(0.94); }
+.pt-face { display: grid; grid-template: repeat(3, 34px) / repeat(3, 34px); gap: 2px; }
+.pt-face .pt-btn, .pt-dpad .pt-btn { min-width: 0; width: 34px; padding: 0; border-radius: 50%; font-size: 12px; }
+.pt-dpad .pt-btn { border-radius: 0; font-size: 0; }
+.pt-dpad .pt-btn::before { content: ""; width: 0; height: 0; border: 6px solid transparent; }
+.pt-b12::before { border-bottom-color: currentColor !important; margin-top: -6px; }
+.pt-b13::before { border-top-color: currentColor !important; margin-top: 6px; }
+.pt-b14::before { border-right-color: currentColor !important; margin-left: -6px; }
+.pt-b15::before { border-left-color: currentColor !important; margin-left: 6px; }
+.pt-face .pt-b3 { grid-area: 1 / 2; } .pt-face .pt-b2 { grid-area: 2 / 1; } .pt-face .pt-b1 { grid-area: 2 / 3; } .pt-face .pt-b0 { grid-area: 3 / 2; }
+.pt-face .pt-b0.on { background: #5db12f; } .pt-face .pt-b1.on { background: #e2312d; border-color: #8e1714; } .pt-face .pt-b2.on { background: #2b7bd6; border-color: #154a8a; } .pt-face .pt-b3.on { background: #f2b705; border-color: #9a6f00; }
+.pt-dpad { display: grid; grid-template: repeat(3, 34px) / repeat(3, 34px); gap: 2px; }
+.pt-dpad .pt-b12 { grid-area: 1 / 2; } .pt-dpad .pt-b14 { grid-area: 2 / 1; } .pt-dpad .pt-b15 { grid-area: 2 / 3; } .pt-dpad .pt-b13 { grid-area: 3 / 2; }
+.pt-centre { display: flex; gap: 6px; }
+.pt-stick { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(#3a3e44, #1d2023); box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.5); }
+.pt-dot { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #8be04e, #3f8f1a); box-shadow: 0 0 10px rgb(111 210 60 / 0.6); }
+.pt-val { position: absolute; bottom: -20px; left: 50%; translate: -50% 0; white-space: nowrap; font: 500 12px/1 var(--font); color: var(--dash-ink-2, var(--muted)); font-variant-numeric: tabular-nums; }
+.pt-row:last-child { padding-bottom: 14px; }
+.pt-trig { position: relative; display: inline-grid; place-items: center; width: 70px; height: 34px; overflow: hidden; background: #2b2e33; color: #fff; font: 600 13px/1 var(--font); }
+.pt-fill { position: absolute; inset: 0; z-index: -0; background: var(--x-green, #5db12f); transform: scaleX(0); transform-origin: left; mix-blend-mode: screen; }
+.pt-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.pt-hint { display: inline-flex; align-items: center; gap: 8px; color: var(--dash-ink-2, var(--muted)); font-size: 14px; }
+.pt-closing { --p: 0; width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#e2312d calc(var(--p) * 360deg), rgb(0 0 0 / 0.14) 0); }
+@media (max-width: 520px) {
+  .pt-board { padding: 12px 10px; }
+  .pt-stick { width: 60px; height: 60px; }
+  .pt-dot { width: 22px; height: 22px; }
+  .pt-trig { width: 46px; }
+  .pt-row { gap: 4px; }
+  .pt-btn { min-width: 40px; height: 30px; padding: 0 4px; font-size: 12px; }
+  /* (View, Guide and Start, and the stick buttons, stand in a column between the sticks and pads) */
+  .pt-centre { flex-direction: column; gap: 4px; }
+  .pt-face, .pt-dpad { grid-template: repeat(3, 30px) / repeat(3, 30px); }
+  .pt-face .pt-btn, .pt-dpad .pt-btn { width: 30px; height: 30px; }
+}
+html.dash .chip.chip-good { background: var(--x-green, #5db12f); color: #fff; }
+
+/* a game's page: Share under Play, and friends in it right now */
+.play-card .play-share { display: flex; width: 100%; justify-content: center; margin-top: 12px; }
+.friends-here .fh-list { display: grid; gap: 6px; }
+.fh-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; text-decoration: none; color: var(--dash-ink, var(--ink)); background: rgb(255 255 255 / 0.6); transition: background var(--fast, 0.12s); }
+.fh-row:hover, .fh-row:focus-visible { background: linear-gradient(#8be04e, #4c9a22); color: #fff; }
+.fh-name { flex: 1; min-width: 0; display: grid; gap: 2px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fh-name small { font-weight: 500; font-size: 13px; opacity: 0.75; }

@@ -329,7 +329,8 @@ export function startGamepad(hooks: Hooks): void {
     }
     if (Math.abs(ry) > DEAD) used ??= pads[0];
     if (used && document.hasFocus()) setInput("pad", kindOf(used));
-    if (!document.hasFocus()) {
+    // (and the controller test has every button to itself: Settings, components/padTest.ts)
+    if (!document.hasFocus() || topDialog()?.hasAttribute("data-pad-test")) {
       wasDown = down;
       held = null;
       return;

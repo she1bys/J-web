@@ -36,7 +36,7 @@ export default defineConfig({
   // One .env.local at the repository root serves every app.
   envDir: '../..',
   define: { PANDA_BODY: JSON.stringify(panda ? 'panda' : 'fighter'), PANDA_SPRINT: JSON.stringify(has('sprint.glb')), FANTASY: JSON.stringify(has('anims.glb')) },
-  plugins: [soundList(), serviceWorker({ cachePrefix: 'kickoff', label: 'KICKOFF' }), preloadMain(), avatarFiles({ root: '../../' })],
+  plugins: [soundList(), serviceWorker({ cachePrefix: 'kickoff', label: 'KICKOFF', lazyPublic: true }), preloadMain(), avatarFiles({ root: '../../' })],
   // the npm libraries' licence notices travel with every build (three.js, postprocessing)
   build: {
     target: 'es2022', chunkSizeWarningLimit: 4000, license: { fileName: 'THIRD-PARTY-NOTICES.md' },

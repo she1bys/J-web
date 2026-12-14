@@ -22,6 +22,7 @@ import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
 import { keepHomeTidy, tidyHomeUrl } from "./app/router";
 import { watchControllers } from "@joanagame/shared/padNotice";
+import { registerOffline } from "@joanagame/shared/offline";
 
 // iPhones only show what you're pressing (:active, styles/touch.css) once the page listens for touches.
 document.addEventListener("touchstart", () => {}, { passive: true });
@@ -42,6 +43,6 @@ listenForInstall();
 watchControllers();
 new Launcher(document.getElementById("app")!);
 
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => void navigator.serviceWorker.register("./sw.js").catch(() => {}));
-}
+// Starts fast and works offline (sw.js). (Main arrives after the page's load event, so this
+// registers at once rather than waiting for it, which never came.)
+registerOffline();

@@ -1,15 +1,21 @@
 import type { Plugin } from "vite";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 /**
  * Generates `sw.js`, the service worker that lets an app run offline: it lists every built file
  * plus everything in public/, so they're stored on the device on first visit. Each app has its
  * own cache name prefix (so the launcher and the games never delete each other's copies), and the
- * name includes a hash of the file list, so each deploy replaces the old copy.
+ * name includes a hash of the file list and of public/'s contents, so each deploy that changes
+ * anything replaces the old copy.
+ *
+ * `lazyPublic`: public/ is big (a game's songs and models), so its files aren't all fetched on the
+ * first visit: each is kept as the game first uses it. `skip`: sub-folders that are apps of their
+ * own, with their own service worker (the launcher's games/), which this one leaves alone.
+ * Register it with `registerOffline()` from @joanagame/shared/offline.
  */
-export function serviceWorker(opts: { cachePrefix: string; label: string; publicDir?: string }): Plugin {
+export function serviceWorker(opts: { cachePrefix: string; label: string; publicDir?: string; lazyPublic?: boolean; skip?: string[] }): Plugin {
   const publicDir = opts.publicDir ?? "public";
   const publicFiles = (dir: string): string[] =>
     !existsSync(dir) ? [] : readdirSync(dir).flatMap(name => {
@@ -22,20 +28,25 @@ export function serviceWorker(opts: { cachePrefix: string; label: string; public
     apply: "build",
     enforce: "post",
     generateBundle(_options, bundle) {
-      const files = [...Object.keys(bundle), ...publicFiles(publicDir)]
+      const pub = publicFiles(publicDir);
+      const files = [...Object.keys(bundle), ...(opts.lazyPublic ? [] : pub)]
         // (not the avatar pictures: hundreds, and each page needs a few; they're kept as they're shown)
         .filter(f => f !== "sw.js" && !f.endsWith(".map") && !f.startsWith("avatars/"))
         .map(f => `./${f}`);
       const precache = ["./", ...new Set(files)].sort();
-      const version = createHash("sha256").update(precache.join("\n")).digest("hex").slice(0, 12);
-      this.emitFile({ type: "asset", fileName: "sw.js", source: swSource(opts.cachePrefix, opts.label, version, precache) });
+      // (the built files' names carry their own hash; public/'s don't, so their contents count)
+      const hash = createHash("sha256").update(precache.join("\n"));
+      for (const f of pub.sort()) hash.update(f).update(readFileSync(join(publicDir, f)));
+      const version = hash.digest("hex").slice(0, 12);
+      this.emitFile({ type: "asset", fileName: "sw.js", source: swSource(opts.cachePrefix, opts.label, version, precache, opts.skip ?? []) });
     },
   };
 }
 
-const swSource = (prefix: string, label: string, version: string, precache: string[]) => `// Generated at build time. Keeps ${label} working offline.
+export const swSource = (prefix: string, label: string, version: string, precache: string[], skip: string[]) => `// Generated at build time. Keeps ${label} working offline.
 const CACHE = "${prefix}-${version}";
 const PRECACHE = ${JSON.stringify(precache, null, 2)};
+const SKIP = ${JSON.stringify(skip)};
 
 self.addEventListener("install", event => {
   event.waitUntil(
@@ -60,8 +71,10 @@ self.addEventListener("fetch", event => {
   // Only this app's own files (a game in a sub-folder has its own service worker), and the
   // avatar pictures, which every app shows from the site's avatars/ folder.
   const scope = new URL(self.registration.scope);
-  const avatar = /\/avatars\/avatar-\d+\.\w+$/.test(url.pathname);
+  const avatar = /\\/avatars\\/avatar-\\d+\\.\\w+$/.test(url.pathname);
   if (!url.pathname.startsWith(scope.pathname) && !avatar) return;
+  // (sub-folders that are apps of their own, with their own service worker)
+  if (SKIP.some(p => url.pathname.startsWith(scope.pathname + p))) return;
   if (req.mode === "navigate") {
     // Pages: try the network first so updates arrive; fall back to the saved copy offline.
     event.respondWith(

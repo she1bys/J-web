@@ -1,4 +1,4 @@
-import { PLATFORM, accountStats, formatPlayTime, recentActivity, timeAgo } from "@joanagame/shared";
+import { PLATFORM, accountStats, accountsEnabled, avatarImg, formatPlayTime, recentActivity, social, timeAgo, type SocialState } from "@joanagame/shared";
 import { CONTROL_LABELS, formatDate, gameById, playUrl, type Control, type Game } from "../catalog/catalog";
 import { link } from "../app/router";
 import { append, h } from "../components/dom";
@@ -8,6 +8,46 @@ import { empty, hero, playLink, sectionHead, tint, type View, type ViewContext }
 import { playOnClick } from "../components/launch";
 import { NotFoundView } from "./notFound";
 import { isIOS } from "../app/install";
+import { toast } from "../components/toast";
+
+/** Send the game's page to someone: the share sheet where there is one, else the link is copied. */
+async function share(game: Game): Promise<void> {
+  const url = location.href;
+  const data = { title: `${game.title} on ${PLATFORM.name}`, text: game.tagline, url };
+  if (navigator.share && navigator.canShare?.(data) !== false) {
+    try { await navigator.share(data); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast("Link copied", "good");
+  } catch {
+    toast("Couldn't copy the link", "bad");
+  }
+}
+
+/** Friends in this game right now, each a way to their chat (hidden while there are none). */
+function friendsHere(game: Game): HTMLElement | null {
+  if (!accountsEnabled()) return null;
+  const list = h("div", { class: "fh-list" });
+  const box = h("section", { class: "card card-pad friends-here", hidden: true },
+    h("h2", { class: "card-title" }, icon("users", 18), "Friends playing now"), list);
+  let shown = "";
+  let off = () => {};
+  const draw = (s: SocialState) => {
+    if (shown && !box.isConnected) return void off();
+    const here = s.friends.filter(f => f.status === "friend" && f.online && f.playing === game.id);
+    const key = here.map(f => f.id).join() || "-";
+    if (key === shown) return;
+    shown = key;
+    box.hidden = !here.length;
+    list.replaceChildren(...here.map(f => h("a", { class: "fh-row", href: link(`social/${f.username}`), "data-sfx": "nav", "aria-label": `${f.display_name}, playing now: open your chat` },
+      h("span", { class: "gpic on" }, avatarImg(f.pic, 36), h("i", { class: "gpic-dot" })),
+      h("span", { class: "fh-name" }, f.display_name, h("small", null, "playing now")),
+      icon("chat", 18))));
+  };
+  off = social.subscribe(draw);
+  return box;
+}
 
 /** On a phone or tablet, a game you can't play by touch says what it needs before you tap Play. */
 function touchNote(game: Game): HTMLElement | null {
@@ -101,7 +141,8 @@ export const GameView: View = ctx => {
 
   const playCard = h("section", { class: "card card-pad play-card" },
     playLink(game, ctx.prefs, { label: `Play ${game.title}` }),
-    h("div", { class: "sub" }, h("span", null, icon("check", 14), " Free"), h("span", null, "·"), h("span", null, icon("offline", 14), game.offline ? " Works offline" : " Online")));
+    h("div", { class: "sub" }, h("span", null, icon("check", 14), " Free"), h("span", null, "·"), h("span", null, icon("offline", 14), game.offline ? " Works offline" : " Online")),
+    h("button", { class: "btn btn-sm play-share", type: "button", "data-sfx": "pick", onclick: () => void share(game) }, icon("external", 16), "Share"));
 
   const top = hero(game, ctx.prefs, { className: "game-hero" });
   // With a controller, the page starts on Play.
@@ -126,7 +167,7 @@ export const GameView: View = ctx => {
             h("div", { class: "feature" }, h("span", { class: "ic" }, icon(f.icon, 22)), h("div", null, h("b", null, f.title), h("p", null, f.text)))))),
         howToPlay(game),
         updates(game)),
-      h("aside", { class: "game-aside" }, playCard, progressCard(game, ctx), infoCard(game))),
+      h("aside", { class: "game-aside" }, playCard, friendsHere(game), progressCard(game, ctx), infoCard(game))),
     playDock(game, ctx, [top.querySelector(".hero-actions"), playCard]),
   );
 };
