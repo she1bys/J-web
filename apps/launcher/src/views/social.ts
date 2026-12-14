@@ -1,6 +1,6 @@
 import {
   MESSAGE_MAX, PARTY_MAX, REACTIONS, account, accountsEnabled, avatarImg, avatarInfo, clearChat, clearedAt, hiddenMessages, hideMessage,
-  inviteBody, inviteGame, isMuted, party, partyInvite, pinnedMessage, setMuted, setPinned, social, timeAgo,
+  inviteBody, inviteGame, inviteJoin, isMuted, party, partyInvite, pinnedMessage, setMuted, setPinned, social, timeAgo,
   type Friend, type Message, type Player, type SocialState,
 } from "@joanagame/shared";
 import { GAMES, gameById } from "../catalog/catalog";
@@ -557,7 +557,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   const snippet = (m: Message): string => {
     if (m.deleted_at) return "Message deleted";
     const g = inviteGame(m.body);
-    if (g) return `🎮 Invite to play ${gameById(g)?.title ?? "a game"}`;
+    if (g) return inviteJoin(m.body) ? `♟️ Challenge to a game of ${gameById(g)?.title ?? "chess"}` : `🎮 Invite to play ${gameById(g)?.title ?? "a game"}`;
     if (partyInvite(m.body)) return "🎧 Invite to a voice party";
     return m.body.length > 90 ? `${m.body.slice(0, 90)}…` : m.body;
   };
@@ -657,6 +657,8 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     const invite = gone ? null : inviteGame(m.body);
     const game = invite ? gameById(invite) : undefined;
     const partyId = gone ? null : partyInvite(m.body);
+    // (a challenge to one game online: its link opens that game)
+    const join = invite ? inviteJoin(m.body) : null;
     // A game invite is a little game card with Play on it; a party invite, one with Join on it.
     const content = gone
       ? h("span", { class: "bubble-text bubble-gone" }, icon("trash", 14), mine ? "You deleted this message" : "Message deleted")
@@ -666,9 +668,11 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
       ? h("span", { class: "bubble-text bubble-game", style: { "--tint": game.accent } },
         h("span", { class: "bg-cover", style: bg(game.coverSmall) }),
         h("span", { class: "bg-body" },
-          h("small", null, mine ? "You sent an invite" : `${f.display_name} invited you`),
-          h("b", null, `Let's play ${game.title}!`),
-          playLink(game, prefs, { className: "btn btn-sm btn-accent bg-play", label: mine ? "Play" : "Join in" })))
+          h("small", null, join ? (mine ? "You sent a challenge" : `${f.display_name} challenged you`) : mine ? "You sent an invite" : `${f.display_name} invited you`),
+          h("b", null, join ? `A game of ${game.title}, online` : `Let's play ${game.title}!`),
+          playLink(game, prefs, join
+            ? { className: "btn btn-sm btn-accent bg-play", label: mine ? "Open game" : "See challenge", resume: `?online=${encodeURIComponent(join)}` }
+            : { className: "btn btn-sm btn-accent bg-play", label: mine ? "Play" : "Join in" })))
       : h("span", { class: "bubble-text" },
         m.reply_to ? quoteEl(m.reply_to) : null,
         h("span", { class: "bubble-body" }, invite ? "Let's play!" : m.body),

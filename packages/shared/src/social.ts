@@ -94,11 +94,19 @@ const toPlayer = (r: { id: string; username: string; display_name: string | null
   pic: avatarPic(r.avatar),
 });
 
-/** A message that invites a friend to play a game: the whole message is `{{play:<game id>}}`. */
-export const inviteBody = (game: string): string => `{{play:${game}}}`;
+/**
+ * A message that invites a friend to play a game: the whole message is `{{play:<game id>}}`, or
+ * `{{play:<game id>:<what to join>}}` for a particular game (e.g. an online chess game's id).
+ */
+export const inviteBody = (game: string, join?: string): string => `{{play:${game}${join ? `:${join}` : ""}}}`;
+const INVITE = /^\{\{play:([a-z0-9-]{1,40})(?::([A-Za-z0-9-]{1,64}))?\}\}$/;
 /** The game a message invites to play, or null for an ordinary message. */
 export function inviteGame(body: string): string | null {
-  return /^\{\{play:([a-z0-9-]{1,40})\}\}$/.exec(body.trim())?.[1] ?? null;
+  return INVITE.exec(body.trim())?.[1] ?? null;
+}
+/** What a game invite asks to join (its game's own id for it), or null. */
+export function inviteJoin(body: string): string | null {
+  return INVITE.exec(body.trim())?.[2] ?? null;
 }
 
 /** A message that invites a friend to your party: the whole message is `{{party:<party id>}}`. */

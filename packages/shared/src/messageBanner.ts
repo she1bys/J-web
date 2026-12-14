@@ -2,7 +2,7 @@ import { account } from "./account";
 import { avatarImg } from "./avatar";
 import { isMuted } from "./chatPrefs";
 import { startDesktopNotifications } from "./desktopNotify";
-import { inviteGame, partyInvite, social, type Friend, type Message } from "./social";
+import { inviteGame, inviteJoin, partyInvite, social, type Friend, type Message } from "./social";
 
 export interface BannerOptions {
   /** The launcher's address (the chat opens there, in a new tab, so the game carries on). */
@@ -49,7 +49,7 @@ function textOf(m: Message, o: BannerOptions): string {
   if (!g) return m.body;
   // (a game's id, as words, when the page doesn't know its name: "pocket-stars" is "Pocket Stars")
   const title = o.gameTitle?.(g) ?? g.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-  return `🎮 Invited you to play ${title}`;
+  return inviteJoin(m.body) ? `♟️ Challenged you to ${title} online` : `🎮 Invited you to play ${title}`;
 }
 
 async function show(m: Message, o: BannerOptions): Promise<void> {

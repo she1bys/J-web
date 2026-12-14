@@ -14,7 +14,8 @@ npm test -w games/chess
 | `src/core/chess.ts` | The rules: board, legal moves, check, mate and every draw, SAN and FEN, make/unmake with Zobrist hashes. Checked with perft counts on the standard test positions. |
 | `src/core/ai.ts` | The computer players: alpha-beta with iterative deepening, a transposition table, a quiet search through captures, null moves, killer/history ordering and late-move reductions. Pip (easy) looks one move ahead and often picks a weaker move, Nova (normal) three moves with a little wobble, Orion (hard) as deep as 1.5 seconds allows. Runs in a Web Worker (`ai.worker.ts`). |
 | `src/game/board3d.ts` | The 3D scene: the set on a lamp-lit table, the tilted camera that sits in the chair of whoever is playing, sliding and hopping pieces, square highlights, taken pieces beside the board (behind each player on a tall screen), picking pieces and squares, SMAA. |
-| `src/game/Game.ts` | One game: turns, tapping and dragging, promotion, the computer's replies, take-backs. |
+| `src/game/Game.ts` | One game: turns, tapping and dragging, promotion, the computer's replies, take-backs, a friend's moves arriving online. |
+| `src/app/online.ts` | Games online with a friend: challenges, moves and endings through the database functions in `supabase/migrations/0009_chess_online.sql`, and the other player's moves as they happen. |
 | `src/app/App.ts` | Menus, HUD, pause, help, game over, saving and the player's record. |
 
 ## Credits

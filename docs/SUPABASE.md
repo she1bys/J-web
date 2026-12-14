@@ -124,6 +124,25 @@ in can read anyone's, so they show on players' profiles; a player can only add t
 nobody can change or delete one. Without it, trophies are still earned and shown, but stay on the
 device they were earned on, and other players' profiles show none.
 
+### Online chess
+
+And a ninth:
+[`supabase/migrations/0009_chess_online.sql`](../supabase/migrations/0009_chess_online.sql)
+(safe to run again). It adds `chess_games`, one row for each game of Midnight Chess played online
+between two friends: who has white and black, the moves so far, and how it ended. Only the two
+players can see a game, and nobody changes one directly: four functions do it, and each checks the
+caller. `chess_challenge` (only to a friend; it takes back any earlier unanswered challenge to the
+same friend), `chess_answer` (the friend accepts, or either declines), `chess_move` (only on your
+turn, only the next move, in the form `e2e4` or `e7e8q`) and `chess_end` (resign, offer or accept a
+draw, or record checkmate, stalemate or another draw). The table is on the live updates, so each
+player sees the other's moves at once. The challenge is also sent as a chat message, which opens the
+game. Without it, *Play a friend online* in the game says online games aren't set up yet.
+
+Each player's game checks the moves are legal, not the database: a changed client could send an
+illegal move or claim a checkmate. It's a game between friends, and the database still stops anyone
+moving out of turn, in someone else's game, or after the end. There are no clocks: a game waits as
+long as it takes.
+
 ## 3. Set up sign-in
 
 In **Authentication**:

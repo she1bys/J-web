@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ONLINE_MS, inviteBody, inviteGame, isOnline, sortFriends, type Friend } from "../src/social";
+import { ONLINE_MS, inviteBody, inviteGame, inviteJoin, isOnline, sortFriends, type Friend } from "../src/social";
 
 const friend = (display_name: string, online: boolean): Friend => ({
   id: display_name, username: display_name.toLowerCase(), display_name, pic: 1,
@@ -21,6 +21,11 @@ describe("social", () => {
 
   it("reads a game invite back, and only a whole invite", () => {
     expect(inviteGame(inviteBody("pocket-stars"))).toBe("pocket-stars");
+    const id = "0b5c8a5e-3f1d-4c7a-9e2b-1a2b3c4d5e6f";
+    expect(inviteGame(inviteBody("chess", id))).toBe("chess");
+    expect(inviteJoin(inviteBody("chess", id))).toBe(id);
+    expect(inviteJoin(inviteBody("chess"))).toBeNull();
+    expect(inviteGame("{{play:chess:bad id}}")).toBeNull();
     expect(inviteGame("hi {{play:chess}}")).toBeNull();
     expect(inviteGame("{{play:../x}}")).toBeNull();
     expect(inviteGame("hello")).toBeNull();

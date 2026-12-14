@@ -1,4 +1,4 @@
-import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, isMuted, linkError, partyInvite, showPartyBar, social, startDesktopNotifications, startPresence, type AccountState } from "@joanagame/shared";
+import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, inviteJoin, isMuted, linkError, partyInvite, showPartyBar, social, startDesktopNotifications, startPresence, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { myAvatarFrame } from "../components/avatar";
 import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
@@ -241,7 +241,7 @@ export class Launcher {
       sfx("pick");
       const g = inviteGame(m.body);
       if (partyInvite(m.body)) return; // (it pops up along the bottom: packages/shared/src/partyPopup.ts)
-      toast(g ? `${f.display_name} invited you to play ${gameById(g)?.title ?? "a game"}` : `${f.display_name}: ${m.body.length > 80 ? `${m.body.slice(0, 80)}…` : m.body}`);
+      toast(g ? inviteJoin(m.body) ? `${f.display_name} challenged you to ${gameById(g)?.title ?? "a game"} online` : `${f.display_name} invited you to play ${gameById(g)?.title ?? "a game"}` : `${f.display_name}: ${m.body.length > 80 ? `${m.body.slice(0, 80)}…` : m.body}`);
     });
   }
 

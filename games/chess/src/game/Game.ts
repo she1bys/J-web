@@ -5,10 +5,11 @@ import {
 import { sfxCapture, sfxCastle, sfxCheck, sfxIllegal, sfxLift, sfxMove, sfxPromote } from "../ui/audio";
 import { Board3D, type Marks } from "./board3d";
 
-/** Who plays: you against the computer (as white or black), or two people on one device. */
-export type Mode = { kind: "cpu"; level: Level; you: Color } | { kind: "local" };
+/** Who plays: you against the computer (as white or black), two people on one device, or you against a friend online. */
+export type Mode = { kind: "cpu"; level: Level; you: Color } | { kind: "local" } | { kind: "online"; id: string; you: Color };
 
-export type Phase = "idle" | "you" | "cpu" | "moving" | "over";
+/** "them": a friend online is to move. */
+export type Phase = "idle" | "you" | "cpu" | "them" | "moving" | "over";
 
 export interface GameHooks {
   /** Something the HUD shows changed. */
@@ -19,6 +20,8 @@ export interface GameHooks {
   promote(color: Color): Promise<number>;
   /** The model couldn't load. */
   failed(message: string): void;
+  /** You made a move in an online game (in long form, "e2e4"): send it. */
+  moved?(move: string, ply: number): void;
 }
 
 const modelUrl = new URL("models/set.bin", document.baseURI).href;
@@ -145,12 +148,32 @@ export class Game {
 
   /** The side the view faces. */
   private viewSide(): Color {
-    if (this.mode.kind === "cpu") return this.mode.you;
+    if (this.mode.kind !== "local") return this.mode.you;
     return this.turnBoard ? this.chess.turn : 1;
   }
 
   get humanTurn(): boolean {
     return this.mode.kind === "local" || this.chess.turn === this.mode.you;
+  }
+
+  /** A friend's move arrived (online): play it, if it's theirs to make and legal. False if not. */
+  remoteMove(move: string): boolean {
+    if (this.mode.kind !== "online" || this.phase !== "them") return false;
+    const m = this.chess.parse(move);
+    if (!m) return false;
+    void this.play(m);
+    return true;
+  }
+
+  /** Stop where it stands: the game ended some other way (a resignation, a draw agreed online). */
+  end(): void {
+    this.job++;
+    this.phase = "over";
+    this.selected = -1;
+    this.board3d.lift(-1);
+    this.targets = [];
+    this.paintMarks();
+    this.hooks.update();
   }
 
   // ————— turns —————
@@ -169,6 +192,7 @@ export class Game {
     }
     if (this.mode.kind === "local" && this.turnBoard) this.board3d.setSide(this.chess.turn);
     if (this.humanTurn) this.phase = "you";
+    else if (this.mode.kind === "online") this.phase = "them";
     else this.think();
     this.paintMarks();
     this.hooks.update();
@@ -227,6 +251,8 @@ export class Game {
     const castle = flags & CASTLE ? (toSq(m) > fromSq(m) ? [from + 3, from + 1] as [number, number] : [from - 4, from - 1] as [number, number]) : null;
     const taken = flags & EN_PASSANT ? to - 8 * c.turn : c.board[to] ? to : -1;
     const promo = promoOf(m);
+    // your move in an online game goes to your friend
+    if (this.mode.kind === "online" && c.turn === this.mode.you) this.hooks.moved?.(uci(m), c.plies);
     this.selected = -1;
     this.board3d.lift(-1);
     this.targets = [];
@@ -246,7 +272,7 @@ export class Game {
 
   /** Take back your last move (and the computer's reply to it). */
   undo(): boolean {
-    if (this.phase === "moving" || this.phase === "idle") return false;
+    if (this.phase === "moving" || this.phase === "idle" || this.mode.kind === "online") return false;
     let back = this.mode.kind === "cpu" ? (this.chess.turn === this.mode.you ? 2 : 1) : 1;
     if (this.phase === "over" && this.mode.kind === "cpu" && this.chess.turn !== this.mode.you) back = 1;
     const moves = this.moves;

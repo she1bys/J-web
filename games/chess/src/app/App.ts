@@ -1,4 +1,4 @@
-import { PLATFORM, account, forgetActivity, recordActivity } from "@joanagame/shared";
+import { PLATFORM, account, avatarImg, forgetActivity, recordActivity } from "@joanagame/shared";
 import { Menu, type MenuItem } from "@joanagame/shared/menu";
 import { earnTrophies, startTrophySync } from "@joanagame/shared/trophies";
 import type { Level } from "../core/ai";
@@ -8,6 +8,10 @@ import { setSound, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { CPU_NAMES, CPU_PIECE, playerAvatar } from "../ui/avatars";
 import { h, icon } from "../ui/dom";
 import { PlayClock, launcherUrl } from "./platform";
+import {
+  answer, challenge, endGame, friends, isAround, loadOnline, me, myOnlineGames, onlineState, opponent, opponentId, sendMove, sideOf, watch,
+  type OnlineGame, type Opponent,
+} from "./online";
 import {
   addResult, clearGame, loadGame, loadSettings, loadStats, saveGame, saveSettings,
   type ColorChoice, type SavedGame, type Settings,
@@ -62,6 +66,14 @@ export class App {
   private tookBack = false;
   /** Names typed for two-player games. */
   private localNames: [string, string] = ["Player 1", "Player 2"];
+  /** The online game being played: the server's copy, your colour, your friend, and how to stop following it. */
+  private online: { game: OnlineGame; you: Color; opp: Opponent; stop: () => void } | null = null;
+  /** Following a challenge that hasn't been answered yet (stops it). */
+  private waiting: (() => void) | null = null;
+  /** The colour asked for in challenges. */
+  private onlineColor: "white" | "black" | "random" = "random";
+  /** The game ended with a draw both players agreed to. */
+  private agreed = false;
 
   constructor(private readonly root: HTMLElement) {
     startTrophySync();
@@ -70,6 +82,7 @@ export class App {
       update: () => this.updateHud(),
       over: (status, winner) => this.over(status, winner),
       promote: color => this.askPromotion(color),
+      moved: (move, ply) => this.sendOnline(move, ply),
       failed: message => {
         this.loading.textContent = `${message}. Check your connection and reload.`;
       },
@@ -96,7 +109,10 @@ export class App {
     // The pieces stand ready behind the menu.
     this.game.start({ kind: "local" }, [], START_FEN, false);
     const saved = loadGame();
-    if (new URLSearchParams(location.search).has("continue") && saved) this.resume(saved);
+    const params = new URLSearchParams(location.search);
+    const join = params.get("online");
+    if (join && /^[0-9a-f-]{36}$/i.test(join)) void this.openOnline(join);
+    else if (params.has("continue") && saved) this.resume(saved);
     else this.showMenu();
   }
 
@@ -144,7 +160,7 @@ export class App {
 
   private applySide(): void {
     const g = this.game;
-    const base: Color = g.mode.kind === "cpu" ? g.mode.you : g.turnBoard ? g.chess.turn : 1;
+    const base: Color = g.mode.kind !== "local" ? g.mode.you : g.turnBoard ? g.chess.turn : 1;
     const side = (this.viewFlipped ? -base : base) as Color;
     g.board3d.setSide(side);
     // the card of whoever sits nearest the view goes at the bottom
@@ -174,6 +190,7 @@ export class App {
       if (color === g.mode.you) return playerAvatar();
       return this.pieceImg(CPU_PIECE[g.mode.level] * color);
     }
+    if (g.mode.kind === "online") return color === g.mode.you ? playerAvatar() : avatarImg(this.online?.opp.pic ?? 1, 48);
     return this.pieceImg(6 * color);
   }
 
@@ -202,14 +219,21 @@ export class App {
       );
     }
     const turnName = this.names[c.turn > 0 ? 0 : 1];
-    const cpu = g.mode.kind === "cpu";
+    const cpu = g.mode.kind !== "local";
     const yours = cpu && c.turn === (g.mode as { you: Color }).you;
     let text = "";
     if (g.phase === "cpu") text = `${turnName} is thinking`;
-    else if (g.phase === "you" || g.phase === "moving") {
+    else if (g.phase === "them") {
+      const away = this.online && isAround(this.online.opp.id) === false;
+      text = `${g.check ? "Check · " : ""}Waiting for ${turnName}${away ? " · away" : ""}`;
+    } else if (g.phase === "you" || g.phase === "moving") {
       const who = cpu && yours ? "Your move" : `${turnName} to move`;
       text = g.check ? `Check · ${who}` : who;
     }
+    // (a draw offer stands until the next move: it stays in sight, not only in a passing notice)
+    const offer = g.phase !== "over" && this.online?.game.draw_offer;
+    // (first, so a narrow screen that cuts the line short still shows it)
+    if (offer && text) text = `${offer === me() ? "Draw offered" : `${this.online!.opp.name} offers a draw`} · ${text}`;
     const lastSan = g.sans[g.sans.length - 1];
     this.status.replaceChildren(
       h("span", { class: "status-main" }, text),
@@ -217,6 +241,7 @@ export class App {
     );
     this.status.classList.toggle("check", g.check && g.phase !== "over");
     this.undoBtn.disabled = g.chess.plies === 0 || g.phase === "moving" || g.phase === "over";
+    this.undoBtn.hidden = g.mode.kind === "online";
     this.applySide();
   }
 
@@ -240,9 +265,9 @@ export class App {
     this.clock.start(moves.length === 0);
     this.note("Playing");
     if (!moves.length) {
-      if (mode.kind === "cpu") this.say(mode.you > 0 ? "You play white. Your move" : `You play black. ${names[0]} moves first`);
+      if (mode.kind !== "local") this.say(mode.you > 0 ? "You play white. Your move" : `You play black. ${names[0]} moves first`);
       else this.say(`${names[0]} plays white and moves first`);
-    }
+    } else if (mode.kind === "online") this.say(this.game.humanTurn ? "Your move" : `${names[this.game.chess.turn > 0 ? 0 : 1]} to move`);
     this.store();
   }
 
@@ -262,28 +287,39 @@ export class App {
 
   private title(): string {
     const m = this.game.mode;
+    if (m.kind === "online") return `vs ${this.online?.opp.name ?? "a friend"} (online)`;
     return m.kind === "cpu" ? `vs ${CPU_NAMES[m.level]} (${LEVEL_NAMES[m.level]})` : `${this.names[0]} vs ${this.names[1]}`;
   }
 
   private note(detail: string): void {
+    const m = this.game.mode;
+    if (m.kind === "online") {
+      const resume = `?online=${m.id}`;
+      if (detail !== "Playing") forgetActivity(GAME_ID, resume);
+      recordActivity({ game: GAME_ID, title: this.title(), detail, resume: detail === "Playing" ? resume : undefined });
+      return;
+    }
     if (detail !== "Playing") forgetActivity(GAME_ID, "?continue");
     recordActivity({ game: GAME_ID, title: this.title(), detail, resume: detail === "Playing" ? "?continue" : undefined });
   }
 
   private store(): void {
     const g = this.game;
-    if (g.phase === "over" || g.phase === "idle") return;
+    if (g.phase === "over" || g.phase === "idle" || g.mode.kind === "online") return;
     saveGame({ mode: g.mode, names: this.names, fen: g.startFen, moves: g.moves, at: Date.now() });
   }
 
-  private over(status: Status, winner: Color | 0): void {
-    clearGame();
-    this.clock.stop();
+  private over(status: Status, winner: Color | 0, told = false): void {
     const g = this.game;
-    const cpu = g.mode.kind === "cpu" ? g.mode : null;
+    const net = g.mode.kind === "online" ? g.mode : null;
+    // the server hears how it ended from the board that saw it (the other player's says the same; the second is ignored)
+    if (net && !told && !this.resigned) void endGame(net.id, status, winner === 0 ? "draw" : winner > 0 ? "white" : "black").catch(() => undefined);
+    if (net) { this.online?.stop(); } else clearGame();
+    this.clock.stop();
+    const cpu = g.mode.kind !== "local" ? g.mode : null;
     const youWon = cpu ? winner === cpu.you : null;
-    const stats = cpu ? addResult(cpu.level, winner === 0 ? "drawn" : youWon ? "won" : "lost") : null;
-    this.trophies(status, winner, cpu, stats);
+    const stats = cpu?.kind === "cpu" ? addResult(cpu.level, winner === 0 ? "drawn" : youWon ? "won" : "lost") : null;
+    this.trophies(status, winner, cpu?.kind === "cpu" ? cpu : null, stats);
     const winnerName = winner ? this.names[winner > 0 ? 0 : 1] : "";
     this.note(winner === 0 ? "Draw" : cpu ? (youWon ? "You won" : `${winnerName} won`) : `${winnerName} won`);
     sfxResult(winner === 0 ? null : cpu ? !!youWon : true);
@@ -295,6 +331,8 @@ export class App {
     const ids: string[] = [];
     if (!cpu || !stats) {
       if (this.game.chess.plies >= 2) ids.push("two-player");
+      const net = this.game.mode.kind === "online" ? this.game.mode : null;
+      if (net && winner === net.you && this.game.chess.plies >= 2) ids.push("online-win");
     } else {
       ids.push("first-game");
       if (winner === 0) ids.push("draw");
@@ -352,6 +390,7 @@ export class App {
   }
 
   showMenu(): void {
+    this.leaveOnline();
     this.hud.hidden = true;
     this.clock.stop();
     if (this.game.phase !== "idle") this.game.start({ kind: "local" }, [], START_FEN, false);
@@ -364,6 +403,7 @@ export class App {
     }
     items.push(
       { label: "Play the computer", desc: "Pick an opponent from easy to hard, and your colour.", run: () => this.showCpu() },
+      { label: "Play a friend online", desc: `Challenge a friend on ${PLATFORM.name}. Each of you plays on your own device.`, run: () => void this.showOnline() },
       { label: "Two players", desc: "Take turns on this device. The board turns to face whoever is to move.", run: () => this.showLocal() },
       { label: "How to play", desc: "Moving, castling, promotion, and how games are won and drawn.", run: () => this.showHelp(() => this.showMenu()) },
       this.soundRow(),
@@ -443,9 +483,19 @@ export class App {
     sfxTap();
     const g = this.game;
     const resume = () => this.menu.hide();
+    const net = g.mode.kind === "online" ? this.online : null;
+    const offered = net?.game.draw_offer;
     const items: MenuItem[] = [
       { label: "Resume", desc: "Back to the board.", run: resume },
-      { label: "Take back a move", desc: g.mode.kind === "cpu" ? "Your last move and the computer's reply both go." : "The last move goes.", disabled: g.chess.plies === 0, run: () => { this.takeBack(); resume(); } },
+      net
+        ? {
+          label: offered && offered !== me() ? "Accept the draw" : "Offer a draw",
+          tag: offered === me() ? "offered" : undefined,
+          desc: offered && offered !== me() ? `${net.opp.name} offered a draw. Accept it and the game ends level.` : offered ? `Waiting for ${net.opp.name} to answer. It lapses when they move.` : `Ask ${net.opp.name} to call it a draw. It lapses when they move.`,
+          disabled: offered === me(),
+          run: () => { resume(); void endGame(net.game.id, "draw").then(() => { if (!offered) this.say("Draw offered"); }, e => this.say((e as Error).message)); },
+        }
+        : { label: "Take back a move", desc: g.mode.kind === "cpu" ? "Your last move and the computer's reply both go." : "The last move goes.", disabled: g.chess.plies === 0, run: () => { this.takeBack(); resume(); } },
       this.soundRow(),
     ];
     if (g.mode.kind === "local") {
@@ -458,16 +508,16 @@ export class App {
     }
     items.push(
       { label: "How to play", desc: "The rules and controls.", run: () => this.showHelp(() => this.showPause()) },
-      { label: "Resign", desc: g.mode.kind === "cpu" ? "Give up this game." : "The player to move gives up.", run: () => this.confirmResign() },
-      { label: "Quit to main menu", desc: "Your game is saved: you can continue it later.", run: () => this.showMenu() },
+      { label: "Resign", desc: g.mode.kind !== "local" ? "Give up this game." : "The player to move gives up.", run: () => this.confirmResign() },
+      { label: "Quit to main menu", desc: net ? `The game waits for you both: carry on from Play a friend online.` : "Your game is saved: you can continue it later.", run: () => this.showMenu() },
     );
     this.menu.show({ kicker: TITLE, title: "Paused", head: "Pause menu", items, back: resume, dim: true });
   }
 
   private confirmResign(): void {
     const g = this.game;
-    const loser: Color = g.mode.kind === "cpu" ? g.mode.you : g.chess.turn;
-    const who = g.mode.kind === "cpu" ? "You resign" : `${this.names[loser > 0 ? 0 : 1]} resigns`;
+    const loser: Color = g.mode.kind !== "local" ? g.mode.you : g.chess.turn;
+    const who = g.mode.kind !== "local" ? "You resign" : `${this.names[loser > 0 ? 0 : 1]} resigns`;
     this.menu.show({
       kicker: TITLE, title: "Resign?", head: who, dim: true,
       back: () => this.showPause(),
@@ -477,6 +527,7 @@ export class App {
           label: "Resign", desc: "The game ends and counts as a loss.",
           run: () => {
             this.menu.hide();
+            if (g.mode.kind === "online") void endGame(g.mode.id, "resign").catch(() => undefined);
             g.stop();
             g.phase = "over";
             this.resigned = loser;
@@ -489,6 +540,7 @@ export class App {
 
   private showOver(status: Status, winner: Color | 0): void {
     const g = this.game;
+    if (g.mode.kind === "online") return this.showOnlineOver(status, winner, g.mode);
     const cpu = g.mode.kind === "cpu" ? g.mode : null;
     const winnerName = winner ? this.names[winner > 0 ? 0 : 1] : "";
     let title: string;
@@ -525,6 +577,268 @@ export class App {
           },
         },
         { label: "See the board", desc: "Look at the final position. The menu button brings you back.", run: () => this.menu.hide() },
+        { label: "Main menu", run: () => this.showMenu() },
+      ],
+    });
+  }
+
+  // ————— online, against a friend —————
+
+  /** Online play: your games going on, and your friends to challenge. */
+  private async showOnline(): Promise<void> {
+    this.leaveOnline();
+    const back = () => this.showMenu();
+    await this.accountKnown();
+    const state = onlineState();
+    if (state !== "ready") {
+      this.menu.show({
+        kicker: PLATFORM.name, title: TITLE, head: "Play a friend online", back,
+        items: state === "off"
+          ? [{ label: "Not available here", desc: "Online play needs accounts, which this copy of the site doesn't have.", run: () => undefined }, { label: "Back", run: back }]
+          : [
+            { label: `Sign in on ${PLATFORM.name}`, desc: "Online play is between friends: sign in (it's free), add a friend in Social, then challenge them here.", run: () => { location.href = launcherUrl(); } },
+            { label: "Back", run: back },
+          ],
+      });
+      return;
+    }
+    this.menu.show({ kicker: PLATFORM.name, title: TITLE, head: "Play a friend online", back, items: [{ label: "Loading…", desc: "Finding your games and friends.", run: () => undefined }] });
+    let games: OnlineGame[] = [];
+    let problem = "";
+    try { games = await myOnlineGames(); } catch (e) { problem = (e as Error).message; }
+    if (!this.hud.hidden) return; // (started something meanwhile)
+    const gameItems: MenuItem[] = [];
+    for (const g of games) {
+      const opp = await opponent(opponentId(g));
+      const you = sideOf(g);
+      const yourTurn = g.status === "playing" && (g.moves.length % 2 === 0 ? 1 : -1) === you;
+      const tag = g.status === "invited" ? (g.created_by === me() ? "waiting" : "challenge!") : yourTurn ? "your move" : "their move";
+      gameItems.push({
+        label: `vs ${opp.name}`, tag, image: avatarImg(opp.pic, 64).src,
+        desc: g.status === "invited"
+          ? (g.created_by === me() ? `Waiting for ${opp.name} to accept your challenge.` : `${opp.name} challenges you. You'd play ${you > 0 ? "white" : "black"}.`)
+          : `You play ${you > 0 ? "white" : "black"} · move ${Math.floor(g.moves.length / 2) + 1}.`,
+        run: () => void this.openOnline(g.id),
+      });
+    }
+    const list = friends().sort((a, b) => Number(b.online) - Number(a.online) || a.display_name.localeCompare(b.display_name));
+    const friendItems: MenuItem[] = list.map(f => ({
+      label: f.display_name, image: avatarImg(f.pic, 64).src,
+      tag: f.online ? (f.playing === GAME_ID ? "in chess" : "online") : undefined,
+      desc: `Challenge ${f.display_name}. They get a message to join, and the game starts when they accept.${f.online ? "" : " (They're away: they can answer later.)"}`,
+      run: () => void this.sendChallenge(f.id),
+    }));
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, head: "Play a friend online", back,
+      items: [
+        ...(problem ? [{ label: "Can't play online right now", desc: problem, run: () => void this.showOnline() }] : []),
+        ...gameItems,
+        {
+          kind: "option", label: "You play", value: this.onlineColor,
+          options: [{ value: "white", label: "White" }, { value: "black", label: "Black" }, { value: "random", label: "Either" }],
+          desc: "Your colour in a challenge you send. Either: a coin toss.",
+          change: v => { this.onlineColor = v as typeof this.onlineColor; },
+        },
+        ...(friendItems.length ? friendItems : [{ label: "Add a friend", desc: `You can challenge your friends on ${PLATFORM.name}. Add one in Social first.`, run: () => { location.href = `${launcherUrl()}social`; } }]),
+        { label: "Back", run: back },
+      ],
+    });
+  }
+
+  /** Wait until it's known whether you're signed in. */
+  private accountKnown(): Promise<void> {
+    if (account.state.status !== "loading") return Promise.resolve();
+    return new Promise(resolve => {
+      const off = account.subscribe(s => {
+        if (s.status === "loading") return;
+        queueMicrotask(() => off());
+        resolve();
+      });
+    });
+  }
+
+  private async sendChallenge(friend: string, rematch?: string, color = this.onlineColor): Promise<void> {
+    unlockAudio();
+    this.menu.show({ kicker: PLATFORM.name, title: TITLE, head: "Challenge", items: [{ label: "Sending…", run: () => undefined }] });
+    try {
+      const id = await challenge(friend, color, rematch);
+      await this.openOnline(id);
+    } catch (e) {
+      this.menu.show({
+        kicker: PLATFORM.name, title: TITLE, head: "Challenge",
+        back: () => void this.showOnline(),
+        items: [{ label: "Couldn't send it", desc: (e as Error).message, run: () => void this.showOnline() }, { label: "Back", run: () => void this.showOnline() }],
+      });
+    }
+  }
+
+  /** Open an online game by its id (a challenge to answer, one to wait on, one to play or one that ended). */
+  private async openOnline(id: string): Promise<void> {
+    this.leaveOnline();
+    await this.accountKnown();
+    if (onlineState() !== "ready") return void this.showOnline();
+    let g: OnlineGame | null = null;
+    let problem = "This game couldn't be found. It may have been taken back.";
+    try { g = await loadOnline(id); } catch (e) { problem = (e as Error).message; }
+    if (!g || !sideOf(g)) {
+      this.menu.show({ kicker: PLATFORM.name, title: TITLE, head: "Online game", back: () => void this.showOnline(), items: [{ label: "Can't open it", desc: problem, run: () => void this.showOnline() }, { label: "Back", run: () => void this.showOnline() }] });
+      return;
+    }
+    const opp = await opponent(opponentId(g));
+    const you = sideOf(g) as Color;
+    if (g.status === "playing") return this.startOnline(g, opp);
+    if (g.status === "invited" && g.created_by === me()) return this.showWaiting(g, opp);
+    if (g.status === "invited") {
+      this.menu.show({
+        kicker: PLATFORM.name, title: TITLE, head: `${opp.name} challenges you`, subtitle: `You play ${you > 0 ? "white" : "black"}`,
+        back: () => void this.showOnline(),
+        items: [
+          { label: "Accept", desc: "Start the game now. You'll each play on your own device.", run: () => void answer(g!.id, true).then(() => this.openOnline(g!.id), e => this.say((e as Error).message)) },
+          { label: "Decline", desc: `${opp.name} will see you said no.`, run: () => void answer(g!.id, false).then(() => this.showOnline(), () => this.showOnline()) },
+        ],
+      });
+      return;
+    }
+    if (g.status === "over") {
+      // the final position, and how it ended
+      this.names = you > 0 ? [this.myName(), opp.name] : [opp.name, this.myName()];
+      this.online = { game: g, you, opp, stop: () => undefined };
+      this.viewFlipped = false;
+      this.menu.hide();
+      this.hud.hidden = false;
+      this.game.start({ kind: "online", id: g.id, you }, g.moves, START_FEN, false);
+      this.game.end();
+      this.showOnlineOver(this.statusOf(g), this.winnerOf(g), { kind: "online", id: g.id, you });
+      return;
+    }
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, head: "Online game", back: () => void this.showOnline(),
+      items: [{ label: g.created_by === me() ? `${opp.name} declined` : "Taken back", desc: g.created_by === me() ? "Maybe another time. Challenge someone else?" : `${opp.name} took the challenge back.`, run: () => void this.showOnline() }],
+    });
+  }
+
+  /** Your challenge is out: wait for the answer. */
+  private showWaiting(g: OnlineGame, opp: Opponent): void {
+    const cancel = () => { this.leaveOnline(); void answer(g.id, false).catch(() => undefined).then(() => this.showOnline()); };
+    this.menu.show({
+      kicker: PLATFORM.name, title: TITLE, head: `Waiting for ${opp.name}`,
+      subtitle: `You play ${sideOf(g) > 0 ? "white" : "black"}`,
+      back: () => { this.leaveOnline(); void this.showOnline(); },
+      items: [
+        { label: isAround(opp.id) ? `${opp.name} is online` : `${opp.name} is away`, desc: `They've been sent a message to join. The game starts here as soon as they accept${isAround(opp.id) ? "" : ", even if that's later: it waits in Play a friend online"}.`, run: () => undefined },
+        { label: "Take the challenge back", run: cancel },
+        { label: "Back", desc: "The challenge stays open.", run: () => { this.leaveOnline(); void this.showOnline(); } },
+      ],
+    });
+    this.waiting = watch(g.id, next => {
+      if (next.status === "playing") { this.leaveOnline(); this.startOnline(next, opp); sfxResult(true); }
+      else if (next.status === "declined") { this.leaveOnline(); void this.openOnline(g.id); }
+    });
+  }
+
+  /** Play an online game from where it stands. */
+  private startOnline(g: OnlineGame, opp: Opponent): void {
+    unlockAudio();
+    const you = sideOf(g) as Color;
+    const stop = watch(g.id, next => this.fromServer(next));
+    this.online = { game: g, you, opp, stop };
+    this.agreed = false;
+    this.tookBack = false;
+    this.play({ kind: "online", id: g.id, you }, you > 0 ? [this.myName(), opp.name] : [opp.name, this.myName()], g.moves);
+  }
+
+  /** Stop following any online game or challenge. */
+  private leaveOnline(): void {
+    this.waiting?.();
+    this.waiting = null;
+    this.online?.stop();
+    this.online = null;
+  }
+
+  /** Your move, to the server; if it's refused, the board goes back to the server's. */
+  private sendOnline(move: string, ply: number): void {
+    const o = this.online;
+    if (!o) return;
+    void sendMove(o.game.id, ply, move).catch(async e => {
+      this.say(`Your move didn't go through: ${(e as Error).message}`);
+      const g = await loadOnline(o.game.id).catch(() => null);
+      if (g && this.online === o) this.resync(g);
+    });
+  }
+
+  /** The server's copy changed: play your friend's move, or catch up, or end. */
+  private fromServer(g: OnlineGame): void {
+    const o = this.online;
+    if (!o) return;
+    const hadOffer = o.game.draw_offer;
+    o.game = g;
+    if (g.draw_offer && g.draw_offer !== me() && g.draw_offer !== hadOffer && g.status === "playing") {
+      this.say(`${o.opp.name} offers a draw. Accept it in the menu`);
+      sfxTap();
+    }
+    this.catchUp();
+    if (g.status === "over" && this.game.phase !== "over" && (g.reason === "resign" || g.reason === "agreed")) {
+      // they resigned, or the draw was agreed
+      this.game.end();
+      if (g.reason === "resign") this.resigned = (g.result === "white" ? -1 : 1) as Color;
+      else this.agreed = true;
+      this.over(this.statusOf(g), this.winnerOf(g), true);
+    }
+    this.updateHud();
+  }
+
+  /** Bring the board level with the server's moves: one new move animates; anything else jumps. */
+  private catchUp(): void {
+    const o = this.online;
+    if (!o) return;
+    const g = this.game;
+    if (g.phase === "moving") { window.setTimeout(() => this.catchUp(), 250); return; }
+    const local = g.moves, remote = o.game.moves;
+    const same = remote.slice(0, Math.min(local.length, remote.length)).every((m, i) => m === local[i]);
+    if (same && remote.length === local.length + 1 && g.phase === "them") {
+      if (!g.remoteMove(remote[local.length])) this.resync(o.game);
+    } else if (!same || remote.length > local.length + 1) this.resync(o.game);
+  }
+
+  private resync(server: OnlineGame): void {
+    const o = this.online;
+    if (!o) return;
+    o.game = server;
+    this.game.start({ kind: "online", id: server.id, you: o.you }, server.moves);
+    this.updateHud();
+  }
+
+  private statusOf(g: OnlineGame): Status {
+    const known: Status[] = ["checkmate", "stalemate", "fifty", "repetition", "material"];
+    return known.includes(g.reason as Status) ? (g.reason as Status) : g.result === "draw" ? "stalemate" : "checkmate";
+  }
+
+  private winnerOf(g: OnlineGame): Color | 0 {
+    return g.result === "white" ? 1 : g.result === "black" ? -1 : 0;
+  }
+
+  /** The end of an online game: who won and why, and a rematch. */
+  private showOnlineOver(status: Status, winner: Color | 0, mode: Extract<Mode, { kind: "online" }>): void {
+    const o = this.online;
+    const name = o?.opp.name ?? "Your friend";
+    const g = o?.game;
+    const title = winner === 0 ? "Draw" : winner === mode.you ? "You win" : `${name} wins`;
+    const reasons: Record<Status, string> = {
+      checkmate: "Checkmate", stalemate: "Stalemate", repetition: "The same position three times",
+      fifty: "Fifty moves without a capture or a pawn move", material: "Not enough pieces left to checkmate", play: "",
+    };
+    let reason = reasons[status];
+    if (g?.reason === "resign" || this.resigned) reason = (g?.result ? (g.result === "white" ? -1 : 1) : this.resigned) === mode.you ? "You resigned" : `${name} resigned`;
+    if (g?.reason === "agreed" || this.agreed) reason = "Draw agreed";
+    this.resigned = 0;
+    this.agreed = false;
+    const moves = this.game.sans.length ? Math.ceil(this.game.sans.length / 2) : 0;
+    this.menu.show({
+      kicker: reason, title, subtitle: `${moves} moves · online against ${name}`, head: "Game over",
+      items: [
+        ...(o ? [{ label: "Rematch", desc: `Challenge ${name} again, with the colours swapped.`, run: () => void this.sendChallenge(o.opp.id, mode.id, mode.you > 0 ? "black" : "white") }] : []),
+        { label: "See the board", desc: "Look at the final position. The menu button brings you back.", run: () => this.menu.hide() },
+        { label: "Play a friend online", run: () => void this.showOnline() },
         { label: "Main menu", run: () => this.showMenu() },
       ],
     });

@@ -77,6 +77,7 @@ const CHESS = set("chess", "Midnight Chess", [
   ["beat-nova", "Beat Nova", "Win a game against Nova.", "silver"],
   ["quick-mate", "Quick mate", "Checkmate the computer in 25 moves or fewer.", "silver"],
   ["no-takebacks", "No take-backs", "Beat Nova or Orion without taking back a move.", "silver"],
+  ["online-win", "Online victory", "Beat a friend in a game online.", "silver"],
   ["wins10", "Ten wins", "Win 10 games against the computer.", "silver"],
   ["beat-orion", "Beat Orion", "Win a game against Orion, the strongest of them.", "gold"],
   ["orion5", "Orion's match", "Win 5 games against Orion.", "gold"],

@@ -1,6 +1,6 @@
 import { account } from "./account";
 import { isMuted } from "./chatPrefs";
-import { inviteGame, partyInvite, social, type Message } from "./social";
+import { inviteGame, inviteJoin, partyInvite, social, type Message } from "./social";
 
 /**
  * In tuckzed for Windows and Mac (desktop/ at the top of the repository): a friend's message or
@@ -39,7 +39,7 @@ const titleOf = (id: string, name?: (id: string) => string | undefined): string 
 export function notificationText(body: string, gameTitle?: (id: string) => string | undefined): string {
   if (partyInvite(body)) return "Invited you to their party";
   const g = inviteGame(body);
-  if (g) return `Invited you to play ${titleOf(g, gameTitle)}`;
+  if (g) return inviteJoin(body) ? `Challenged you to ${titleOf(g, gameTitle)} online` : `Invited you to play ${titleOf(g, gameTitle)}`;
   const one = body.replace(/\s+/g, " ").trim();
   return one.length > 140 ? `${one.slice(0, 139)}…` : one;
 }
