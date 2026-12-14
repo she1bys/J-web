@@ -8,6 +8,8 @@ import { currentInput, focusEl, moveFocus, onInputChange, onPadButton, onPadMove
 import { discordMark, icon } from "../components/icons";
 import { openDiscord } from "../components/discord";
 import { sfx } from "../components/sound";
+import { trophyScore } from "../components/trophy";
+import { trophyCounts } from "@joanagame/shared/trophies";
 import { buttonCap } from "../components/buttonHint";
 import { bg, greetingWord, isNew, shortTime, tint, type View, type ViewContext } from "./parts";
 import { offerDesktopApp, openDesktopApp } from "../components/desktopApp";
@@ -123,10 +125,13 @@ function dashboard(ctx: ViewContext): HTMLElement {
   // ——— Around them.
   const s = ctx.account;
   const signedIn = s.status === "signed-in" || (s.status === "loading" && !!s.profile);
+  const myScore = trophyScore(trophyCounts());
   const me = h("a", { class: "dt dt-me", href: link("profile"), "data-sfx": "nav" },
     h("span", { class: "dt-kicker" }, greetingWord().toLowerCase()),
     myAvatarFrame("md"),
-    h("span", { class: "dt-label" }, signedIn ? account.displayName.toLowerCase() : "guest"));
+    h("span", { class: "dt-label" }, signedIn ? account.displayName.toLowerCase() : "guest",
+      // (like a gamer card: your score and level under your name)
+      h("small", { class: "dt-card" }, icon("trophy", 12), `${myScore.score}`, h("i", null, "·"), `level ${myScore.level}`)));
 
   const last = recent[0];
   let back: HTMLElement;

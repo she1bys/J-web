@@ -19,6 +19,7 @@ import "./styles/launch.css";
 import "./styles/social.css";
 import "./styles/trophies.css";
 import "./styles/touch.css";
+import "./styles/retro.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
 import { startRouter } from "./app/router";
