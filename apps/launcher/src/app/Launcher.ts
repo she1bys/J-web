@@ -1,7 +1,7 @@
 import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, inviteJoin, isMuted, linkError, partyInvite, showPartyBar, social, startDesktopNotifications, startPresence, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { myAvatarFrame } from "../components/avatar";
-import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
+import { currentInput, focusAt, focusIndex, moveFocus, onInputChange, padStart, setPadStyle, startGamepad, type Dir } from "../components/gamepad";
 import { buttonCap } from "../components/buttonHint";
 import { toggleGuide } from "../components/guide";
 import { h } from "../components/dom";
@@ -147,6 +147,8 @@ export class Launcher {
     // The top bar gets a solid backing once the page scrolls under it.
     const onScroll = () => this.topbar.classList.toggle("scrolled", window.scrollY > 8);
     window.addEventListener("scroll", onScroll, { passive: true });
+    // (and after a page change, which can land part-way down without a scroll of its own)
+    window.addEventListener(ROUTE_EVENT, () => requestAnimationFrame(onScroll));
     onScroll();
     window.addEventListener("offline", () => toast("Offline: games still work"));
     window.addEventListener("online", () => toast("Back online", "good"));
@@ -157,7 +159,27 @@ export class Launcher {
         e.preventDefault();
         this.step(e.key === "]" ? 1 : -1);
       }
-      if (e.key === "/" && !typing && !document.querySelector("dialog[open]")) {
+      const dialog = !!document.querySelector("dialog[open]");
+      const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.defaultPrevented;
+      const [section, sub] = currentRoute().parts;
+      // Esc on a game's page (or a player's): back to where you came from, like B on a controller
+      if (e.key === "Escape" && plain && !typing && !dialog && ((section === "games" && sub) || section === "players")) {
+        e.preventDefault();
+        if (this.visited.length > 1) history.back(); else navigate(section === "games" ? "games" : "social");
+        sfx("back");
+        return;
+      }
+      // The arrow keys move from thing to thing, as a controller's stick does (Home has its own
+      // turns: views/home.ts). Not in a field, a slider or a group that takes the arrows itself.
+      const dir = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" } as Record<string, Dir>)[e.key];
+      // (a one-line search box has no use for up and down: they leave it)
+      const leaves = !!typing && (e.target as HTMLElement).matches('input[type="search"]') && (dir === "up" || dir === "down");
+      if (dir && plain && (!typing || leaves) && !dialog && (section ?? "") !== "") {
+        const active = document.activeElement as HTMLElement | null;
+        const own = active?.closest('[role="radiogroup"], [role="slider"], [role="listbox"], [role="menu"], [role="tablist"], input[type="range"], [data-own-keys]');
+        if (!own && moveFocus(dir)) { e.preventDefault(); sfx("hover"); return; }
+      }
+      if (e.key === "/" && !typing && !dialog) {
         e.preventDefault();
         if (currentRoute().parts[0] !== "games" || currentRoute().parts[1]) navigate("games");
         requestAnimationFrame(() => document.getElementById("game-search")?.focus());
@@ -248,7 +270,11 @@ export class Launcher {
   private frame(): HTMLElement {
     // the wordmark, in the window's top-left corner (outside the bar): its letters rise in, sink
     // away as you scroll down the page, and rise again as soon as you scroll back up
-    const brand = h("a", { class: "brand corner-brand", href: link(""), "aria-label": `${PLATFORM.name} home`, title: PLATFORM.name, "data-sfx": "nav" }, logoWord(30, true));
+    // (it rises in letter by letter once a visit; after that it's simply there, whole, when a page opens)
+    let seen = false;
+    try { seen = sessionStorage.getItem("jweb.wordmark") === "1"; sessionStorage.setItem("jweb.wordmark", "1"); } catch { /* private mode */ }
+    const word = logoWord(30, true, seen);
+    const brand = h("a", { class: "brand corner-brand", href: link(""), "aria-label": `${PLATFORM.name} home`, title: PLATFORM.name, "data-sfx": "nav" }, word);
     waveOnHover(brand);
     let lastY = window.scrollY;
     const follow = () => {
@@ -258,6 +284,8 @@ export class Launcher {
       if (away === brand.classList.contains("away")) return;
       brand.classList.toggle("away", away);
       brand.inert = away;
+      // (once it has sunk away, coming back is the letters rising in again)
+      word.classList.remove("wm-still");
     };
     window.addEventListener("scroll", follow, { passive: true });
     // (a new page starts at the top, with it showing)

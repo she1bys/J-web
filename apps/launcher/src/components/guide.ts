@@ -8,6 +8,7 @@ import { Dialog } from "./dialog";
 import { h } from "./dom";
 import { focusEl } from "./gamepad";
 import { icon } from "./icons";
+import { sfx } from "./sound";
 
 export interface GuideHooks {
   soundOn(): boolean;
@@ -63,7 +64,17 @@ export function toggleGuide(hooks: GuideHooks): void {
       sound,
       row("gear", "Settings", link("settings"))),
     h("footer", { class: "guide-prompts", "aria-hidden": "true" },
-      buttonCap("a", "pad"), h("span", null, "select"), buttonCap("b", "pad"), h("span", null, "back")));
+      buttonCap("a"), h("span", null, "select"), buttonCap("b"), h("span", null, "back")));
+  // The arrow keys move up and down its rows (round from the last to the first), never the page behind.
+  d.el.addEventListener("keydown", e => {
+    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const rows = [...d.el.querySelectorAll<HTMLElement>(".guide-row")];
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    const next = rows[at < 0 ? 0 : (at + step + rows.length) % rows.length];
+    if (next) { focusEl(next); sfx("hover"); }
+  });
   d.open(() => { open = null; });
   requestAnimationFrame(() => {
     const first = d.el.querySelector<HTMLElement>(".guide-row");

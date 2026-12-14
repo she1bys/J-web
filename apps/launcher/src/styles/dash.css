@@ -65,7 +65,7 @@ html.dash .wave-c { top: 64%; rotate: 4deg; border-top-width: 10px; border-top-c
 /* the top: the brand and you quiet on the sides, the tabs as big thin lowercase words. Its edges
    line up with the page's (the brand over the first tile, you over the last). */
 html.dash .topbar { padding-left: max(24px, calc((100% - var(--max)) / 2 + 24px)); padding-right: max(24px, calc((100% - var(--max)) / 2 + 24px)); }
-html.dash .topbar.scrolled { background: #eceef0; border-bottom-color: rgb(0 0 0 / 0.08); }
+html.dash .topbar.scrolled { background: #eceef0; border-bottom-color: rgb(0 0 0 / 0.08); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 html.dash .pills { margin: 0 auto 0 clamp(28px, 4vw, 56px); gap: clamp(20px, 2.6vw, 36px); align-items: center; }
 html.dash .pill {
   position: relative; z-index: 1; height: 56px; padding: 0 2px; background: none; color: var(--dash-quiet);
@@ -139,7 +139,8 @@ html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
 .dt:not(.dt-game):hover::after, .dt:not(.dt-game):focus-visible::after, html[data-input="pad"] .dt:not(.dt-game):focus::after, .dt-game.on::after { border-color: #fff; }
 /* (a game tile is lit by being the chosen one: you move to it, point at it or tap it to choose it.
    While you're on another tile, the chosen game keeps just its white frame.) */
-.dash-home:has(.dt:not(.dt-game):focus-visible, .dt:not(.dt-game):hover) .dt-game.on, html[data-input="pad"] .dash-home:has(.dt:not(.dt-game):focus) .dt-game.on { transform: none; box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25); }
+.dash-home:has(.dt:not(.dt-game):focus-visible, .dt:not(.dt-game):hover, .foot-btn:focus-visible) .dt-game.on, html[data-input="pad"] .dash-home:has(.dt:not(.dt-game):focus, .foot-btn:focus) .dt-game.on,
+html:has(.pills .pill:focus-visible) .dt-game.on, html[data-input="pad"]:has(.pills .pill:focus) .dt-game.on { transform: none; box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 18px -6px rgb(0 0 0 / 0.25); }
 .dt:active { transform: scale(1.01); }
 
 /* a picture filling the tile, darkened at the foot so the label reads */
@@ -220,6 +221,8 @@ html.dash .dash-home { justify-content: start; }
   }
   .dt-news { padding-top: 30px; }
   .dt-news-text { -webkit-line-clamp: 3; }
+  /* (four columns: the games share the row, all of them in sight, instead of running past its end) */
+  .dash-slot { flex: 1 1 calc(var(--u) * 0.9); min-width: 0; }
 }
 
 /* a phone: two columns, the big tile on top and the row of games under it */

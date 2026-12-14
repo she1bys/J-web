@@ -143,11 +143,11 @@ html.dash .avatar-tabs button { height: 34px; padding: 0 16px; }
 html.dash .avatar-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
 html.dash .avatar-group[hidden] { display: none; }
 /* the packs of the open group: chips to jump, then a box that scrolls on its own */
-html.dash .avatar-packnav { flex-wrap: nowrap; gap: 8px; margin: -4px -6px 10px; padding: 4px 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-html.dash .avatar-packnav::-webkit-scrollbar { display: none; }
+/* (they wrap: every pack in sight, none hidden past the edge) */
+html.dash .avatar-packnav { flex-wrap: wrap; gap: 8px; margin: -4px -6px 10px; padding: 4px 6px; }
 html.dash .avatar-packnav .chip-btn { flex: none; height: 30px; padding: 0 12px; font-size: 14px; text-transform: lowercase; }
 html.dash .avatar-scroll {
-  max-height: min(520px, 62vh); overflow-y: auto; overscroll-behavior: contain; margin: 0 -10px; padding: 10px 10px 14px;
+  max-height: min(520px, 62vh); overflow-y: auto; /* (at its top or bottom, the wheel goes on to the page) */ overscroll-behavior: auto; margin: 0 -10px; padding: 10px 10px 14px;
   scrollbar-width: thin; scrollbar-color: rgb(0 0 0 / 0.25) transparent;
   mask-image: linear-gradient(180deg, transparent, #000 10px, #000 calc(100% - 14px), transparent);
 }
@@ -187,7 +187,11 @@ html.dash .saved.done { padding: 7px 11px 7px 9px; color: #fff; background: line
 html.dash .saved.gone { opacity: 0; }
 @keyframes saved-in { from { opacity: 0; transform: translateX(-8px) scale(0.9); } }
 @media (max-width: 860px) { html.dash .me-avatar { width: 190px; height: 190px; } html.dash .me-stage { min-height: 360px; } }
-@media (max-width: 760px) { html.dash .me-card { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  html.dash .me-card { grid-template-columns: minmax(0, 1fr); }
+  /* on a phone the avatars are part of the page: no box of their own to get stuck in */
+  html.dash .avatar-scroll { max-height: none; overflow: visible; mask-image: none; }
+}
 @media (max-width: 560px) {
   html.dash .avatar-head { flex-wrap: wrap; } html.dash .avatar-count { display: none; }
   html.dash .avatar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
@@ -246,15 +250,19 @@ html.dash .notfound { gap: 20px; }
 /* the sort sits at the end of the genre chips' row, not on a row of its own */
 html.dash .filters { flex-wrap: nowrap; align-items: flex-start; }
 html.dash .filters .chips { flex: 1 1 auto; min-width: 0; }
-html.dash .filters .spacer { display: none; }
-html.dash .filters .select { flex: none; height: 38px; }
+/* the search box and the sort, side by side at the right of the heading */
+html.dash .head-tools { display: flex; align-items: center; gap: 12px; flex: 1 1 320px; min-width: 0; max-width: 680px; margin-left: auto; margin-bottom: 4px; }
+html.dash .head-tools .big-search { flex: 1 1 auto; min-width: 0; max-width: none; margin: 0; }
+html.dash .head-tools .select { flex: none; height: 54px; }
 @media (max-width: 720px) {
   html.dash .filters { flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
   /* the genres: one row that scrolls sideways, running to the screen's edges */
   html.dash .filters .chips { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -6px -16px; padding: 6px 16px; scroll-padding: 0 16px; }
   html.dash .filters .chips::-webkit-scrollbar { display: none; }
   html.dash .filters .chip { flex: none; }
-  html.dash .filters .select { margin-left: auto; height: 36px; font-size: 14px; }
+  html.dash .head-tools { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; max-width: none; }
+  html.dash .head-tools .big-search { flex: 1 1 100%; }
+  html.dash .head-tools .select { height: 40px; font-size: 14px; }
 }
 /* a long value in the facts wraps into even lines, not one word left over */
 html.dash .facts dt { flex: none; white-space: nowrap; }
@@ -480,3 +488,8 @@ html.dash .gl-faces img + img { margin-left: -5px; }
 @keyframes gs-grow { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .gs-bar i { animation: none; } }
 html[data-motion="less"] .gs-bar i { animation: none; }
+
+/* Settings: where you are is a dark ring, never the green of an option that's switched on */
+html.dash .setting :focus-visible, html.dash[data-input="pad"] .setting :focus { outline: 3px solid var(--dash-ink); outline-offset: 3px; box-shadow: none; }
+html.dash .setting .segmented button:focus-visible, html.dash[data-input="pad"] .setting .segmented button:focus { outline-offset: -3px; outline-color: var(--dash-ink); }
+html.dash .setting .segmented button[aria-pressed="true"]:focus-visible, html.dash[data-input="pad"] .setting .segmented button[aria-pressed="true"]:focus { outline-color: #fff; box-shadow: inset 0 0 0 5px var(--dash-ink); }

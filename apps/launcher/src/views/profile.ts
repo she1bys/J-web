@@ -229,8 +229,12 @@ function meCard(title: string, subtitle: HTMLElement, name?: string, extra?: HTM
     saved.replaceChildren(...(cls === "done" ? [icon("check", 16)] : []), text);
     if (cls === "done") fade = window.setTimeout(() => saved.classList.add("gone"), 2600);
   };
-  /** Scroll the box (not the page) so `el` is in sight. */
+  /** Scroll the box (not the page) so `el` is in sight. (On a phone the box doesn't scroll on its own: the page does.) */
   const reveal = (el: HTMLElement, smooth: boolean, top = false) => {
+    if (scroller.scrollHeight <= scroller.clientHeight + 1) {
+      if (smooth) el.scrollIntoView({ block: top ? "start" : "nearest", behavior: "smooth" });
+      return;
+    }
     const box = scroller.getBoundingClientRect(), r = el.getBoundingClientRect();
     const at = r.top - box.top + scroller.scrollTop;
     const to = top ? at - 8 : r.top < box.top + 8 ? at - 8 : r.bottom > box.bottom - 8 ? at - scroller.clientHeight + r.height + 8 : null;

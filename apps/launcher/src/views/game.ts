@@ -107,7 +107,9 @@ function progressCard(game: Game, ctx: ViewContext): HTMLElement {
   void accountStats().then(all => {
     const s = all[game.id];
     const recent = recentActivity().filter(a => a.game === game.id).slice(0, 4);
+    // (the placeholder's height goes with it, or the rows would spill over the note below)
     body.className = "";
+    body.removeAttribute("style");
     body.replaceChildren();
     append(body, [
       h("dl", { class: "facts" },

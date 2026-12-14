@@ -75,10 +75,11 @@ export function icon(name: keyof typeof PATHS | string, size = 20): DocumentFrag
  * it appears, a gentle wave runs through them now and then (`idle`), and pointing at it or
  * choosing it with a controller sets the wave off at once.
  */
-export function logoWord(size = 28, idle = false): SVGSVGElement {
+export function logoWord(size = 28, idle = false, still = false): SVGSVGElement {
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("class", idle ? "wordmark wm-idle" : "wordmark");
+  // (`still`: whole from the start, no rising in: half a word, "tu" or "zed.", looks broken)
+  svg.setAttribute("class", `wordmark${idle ? " wm-idle" : ""}${still ? " wm-still" : ""}`);
   svg.setAttribute("viewBox", WORDMARK.viewBox);
   svg.setAttribute("height", String(size));
   svg.setAttribute("width", String(Math.round(size * WORDMARK.aspect)));

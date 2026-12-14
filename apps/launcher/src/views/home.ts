@@ -4,7 +4,7 @@ import { link, navigate } from "../app/router";
 import { myAvatarFrame } from "../components/avatar";
 import { h } from "../components/dom";
 import { launchGame, playOnClick } from "../components/launch";
-import { currentInput, focusEl, moveFocus, onInputChange, onPadButton, onPadMove, type Dir } from "../components/gamepad";
+import { currentInput, focusEl, moveFocus, onInputChange, onPadButton, onPadMove, topDialog, type Dir } from "../components/gamepad";
 import { discordMark, icon } from "../components/icons";
 import { openDiscord } from "../components/discord";
 import { sfx } from "../components/sound";
@@ -44,6 +44,14 @@ function dashboard(ctx: ViewContext): HTMLElement {
   const feature = playOnClick(h("a", { class: "dt dt-feature", href: "#", target: newTab ? "_blank" : null },
     layers, h("span", { class: "df-shade" }), info), () => games[at]);
   const details = h("a", { class: "df-details", href: "#", "data-sfx": "nav", "data-pad-skip": "" }, icon("info", 18), h("span", null, "details"));
+  // A click or a tap on the picture opens the game's page: only its green play button starts it.
+  // (Enter, or A on a controller, on the tile itself still plays, as on a console.)
+  feature.addEventListener("click", e => {
+    if (e.detail === 0 || (e.target as Element).closest(".df-play")) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (games[at]) navigate(`games/${games[at].id}`);
+  }, { capture: true });
   const featureBox = h("div", { class: "dash-feature" }, feature, details);
 
   const drawFeature = () => {
@@ -79,14 +87,16 @@ function dashboard(ctx: ViewContext): HTMLElement {
     h("span", { class: "dt-label" }, game.title.toLowerCase())), game);
     a.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") select(i); });
     a.addEventListener("focus", () => select(i));
-    // On a touch screen the first tap picks the game and shows it big; the next one plays it.
-    a.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") a.dataset.wasOn = String(at === i); });
+    // A click or a tap picks the game and shows it big; on the one already picked, it opens the
+    // game's page. Nothing starts from a stray click: that's the big tile's play button (or Enter,
+    // or A on a controller, on a tile you've moved to).
+    a.addEventListener("pointerdown", e => { a.dataset.wasOn = String(e.pointerType === "mouse" ? at === i && a.matches(":hover") : at === i); });
     a.addEventListener("click", e => {
-      if (a.dataset.wasOn === "false") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        select(i);
-      }
+      if (e.detail === 0) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (a.dataset.wasOn === "false") select(i);
+      else navigate(`games/${game.id}`);
       delete a.dataset.wasOn;
     }, { capture: true });
     return a;
@@ -205,6 +215,27 @@ function dashboard(ctx: ViewContext): HTMLElement {
       }
       return false;
     }
+    // along the row of games: left and right go from game to game (and stop at the ends); up goes
+    // to the tile straight above
+    const card = cards.indexOf(active as HTMLAnchorElement);
+    if (card >= 0) {
+      if (dir === "left" || dir === "right") {
+        const next = cards[card + (dir === "right" ? 1 : -1)];
+        if (next) focusEl(next); else sfx("bump");
+        return true;
+      }
+      if (dir === "up") {
+        const r = active!.getBoundingClientRect(), mid = r.left + r.width / 2;
+        let best: HTMLElement | null = null, bestD = Infinity;
+        for (const t of grid.querySelectorAll<HTMLElement>(":scope > .dt, :scope > .dash-feature > .dt")) {
+          const b = t.getBoundingClientRect();
+          if (b.bottom > r.top + 4 || !b.width) continue;
+          const d = (r.top - b.bottom) * 3 + (mid < b.left ? b.left - mid : mid > b.right ? mid - b.right : 0);
+          if (d < bestD) { bestD = d; best = t; }
+        }
+        if (best) { focusEl(best); return true; }
+      }
+    }
     // up from any tile along the top goes to the tabs, as it does from the big tile
     const current = document.querySelector<HTMLElement>('.pills .pill[aria-current="page"]');
     if (dir === "up" && current?.offsetParent && active?.matches(".dash-grid .dt") && active.getBoundingClientRect().top - grid.getBoundingClientRect().top < 12) {
@@ -225,8 +256,16 @@ function dashboard(ctx: ViewContext): HTMLElement {
   const keys = (e: KeyboardEvent) => {
     if (!el.isConnected) return void window.removeEventListener("keydown", keys);
     const active = document.activeElement as HTMLElement | null;
-    const here = !!active && (el.contains(active) || !!active.closest(".pills"));
     const dir = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" } as Record<string, Dir>)[e.key];
+    // Nothing chosen yet (the page has just opened): the arrows start on the chosen game's big tile.
+    const nothing = !active || active === document.body || active.tagName === "MAIN";
+    if (nothing && dir && !e.altKey && !e.ctrlKey && !e.metaKey && !topDialog()) {
+      e.preventDefault();
+      focusEl(feature);
+      sfx("hover");
+      return;
+    }
+    const here = nothing || (!!active && (el.contains(active) || !!active.closest(".pills")));
     if (dir && here) {
       if (turn(dir) || (el.contains(active) && moveFocus(dir))) { e.preventDefault(); sfx("hover"); }
     } else if ((e.key ?? "").toLowerCase() === "i" && here && games[at] && !active?.closest("input, textarea")) {

@@ -29,6 +29,7 @@
 .wordmark .wm-l, .wordmark .wm-w, .wordmark path { transform-box: fill-box; transform-origin: 50% 100%; }
 .wordmark .wm-l { animation: wm-in 0.7s cubic-bezier(0.3, 1.45, 0.5, 1) calc(var(--i) * 55ms) both; }
 .wordmark .wm-dot { animation: wm-dot-in 0.8s cubic-bezier(0.3, 1.2, 0.5, 1) calc(var(--i) * 55ms + 120ms) both; }
+.wordmark.wm-still .wm-l, .wordmark.wm-still .wm-dot { animation: none; }
 .wordmark.wm-idle .wm-w { animation: wm-wave 7s ease-in-out calc(2.4s + var(--i) * 70ms) infinite; }
 .wordmark.wm-idle .wm-dot .wm-w { animation-name: wm-wave-dot; }
 .wordmark.wm-hop path { animation: wm-hop 0.6s ease-in-out calc(var(--i) * 45ms) both; }
@@ -130,10 +131,4 @@
   html { --tzi-y: calc(var(--tabs-h) + 4px); }
 }
 
-/* phones: the top bar (logo, sound, your picture) is on the home page only; the others start with
-   their own heading, and the tabs along the bottom (with Me and Settings) take you everywhere */
-@media (max-width: 720px) {
-  html:not([data-section="home"]) { --top-h: 0px; }
-  html:not([data-section="home"]) .topbar { display: none; }
-  html:not([data-section="home"]) .page { padding-top: calc(18px + env(safe-area-inset-top)); }
-}
+/* (phones keep the top bar on every page too: search, and joining or signing in, are always to hand) */

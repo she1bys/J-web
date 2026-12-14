@@ -93,6 +93,8 @@ html.dash .dialog.guide::backdrop { background: rgb(20 24 27 / 0.45); backdrop-f
 html.dash .dialog.guide .dialog-close { display: none; }
 html.dash .dialog.guide .dialog-body { padding: 0; }
 html.dash .dialog.guide .dialog-body::before { display: none; }
+/* (right across: the guide has no close button to leave room for) */
+.dialog-body > .guide-top:first-child { margin-right: 0; }
 .guide-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #2c3539; color: #fff; }
 .guide-top .avatar { width: 40px; height: 40px; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85); }
 .guide-top > span { display: grid; gap: 3px; }
@@ -330,8 +332,6 @@ html.dash .chip.chip-good { background: var(--x-green, #5db12f); color: #fff; }
 @media (max-width: 720px) {
   .brand.corner-brand { top: calc(10px + env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); }
   .corner-brand .wordmark { height: 26px; width: auto; }
-  /* (on phones the bar is only on Home; the wordmark comes with it) */
-  html:not([data-section="home"]) .corner-brand { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .corner-brand.away .wordmark .wm-l, .corner-brand.away .wordmark .wm-dot { animation: none; opacity: 0; } }
 html[data-motion="less"] .corner-brand.away .wordmark .wm-l, html[data-motion="less"] .corner-brand.away .wordmark .wm-dot { animation: none; opacity: 0; }

@@ -83,8 +83,11 @@ export const GamesView: View = ctx => {
   return h("div", { class: "page" },
     h("header", { class: "page-head" },
       h("div", null, h("h1", null, "Games"), count),
-      h("label", { class: "big-search" }, icon("search", 22), input, h("kbd", { class: "hide-phone", "aria-hidden": "true" }, "/"))),
-    h("div", { class: "filters" }, chips, h("span", { class: "spacer" }), sortSel),
+      // (the search and the sort together: the sort never lands among the genres)
+      h("div", { class: "head-tools" },
+        h("label", { class: "big-search" }, icon("search", 22), input, h("kbd", { class: "hide-phone", "aria-hidden": "true" }, "/")),
+        sortSel)),
+    h("div", { class: "filters" }, chips),
     grid,
   );
 };
