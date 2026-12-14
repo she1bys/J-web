@@ -1,41 +1,10 @@
 /*
- * The late-2000s console feel, kept quiet: glass shine on the controls, a glossy floor under the
- * home row, round notifications that slide up from the bottom, and a gamer card line on your tile.
- * No new motion beyond what was there; only light and surface.
+ * The late-2000s console feel, kept quiet and flat (no shine): round notifications that slide up
+ * from the bottom, and your score under your name like a gamer card.
  */
 
-/* ——— glass: the top half of a control catches the light ——— */
-html.dash {
-  --x-shine: linear-gradient(180deg, rgb(255 255 255 / 0.42) 0%, rgb(255 255 255 / 0.14) 49%, rgb(255 255 255 / 0) 51%);
-  --x-shine-soft: linear-gradient(180deg, rgb(255 255 255 / 0.22) 0%, rgb(255 255 255 / 0.06) 49%, rgb(255 255 255 / 0) 51%);
-  --x-btn: var(--x-shine), linear-gradient(180deg, #eeeeee 0%, #e2e2e2 50%, #d2d2d2 100%);
-  --x-btn-hi: var(--x-shine), linear-gradient(180deg, #f8f8f8 0%, #eeeeee 50%, #dddddd 100%);
-  --x-green: var(--x-shine-soft), linear-gradient(0deg, #6f8c2f 0%, #8edb46 100%);
-  --x-green-hi: var(--x-shine-soft), linear-gradient(0deg, #7fa236 0%, #a3e85a 100%);
-  --x-dark: var(--x-shine-soft), linear-gradient(0deg, #6c6c6c 7%, #979797 63%, #a3a3a3 80%);
-}
-html.dash .btn, html.dash .btn:disabled, html.dash .icon-btn, html.dash .account-chip,
-html.dash .segmented button, html.dash .chip-btn, html.dash .tab { background: var(--x-btn); }
-html.dash .btn:not(.btn-accent, .btn-primary, .btn-danger):hover, html.dash .icon-btn:hover, html.dash .account-chip:hover,
-html.dash .segmented button:hover, html.dash .chip-btn:hover, html.dash .tab:hover { background: var(--x-btn-hi); }
-html.dash .btn-accent, html.dash .btn-primary, html.dash .segmented button[aria-pressed="true"],
-html.dash .chip-btn[aria-pressed="true"], html.dash .tab[aria-selected="true"] { background: var(--x-green); }
-html.dash .btn-danger { background: var(--x-shine-soft), linear-gradient(0deg, #a3262f 0%, #e2515b 100%); }
-/* (the round, soft-edged keycaps of that era) */
+/* (the soft-edged keycaps of that era; the controls keep their flat silver and green) */
 html.dash .icon-btn, html.dash .account-chip, html.dash .btn, html.dash .chip-btn, html.dash .segmented button { border-radius: 4px; }
-
-/* ——— the home row stands on a glossy floor ——— */
-/* (the row keeps its size: the reflection sits in extra room below it, so nothing lands on it) */
-.dash-row { padding-bottom: 34px; margin-bottom: -34px; }
-.dash-grid:has(.dash-row) { margin-bottom: 22px; }
-.dash-slot > .dt { -webkit-box-reflect: below 4px linear-gradient(180deg, transparent 0%, transparent 80%, rgb(255 255 255 / 0.2) 100%); }
-/* (a phone puts the row in the middle of the tiles: no floor there) */
-@media (max-width: 720px) {
-  .dash-row { padding-bottom: 12px; margin-bottom: -12px; }
-  .dash-grid:has(.dash-row) { margin-bottom: 0; }
-  .dash-slot > .dt { -webkit-box-reflect: none; }
-}
-@media (forced-colors: active) { .dash-slot > .dt { -webkit-box-reflect: none; } }
 
 /* ——— your tile reads like a gamer card ——— */
 .dt-me .dt-label { gap: 1px; }
@@ -43,21 +12,20 @@ html.dash .icon-btn, html.dash .account-chip, html.dash .btn, html.dash .chip-bt
 .dt-card svg { color: #ffd34d; flex: none; }
 .dt-card i { font-style: normal; opacity: 0.6; }
 
-/* ——— notifications: a dark glass capsule with a glowing orb, sliding up from the bottom ——— */
+/* ——— notifications: a dark capsule with a round icon, sliding up from the bottom ——— */
 /* (the holder sits at the middle of the screen; without a width of its own a message wraps at half of it) */
 html.dash .toasts { width: max-content; max-width: calc(100vw - 32px); }
 html.dash .toast {
   gap: 12px; padding: 7px 22px 7px 7px; border: 0; border-radius: 999px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.14) 0%, rgb(255 255 255 / 0.04) 49%, rgb(255 255 255 / 0) 51%), linear-gradient(180deg, #4b5056, #26292d);
+  background: #33373c;
   color: #fff; font: 500 15.5px/1.25 var(--font); letter-spacing: 0; text-transform: none; text-shadow: 0 1px 1px rgb(0 0 0 / 0.4);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 0 1px rgb(0 0 0 / 0.25), 0 14px 30px -10px rgb(0 0 0 / 0.5);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2), 0 14px 30px -10px rgb(0 0 0 / 0.5);
 }
 html.dash .toast > svg {
   box-sizing: border-box; width: 34px; height: 34px; padding: 8px; flex: none; border-radius: 50%; color: #fff;
-  background: var(--x-shine), radial-gradient(circle at 50% 35%, #a8ec62, #4f9a1c 72%);
-  box-shadow: inset 0 -2px 4px rgb(0 0 0 / 0.25), 0 0 12px rgb(142 219 70 / 0.55);
+  background: #5aa82a;
 }
-html.dash .toast-bad > svg { background: var(--x-shine), radial-gradient(circle at 50% 35%, #f0757b, #a3262f 72%); box-shadow: inset 0 -2px 4px rgb(0 0 0 / 0.25), 0 0 12px rgb(226 81 91 / 0.5); }
+html.dash .toast-bad > svg { background: #c43a44; }
 html.dash .toast span { padding-right: 2px; }
 
 /* ——— the genres sit on one line on a wide screen (they wrapped one word onto a line of its own) ——— */
@@ -71,31 +39,3 @@ html.dash .account-chip .who { display: grid; gap: 3px; line-height: 1; }
 html.dash .account-chip .who b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 html.dash .account-chip .who small { display: flex; align-items: center; gap: 4px; font: 600 12px/1 var(--font); color: #6b6b6b; letter-spacing: 0.02em; }
 html.dash .account-chip .who small svg { color: #c99a06; }
-
-/* ——— glass over the coloured tiles: a curved shine across the top, like the old blades ——— */
-.dt-all, .dt-settings, .dt-dice, .dt-me { background-image: radial-gradient(150% 62% at 30% -14%, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.07) 66%, rgb(255 255 255 / 0) 66.6%), var(--tile-bg); }
-.dt-all { --tile-bg: linear-gradient(150deg, #58b52c, #2f8115); }
-.dt-settings { --tile-bg: linear-gradient(150deg, #6b7178, #4a4f56); }
-.dt-dice { --tile-bg: linear-gradient(150deg, #3d8fd0, #1f5f99); }
-.dt-me { --tile-bg: linear-gradient(160deg, #5c636b, #3b4046); }
-
-/* ——— glass icon squares: the features, the settings list, empty pages ——— */
-html.dash .feature .ic, .sys-ic, html.dash .empty-ic { position: relative; overflow: hidden; border-radius: 6px; }
-html.dash .feature .ic::after, .sys-ic::after, html.dash .empty-ic::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.38) 0%, rgb(255 255 255 / 0.1) 48%, rgb(255 255 255 / 0) 50%);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.5);
-}
-html.dash .feature .ic { box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.3); }
-
-/* ——— silver scroll bars with a glossy thumb ——— */
-@media (hover: hover) and (pointer: fine) {
-  html.dash ::-webkit-scrollbar { width: 14px; height: 12px; }
-  html.dash ::-webkit-scrollbar-track { background: rgb(0 0 0 / 0.04); }
-  html.dash ::-webkit-scrollbar-thumb {
-    border: 3px solid transparent; border-radius: 8px; background-clip: padding-box;
-    background-color: #c2c7cc; background-image: linear-gradient(90deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.1) 50%, rgb(0 0 0 / 0.04));
-  }
-  html.dash ::-webkit-scrollbar-thumb:horizontal { background-image: linear-gradient(180deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.1) 50%, rgb(0 0 0 / 0.04)); }
-  html.dash ::-webkit-scrollbar-thumb:hover { background-color: #8edb46; }
-}
