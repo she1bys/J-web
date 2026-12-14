@@ -248,6 +248,10 @@ html.dash .bubble.mine .bubble-game { max-width: 100%; box-shadow: 0 0 0 2px #8e
 .bg-body small { color: #6b6b6b; font-size: 12.5px; }
 .bg-body b { font: 600 16px/1.2 var(--font); }
 html.dash .bg-play { justify-self: start; margin-top: 6px; }
+/* a thread shared from the forums: the forums' mark on a grey square, beside its title */
+html.dash .bubble .bubble-forum { grid-template-columns: 64px minmax(0, 1fr); }
+.bf-ic { display: grid; place-items: center; background: linear-gradient(#8a9096, #6c7279); color: #fff; }
+.bubble-forum .bg-body b { overflow-wrap: anywhere; }
 /* a party invite: a voice call to join */
 html.dash .bubble .bubble-party {
   display: flex; gap: 12px; align-items: flex-start; width: 260px; max-width: calc(100% - 40px); padding: 12px; text-shadow: none;

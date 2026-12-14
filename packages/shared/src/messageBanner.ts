@@ -2,7 +2,7 @@ import { account } from "./account";
 import { avatarImg } from "./avatar";
 import { isMuted } from "./chatPrefs";
 import { startDesktopNotifications } from "./desktopNotify";
-import { inviteGame, inviteJoin, partyInvite, social, type Friend, type Message } from "./social";
+import { forumShare, inviteGame, inviteJoin, partyInvite, social, type Friend, type Message } from "./social";
 
 export interface BannerOptions {
   /** The launcher's address (the chat opens there, in a new tab, so the game carries on). */
@@ -45,6 +45,8 @@ async function friendOf(id: string): Promise<Friend | undefined> {
 }
 
 function textOf(m: Message, o: BannerOptions): string {
+  const shared = forumShare(m.body);
+  if (shared) return `📌 Shared a thread: ${shared.title}`;
   const g = inviteGame(m.body);
   if (!g) return m.body;
   // (a game's id, as words, when the page doesn't know its name: "pocket-stars" is "Pocket Stars")

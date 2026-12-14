@@ -1,4 +1,4 @@
-import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, inviteJoin, isMuted, linkError, partyInvite, showPartyBar, social, startDesktopNotifications, startPresence, type AccountState } from "@joanagame/shared";
+import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, forumShare, inviteGame, inviteJoin, isMuted, linkError, partyInvite, showPartyBar, social, startDesktopNotifications, startPresence, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { myAvatarFrame } from "../components/avatar";
 import { currentInput, focusAt, focusIndex, moveFocus, onInputChange, padStart, setPadStyle, startGamepad, type Dir } from "../components/gamepad";
@@ -271,6 +271,8 @@ export class Launcher {
       sfx("pick");
       const g = inviteGame(m.body);
       if (partyInvite(m.body)) return; // (it pops up along the bottom: packages/shared/src/partyPopup.ts)
+      const shared = forumShare(m.body);
+      if (shared) { toast(`${f.display_name} shared a thread: ${shared.title}`); return; }
       toast(g ? inviteJoin(m.body) ? `${f.display_name} challenged you to ${gameById(g)?.title ?? "a game"} online` : `${f.display_name} invited you to play ${gameById(g)?.title ?? "a game"}` : `${f.display_name}: ${m.body.length > 80 ? `${m.body.slice(0, 80)}…` : m.body}`);
     });
   }

@@ -305,6 +305,47 @@ export async function threadPulse(thread: number): Promise<{ replies: number; la
   return { replies: Number(data.reply_count) || 0, lastPostAt: String(data.last_post_at) };
 }
 
+/** How many posts each of these people has written (still there), read once each per visit. */
+const postTally = new Map<string, Promise<number>>();
+export async function postCounts(ids: string[]): Promise<Map<string, number>> {
+  const c = await db();
+  for (const id of new Set(ids)) {
+    if (postTally.has(id)) continue;
+    postTally.set(id, Promise.resolve(c.from("forum_posts").select("id", { count: "exact", head: true }).eq("author", id).is("deleted_at", null))
+      .then(({ count }) => count ?? 0, () => 0));
+  }
+  const out = new Map<string, number>();
+  await Promise.all([...new Set(ids)].map(async id => out.set(id, await postTally.get(id)!)));
+  return out;
+}
+
+/** Someone's time on the forums: how many posts and threads, and their latest threads. */
+export async function forumActivity(user: string, limit = 5): Promise<{ posts: number; threads: number; latest: Thread[] }> {
+  const c = await db();
+  const [posts, threads, latest] = await Promise.all([
+    c.from("forum_posts").select("id", { count: "exact", head: true }).eq("author", user).is("deleted_at", null),
+    c.from("forum_threads").select("id", { count: "exact", head: true }).eq("author", user).is("deleted_at", null),
+    c.from("forum_threads").select(THREAD_COLUMNS).eq("author", user).is("deleted_at", null).order("last_post_at", { ascending: false }).limit(limit),
+  ]);
+  if (latest.error) throw fail(latest.error);
+  return { posts: posts.count ?? 0, threads: threads.count ?? 0, latest: await toThreads(c, (latest.data ?? []) as ThreadRow[]) };
+}
+
+/** The week's busiest threads: the most liked, then the most replied to, of those with a post in the last 7 days. */
+export async function popularThreads(limit = 5): Promise<Thread[]> {
+  const c = await db();
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const { data, error } = await c.from("forum_threads").select(THREAD_COLUMNS).is("deleted_at", null).gt("last_post_at", since)
+    .order("like_count", { ascending: false }).order("reply_count", { ascending: false }).limit(limit * 2);
+  if (error) throw fail(error);
+  // (a thread nobody has liked or answered isn't popular yet)
+  const rows = ((data ?? []) as ThreadRow[]).filter(r => r.like_count + r.reply_count > 0).slice(0, limit);
+  return toThreads(c, rows);
+}
+
+/** Everyone the forums have shown so far on this visit (to suggest when writing @name). */
+export const knownPeople = (): ForumAuthor[] => [...people.values()];
+
 /** A post's author and a little of what it says (for "in reply to"), whatever page it's on. */
 export async function postPreview(post: number): Promise<{ author: ForumAuthor | null; body: string; deleted: boolean } | null> {
   const c = await db();

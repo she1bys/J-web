@@ -3,7 +3,7 @@
  * when you're on them, plain lowercase type. Flat (no shine), no motion beyond a soft light-up.
  */
 
-.forums-page { --fm-line: rgb(0 0 0 / 0.08); }
+html { --fm-line: rgb(0 0 0 / 0.08); }
 .forums-page .page-head.fm-head { flex-wrap: wrap; }
 .forums-page .head-tools { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
 .forums-page .head-tools .btn-lg { flex: none; }
@@ -267,6 +267,40 @@ html[data-input="pad"] .fm-newbar:focus { background: var(--dash-green); color: 
 /* the draft is kept: a quiet word that comes and goes */
 .fm-saved { display: inline-flex; align-items: center; gap: 4px; color: #6f9a55; font-size: 12.5px; opacity: 0; transition: opacity 0.25s linear; }
 .fm-saved.on { opacity: 1; }
+
+/* who's talking in a thread: their pictures, side by side */
+.fm-people { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.fm-people .avatar { width: 26px; height: 26px; border-radius: 3px; }
+.fm-people small { margin-left: 2px; color: #7a7a7a; font-size: 12.5px; }
+/* sending a thread to a friend */
+.fm-send-list { display: grid; gap: 4px; max-height: min(52vh, 420px); overflow-y: auto; margin: 4px 0 8px; }
+.fm-send-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; width: 100%; padding: 8px 12px;
+  border: 0; border-radius: 4px; background: rgb(0 0 0 / 0.04); color: var(--x-ink); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 0.12s linear, color 0.12s linear;
+}
+.fm-send-row > span { display: grid; gap: 2px; min-width: 0; }
+.fm-send-row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-send-row small { color: #7a7a7a; font-size: 12.5px; }
+.fm-send-row > svg { color: #7a7a7a; }
+.fm-send-row:hover, .fm-send-row:focus-visible { background: var(--dash-green); color: #fff; outline: none; }
+.fm-send-row:hover :is(small, svg), .fm-send-row:focus-visible :is(small, svg) { color: #fff; }
+.fm-online { width: 9px; height: 9px; border-radius: 50%; background: #5aa82a; }
+.fm-online.off { visibility: hidden; }
+/* names to mention, under the box while you type @… */
+.fm-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fm-suggest[hidden] { display: none; }
+.fm-suggest > small { color: #7a7a7a; font-size: 12.5px; text-transform: lowercase; margin-right: 2px; }
+.fm-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 4px;
+  background: #fff; color: var(--x-ink); font: 500 13.5px/1 var(--font); cursor: pointer; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1);
+}
+.fm-chip span { color: #7a7a7a; font-weight: 400; }
+.fm-chip[aria-selected="true"] { box-shadow: 0 0 0 2px var(--dash-green); }
+.fm-chip:hover, .fm-chip:focus-visible { background: var(--dash-green); color: #fff; outline: none; }
+.fm-chip:hover span, .fm-chip:focus-visible span { color: #fff; }
+/* on a player's profile */
+.fm-activity .card-title small { margin-left: auto; font-size: 13.5px; opacity: 0.9; text-transform: none; }
 
 @media (max-width: 1100px) {
   .fm-front { grid-template-columns: minmax(0, 1fr); }

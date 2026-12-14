@@ -1,6 +1,6 @@
 import {
   MESSAGE_MAX, PARTY_MAX, REACTIONS, account, accountsEnabled, avatarImg, avatarInfo, clearChat, clearedAt, hiddenMessages, hideMessage,
-  inviteBody, inviteGame, inviteJoin, isMuted, party, partyInvite, pinnedMessage, setMuted, setPinned, social, timeAgo,
+  forumShare, inviteBody, inviteGame, inviteJoin, isMuted, party, partyInvite, pinnedMessage, setMuted, setPinned, social, timeAgo,
   type Friend, type Message, type Player, type SocialState,
 } from "@joanagame/shared";
 import { GAMES, gameById } from "../catalog/catalog";
@@ -559,10 +559,12 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     const g = inviteGame(m.body);
     if (g) return inviteJoin(m.body) ? `♟️ Challenge to a game of ${gameById(g)?.title ?? "chess"}` : `🎮 Invite to play ${gameById(g)?.title ?? "a game"}`;
     if (partyInvite(m.body)) return "🎧 Invite to a voice party";
+    const shared = forumShare(m.body);
+    if (shared) return `📌 ${shared.title}`;
     return m.body.length > 90 ? `${m.body.slice(0, 90)}…` : m.body;
   };
   /** an invite card, not words: no copying, editing or searching it */
-  const special = (body: string) => !!inviteGame(body) || !!partyInvite(body);
+  const special = (body: string) => !!inviteGame(body) || !!partyInvite(body) || !!forumShare(body);
 
   // ——— party invites: a card that says whether you can still join ———
   /** each party's members (null: it has ended), asked once per chat */
@@ -657,6 +659,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     const invite = gone ? null : inviteGame(m.body);
     const game = invite ? gameById(invite) : undefined;
     const partyId = gone ? null : partyInvite(m.body);
+    const shared = gone ? null : forumShare(m.body);
     // (a challenge to one game online: its link opens that game)
     const join = invite ? inviteJoin(m.body) : null;
     // A game invite is a little game card with Play on it; a party invite, one with Join on it.
@@ -664,6 +667,14 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
       ? h("span", { class: "bubble-text bubble-gone" }, icon("trash", 14), mine ? "You deleted this message" : "Message deleted")
       : partyId
       ? partyCard(partyId, mine)
+      : shared
+      // (a thread from the forums: what it's called, and a way there)
+      ? h("span", { class: "bubble-text bubble-game bubble-forum" },
+        h("span", { class: "bf-ic", "aria-hidden": "true" }, icon("forum", 22)),
+        h("span", { class: "bg-body" },
+          h("small", null, mine ? "You shared a thread" : `${f.display_name} shared a thread`),
+          h("b", null, shared.title),
+          h("a", { class: "btn btn-sm btn-accent bg-play", href: link(`forums/t/${shared.thread}`), "data-sfx": "nav" }, "Open thread")))
       : game
       ? h("span", { class: "bubble-text bubble-game", style: { "--tint": game.accent } },
         h("span", { class: "bg-cover", style: bg(game.coverSmall) }),
@@ -677,7 +688,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
         m.reply_to ? quoteEl(m.reply_to) : null,
         h("span", { class: "bubble-body" }, invite ? "Let's play!" : m.body),
         m.edited_at ? h("small", { class: "bubble-edited", title: `Edited ${longTime(m.edited_at)}` }, "edited") : null);
-    const b = h("div", { class: `bubble ${mine ? "mine" : "theirs"}${joined ? " joined" : ""}${last ? " last" : ""}${m.id < 0 ? " sending" : ""}${game || partyId ? " invite" : ""}${gone ? " deleted" : ""}`, dataset: { id: String(m.id) } },
+    const b = h("div", { class: `bubble ${mine ? "mine" : "theirs"}${joined ? " joined" : ""}${last ? " last" : ""}${m.id < 0 ? " sending" : ""}${game || partyId || shared ? " invite" : ""}${gone ? " deleted" : ""}`, dataset: { id: String(m.id) } },
       !mine ? (last ? pic(f.pic, 32) : h("span", { class: "gpic-gap" })) : null,
       // (the bubble and its "…", which sits right beside it)
       h("span", { class: "bubble-main" },

@@ -1,7 +1,7 @@
-import { PLATFORM, timeAgo } from "@joanagame/shared";
+import { PLATFORM, forumShareBody, isOnline, social, timeAgo, type Friend } from "@joanagame/shared";
 import {
   ForumsUnavailable, POSTS_PER_PAGE, POST_MAX, THREADS_PER_PAGE, TITLE_MAX,
-  amModerator, boardThreads, closeReport, countView, deletePost, editPost, firstNewPost, followThread, followedThreads, forumBoards,
+  amModerator, boardThreads, forumActivity, knownPeople, popularThreads, postCounts, closeReport, countView, deletePost, editPost, firstNewPost, followThread, followedThreads, forumBoards,
   forumThread, forumsEnabled, latestThreads, likePost, loadDraft, markAnswer, moderateThread, newThread, openReports,
   pageOfPost, parsePost, postPreview, postSnippet, quoteOf, replyTo, reportPost, saveDraft, searchThreads, threadPosts, threadPulse,
   type Board, type ForumAuthor, type Inline, type Post, type Thread, type ThreadSort,
@@ -179,9 +179,59 @@ function composer(o: { draft: string; initial?: string; placeholder: string; sub
     count.textContent = n > POST_MAX - 500 ? `${(POST_MAX - n).toLocaleString()} left` : "";
     send.disabled = !area.value.trim();
   };
+  // ——— @name: people you might mean, as a row of names under the box (Tab takes the first)
+  const suggest = h("div", { class: "fm-suggest", role: "listbox", "aria-label": "People to mention", hidden: true });
+  let mention: { start: number; q: string } | null = null;
+  let lookup = 0;
+  const mentionHere = (): { start: number; q: string } | null => {
+    const at = area.selectionStart;
+    if (at !== area.selectionEnd) return null;
+    const m = /(^|[\s(>])@([A-Za-z0-9_]{1,20})$/.exec(area.value.slice(Math.max(0, at - 24), at));
+    return m ? { start: at - m[2]!.length - 1, q: m[2]! } : null;
+  };
+  const pickName = (username: string) => {
+    if (!mention) return;
+    area.setRangeText(`@${username} `, mention.start, area.selectionStart, "end");
+    hideSuggest();
+    area.focus();
+    area.dispatchEvent(new Event("input"));
+  };
+  const hideSuggest = () => { suggest.hidden = true; suggest.replaceChildren(); mention = null; };
+  const showSuggest = (people: { username: string; display_name: string }[]) => {
+    const seen = new Set<string>();
+    const list = people.filter(p => !seen.has(p.username.toLowerCase()) && seen.add(p.username.toLowerCase())).slice(0, 6);
+    if (!list.length) { suggest.hidden = true; suggest.replaceChildren(); return; }
+    suggest.hidden = false;
+    suggest.replaceChildren(h("small", null, "mention"), ...list.map((p, i) => h("button", {
+      class: "fm-chip", type: "button", role: "option", "aria-selected": String(i === 0), "data-sfx": "pick",
+      onmousedown: (e: Event) => e.preventDefault(), onclick: () => pickName(p.username),
+    }, h("b", null, `@${p.username}`), p.display_name.toLowerCase() !== p.username.toLowerCase() && h("span", null, p.display_name))));
+  };
+  const findPeople = () => {
+    mention = mentionHere();
+    window.clearTimeout(lookup);
+    if (!mention) { hideSuggest(); return; }
+    const q = mention.q.toLowerCase();
+    const friends = social.state.friends.filter(f => f.status === "friend");
+    const local = [...friends, ...knownPeople()].filter(p => p.username.toLowerCase().startsWith(q) || p.display_name.toLowerCase().startsWith(q));
+    showSuggest(local);
+    if (local.length < 3 && q.length >= 2) {
+      const asked = mention;
+      lookup = window.setTimeout(() => void social.search(q).then(found => { if (mention === asked) showSuggest([...local, ...found.filter(p => p.username.toLowerCase().includes(q) || p.display_name.toLowerCase().includes(q))]); }, () => undefined), 250);
+    }
+  };
+  area.addEventListener("keydown", e => {
+    if (suggest.hidden) return;
+    if (e.key === "Tab" && !e.shiftKey) { const first = suggest.querySelector<HTMLButtonElement>(".fm-chip"); if (first) { e.preventDefault(); first.click(); } }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hideSuggest(); }
+  });
+  area.addEventListener("click", findPeople);
+  area.addEventListener("blur", () => window.setTimeout(() => { if (document.activeElement !== area && !suggest.contains(document.activeElement)) hideSuggest(); }, 150));
+
   let saveTimer = 0;
   area.addEventListener("input", () => {
     recount();
+    findPeople();
     window.clearTimeout(saveTimer);
     saved.classList.remove("on");
     saveTimer = window.setTimeout(() => { saveDraft(o.draft, area.value); if (area.value.trim() && !o.initial) saved.classList.add("on"); }, 700);
@@ -191,6 +241,7 @@ function composer(o: { draft: string; initial?: string; placeholder: string; sub
     previewBtn.setAttribute("aria-pressed", String(on));
     area.hidden = on;
     tools.hidden = on;
+    if (on) hideSuggest();
     preview.hidden = !on;
     if (on) preview.replaceChildren(area.value.trim() ? postText(area.value) : h("p", { class: "muted" }, "Nothing to show yet."));
     else area.focus();
@@ -232,7 +283,7 @@ function composer(o: { draft: string; initial?: string; placeholder: string; sub
     h("div", { class: "fm-compose-top" },
       h("div", { class: "segmented fm-mode", role: "group", "aria-label": "Write or preview" }, writeBtn, previewBtn),
       tools),
-    area, preview,
+    area, suggest, preview,
     h("div", { class: "fm-compose-foot" },
       h("small", { class: "fm-hint hide-phone" }, "**bold**  *italic*  `code`  ||spoiler||  > quote  @name"),
       saved, count,
@@ -312,6 +363,27 @@ function moveBox(t: Thread, boards: Board[], done: () => void): void {
   d.open();
 }
 
+/** Send a thread to a friend: it arrives in your chat with them as a card that opens it. */
+function sendBox(t: Thread): void {
+  const d = new Dialog("Send to a friend", "fm-send");
+  const list = h("div", { class: "fm-send-list", role: "list" });
+  const draw = () => {
+    const friends = social.state.friends.filter(f => f.status === "friend")
+      .sort((a, b) => Number(isOnline(b.lastSeen)) - Number(isOnline(a.lastSeen)) || a.display_name.localeCompare(b.display_name));
+    list.replaceChildren(...(friends.length
+      ? friends.map((f: Friend) => h("button", {
+        class: "fm-send-row", type: "button", role: "listitem",
+        onclick: (e: Event) => void act(e.currentTarget as HTMLButtonElement, () => social.send(f.id, forumShareBody(t.id, t.title)), `Sent to ${f.display_name}`).then(ok => { if (ok) { sfx("press"); d.close(); } }),
+      }, avatar(f.pic, "sm"), h("span", null, h("b", null, f.display_name), h("small", null, `@${f.username}`)), h("i", isOnline(f.lastSeen) ? { class: "fm-online", title: "Online" } : { class: "fm-online off", "aria-hidden": "true" }), icon("send", 16)))
+      : [empty("users", "No friends yet", "Add friends on the Social page, then share threads with them here.", h("a", { class: "btn btn-sm", href: link("social"), onclick: () => d.close() }, "Social"))]));
+  };
+  d.set(h("h2", null, "Send to a friend"), h("p", null, `“${t.title}” goes to your chat with them, as a card that opens it.`), list,
+    h("div", { class: "dialog-actions" }, h("button", { class: "btn", type: "button", "data-sfx": "back", onclick: () => d.close() }, "Cancel")));
+  draw();
+  if (social.state.status !== "ready") void social.refresh().then(draw, () => undefined);
+  d.open();
+}
+
 // ——— the page ———
 
 function loading(): HTMLElement {
@@ -385,6 +457,8 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
   const boardsBox = h("section", { class: "card fm-boards", "aria-label": "Boards" }, loading());
   const latestBox = h("div", null, loading());
   const followBox = h("div", null, loading());
+  const popularBox = h("div", null, loading());
+  const popular = h("section", { class: "card" }, h("h2", { class: "card-title" }, icon("trophy", 20), "Popular this week"), popularBox);
   const modSlot = h("div", { class: "fm-modslot" });
   page.replaceChildren(
     h("header", { class: "page-head fm-head" },
@@ -396,6 +470,7 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
       h("aside", { class: "fm-side" },
         modSlot,
         signedIn && h("section", { class: "card" }, h("h2", { class: "card-title" }, icon("bell", 20), "Following"), followBox),
+        popular,
         h("section", { class: "card" }, h("h2", { class: "card-title" }, icon("clock", 20), "Latest"), latestBox))));
 
   const retry = () => front(page, ctx, signedIn);
@@ -427,6 +502,7 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
     boardsBox.replaceChildren(
       h("div", { class: "fm-boards-head" }, h("span", null, "boards"), readAll, h("small", null, `${plural(boards.reduce((n, b) => n + b.threads, 0), "thread")} · ${plural(total, "post")}`)),
       h("div", { role: "list" }, rows));
+    void popularThreads(5).then(ts => { if (ts.length) popularBox.replaceChildren(sideList(ts, map, "")); else popular.remove(); }, () => popular.remove());
     void latestThreads(8).then(ts => latestBox.replaceChildren(sideList(ts, map, "Nothing posted yet.")), e => latestBox.replaceChildren(trouble(e, retry)));
     if (signedIn) void followedThreads().then(ts => followBox.replaceChildren(sideList(ts, map, "Threads you start, reply to or follow show up here.")), () => followBox.replaceChildren());
     void amModerator().then(mod => {
@@ -435,6 +511,26 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
         icon("shield", 20), h("span", null, "Moderation"), h("b", null, rs.length ? plural(rs.length, "report") : "no reports"))), () => undefined);
     });
   }, e => { if (boardsBox.isConnected) page.querySelector(".fm-front")?.replaceWith(trouble(e, retry)); });
+}
+
+/**
+ * Someone's forums, for their profile: how much they've posted, and their latest threads. It
+ * leaves itself out when the forums aren't set up, or they've never posted.
+ */
+export function forumActivityCard(user: { id: string; display_name: string }): HTMLElement {
+  const box = h("section", { class: "card card-pad fm-activity", "aria-label": `${user.display_name} on the forums` },
+    h("h2", { class: "card-title" }, icon("forum", 20), "On the forums"), loading());
+  // (gone, with the section it sits in)
+  const drop = () => (box.parentElement?.matches(".section") ? box.parentElement : box).remove();
+  if (!forumsEnabled()) { queueMicrotask(drop); return box; }
+  void Promise.all([forumActivity(user.id), forumBoards()]).then(([a, boards]) => {
+    if (!a.posts && !a.threads) { drop(); return; }
+    box.replaceChildren(
+      h("h2", { class: "card-title" }, icon("forum", 20), "On the forums",
+        h("small", null, `${plural(a.posts, "post")} · ${plural(a.threads, "thread")}`)),
+      a.latest.length ? sideList(a.latest, new Map(boards.map(b => [b.id, b])), "") : h("p", { class: "fm-none" }, `${user.display_name} hasn't started a thread yet.`));
+  }, drop);
+  return box;
 }
 
 /** A short list of threads for the side of the front page. */
@@ -576,6 +672,7 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
       });
     });
     const share = h("button", { class: "btn btn-sm", type: "button", onclick: () => copyLink(location.origin + link(`forums/t/${id}`)) }, icon("link", 16), "Copy link");
+    const send = signedIn && h("button", { class: "btn btn-sm", type: "button", onclick: () => sendBox(t) }, icon("send", 16), "Send to a friend");
     const modTools = mod && h("div", { class: "fm-modtools" },
       h("button", { class: "btn btn-sm", type: "button", onclick: (e: Event) => void act(e.currentTarget as HTMLButtonElement, () => moderateThread(id, { pinned: !t.pinned }), t.pinned ? "Unpinned" : "Pinned").then(ok => ok && redraw()) }, icon("pin", 16), t.pinned ? "Unpin" : "Pin"),
       h("button", { class: "btn btn-sm", type: "button", onclick: (e: Event) => void act(e.currentTarget as HTMLButtonElement, () => moderateThread(id, { locked: !t.locked }), t.locked ? "Unlocked" : "Locked").then(ok => ok && redraw()) }, icon(t.locked ? "unlock" : "lock", 16), t.locked ? "Unlock" : "Lock"),
@@ -590,7 +687,7 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
         t.likes > 0 && h("span", null, icon("heart", 15), plural(t.likes, "like"))),
       h("div", { class: "fm-thead-acts" },
         !t.locked || mod ? h("button", { class: "btn btn-sm", type: "button", onclick: () => { if (!reply) { openAuth("signin"); return; } replyBox.scrollIntoView({ behavior: "smooth", block: "center" }); reply.focus(); } }, icon("reply", 16), "Reply") : null,
-        followBtn, share, modTools));
+        followBtn, send, share, modTools));
 
     const answerNote = t.answer && h("a", { class: "fm-answer-note", href: link(withQuery(`forums/t/${id}`, { post: t.answer })) },
       icon("check", 18), h("span", null, "This thread has an answer"), h("b", null, "see it"));
@@ -637,7 +734,8 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
       const who = h("aside", { class: "fm-author" },
         p.author ? h("a", { href: profileLink(p.author.username), "aria-hidden": "true", tabindex: "-1" }, avatar(p.author.pic, "md")) : h("span", { class: "avatar avatar-md fm-noone" }),
         h("span", { class: "fm-who" }, nameOf(p.author), p.author && h("small", null, `@${p.author.username}`),
-          p.author?.joined && h("small", { class: "fm-joined hide-phone" }, `joined ${joinedOn(p.author.joined)}`)),
+          p.author?.joined && h("small", { class: "fm-joined hide-phone" }, `joined ${joinedOn(p.author.joined)}`),
+          p.author && h("small", { class: "fm-joined fm-pcount hide-phone", dataset: { who: p.author.id } })),
         h("span", { class: "fm-roles" },
           isOp && h("span", { class: "fm-role op" }, "starter"),
           p.author?.mod && h("span", { class: "fm-role mod" }, icon("shield", 12), "mod")));
@@ -730,6 +828,20 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
     };
 
     list.append(...posts.map((p, i) => postEl(p, (at - 1) * POSTS_PER_PAGE + i + 1)));
+    // (who's talking on this page, by their pictures, and how much each has posted)
+    const here = [...new Map(posts.filter(p => p.author && !p.deleted).map(p => [p.author!.id, p.author!])).values()];
+    if (here.length > 1) {
+      head.querySelector(".fm-meta")!.append(h("span", { class: "fm-people", "aria-label": `In this thread: ${here.map(a => a.display_name).join(", ")}` },
+        here.slice(0, 8).map(a => h("a", { href: profileLink(a.username), title: a.display_name, "aria-hidden": "true", tabindex: "-1" }, avatar(a.pic, "sm"))),
+        here.length > 8 && h("small", null, `+${here.length - 8}`)));
+    }
+    void postCounts(here.map(a => a.id)).then(counts => {
+      for (const el of list.querySelectorAll<HTMLElement>(".fm-pcount")) {
+        const n = counts.get(el.dataset.who ?? "");
+        if (n) el.textContent = plural(n, "post");
+      }
+    }, () => undefined);
+
     // (a line above the first post you haven't seen)
     const firstNew = since ? posts.find(p => Date.parse(p.createdAt) > Date.parse(since) && p.author?.id !== me) : undefined;
     if (firstNew) list.querySelector(`#p${firstNew.id}`)?.before(h("div", { class: "fm-new-line", role: "separator" }, h("span", null, "new since your last visit")));

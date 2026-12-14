@@ -116,6 +116,21 @@ export function partyInvite(body: string): string | null {
   return /^\{\{party:([0-9a-f-]{36})\}\}$/.exec(body.trim())?.[1] ?? null;
 }
 
+/**
+ * A message that shares a forum thread: the whole message is `{{forum:<thread id>:<its title>}}`
+ * (the title encoded, so the card can say what it is without looking it up).
+ */
+export const forumShareBody = (thread: number, title: string): string => `{{forum:${thread}:${encodeURIComponent(title.trim().slice(0, 120))}}}`;
+const FORUM_SHARE = /^\{\{forum:(\d{1,12}):([^{}\s]{0,480})\}\}$/;
+/** The thread a message shares, or null. */
+export function forumShare(body: string): { thread: number; title: string } | null {
+  const m = FORUM_SHARE.exec(body.trim());
+  if (!m) return null;
+  let title = "";
+  try { title = decodeURIComponent(m[2] ?? ""); } catch { /* (a broken title: the card says what it is anyway) */ }
+  return { thread: Number(m[1]), title: title || "A forum thread" };
+}
+
 /** Whether a "last seen" time counts as online now. */
 export const isOnline = (lastSeen: string | null, now = Date.now()): boolean =>
   !!lastSeen && now - Date.parse(lastSeen) < ONLINE_MS;

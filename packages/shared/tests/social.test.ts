@@ -31,3 +31,15 @@ describe("social", () => {
     expect(inviteGame("hello")).toBeNull();
   });
 });
+
+describe("forum shares", () => {
+  it("carries the thread and its title through a chat message", async () => {
+    const { forumShare, forumShareBody } = await import("../src/social");
+    const body = forumShareBody(42, "How do you beat {Orion} in the Cup? 100% sure");
+    expect(body).not.toMatch(/\s/);
+    expect(forumShare(body)).toEqual({ thread: 42, title: "How do you beat {Orion} in the Cup? 100% sure" });
+    expect(forumShare("{{forum:7:%E0%A4%A}}")).toEqual({ thread: 7, title: "A forum thread" });
+    expect(forumShare("look at {{forum:7:x}}")).toBeNull();
+    expect(forumShare("{{play:chess}}")).toBeNull();
+  });
+});

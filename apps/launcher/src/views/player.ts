@@ -9,6 +9,7 @@ import { empty, playLink, shortTime, type View } from "./parts";
 import { ProfileView, statsCard, trophyCase } from "./profile";
 import { playerTrophies, type EarnedTrophy } from "@joanagame/shared/trophies";
 import { act, confirmRemove, signedOut, statusLine } from "./social";
+import { forumActivityCard } from "./forums";
 
 /**
  * Another player's profile (/players/<username>): their gamercard (big avatar on its lit stage,
@@ -46,7 +47,8 @@ export const PlayerView: View = ctx => {
     body.replaceChildren(
       gamercard(p, ctx.prefs, stats, trophies),
       shelf,
-      h("div", { class: "section" }, statsCard(stats.then(list => Object.fromEntries((list ?? []).map(g => [g.game, g]))), `${p.display_name}'s games`, p.display_name)));
+      h("div", { class: "section" }, statsCard(stats.then(list => Object.fromEntries((list ?? []).map(g => [g.game, g]))), `${p.display_name}'s games`, p.display_name)),
+      h("div", { class: "section" }, forumActivityCard(p)));
   }).catch((e: Error) => {
     if (body.isConnected) body.replaceChildren(h("section", { class: "card card-pad" }, empty("users", "Couldn't open this profile", e.message)));
   });
