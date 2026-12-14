@@ -451,3 +451,32 @@ html[data-motion="less"] .me-edit { transition: none; }
 html.dash .me-actions { scroll-margin-top: 14px; }
 @media (min-width: 761px) { html.dash .me-card .me-stage { place-items: start center; padding-top: 64px; } }
 @media (max-width: 560px) { html.dash .me-avatar { width: 168px; height: 168px; } html.dash .me-card .me-stage { min-height: 0; padding: 30px 20px 22px; } html.dash .me-floor { width: 150px; } }
+
+/* ——— the rest of your gamercard, under your name ——— */
+html.dash .gamer-line { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 0; padding: 0; list-style: none; }
+html.dash .gl-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; color: var(--dash-ink);
+  background: linear-gradient(#fdfdfd, #e6e6e6); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 4px 10px -8px rgb(0 0 0 / 0.5);
+  font: 400 14px/1 var(--font); text-decoration: none; white-space: nowrap;
+}
+html.dash .gl-chip svg { color: #3a8a12; flex: none; }
+html.dash .gl-chip b { font: 600 16px/1 var(--font); }
+html.dash .gl-chip span { color: #6b6b6b; }
+html.dash .gl-friends { transition: background 0.15s linear, transform 0.15s var(--ease); }
+html.dash .gl-friends:hover { transform: translateY(-1px); background: linear-gradient(#fff, #eef7e6); }
+html.dash .gl-friends:focus-visible, html.dash[data-input="pad"] .gl-friends:focus {
+  outline: none; background: var(--x-green); color: #fff; box-shadow: var(--x-gloss), 0 0 0 2px #fff, 0 0 14px 2px rgb(142 219 70 / 0.55);
+}
+html.dash .gl-friends:focus-visible svg, html.dash .gl-friends:focus-visible span,
+html.dash[data-input="pad"] .gl-friends:focus svg, html.dash[data-input="pad"] .gl-friends:focus span { color: #fff; }
+html.dash .gl-faces { display: inline-flex; }
+html.dash .gl-faces:empty { display: none; }
+html.dash .gl-faces img { width: 22px; height: 22px; box-shadow: 0 0 0 2px #fff; }
+html.dash .gl-faces img + img { margin-left: -5px; }
+
+/* each game's play time, against your most played */
+.gs-bar { display: block; height: 4px; margin-top: 7px; max-width: 320px; background: rgb(0 0 0 / 0.08); overflow: hidden; }
+.gs-bar i { display: block; height: 100%; background: linear-gradient(90deg, #5cb82a, #8edb46); transform-origin: left; animation: gs-grow 0.7s var(--ease) both; }
+@keyframes gs-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .gs-bar i { animation: none; } }
+html[data-motion="less"] .gs-bar i { animation: none; }

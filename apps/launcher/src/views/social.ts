@@ -279,6 +279,66 @@ function friendsBlade(s: SocialState, chosen: string | undefined, mem: ListMemor
   return h("div", { class: "fl-body" }, body);
 }
 
+/**
+ * Beside the list, while no chat is open: who's on, like the Xbox 360's friends channel. The games
+ * friends are in, each with their faces on it and Play too; then who's online, with Chat and a
+ * party invite; when nobody is, who was on last.
+ */
+function friendsNow(s: SocialState, prefs: Prefs): HTMLElement {
+  const on = s.friends.filter(f => f.online);
+  const inParty = new Set(party.state.members.map(m => m.id));
+  const canParty = party.state.status !== "off" && party.state.members.length < PARTY_MAX;
+  const byGame = new Map<string, Friend[]>();
+  for (const f of on) {
+    const g = f.playing ? gameById(f.playing) : undefined;
+    if (g) byGame.set(g.id, [...(byGame.get(g.id) ?? []), f]);
+  }
+  const names = (fs: Friend[]) => fs.length === 1 ? fs[0]!.display_name : fs.length === 2 ? `${fs[0]!.display_name} and ${fs[1]!.display_name}` : `${fs[0]!.display_name} and ${fs.length - 1} others`;
+  let i = 0;
+  const games = [...byGame].sort((a, b) => b[1].length - a[1].length).map(([id, fs]) => {
+    const g = gameById(id)!;
+    return h("li", { class: "fn-game", style: { "--i": String(i++) }, "data-pad-row": "" },
+      h("span", { class: "fn-cover", style: bg(g.coverSmall), "aria-hidden": "true" }),
+      h("span", { class: "fn-game-text" },
+        h("b", null, g.title),
+        h("span", { class: "fn-faces", "aria-hidden": "true" }, fs.slice(0, 4).map(f => pic(f.pic, 28))),
+        h("small", null, `${names(fs)} ${fs.length === 1 ? "is" : "are"} playing`)),
+      playLink(g, prefs, { className: "btn btn-sm btn-accent fn-play", label: "Play too" }));
+  });
+  const row = (f: Friend) => h("li", { class: `fn-row${f.online ? " on" : ""}`, style: { "--i": String(i++) }, "data-pad-row": "" },
+    h("a", { class: "fn-who", href: profileLink(f.username), "data-sfx": "nav", title: "See their profile" },
+      pic(f.pic, 44, f.online), h("span", null, h("b", null, f.display_name), h("small", null, statusLine(f)))),
+    h("span", { class: "fn-acts" },
+      f.online && canParty && !inParty.has(f.id) && h("button", {
+        class: "btn btn-sm btn-ghost", type: "button", title: "Invite to a voice party", "aria-label": `Invite ${f.display_name} to a voice party`, "data-sfx": "",
+        onclick: (e: Event) => {
+          const b = e.currentTarget as HTMLButtonElement;
+          b.setAttribute("aria-busy", "true");
+          void party.invite(f.id).then(() => { sfx("pick"); toast(`Invited ${f.display_name} to your party`, "good"); }, err => { sfx("error"); toast((err as Error).message, "bad"); })
+            .finally(() => b.removeAttribute("aria-busy"));
+        },
+      }, icon("headphones", 16)),
+      h("a", { class: "btn btn-sm", href: link(`social/${encodeURIComponent(f.username)}`), "data-sfx": "nav", "aria-label": `Chat with ${f.display_name}` }, icon("chat", 16), h("span", { class: "hide-narrow" }, "Chat"))));
+  const idle = on.filter(f => !byGame.has(f.playing ?? ""));
+  const recent = on.length ? [] : s.friends.filter(f => f.lastSeen).sort((a, b) => Date.parse(b.lastSeen!) - Date.parse(a.lastSeen!)).slice(0, 4);
+  const p = account.state.profile;
+  return h("div", { class: "card chat-blade friends-now" },
+    h("h2", { class: "card-title" }, icon("spark", 20), "Friends now", h("span", { class: "fl-total" }, on.length ? `${on.length} online` : "nobody on")),
+    h("div", { class: "fn-body" },
+      games.length > 0 && h("h3", { class: "fl-head" }, "Playing now"),
+      games.length > 0 && h("ul", { class: "fn-games", role: "list" }, games),
+      idle.length > 0 && h("h3", { class: "fl-head" }, games.length ? "Also online" : "Online"),
+      idle.length > 0 && h("ul", { class: "fn-list", role: "list" }, idle.map(row)),
+      !on.length && h("div", { class: "fn-quiet" }, h("span", { class: "chat-pick-ic" }, icon("users", 34)), h("b", null, "None of your friends are on right now"), h("p", null, "They'll show up here the moment they are, with what they're playing.")),
+      recent.length > 0 && h("h3", { class: "fl-head" }, "On last"),
+      recent.length > 0 && h("ul", { class: "fn-list", role: "list" }, recent.map(row)),
+      p && h("p", { class: "chat-mine fn-mine" }, "Your username: ", h("b", null, `@${p.username}`),
+        h("button", {
+          class: "icon-btn chat-copy", type: "button", "aria-label": "Copy your username", title: "Copy",
+          onclick: () => void navigator.clipboard?.writeText(p.username).then(() => toast("Username copied", "good"), () => {}),
+        }, icon("copy", 16)))));
+}
+
 const sameGroup = (a: Message | undefined, b: Message | undefined): boolean =>
   !!a && !!b && a.sender === b.sender && Math.abs(Date.parse(b.created_at) - Date.parse(a.created_at)) < 300_000 &&
   dayLabel(new Date(a.created_at)) === dayLabel(new Date(b.created_at));
@@ -1381,6 +1441,11 @@ export const SocialView: View = ctx => {
     } else if (s.status === "ready") {
       const p = account.state.profile;
       const none = !s.friends.length;
+      if (!none) {
+        // (drawn again only when who's on, or what they're in, changes)
+        const key = JSON.stringify([s.friends.map(f => [f.id, f.display_name, f.pic, f.online, f.online ? f.playing : f.lastSeen]), party.state.status, party.state.members.length]);
+        return showSide(`now:${key}`, () => friendsNow(s, ctx.prefs));
+      }
       showSide(`pick:${none}`, () => h("div", { class: "card chat-blade chat-empty" },
         h("div", { class: "chat-pick" },
           h("span", { class: "chat-pick-ic" }, icon("chat", 40)),

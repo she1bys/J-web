@@ -592,3 +592,46 @@ html.dash .cs-close { flex: none; width: 36px; height: 36px; }
 @media (prefers-reduced-motion: reduce) {
   .heart-pop, .bubble.flash .bubble-text, .bubble .bubble-text.edited-in, .pop-menu.pop-in { animation-duration: 0.01ms; }
 }
+
+/* ——— friends now: beside the list while no chat is open ——— */
+html.dash .chat-blade.friends-now { grid-template-rows: auto minmax(0, 1fr); }
+html.dash .friends-now > .card-title {
+  display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 18px; height: 46px;
+  background: var(--x-dark); color: #fff; font-size: 19px; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+}
+html.dash .friends-now > .card-title svg { color: #fff; }
+.fn-body { min-height: 0; overflow-y: auto; padding: 4px 0 14px; }
+.fn-games, .fn-list { list-style: none; margin: 0; padding: 0 12px; display: grid; gap: 8px; }
+.fn-game, .fn-row { animation: fn-in 0.34s var(--ease) calc(var(--i, 0) * 45ms) both; }
+@keyframes fn-in { from { opacity: 0; transform: translateX(14px); } }
+.fn-game {
+  display: flex; align-items: center; gap: 14px; padding: 10px; min-width: 0;
+  background: linear-gradient(#fff, #ececec); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.07), 0 6px 16px -12px rgb(0 0 0 / 0.5);
+}
+.fn-cover { flex: none; width: 112px; aspect-ratio: 16 / 9; background-size: cover; background-position: center; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12); }
+.fn-game-text { display: grid; gap: 5px; min-width: 0; flex: 1; }
+.fn-game-text b { font: 600 18px/1.15 var(--font); color: var(--dash-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-game-text small { font: 500 13.5px/1.25 var(--font); color: #3a8a12; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-faces { display: flex; }
+.fn-faces .gpic + .gpic { margin-left: -7px; }
+.fn-faces .gpic { box-shadow: 0 0 0 2px #fff; }
+.fn-play { flex: none; }
+.fn-row {
+  display: flex; align-items: center; gap: 10px; padding: 7px 8px; min-width: 0;
+  background: rgb(255 255 255 / 0.55); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+.fn-who { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; color: var(--dash-ink); text-decoration: none; }
+.fn-who > span:last-child { display: grid; gap: 3px; min-width: 0; }
+.fn-who b { font: 600 16px/1.15 var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-who small { font: 400 13px/1.2 var(--font); color: #6b6b6b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-row.on .fn-who small { color: #3a8a12; font-weight: 500; }
+.fn-who:hover b { text-decoration: underline; }
+.fn-acts { display: flex; gap: 6px; flex: none; }
+.fn-quiet { display: grid; justify-items: center; gap: 8px; padding: 26px 24px 10px; text-align: center; color: #6b6b6b; }
+.fn-quiet b { color: var(--dash-ink); font: 600 19px/1.2 var(--font); }
+.fn-quiet p { margin: 0; font-size: 14.5px; line-height: 1.45; max-width: 340px; }
+.fn-quiet .chat-pick-ic { width: 70px; height: 70px; }
+.fn-mine { width: max-content; max-width: calc(100% - 24px); margin: 18px auto 0 !important; }
+@media (max-width: 1000px) { .fn-cover { width: 84px; } .fn-game { gap: 10px; } }
+@media (prefers-reduced-motion: reduce) { .fn-game, .fn-row { animation: none; } }
+html[data-motion="less"] .fn-game, html[data-motion="less"] .fn-row { animation: none; }

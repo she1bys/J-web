@@ -1,6 +1,6 @@
 import {
   AVATARS, AVATAR_GROUPS, DISPLAY_NAME_MAX, account, accountStats, accountsEnabled, avatarImg, avatarInfo, cleanDisplayName, formatPlayTime,
-  AVATAR_EVENT, localStats, myAvatar, saveMyAvatar, timeAgo, type AvatarPic, type GameStats,
+  AVATAR_EVENT, localStats, myAvatar, saveMyAvatar, social, timeAgo, type AvatarPic, type GameStats,
 } from "@joanagame/shared";
 import { GAMES, formatDate, gameById } from "../catalog/catalog";
 import { link } from "../app/router";
@@ -17,6 +17,7 @@ import { bg, empty, sectionHead, shortTime, type View } from "./parts";
 
 function gameStatsList(stats: Record<string, GameStats>, other?: string): HTMLElement {
   const rows = Object.values(stats).filter(s => gameById(s.game)).sort((a, b) => b.play_seconds - a.play_seconds);
+  const most = Math.max(1, rows[0]?.play_seconds ?? 0);
   if (!rows.length) return other
     ? empty("grid", "Nothing played yet", `${other}'s games and play time will show up here.`)
     : empty("grid", "Nothing played yet", "Your games and play time will show up here.", h("a", { class: "btn btn-sm", href: link("games") }, "Find a game"));
@@ -25,7 +26,9 @@ function gameStatsList(stats: Record<string, GameStats>, other?: string): HTMLEl
     return h("a", { class: "game-stat", href: link(`games/${g.id}`), "data-sfx": "nav" },
       h("span", { class: "thumb", style: bg(g.coverSmall) }),
       h("span", null, h("b", null, g.title),
-        h("small", null, `${s.sessions} ${s.sessions === 1 ? "session" : "sessions"}${s.last_played ? ` · ${timeAgo(new Date(s.last_played).getTime())}` : ""}`)),
+        h("small", null, `${s.sessions} ${s.sessions === 1 ? "session" : "sessions"}${s.last_played ? ` · ${timeAgo(new Date(s.last_played).getTime())}` : ""}`),
+        // (how its play time measures up to your most played game's)
+        h("span", { class: "gs-bar", "aria-hidden": "true" }, h("i", { style: { width: `${Math.max(4, Math.round((s.play_seconds / most) * 100))}%` } }))),
       h("b", { class: "stat-time" }, formatPlayTime(s.play_seconds)));
   }));
 }
@@ -183,7 +186,7 @@ export function trophyCase(counts: Record<TrophyTier, number> = { platinum: 0, g
  * to jump to it. A group's tiles are only made when it's first opened, and each picture only
  * downloads as it scrolls into sight.
  */
-function meCard(title: string, subtitle: HTMLElement, name?: string): HTMLElement {
+function meCard(title: string, subtitle: HTMLElement, name?: string, extra?: HTMLElement): HTMLElement {
   let pic = myAvatar();
   const card = h("div", { class: "me-avatar" });
   const caption = h("span", { class: "me-avatar-name" });
@@ -382,9 +385,49 @@ function meCard(title: string, subtitle: HTMLElement, name?: string): HTMLElemen
     h("div", { class: "me-side" },
       h("div", { class: "me-name" }, h("h1", null, title), subtitle),
       trophyBadges(),
+      extra,
       actions,
       panel));
   return card$;
+}
+
+/**
+ * Under your name, the rest of your gamercard: trophy score and level, play time and games played,
+ * and (signed in) your friends: how many, who's on, a tap to Social.
+ */
+function gamerLine(load: Promise<Record<string, GameStats>>, withFriends: boolean): HTMLElement {
+  const { score, level } = trophyScore({ platinum: 0, gold: 0, silver: 0, bronze: 0 });
+  const time = h("b", null, "–"), games = h("b", null, "–");
+  void load.then(st => {
+    const all = Object.values(st).filter(x => gameById(x.game));
+    time.textContent = shortTime(all.reduce((t, x) => t + x.play_seconds, 0));
+    games.textContent = `${all.length}/${GAMES.length}`;
+  }, () => {});
+  const chip = (ic: string, value: HTMLElement, label: string) => h("li", { class: "gl-chip" }, icon(ic, 16), value, h("span", null, label));
+  const line = h("ul", { class: "gamer-line", role: "list", "aria-label": "Your gamercard" },
+    chip("trophy", h("b", null, String(score)), "score"),
+    chip("spark", h("b", null, String(level)), "level"),
+    chip("clock", time, "played"),
+    chip("grid", games, "games"));
+  if (!withFriends) return line;
+  const faces = h("span", { class: "gl-faces", "aria-hidden": "true" });
+  const label = h("span", null, "friends");
+  const count = h("b", null, "–");
+  const friends = h("a", { class: "gl-chip gl-friends", href: link("social"), "data-sfx": "nav" }, icon("users", 16), count, label, faces);
+  line.append(h("li", null, friends));
+  let last = "";
+  const off = social.subscribe(s => {
+    if (!line.isConnected && last) return off();
+    const on = s.friends.filter(f => f.online);
+    const key = `${s.friends.length}:${on.map(f => f.id + f.pic).join()}`;
+    if (key === last) return;
+    last = key;
+    count.textContent = String(s.friends.length);
+    label.textContent = on.length ? `friends · ${on.length} on` : s.friends.length === 1 ? "friend" : "friends";
+    friends.setAttribute("aria-label", `${s.friends.length} friends, ${on.length} online: go to Social`);
+    faces.replaceChildren(...on.slice(0, 3).map(f => avatarImg(f.pic, 22)));
+  });
+  return line;
 }
 
 /** Your trophies as four small badges, one per kind, with how many you have of each. */
@@ -433,22 +476,24 @@ export const ProfileView: View = ctx => {
 
   if (!p) {
     const canJoin = accountsEnabled();
+    const local = Promise.resolve(localStats());
     return h("div", { class: "page" },
-      meCard("Guest", h("p", { class: "muted" }, "Your avatar and progress are kept on this device.")),
+      meCard("Guest", h("p", { class: "muted" }, "Your avatar and progress are kept on this device."), undefined, gamerLine(local, false)),
       h("div", { class: "section" }, trophyCase()),
       canJoin && h("section", { class: "card card-pad join-card" },
         h("div", null, h("h2", null, "Keep everything, everywhere"), h("p", null, "A free account saves your worlds in the cloud and puts your name and avatar in every game.")),
         h("div", { class: "join-actions" },
           h("button", { class: "btn btn-accent", type: "button", onclick: () => openAuth("signup") }, icon("heart", 18), "Make an account"),
           h("button", { class: "btn", type: "button", onclick: () => openAuth("signin") }, "Sign in"))),
-      h("div", { class: "section" }, statsCard(Promise.resolve(localStats()), "Played on this device")),
+      h("div", { class: "section" }, statsCard(local, "Played on this device")),
     );
   }
+  const mine = accountStats();
   return h("div", { class: "page" },
     meCard(p.display_name || p.username,
-      h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`), p.display_name),
+      h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`), p.display_name, gamerLine(mine, true)),
     h("div", { class: "section" }, trophyCase()),
-    h("div", { class: "section" }, statsCard(accountStats(), "Your games")),
+    h("div", { class: "section" }, statsCard(mine, "Your games")),
     h("section", { class: "section" }, sectionHead("Account"),
       h("p", { class: "note" }, icon("gear", 18), h("span", null, "Change your password, sign out or delete your account in ", h("a", { href: link("settings") }, "Settings"), "."))),
   );
