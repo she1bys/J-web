@@ -21,9 +21,17 @@ app written in Rust: a native window around the computer's own browser engine (W
 - **Everything works as on the site:** your account, friends, chat, parties (the Mac asks once for
   the microphone), saves, the controller (View opens the guide), offline play once a game has been
   opened.
-- **What the window adds:** it starts maximised and comes back where you left it; F11 (Windows) or
-  Control-Command-F and the green button (Mac) make it full screen; opening the app again brings back
-  the window that's open; links to other sites open in your browser.
+- **What the window adds:** it starts maximised and comes back where you left it, in the
+  dashboard's colour while the site loads (no white flash); F11 (Windows) or Control-Command-F and
+  the green button (Mac) make it full screen; opening the app again brings back the window that's
+  open; links to other sites open in your browser.
+- **Notifications** (from 1.2.0). While the app isn't in front, a friend's message, game invite or
+  party invite shows as the computer's own notification (Windows' notification centre, the Mac's
+  Notification Centre), and the taskbar button or Dock icon asks for attention. In front, the
+  page's own banners show it. Off and on in Settings → Playing (the page asks the app:
+  `packages/shared/src/desktopNotify.ts`, on the launcher and in every game).
+- **Open with your computer** (from 1.2.0), in Settings → Playing, off until you turn it on: the
+  app starts when you sign in, minimised in the taskbar or Dock. Uninstalling turns it off.
 - **The site knows it's in the app** (`window.__TUCKZED_APP__`, with `platform` `windows` or
   `macos`): it doesn't offer the download there, opens games in the app's window instead of new
   tabs, and says so in Settings.

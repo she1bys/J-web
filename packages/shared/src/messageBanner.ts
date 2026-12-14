@@ -1,6 +1,7 @@
 import { account } from "./account";
 import { avatarImg } from "./avatar";
 import { isMuted } from "./chatPrefs";
+import { startDesktopNotifications } from "./desktopNotify";
 import { inviteGame, partyInvite, social, type Friend, type Message } from "./social";
 
 export interface BannerOptions {
@@ -26,6 +27,8 @@ export function showMessageBanners(o: BannerOptions = {}): void {
   if (started || typeof document === "undefined") return;
   started = true;
   social.start({ poll: false });
+  // (and in the desktop app, the computer's own notifications while it isn't in front)
+  startDesktopNotifications({ gameTitle: o.gameTitle });
   social.onMessage(m => {
     // (a party invite pops up along the bottom instead: partyPopup.ts)
     if (m.sender === account.state.userId || isMuted(m.sender) || partyInvite(m.body)) return;

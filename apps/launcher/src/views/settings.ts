@@ -1,4 +1,4 @@
-import { AVATAR_PACKS, PLATFORM, account, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
+import { AVATAR_PACKS, PLATFORM, account, appCanNotify, appNotify, setAppNotify, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
 import { canInstall, install, installed, isIOS } from "../app/install";
 import { DEFAULT_PREFS, THEMES, type Prefs, type Theme } from "../app/prefs";
 import { buttonCap } from "../components/buttonHint";
@@ -11,7 +11,7 @@ import { toast } from "../components/toast";
 import { sfx } from "../components/sound";
 import type { View, ViewContext } from "./parts";
 import { GAMES } from "../catalog/catalog";
-import { appCan, appOs, deviceOs, confirmUninstall, inDesktopApp, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
+import { appAutostart, appCan, appOs, deviceOs, confirmUninstall, inDesktopApp, setAppAutostart, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
 
 function setting(title: string, text: Child, control: Child): HTMLElement {
   return h("div", { class: "setting" }, h("div", null, h("b", null, title), h("small", null, text)), control);
@@ -223,6 +223,22 @@ function systemCard(): HTMLElement {
     h("div", { class: "setting" }, h("div", null, h("b", null, "Storage"), storage)));
 }
 
+/** On or off: asks the app what it's set to, then lets you change it. */
+function autostartPicker(): HTMLElement {
+  const box = h("span", { class: "autostart-pick" });
+  const draw = (on: boolean) => box.replaceChildren(segmented<"on" | "off">("Open with your computer", on ? "on" : "off", [["on", "On"], ["off", "Off"]], async v => {
+    try {
+      draw(await setAppAutostart(v === "on"));
+    } catch (e) {
+      toast(`Couldn't change that: ${String((e as Error)?.message ?? e)}`, "bad", 6000);
+      void appAutostart().then(draw, () => {});
+    }
+  }));
+  draw(false);
+  void appAutostart().then(draw, () => {});
+  return box;
+}
+
 export const SettingsView: View = ctx => {
   const s = ctx.account;
   const installRow = (() => {
@@ -284,6 +300,9 @@ export const SettingsView: View = ctx => {
           `The whole platform in a window of its own on your computer${deviceOs() ? ` (this one's a ${deviceOs() === "mac" ? "Mac" : "Windows PC"})` : ""}. It stays up to date with the site, and updates itself.`,
           h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: openDesktopApp }, icon("download", 16), "Download")),
         installRow,
+        appCanNotify() && setting("Notifications", "When the app isn't in front, a friend's message or invite shows as your computer's own notification.",
+          segmented<"on" | "off">("Notifications", appNotify() ? "on" : "off", [["on", "On"], ["off", "Off"]], v => setAppNotify(v === "on"))),
+        appCan("autostart") && setting("Open with your computer", "Start the app when you sign in, waiting in the taskbar or Dock until you want it.", autostartPicker()),
         inDesktopApp() && (appCan("uninstall")
           ? setting("Uninstall the app", `Remove ${PLATFORM.name} for ${appOs() === "mac" ? "Mac from this Mac" : "Windows from this PC"}. Your account and saves stay on ${PLATFORM.domain}.`,
             h("button", { class: "btn btn-sm btn-danger", type: "button", "data-sfx": "open", onclick: confirmUninstall }, icon("trash", 16), "Uninstall"))

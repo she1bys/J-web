@@ -19,5 +19,6 @@ export {
   type ChatPrefs,
 } from "./chatPrefs";
 export { showMessageBanners, type BannerOptions } from "./messageBanner";
+export { appCanNotify, appNotify, notificationText, setAppNotify, startDesktopNotifications } from "./desktopNotify";
 export { PARTY_MAX, party, type PartyMember, type PartyState } from "./party";
 export { showPartyBar, type PartyBarOptions } from "./partyBar";

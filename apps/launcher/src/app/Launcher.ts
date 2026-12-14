@@ -1,4 +1,4 @@
-import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, isMuted, linkError, partyInvite, showPartyBar, social, startPresence, type AccountState } from "@joanagame/shared";
+import { AVATAR_EVENT, CLOUD_DATA_EVENT, PLATFORM, account, accountsEnabled, inviteGame, isMuted, linkError, partyInvite, showPartyBar, social, startDesktopNotifications, startPresence, type AccountState } from "@joanagame/shared";
 import { openAuth } from "../components/authDialog";
 import { myAvatarFrame } from "../components/avatar";
 import { currentInput, focusAt, focusIndex, onInputChange, padStart, setPadStyle, startGamepad } from "../components/gamepad";
@@ -169,6 +169,8 @@ export class Launcher {
     // Friends: the count of unread messages on the Social tab, and a note when one arrives
     // while you're somewhere else. Friends also see you're around.
     social.start();
+    // In the desktop app: the computer's own notifications for them while it isn't in front.
+    startDesktopNotifications({ gameTitle: id => gameById(id)?.title });
     startPresence(null);
     // The voice party you're in, on every page (packages/shared/src/party.ts).
     // It sits in the bottom-left corner, with room kept for it at the foot of every page (on

@@ -16,7 +16,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use tauri::webview::NewWindowResponse;
-use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::window::Color;
+use tauri::{Manager, Url, UserAttentionType, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 const SITE: &str = "https://tuckzed.com/";
@@ -26,6 +29,11 @@ const HOSTS: [&str; 2] = ["tuckzed.com", "www.tuckzed.com"];
 const UPDATE: &str = "https://tuckzed.com/download/tuckzed-setup.exe";
 #[cfg(target_os = "macos")]
 const UPDATE: &str = "https://tuckzed.com/download/tuckzed-mac.app.tar.gz";
+/// The dashboard's own background, so the window doesn't flash white while the site loads.
+const BACKGROUND: Color = Color(0xe4, 0xe7, 0xea, 0xff);
+/// How the app is started when it opens with the computer (it then waits in the taskbar or Dock).
+const AUTOSTART_ARG: &str = "--autostart";
+
 /// What the page is told this app is.
 #[cfg(not(target_os = "macos"))]
 const PLATFORM: &str = "windows";
@@ -113,9 +121,40 @@ fn uninstall_app(app: tauri::AppHandle) -> Result<(), String> {
     if !uninstaller.exists() {
         return Err("Uninstall it from Windows Settings: Apps, Installed apps, tuckzed.".into());
     }
+    // (no longer opening with the computer, once it's gone)
+    let _ = app.autolaunch().disable();
     std::process::Command::new(uninstaller).spawn().map_err(|e| e.to_string())?;
     app.exit(0);
     Ok(())
+}
+
+/// A friend's message or invite as the computer's own notification (the page asks while the app
+/// isn't in front: packages/shared/src/desktopNotify.ts), and the taskbar button or Dock icon asks
+/// for attention.
+#[tauri::command]
+fn notify(app: tauri::AppHandle, title: String, body: String) -> Result<(), String> {
+    let title: String = title.chars().take(80).collect();
+    let body: String = body.chars().take(200).collect();
+    app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())?;
+    if let Some(w) = app.get_webview_window("main") {
+        if !w.is_focused().unwrap_or(false) {
+            let _ = w.request_user_attention(Some(UserAttentionType::Informational));
+        }
+    }
+    Ok(())
+}
+
+/// Whether the app opens when you sign in to the computer; `on` changes it first. (Settings,
+/// on the app's row.)
+#[tauri::command]
+fn autostart(app: tauri::AppHandle, on: Option<bool>) -> Result<bool, String> {
+    let launch = app.autolaunch();
+    match on {
+        Some(true) => launch.enable().map_err(|e| e.to_string())?,
+        Some(false) => launch.disable().map_err(|e| e.to_string())?,
+        None => {}
+    }
+    launch.is_enabled().map_err(|e| e.to_string())
 }
 
 /// The Mac: this app's bundle (…/tuckzed.app), when it's somewhere it can be replaced: not the
@@ -186,6 +225,7 @@ fn uninstall_app(app: tauri::AppHandle) -> Result<(), String> {
     if bundle.to_string_lossy().starts_with("/Volumes/") {
         return Err("tuckzed is running from its disk image: eject it in Finder, and it's gone.".into());
     }
+    let _ = app.autolaunch().disable();
     let id = app.config().identifier.clone();
     after_quit(
         r#"name=$(basename "$1"); dest="$HOME/.Trash/$name"
@@ -220,20 +260,23 @@ fn main() {
         // Its size and place (and whether it was maximised), kept for next time.
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![update_app, uninstall_app])
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_ARG])))
+        .invoke_handler(tauri::generate_handler![update_app, uninstall_app, notify, autostart])
         .setup(|app| {
             let marker = format!(
-                "window.__TUCKZED_APP__ = Object.freeze({{ platform: \"{PLATFORM}\", version: \"{}\", can: Object.freeze([\"update\", \"uninstall\"]) }});",
+                "window.__TUCKZED_APP__ = Object.freeze({{ platform: \"{PLATFORM}\", version: \"{}\", can: Object.freeze([\"update\", \"uninstall\", \"notify\", \"autostart\"]) }});",
                 app.package_info().version
             );
             let handle = app.handle().clone();
             let popups = app.handle().clone();
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(SITE.parse()?))
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(SITE.parse()?))
                 .title("tuckzed.")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(900.0, 560.0)
                 .center()
                 .maximized(true)
+                .background_color(BACKGROUND)
                 .initialization_script(&format!("{marker}\n{INIT}"))
                 // Anywhere but tuckzed: in your browser instead.
                 .on_navigation(move |url| {
@@ -256,6 +299,10 @@ fn main() {
                     NewWindowResponse::Deny
                 })
                 .build()?;
+            // Opened with the computer: it waits in the taskbar or Dock rather than in your way.
+            if std::env::args().any(|a| a == AUTOSTART_ARG) {
+                let _ = window.minimize();
+            }
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "site",
-  "description": "What tuckzed.com may ask of the app: full screen (F11) and back, updating the app, and uninstalling it.",
+  "description": "What tuckzed.com may ask of the app: full screen (F11) and back, updating and uninstalling the app, the computer's notifications for friends' messages, and opening with the computer.",
   "windows": [
     "main"
   ],
@@ -15,6 +15,8 @@
     "core:window:allow-set-fullscreen",
     "core:window:allow-is-fullscreen",
     "allow-update-app",
-    "allow-uninstall-app"
+    "allow-uninstall-app",
+    "allow-notify",
+    "allow-autostart"
   ]
 }

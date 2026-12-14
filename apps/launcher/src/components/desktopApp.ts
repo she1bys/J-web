@@ -78,6 +78,15 @@ export async function uninstallApp(): Promise<void> {
   await window.__TAURI_INTERNALS__!.invoke("uninstall_app");
 }
 
+/** Whether the app opens when you sign in to the computer. */
+export async function appAutostart(): Promise<boolean> {
+  return !!(await window.__TAURI_INTERNALS__!.invoke("autostart", {}));
+}
+/** Turn opening with the computer on or off; what it's now set to. */
+export async function setAppAutostart(on: boolean): Promise<boolean> {
+  return !!(await window.__TAURI_INTERNALS__!.invoke("autostart", { on }));
+}
+
 /** Are you sure? Then uninstall. */
 export function confirmUninstall(): void {
   const mac = appOs() === "mac";
