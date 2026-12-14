@@ -17,10 +17,10 @@ function setting(title: string, text: Child, control: Child): HTMLElement {
   return h("div", { class: "setting" }, h("div", null, h("b", null, title), h("small", null, text)), control);
 }
 
-function segmented<T extends string>(label: string, value: T, options: [T, string][], onPick: (v: T) => void): HTMLElement {
-  const box = h("div", { class: "segmented", role: "group", "aria-label": label });
+function segmented<T extends string>(label: string, value: T, options: [T, string][], onPick: (v: T) => void, disabled = false): HTMLElement {
+  const box = h("div", { class: "segmented", role: "group", "aria-label": label, "aria-disabled": disabled ? "true" : null });
   const draw = (cur: T) => box.replaceChildren(...options.map(([v, text]) =>
-    h("button", { type: "button", "aria-pressed": String(v === cur), "data-sfx": "pick", onclick: () => { onPick(v); draw(v); } }, text)));
+    h("button", { type: "button", disabled, "aria-pressed": String(v === cur), "data-sfx": "pick", onclick: () => { onPick(v); draw(v); } }, text)));
   draw(value);
   return box;
 }
@@ -171,7 +171,7 @@ function systemCard(): HTMLElement {
   const sw = navigator.serviceWorker;
   const drawOffline = () => {
     const ready = !!sw?.controller;
-    offline.replaceChildren(icon(ready ? "check" : "offline", 14), ready ? "Ready" : sw ? "Getting ready" : "Not in this browser");
+    offline.replaceChildren(icon(ready ? "check" : "offline", 14), ready ? "Launcher ready" : sw ? "Getting ready" : "Not in this browser");
     offline.classList.toggle("chip-good", ready);
   };
   drawOffline();
@@ -181,7 +181,7 @@ function systemCard(): HTMLElement {
     storage.textContent = `${mb(e.usage ?? 0)} kept on this device: the launcher, the games you've opened and their saves, so they start fast and play offline.`;
   }).catch(() => { storage.textContent = "Your browser doesn't say."; });
 
-  const update = h("button", { class: "btn btn-sm", type: "button" }, icon("download", 16), h("span", null, "Check"));
+  const update = h("button", { class: "btn btn-sm", type: "button" }, icon("history", 16), h("span", null, "Check"));
   const label = (t: string) => { update.lastElementChild!.textContent = t; };
   let ready = false;
   update.addEventListener("click", async () => {
@@ -199,9 +199,15 @@ function systemCard(): HTMLElement {
     }
     const incoming = reg.installing ?? reg.waiting;
     if (!incoming) {
-      update.disabled = false;
-      label("Check");
-      return void toast("You have the newest version", "good");
+      // Said on the button itself, where you're looking, rather than in a toast over the page.
+      update.replaceChildren(icon("check", 16), h("span", null, "Up to date"));
+      update.classList.add("btn-done");
+      window.setTimeout(() => {
+        update.replaceChildren(icon("history", 16), h("span", null, "Check"));
+        update.classList.remove("btn-done");
+        update.disabled = false;
+      }, 4000);
+      return;
     }
     label("Downloading");
     await new Promise<void>(done => {
@@ -219,9 +225,50 @@ function systemCard(): HTMLElement {
 
   return h("section", { class: "card card-pad" },
     h("h2", { class: "card-title" }, icon("info", 18), "System"),
-    setting("Offline play", "Once a game has been opened here, it plays without the internet too.", offline),
-    setting("Updates", `You have ${PLATFORM.name} ${PLATFORM.version}. New versions arrive by themselves and load when they interrupt nothing; check now if you like.`, update),
+    setting("Offline play", "The launcher opens without the internet. Each game plays offline too, once you've opened it here.", offline),
+    setting("Updates", "New versions arrive by themselves and load when they interrupt nothing. Check now if you like.", update),
     h("div", { class: "setting" }, h("div", null, h("b", null, "Storage"), storage)));
+}
+
+/** Greys out a setting that can't apply right now (volume, with sounds off). */
+function dimIf(off: boolean, row: HTMLElement): HTMLElement {
+  row.classList.toggle("setting-off", off);
+  return row;
+}
+
+/** The settings as they were before the last reset, and until when "Undo" is offered. */
+let undo: { prefs: Prefs; until: number } | null = null;
+
+/**
+ * Reset asks once ("Reset all?") before it acts, then offers "Undo" for a few seconds.
+ * The page redraws when settings change, so the undo lives outside the button.
+ */
+function resetButton(ctx: ViewContext): HTMLElement {
+  if (undo && Date.now() < undo.until) {
+    const saved = undo.prefs;
+    const b = h("button", {
+      class: "btn btn-sm", type: "button",
+      onclick: () => { undo = null; ctx.setPrefs(saved); toast("Settings put back", "good"); },
+    }, icon("history", 16), "Undo");
+    window.setTimeout(() => { if (b.isConnected) b.replaceWith(resetButton(ctx)); }, undo.until - Date.now());
+    return b;
+  }
+  undo = null;
+  let armed = 0;
+  const b = h("button", { class: "btn btn-sm", type: "button" }, "Reset");
+  b.addEventListener("click", () => {
+    if (!armed) {
+      b.textContent = "Reset all?";
+      b.classList.add("btn-danger");
+      armed = window.setTimeout(() => { armed = 0; b.textContent = "Reset"; b.classList.remove("btn-danger"); }, 4000);
+      return;
+    }
+    clearTimeout(armed);
+    undo = { prefs: { ...ctx.prefs }, until: Date.now() + 8000 };
+    ctx.setPrefs({ ...DEFAULT_PREFS });
+    toast("Settings reset. Undo is beside it for a few seconds.");
+  });
+  return b;
 }
 
 /** On or off: asks the app what it's set to, then lets you change it. */
@@ -270,11 +317,11 @@ export const SettingsView: View = ctx => {
             ctx.setPrefs({ sound: v === "on" });
             if (v === "on") sfx("on");
           })),
-        setting("Volume", "How loud those sounds are. Each game has its own volume.",
+        dimIf(!ctx.prefs.sound, setting("Volume", ctx.prefs.sound ? "How loud those sounds are. Each game has its own volume." : "Turn sounds on to choose how loud they are. Each game has its own volume.",
           segmented<Prefs["volume"]>("Volume", ctx.prefs.volume, [["low", "Low"], ["medium", "Medium"], ["high", "High"]], volume => {
             ctx.setPrefs({ volume });
             sfx("pick");
-          }))),
+          }, !ctx.prefs.sound)))),
       h("section", { class: "card card-pad" },
         h("h2", { class: "card-title" }, icon("eye", 18), "Look and motion"),
         setting("Motion", "Less: pages swap without sliding, tiles don't sweep or pop in, and nothing bounces.",
@@ -318,11 +365,8 @@ export const SettingsView: View = ctx => {
             class: "btn btn-sm", type: "button", disabled: !activityCount,
             onclick: (e: Event) => { for (const g of GAMES) forgetActivity(g.id); (e.currentTarget as HTMLButtonElement).disabled = true; toast("Cleared"); },
           }, "Clear")),
-        setting("Launcher settings", "Put sound, motion, controller and playing choices back as they came. Your games and saves aren't touched.",
-          h("button", {
-            class: "btn btn-sm", type: "button",
-            onclick: () => { ctx.setPrefs({ ...DEFAULT_PREFS }); toast("Settings reset"); },
-          }, "Reset"))),
+        setting("Launcher settings", "Put sound, look and theme, controller and playing choices back as they came. Your games and saves aren't touched.",
+          resetButton(ctx))),
       s.status === "signed-in" && s.profile && h("section", { class: "card card-pad danger-zone" },
         h("h2", { class: "card-title" }, icon("trash", 18), "Delete account"),
         setting("Delete your account", "Removes your profile, cloud saves and play time for good.",
@@ -330,7 +374,7 @@ export const SettingsView: View = ctx => {
       h("section", { class: "card card-pad" },
         h("h2", { class: "card-title" }, icon("info", 18), "About"),
         h("div", { class: "credits" },
-          h("p", null, h("b", null, PLATFORM.name), ` ${PLATFORM.version} · ${PLATFORM.domain}`),
+          h("p", null, h("b", null, PLATFORM.name), ` · ${PLATFORM.domain}`),
           h("p", null, `${GAMES.length} ${GAMES.length === 1 ? "game" : "games"}: ${GAMES.map(g => `${g.title} ${g.version}`).join(", ")}`),
           h("p", null, "Most games, music and sounds are made for this site. Some games and 3D models come from other creators and are used under their licences, credited on each game's page."),
           h("details", { class: "avatar-credits" },
@@ -339,7 +383,7 @@ export const SettingsView: View = ctx => {
               h("b", null, p.name), ": ",
               h("a", { href: p.credit.url, target: "_blank", rel: "noopener" }, p.credit.work), ` by ${p.credit.by} (${p.credit.license})`))),
             h("p", null, "On coloured backgrounds made for this site.")),
-          h("p", { class: "muted" }, `Accounts: ${s.status === "disabled" ? "not set up" : "on"} · ${navigator.onLine ? "Online" : "Offline"}`))),
+          s.status === "disabled" && h("p", { class: "muted" }, "Accounts aren't set up on this copy of the site, so everything stays on this device."))),
     ),
   );
 };

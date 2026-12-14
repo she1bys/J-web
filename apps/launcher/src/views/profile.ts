@@ -493,7 +493,7 @@ export const ProfileView: View = ctx => {
       meCard("Guest", h("p", { class: "muted" }, "Your avatar and progress are kept on this device."), undefined, gamerLine(local, false)),
       h("div", { class: "section" }, trophyCase(earnedTrophies())),
       canJoin && h("section", { class: "card card-pad join-card" },
-        h("div", null, h("h2", null, "Keep everything, everywhere"), h("p", null, "A free account saves your worlds in the cloud and puts your name and avatar in every game.")),
+        h("div", null, h("h2", null, "Keep everything, everywhere"), h("p", null, "A free account keeps your games, trophies and play time in the cloud, and puts your name and avatar in every game.")),
         h("div", { class: "join-actions" },
           h("button", { class: "btn btn-accent", type: "button", onclick: () => openAuth("signup") }, icon("heart", 18), "Make an account"),
           h("button", { class: "btn", type: "button", onclick: () => openAuth("signin") }, "Sign in"))),

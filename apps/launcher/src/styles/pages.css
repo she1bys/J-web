@@ -493,3 +493,11 @@ html[data-motion="less"] .gs-bar i { animation: none; }
 html.dash .setting :focus-visible, html.dash[data-input="pad"] .setting :focus { outline: 3px solid var(--dash-ink); outline-offset: 3px; box-shadow: none; }
 html.dash .setting .segmented button:focus-visible, html.dash[data-input="pad"] .setting .segmented button:focus { outline-offset: -3px; outline-color: var(--dash-ink); }
 html.dash .setting .segmented button[aria-pressed="true"]:focus-visible, html.dash[data-input="pad"] .setting .segmented button[aria-pressed="true"]:focus { outline-color: #fff; box-shadow: inset 0 0 0 5px var(--dash-ink); }
+
+/* A setting that can't apply right now (volume with sounds off): there, but plainly asleep. */
+.setting.setting-off > :first-child { opacity: 0.6; }
+.segmented[aria-disabled="true"] { opacity: 0.45; }
+.segmented button:disabled { cursor: not-allowed; }
+.segmented button:disabled:hover { color: inherit; }
+/* "Up to date", said on the Check button for a moment: a quiet yes, not a greyed-out button. */
+.btn.btn-done, .btn.btn-done:disabled { opacity: 1; color: var(--good); cursor: default; }

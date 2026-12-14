@@ -11,7 +11,7 @@
   "devUrl": "http://localhost:5175/",
   "version": "0.5.0",
   "released": "2026-12-04",
-  "updated": "2026-12-07",
+  "updated": "2026-12-08",
   "developer": "tuckzed",
   "accent": "#4cc9f0",
   "genres": ["Sports", "Pool", "Casual"],
@@ -25,7 +25,7 @@
     { "icon": "trophy", "title": "Real 8-ball rules", "text": "Solids and stripes, fouls, ball in hand, and calling your pocket for the black." },
     { "icon": "eye", "title": "Aiming lines", "text": "See where the object ball goes and where the cue ball heads off. Long or short." },
     { "icon": "gamepad", "title": "Spin and power", "text": "Draw, follow and side spin, with real sliding, rolling and throw, at real-world speeds." },
-    { "icon": "palette", "title": "Your table", "text": "Five cloth colours and four cues." },
+    { "icon": "palette", "title": "Win, then spend", "text": "Win pretend money against the computer (never real, never for sale) and spend it on cues and cloths for your table." },
     { "icon": "offline", "title": "Play anywhere", "text": "Touch, mouse or keyboard, standing up or sideways. Works offline." }
   ],
   "screenshots": [
@@ -108,8 +108,8 @@
     },
     {
       "date": "2026-12-07",
-      "title": "Play for money",
-      "text": "You now have a wallet with $100 in it. Bet on your games against the computer: win and you get double your bet back, lose and it's gone. Your balance shows in the menu and your bet at the top of the table."
+      "title": "Play for pretend money",
+      "text": "You now have a wallet with $100 of pretend money in it: it isn't real, it can't be bought and it can't be cashed out. Stake some on your games against the computer: win and you get double back, lose and it's gone. Your balance shows in the menu and your stake at the top of the table."
     },
     {
       "date": "2026-12-07",

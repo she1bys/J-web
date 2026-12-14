@@ -33,7 +33,7 @@
     { "file": "shot-play.webp", "caption": "Against Orion: the knight picked up, its moves showing" },
     { "file": "shot-check.webp", "caption": "Check! Seen from black's chair" },
     { "file": "shot-promote.webp", "caption": "A pawn reaches the far end: pick its new piece" },
-    { "file": "shot-menu.webp", "caption": "Pick your opponent and your colour" }
+    { "file": "shot-menu.webp", "caption": "The main menu: the computer, a friend online, or two players on one device" }
   ],
   "cover": "cover.webp",
   "howToPlay": [
@@ -47,7 +47,7 @@
     {
       "date": "2026-12-14",
       "title": "Play a friend online",
-      "text": "Challenge a friend from Play a friend online: they get a message to join, and you each play on your own device with the moves arriving live. Offer a draw, resign, ask for a rematch, and win the new Online victory trophy."
+      "text": "Pick a friend in Play a friend online to challenge them. They get a message to join, and you each play on your own device, with every move arriving as it's made. Offer a draw, resign, ask for a rematch, and win the new Online victory trophy."
     },
     {
       "date": "2026-12-05",

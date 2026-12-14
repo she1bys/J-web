@@ -293,7 +293,10 @@ export class Launcher {
     this.cornerBrand = brand;
     this.topbar.append(
       this.pills,
-      h("div", { class: "top-right" }, searchButton(this.search), this.clock(), this.chipSlot));
+      h("div", { class: "top-right" },
+        // The guide, where it can be seen: it's also the controller's View button, and G.
+        h("button", { class: "qs-btn guide-btn", type: "button", "aria-label": "Guide (G)", title: "Guide (G)", "data-sfx": "", onclick: () => this.guide() }, icon("gamepad", 20)),
+        searchButton(this.search), this.clock(), this.chipSlot));
     this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")), this.tabBar);
     window.addEventListener("resize", () => placeTabBar(this.pills, this.tabBar));
     void document.fonts?.ready.then(() => placeTabBar(this.pills, this.tabBar));
@@ -435,7 +438,9 @@ export class Launcher {
       window.setTimeout(() => this.bottomTabs.classList.remove("moving"), 180);
     }
     this.bottomTabs.toggleAttribute("data-none", at < 0);
-    document.title = PLATFORM.name;
+    // Each page its own name in the browser's tab and history (a game's or player's page sets its own).
+    const pageName = section && NAV.find(n => n.path === tab)?.label;
+    document.title = pageName ? `${pageName} · ${PLATFORM.name}` : PLATFORM.name;
     placeTabBar(this.pills, this.tabBar);
     const ctx: ViewContext = { route, account: this.acct, prefs: this.prefs, setPrefs: this.setPrefs };
     // A page that follows the change itself (another friend on Social) isn't drawn again.

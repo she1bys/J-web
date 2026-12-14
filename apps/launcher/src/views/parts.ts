@@ -55,7 +55,7 @@ export function playLink(game: Game, prefs: Prefs, o: { resume?: string; label?:
   return playOnClick(a, game);
 }
 
-export function isNew(game: Game, days = 21): boolean {
+export function isNew(game: Game, days = 14): boolean {
   return Date.now() - new Date(`${game.released}T12:00:00`).getTime() < days * 864e5;
 }
 
@@ -75,7 +75,7 @@ export function gameTile(game: Game, prefs: Prefs): HTMLElement {
         h("p", null, game.tagline),
         h("div", { class: "tile-meta" },
           h("span", null, icon("users", 16), game.players.max > 1 ? `1–${game.players.max}` : "1"),
-          game.offline && h("span", null, icon("offline", 16), "Offline"),
+          game.offline && h("span", { title: "Works offline too" }, icon("offline", 16), "Offline too"),
           h("span", { "aria-label": game.controls.map(c => CONTROL_LABELS[c].label).join(", ") }, game.controls.map(c => icon(CONTROL_LABELS[c].icon, 16)))))),
     playLink(game, prefs, { className: "btn btn-accent tile-play", label: "Play" }),
   );
@@ -103,7 +103,7 @@ export function hero(game: Game, prefs: Prefs, o: { kicker?: string; className?:
       h("div", { class: "hero-actions" }, playLink(game, prefs)),
       h("div", { class: "hero-meta" },
         h("span", null, icon("users", 16), game.players.label),
-        game.offline && h("span", null, icon("offline", 16), "Plays offline"),
+        game.offline && h("span", null, icon("offline", 16), "Works offline too"),
         h("span", null, icon("tag", 16), `v${game.version}`)),
     ),
   );

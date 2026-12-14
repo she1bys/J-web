@@ -13,7 +13,7 @@ import { isIOS } from "../app/install";
 import { toast } from "../components/toast";
 
 /** Send the game's page to someone: the share sheet where there is one, else the link is copied. */
-async function share(game: Game): Promise<void> {
+async function share(game: Game, btn: HTMLButtonElement): Promise<void> {
   const url = location.href;
   const data = { title: `${game.title} on ${PLATFORM.name}`, text: game.tagline, url };
   if (navigator.share && navigator.canShare?.(data) !== false) {
@@ -21,7 +21,10 @@ async function share(game: Game): Promise<void> {
   }
   try {
     await navigator.clipboard.writeText(url);
-    toast("Link copied", "good");
+    // Said on the button you pressed, then back to Share.
+    btn.replaceChildren(icon("check", 16), "Link copied");
+    btn.classList.add("btn-done");
+    window.setTimeout(() => { btn.replaceChildren(icon("external", 16), "Share"); btn.classList.remove("btn-done"); }, 2500);
   } catch {
     toast("Couldn't copy the link", "bad");
   }
@@ -163,7 +166,7 @@ export const GameView: View = ctx => {
   const playCard = h("section", { class: "card card-pad play-card" },
     playLink(game, ctx.prefs, { label: `Play ${game.title}` }),
     h("div", { class: "sub" }, h("span", null, icon("check", 14), " Free"), h("span", null, "·"), h("span", null, icon("offline", 14), game.offline ? " Works offline" : " Online")),
-    h("button", { class: "btn btn-sm play-share", type: "button", "data-sfx": "pick", onclick: () => void share(game) }, icon("external", 16), "Share"));
+    h("button", { class: "btn btn-sm play-share", type: "button", "data-sfx": "pick", onclick: (e: Event) => void share(game, e.currentTarget as HTMLButtonElement) }, icon("external", 16), "Share"));
 
   const top = hero(game, ctx.prefs, { className: "game-hero" });
   // With a controller, the page starts on Play.

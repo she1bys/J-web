@@ -120,7 +120,7 @@
 
 /* ---------- Dialogs ---------- */
 .dialog {
-  width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 48px);
   padding: 0; border: 0; border-top: 4px solid var(--accent);
   background: var(--solid); color: var(--ink);
   overflow: auto;

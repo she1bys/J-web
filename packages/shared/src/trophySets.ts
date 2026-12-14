@@ -83,7 +83,7 @@ const CHESS = set("chess", "Midnight Chess", [
   ["orion5", "Orion's match", "Win 5 games against Orion.", "gold"],
 ]);
 
-const KICKOFF = set("kickoff", "Kickoff", [
+const KICKOFF = set("kickoff", "KICKOFF", [
   ["first-goal", "Off the mark", "Score a goal in a match.", "bronze"],
   ["first-win", "First win", "Win a match.", "bronze"],
   ["epic-save", "Epic save", "Make an epic save in a match.", "bronze"],
@@ -99,22 +99,22 @@ const KICKOFF = set("kickoff", "Kickoff", [
 
 /** Gracia's are its achievements, by the same ids (earned in any world). */
 const GRACIA = set("gracia", "Gracia", [
-  ["wood", "First Harvest", "Collect wood from a tree.", "bronze"],
-  ["table", "Workbench Ready", "Make a crafting table.", "bronze"],
-  ["pickaxe", "Pick It Up", "Make a pickaxe.", "bronze"],
-  ["stone", "Rock Solid", "Make a stone pickaxe.", "bronze"],
-  ["torch", "Little Light", "Place a torch.", "bronze"],
-  ["harvest", "Green Thumb", "Harvest ripe wheat.", "bronze"],
-  ["bread", "Fresh from the Oven", "Eat bread.", "bronze"],
+  ["wood", "First harvest", "Collect wood from a tree.", "bronze"],
+  ["table", "Workbench ready", "Make a crafting table.", "bronze"],
+  ["pickaxe", "Pick it up", "Make a pickaxe.", "bronze"],
+  ["stone", "Rock solid", "Make a stone pickaxe.", "bronze"],
+  ["torch", "Little light", "Place a torch.", "bronze"],
+  ["harvest", "Green thumb", "Harvest ripe wheat.", "bronze"],
+  ["bread", "Fresh from the oven", "Eat bread.", "bronze"],
   ["chest", "Safekeeping", "Store something in a chest.", "bronze"],
-  ["friend", "Animal Friend", "Feed an animal.", "bronze"],
-  ["sleep", "Sweet Dreams", "Sleep through the night in a bed (survival).", "bronze"],
-  ["deep", "Into the Deep", "Go 15 blocks below the surface.", "silver"],
-  ["iron", "Forged in Fire", "Smelt an iron ingot.", "silver"],
-  ["night", "Night Owl", "Survive a whole night without dying (survival).", "silver"],
-  ["builder", "Home Builder", "Place 100 blocks.", "silver"],
-  ["hunter", "Brave Heart", "Defeat a night creature (survival).", "silver"],
-  ["ironpick", "Iron Will", "Make an iron pickaxe.", "gold"],
+  ["friend", "Animal friend", "Feed an animal.", "bronze"],
+  ["sleep", "Sweet dreams", "Sleep through the night in a bed (survival).", "bronze"],
+  ["deep", "Into the deep", "Go 15 blocks below the surface.", "silver"],
+  ["iron", "Forged in fire", "Smelt an iron ingot.", "silver"],
+  ["night", "Night owl", "Survive a whole night without dying (survival).", "silver"],
+  ["builder", "Home builder", "Place 100 blocks.", "silver"],
+  ["hunter", "Brave heart", "Defeat a night creature (survival).", "silver"],
+  ["ironpick", "Iron will", "Make an iron pickaxe.", "gold"],
   ["wanderer", "Wanderer", "Walk 1,000 blocks.", "gold"],
 ]);
 

@@ -183,7 +183,7 @@ export function openAuth(view: AuthView = "signin"): void {
         header("Join", "One account for every game"),
         tabs("signup"),
         h("ul", { class: "perks" },
-          h("li", null, icon("cloud", 18), "Your worlds saved in the cloud"),
+          h("li", null, icon("cloud", 18), "Your saves and trophies kept in the cloud"),
           h("li", null, icon("user", 18), "Your name and avatar in every game"),
           h("li", null, icon("clock", 18), "Play time and progress on your profile")),
         form,

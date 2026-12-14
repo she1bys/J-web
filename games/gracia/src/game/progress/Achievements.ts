@@ -11,23 +11,23 @@ export interface AchievementDef {
 
 /** Every achievement, in roughly the order you'll earn them. Names are this game's own. */
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
-  { id: "wood", name: "First Harvest", description: "Collect wood from a tree" },
-  { id: "table", name: "Workbench Ready", description: "Make a crafting table" },
-  { id: "pickaxe", name: "Pick It Up", description: "Make a pickaxe" },
-  { id: "stone", name: "Rock Solid", description: "Make a stone pickaxe" },
-  { id: "torch", name: "Little Light", description: "Place a torch" },
-  { id: "deep", name: "Into the Deep", description: "Go 15 blocks below the surface" },
-  { id: "iron", name: "Forged in Fire", description: "Smelt an iron ingot" },
-  { id: "ironpick", name: "Iron Will", description: "Make an iron pickaxe" },
-  { id: "harvest", name: "Green Thumb", description: "Harvest ripe wheat" },
-  { id: "bread", name: "Fresh from the Oven", description: "Eat bread" },
+  { id: "wood", name: "First harvest", description: "Collect wood from a tree" },
+  { id: "table", name: "Workbench ready", description: "Make a crafting table" },
+  { id: "pickaxe", name: "Pick it up", description: "Make a pickaxe" },
+  { id: "stone", name: "Rock solid", description: "Make a stone pickaxe" },
+  { id: "torch", name: "Little light", description: "Place a torch" },
+  { id: "deep", name: "Into the deep", description: "Go 15 blocks below the surface" },
+  { id: "iron", name: "Forged in fire", description: "Smelt an iron ingot" },
+  { id: "ironpick", name: "Iron will", description: "Make an iron pickaxe" },
+  { id: "harvest", name: "Green thumb", description: "Harvest ripe wheat" },
+  { id: "bread", name: "Fresh from the oven", description: "Eat bread" },
   { id: "chest", name: "Safekeeping", description: "Store something in a chest" },
-  { id: "sleep", name: "Sweet Dreams", description: "Sleep through the night in a bed", survival: true },
-  { id: "night", name: "Night Owl", description: "Survive a whole night without dying", survival: true },
-  { id: "builder", name: "Home Builder", description: "Place 100 blocks" },
+  { id: "sleep", name: "Sweet dreams", description: "Sleep through the night in a bed", survival: true },
+  { id: "night", name: "Night owl", description: "Survive a whole night without dying", survival: true },
+  { id: "builder", name: "Home builder", description: "Place 100 blocks" },
   { id: "wanderer", name: "Wanderer", description: "Walk 1,000 blocks" },
-  { id: "hunter", name: "Brave Heart", description: "Defeat a night creature", survival: true },
-  { id: "friend", name: "Animal Friend", description: "Feed an animal" },
+  { id: "hunter", name: "Brave heart", description: "Defeat a night creature", survival: true },
+  { id: "friend", name: "Animal friend", description: "Feed an animal" },
 ];
 
 export interface ProgressSave {
