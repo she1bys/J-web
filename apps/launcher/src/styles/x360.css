@@ -64,7 +64,6 @@ html.dash .card .setting { border-color: rgb(0 0 0 / 0.1); }
 html.dash .card .setting small, html.dash .card .facts dt { color: #6b6b6b; }
 html.dash .card .note { background: rgb(255 255 255 / 0.55); }
 html.dash .danger-zone > .card-title:first-child { background: var(--x-red); }
-html.dash .play-card { background: var(--x-silver); }
 @media (max-width: 720px) { html.dash .card-pad { --cp-y: 22px; --cp-x: 20px; } }
 /* the stat boxes on Me */
 html.dash .stat { background: var(--x-silver); border-top: 0; box-shadow: inset 0 3px 0 #8edb46, var(--x-edge); }
@@ -253,7 +252,7 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
   }
   html.dash .tab-link {
     position: relative; z-index: 1; gap: 5px; padding-top: 3px;
-    color: #7a8087; font: 500 11.5px/1 var(--font); letter-spacing: 0.01em; text-transform: lowercase;
+    color: #5c6268; font: 500 11.5px/1 var(--font); letter-spacing: 0.01em; text-transform: lowercase;
     background: none; box-shadow: none; text-shadow: none;
     transition: color 0.25s var(--ease);
   }
@@ -348,7 +347,6 @@ html.dash .dialog.discord-dialog { width: min(440px, calc(100vw - 32px)); }
 html.dash .chip.chip-good { background: var(--x-green, #5db12f); color: #fff; }
 
 /* a game's page: Share under Play, and friends in it right now */
-.play-card .play-share { display: flex; width: 100%; justify-content: center; margin-top: 12px; }
 .friends-here .fh-list { display: grid; gap: 6px; }
 .fh-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; text-decoration: none; color: var(--dash-ink, var(--ink)); background: rgb(255 255 255 / 0.6); transition: background var(--fast, 0.12s); }
 .fh-row:hover, .fh-row:focus-visible { background: linear-gradient(#8be04e, #4c9a22); color: #fff; }

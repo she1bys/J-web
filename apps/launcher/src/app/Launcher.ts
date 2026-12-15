@@ -15,7 +15,8 @@ import { toast } from "../components/toast";
 import { welcomeBack } from "../components/welcomeBack";
 import { TROPHY_EVENT, startTrophySync, trophyCounts } from "@joanagame/shared/trophies";
 import { trophyScore } from "../components/trophy";
-import { notifyButton } from "../components/notifications";
+import { notifyButton, openNotifications } from "../components/notifications";
+import { startFriendPops } from "../components/friendPops";
 import { searchButton, openQuickSearch, wireQuickSearch, type SearchHooks } from "../components/quickSearch";
 import { gameById } from "../catalog/catalog";
 import { watchBadges } from "../views/badges";
@@ -189,6 +190,10 @@ export class Launcher {
         const own = active?.closest('[role="radiogroup"], [role="slider"], [role="listbox"], [role="menu"], [role="tablist"], input[type="range"], [data-own-keys]');
         if (!own && moveFocus(dir)) { e.preventDefault(); sfx("hover"); return; }
       }
+      if ((e.key === "n" || e.key === "N") && plain && !typing && !dialog && openNotifications()) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === "/" && !typing && !dialog) {
         e.preventDefault();
         if (currentRoute().parts[0] !== "games" || currentRoute().parts[1]) navigate("games");
@@ -233,6 +238,8 @@ export class Launcher {
     // In the desktop app: the computer's own notifications for them while it isn't in front.
     startDesktopNotifications({ gameTitle: id => gameById(id)?.title });
     startPresence(null);
+    // Friends coming online, starting a game, winning a trophy: a pop-up at the foot of the page.
+    startFriendPops(() => this.prefs.friendPops);
     // The voice party you're in, on every page (packages/shared/src/party.ts).
     // It sits in the bottom-left corner, with room kept for it at the foot of every page (on
     // phones, a tab along the bottom), so it never covers anything on the page.

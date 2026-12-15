@@ -158,7 +158,7 @@ html.dash .dash-panel > .card-title:first-child { margin-bottom: 10px; height: 4
 .hf-text > span { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hf-text b { font-weight: 600; }
 .hf-text q { quotes: "\201C" "\201D"; }
-.hf-text small { font-size: 12.5px; color: #7a8086; }
+.hf-text small { font-size: 12.5px; color: #5a6066; }
 .hf-row > .insignia-wrap, .hf-trophy { flex: none; line-height: 0; }
 .hf-trophy svg { width: 28px; height: 28px; display: block; }
 .hf-dot { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 4px; background: var(--dash-green); color: #fff; }

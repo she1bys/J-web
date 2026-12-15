@@ -6,7 +6,7 @@
  */
 import { account, accountsEnabled, avatarImg, social, timeAgo, type SocialState } from "@joanagame/shared";
 import { badgesEnabled, playerBadges, type PlayerBadge } from "@joanagame/shared/badges";
-import { followedThreads, forumsEnabled, type Thread } from "@joanagame/shared/forums";
+import { followedThreads, forumsEnabled, markThreadsRead, type Thread } from "@joanagame/shared/forums";
 import { ROUTE_EVENT, link } from "../app/router";
 import { Dialog } from "./dialog";
 import { h } from "./dom";
@@ -20,6 +20,10 @@ const BADGE_NEWS_MS = 14 * 864e5;
 const REFRESH_MS = 2 * 60e3;
 
 let threads: Thread[] = [];
+/** Threads cleared here ("mark all read"), with the last reply they had then: newer replies show again. */
+const CLEARED_KEY = "joanagame.nc.cleared";
+const cleared = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(CLEARED_KEY) ?? "{}") as Record<string, string>; } catch { return {}; } };
+const notCleared = (t: Thread) => { const at = cleared()[t.id]; return !at || Date.parse(t.lastPostAt) > Date.parse(at); };
 let badges: PlayerBadge[] = [];
 let fetchedAt = 0;
 let fetching: Promise<void> | null = null;
@@ -31,7 +35,7 @@ function refresh(force = false): Promise<void> {
   const id = account.state.status === "signed-in" ? account.state.userId : null;
   if (!id) { threads = []; badges = []; return Promise.resolve(); }
   fetching = Promise.all([
-    forumsEnabled() ? followedThreads(20).then(t => t.filter(x => x.unread), () => threads) : Promise.resolve([]),
+    forumsEnabled() ? followedThreads(20).then(t => t.filter(x => x.unread && notCleared(x)), () => threads) : Promise.resolve([]),
     badgesEnabled() ? playerBadges(id).then(l => l.filter(b => Date.now() - Date.parse(b.givenAt) < BADGE_NEWS_MS), () => badges) : Promise.resolve([]),
   ]).then(([t, b]) => {
     threads = t;
@@ -44,16 +48,30 @@ function refresh(force = false): Promise<void> {
 const chatsWaiting = (s: SocialState) => s.friends.filter(f => (s.unread[f.id] ?? 0) > 0);
 const countOf = (s: SocialState) => s.incoming.length + chatsWaiting(s).length + threads.length;
 
+let opener: (() => void) | null = null;
+
+/** Open the panel (N on the keyboard). False when there's nothing to open: signed out. */
+export function openNotifications(): boolean {
+  if (!opener || !accountsEnabled() || account.state.status !== "signed-in") return false;
+  opener();
+  return true;
+}
+
 /** The bell for the top bar. */
 export function notifyButton(): HTMLElement {
   const count = h("span", { class: "nc-count", hidden: true });
   const btn = h("button", { class: "qs-btn nc-btn", type: "button", "aria-label": "Notifications", title: "Notifications", "data-sfx": "", hidden: true },
     icon("bell", 20), count) as HTMLButtonElement;
   let last = -1;
+  // (a soft chime for a new request or reply; a new message has its own, with its note)
+  let quiet = -1;
   const draw = () => {
     const signedIn = accountsEnabled() && account.state.status === "signed-in";
     btn.hidden = !signedIn;
     const n = signedIn ? countOf(social.state) : 0;
+    const q = signedIn ? social.state.incoming.length + threads.length : 0;
+    if (quiet >= 0 && q > quiet) sfx("notify");
+    quiet = q;
     if (n === last) return;
     const more = n > last && last >= 0;
     last = n;
@@ -69,7 +87,8 @@ export function notifyButton(): HTMLElement {
   });
   window.addEventListener(ROUTE_EVENT, () => void refresh().then(draw));
   window.setInterval(() => { if (document.visibilityState === "visible") void refresh().then(draw); }, REFRESH_MS);
-  btn.addEventListener("click", () => openCentre(() => draw()));
+  opener = () => { if (!document.querySelector("dialog.nc[open]")) openCentre(() => draw()); };
+  btn.addEventListener("click", () => opener?.());
   return btn;
 }
 
@@ -81,8 +100,26 @@ function openCentre(after: () => void): void {
   // (a link inside takes you there, and the panel closes behind you)
   d.el.addEventListener("click", e => { if ((e.target as Element).closest("a[href]")) d.close(); });
 
-  const section = (ic: string, title: string, rows: HTMLElement[]) =>
-    h("section", { class: "nc-sec" }, h("h3", null, icon(ic, 16), title, h("span", null, String(rows.length))), h("div", { class: "nc-list" }, rows));
+  const section = (ic: string, title: string, rows: HTMLElement[], action?: HTMLElement) =>
+    h("section", { class: "nc-sec", "aria-label": title }, h("h3", null, icon(ic, 16), title, h("span", { class: "nc-n", "aria-label": `${rows.length}` }, String(rows.length)), action),
+      h("div", { class: "nc-list" }, rows));
+  const readAll = () => h("button", {
+    class: "nc-clear", type: "button", "data-sfx": "pick",
+    onclick: async (e: Event) => {
+      const b = e.currentTarget as HTMLButtonElement;
+      b.disabled = true;
+      const list = threads;
+      try {
+        const all = cleared();
+        for (const t of list) all[t.id] = t.lastPostAt;
+        localStorage.setItem(CLEARED_KEY, JSON.stringify(all));
+      } catch { /* private mode: they go when opened */ }
+      threads = [];
+      draw(social.state);
+      after();
+      try { await markThreadsRead(list.map(t => t.id)); } catch { /* cleared here all the same */ }
+    },
+  }, icon("check", 14), "mark all read");
   const act = async (btn: HTMLButtonElement, work: () => Promise<unknown>, done: string) => {
     btn.closest(".nc-row")?.classList.add("leaving");
     for (const b of btn.parentElement?.querySelectorAll("button") ?? []) (b as HTMLButtonElement).disabled = true;
@@ -116,7 +153,7 @@ function openCentre(after: () => void): void {
     if (threads.length) parts.push(section("forum", "Forum replies", threads.map(t =>
       h("a", { class: "nc-row", href: link(`forums/t/${t.id}`), "data-sfx": "nav" },
         h("span", { class: "nc-ic" }, icon("forum", 18)),
-        h("span", { class: "nc-text" }, h("b", null, t.title), h("small", null, `${t.lastPostBy ? `${t.lastPostBy.display_name} replied` : "New replies"} · ${timeAgo(Date.parse(t.lastPostAt))}`))))));
+        h("span", { class: "nc-text" }, h("b", null, t.title), h("small", null, `${t.lastPostBy ? `${t.lastPostBy.display_name} replied` : "New replies"} · ${timeAgo(Date.parse(t.lastPostAt))}`)))), readAll()));
     if (badges.length) parts.push(section("rank", "Badges", badges.map(b =>
       h("a", { class: "nc-row", href: link("profile"), "data-sfx": "nav" },
         h("span", { class: "nc-ins" }, insignia(b.badge.id, 40, b.badge.name)),
@@ -124,8 +161,20 @@ function openCentre(after: () => void): void {
     body.replaceChildren(...(parts.length ? parts : [h("div", { class: "nc-empty" }, icon("check", 30), h("b", null, "You're all caught up"), h("span", null, "Friend requests, messages and replies to threads you follow show up here."))]));
   };
 
-  draw(social.state);
-  const off = social.subscribe(s => { if (d.el.isConnected) draw(s); });
-  void refresh(true).then(() => { if (d.el.isConnected) { draw(social.state); after(); } });
+  // The first thing to act on takes the focus, for a controller or the keyboard (not the close
+  // button), as soon as there is one: the rows can arrive a moment after the centre opens. Once
+  // the person has moved about in it themselves, it's left where they put it.
+  let moved = false;
+  const focusFirst = () => {
+    if (moved || body.contains(document.activeElement)) return;
+    (body.querySelector<HTMLElement>(".nc-row:is(a), .nc-row button") ?? body.querySelector<HTMLElement>(".nc-clear"))?.focus({ preventScroll: true });
+  };
+  const draw2 = (s: SocialState) => { draw(s); requestAnimationFrame(focusFirst); };
+  d.el.addEventListener("pointerdown", () => { moved = true; });
+  d.el.addEventListener("keydown", e => { if (e.key !== "n" && e.key !== "N") moved = true; });
+
+  draw2(social.state);
+  const off = social.subscribe(s => { if (d.el.isConnected) draw2(s); });
+  void refresh(true).then(() => { if (d.el.isConnected) { draw2(social.state); after(); } });
   d.open(() => { queueMicrotask(off); after(); });
 }

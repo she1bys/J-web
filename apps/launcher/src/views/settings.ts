@@ -1,4 +1,4 @@
-import { AVATAR_PACKS, PLATFORM, account, appCanDiscord, appCanNotify, discordStatus, setDiscordStatus, appNotify, setAppNotify, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
+import { AVATAR_PACKS, PLATFORM, account, accountsEnabled, appCanDiscord, appCanNotify, discordStatus, setDiscordStatus, appNotify, setAppNotify, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
 import { canInstall, install, installed, isIOS } from "../app/install";
 import { DEFAULT_PREFS, THEMES, type Prefs, type Theme } from "../app/prefs";
 import { buttonCap } from "../components/buttonHint";
@@ -55,6 +55,7 @@ function shortcuts(): void {
         [key(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl", "K"), "Quick search: games, friends, settings"],
         [key("/"), "Search games"],
         [key("G"), "The guide: pages, recent games, sound"],
+        [key("N"), "Notifications"],
         [key("Home"), "In a game: the guide over it"],
         [key("Esc"), "Close"],
       ])),
@@ -391,6 +392,8 @@ function rows(id: Category, ctx: ViewContext): Child[] {
           : `The whole platform in a window of its own on your computer${deviceOs() ? ` (this one's a ${deviceOs() === "mac" ? "Mac" : "Windows PC"})` : ""}. It stays up to date with the site, and updates itself.`,
         h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: openDesktopApp }, icon("download", 16), "Download")),
       installRow(),
+      accountsEnabled() && setting("Friend pop-ups", "A note at the foot of the page when a friend comes online, starts a game or wins a trophy. Friends you've muted never pop up.",
+        segmented<"on" | "off">("Friend pop-ups", ctx.prefs.friendPops ? "on" : "off", [["on", "On"], ["off", "Off"]], v => ctx.setPrefs({ friendPops: v === "on" }))),
       appCanNotify() && setting("Notifications", "When the app isn't in front, a friend's message or invite shows as your computer's own notification.",
         segmented<"on" | "off">("Notifications", appNotify() ? "on" : "off", [["on", "On"], ["off", "Off"]], v => setAppNotify(v === "on"))),
       appCanDiscord() && setting("Show on Discord", "While the app's open, your Discord status shows the game you're playing, for how long, and your party.",

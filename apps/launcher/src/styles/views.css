@@ -121,9 +121,6 @@
 .howto td { font-weight: 700; }
 .howto kbd { display: inline-block; font: 700 14px/1.5 var(--display); letter-spacing: 0.04em; padding: 1px 8px; background: #fff; color: var(--on-light); white-space: nowrap; margin: 0 2px 2px; }
 
-.play-card .btn-play { width: 100%; }
-.play-card .sub { display: flex; justify-content: center; gap: 8px; align-items: center; margin-top: 12px; color: var(--muted); font-size: 15px; }
-.play-card .sub span { display: inline-flex; align-items: center; gap: 4px; }
 .controls-list { display: flex; gap: 8px; }
 .controls-list span { display: inline-grid; place-items: center; width: 40px; height: 40px; background: rgb(255 255 255 / 0.06); }
 
@@ -164,7 +161,3 @@
 /* ---------- Not found ---------- */
 .notfound { display: grid; justify-items: center; gap: 16px; text-align: center; padding: 80px 20px; }
 .notfound h1 { font-size: 160px; line-height: 0.9; }
-/* a long game name on Play shortens with "…" rather than pushing the column off the screen */
-.play-card .btn-play { min-width: 0; max-width: 100%; }
-.play-card .btn-play > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 380px) { .play-card .btn-play { padding: 0 16px; } }

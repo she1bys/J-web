@@ -41,7 +41,7 @@ html[data-motion="less"] :is(.ghost-row i, .ghost-block) { animation: none; }
 .gf-row { position: relative; display: grid; gap: 3px; padding: 8px 10px 8px 12px; border-radius: 3px; color: var(--dash-ink); text-decoration: none; outline: none; transition: background 0.12s linear, box-shadow 0.12s linear; }
 .gf-row:hover, .gf-row:focus-visible, html[data-input="pad"] .gf-row:focus { background: #fff; box-shadow: 0 0 0 2px var(--dash-green-hi), 0 0 12px rgb(111 210 60 / 0.4); }
 .gf-row b { font-weight: 600; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.gf-row small { font-size: 12.5px; color: #7a8086; }
+.gf-row small { font-size: 12.5px; color: #5a6066; }
 .gf-row.unread::before { content: ""; position: absolute; left: 2px; top: 14px; width: 6px; height: 6px; border-radius: 50%; background: var(--dash-green); }
 .gf-none { margin: 4px 10px; color: var(--dash-ink-2); }
 .gf-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -54,7 +54,7 @@ html[data-motion="less"] :is(.ghost-row i, .ghost-block) { animation: none; }
 .me-level-top > b { font: 600 20px/1 var(--font); color: var(--dash-ink); }
 .me-level-top > span { font-size: 14px; color: #5f656b; white-space: nowrap; }
 .me-level-top > span b { font-weight: 700; color: var(--dash-ink); }
-.me-level > small { font-size: 12.5px; color: #7a8086; }
+.me-level > small { font-size: 12.5px; color: #5a6066; }
 .me-meter { height: 10px; border-radius: 5px; overflow: hidden; background: rgb(0 0 0 / 0.12); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25); }
 .me-meter span {
   display: block; height: 100%; width: max(8px, calc(var(--along) * 100%)); border-radius: 5px;
@@ -88,7 +88,7 @@ html[data-motion="less"] .me-meter span { animation: none; }
 .mr-dot { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: var(--dash-green); color: #fff; }
 .mr-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
 .mr-text b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mr-text small { font-size: 12.5px; color: #7a8086; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-text small { font-size: 12.5px; color: #5a6066; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ——— the Games page's tiles: your progress, and friends in the game now ——— */
 html.dash .tile-you { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; min-width: 0; color: rgb(255 255 255 / 0.9); font: 500 13px/1 var(--font); text-transform: lowercase; transition: margin 0.3s var(--ease); }
@@ -160,7 +160,7 @@ a.nc-row:hover, a.nc-row:focus-visible, html[data-input="pad"] a.nc-row:focus { 
 .nc-ins { flex: none; line-height: 0; }
 .nc-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; color: inherit; text-decoration: none; }
 .nc-text b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nc-text small { font-size: 12.5px; color: #6b7177; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-text small { font-size: 12.5px; color: #5a6066; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-acts { flex: none; display: flex; gap: 6px; }
 .nc-acts .btn { width: 38px; padding: 0; justify-content: center; }
 .nc-badge { flex: none; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 11px; display: grid; place-items: center; background: var(--dash-green); color: #fff; font: 700 12px/1 var(--font); }
@@ -194,3 +194,131 @@ a.nc-row:hover, a.nc-row:focus-visible, html[data-input="pad"] a.nc-row:focus { 
 .fl-ghost .ghost-row > .ghost-pic { width: 52px; height: 52px; }
 html.dash .chat-empty > .chat-ghost { place-self: stretch; align-content: start; padding: 18px; }
 .dialog-body > .nc-head:first-child { margin-right: 0; }
+
+/* ——— friend pop-ups: a dark capsule in the toast stack, like the console's "is online" ——— */
+.fpop {
+  pointer-events: auto; display: flex; align-items: center; gap: 12px; width: min(380px, calc(100vw - 32px)); min-width: 0;
+  padding: 8px 16px 8px 8px; border-radius: 4px; background: linear-gradient(180deg, #4a5257, #262d31); color: #fff;
+  border-bottom: 3px solid #8edb46; box-shadow: 0 12px 30px -10px rgb(0 0 0 / 0.5); text-decoration: none; outline: none;
+}
+.fpop:hover, .fpop:focus-visible { box-shadow: 0 0 0 2px var(--dash-green-hi), 0 12px 30px -10px rgb(0 0 0 / 0.5); }
+.fpop-pic { flex: none; line-height: 0; }
+.fpop-pic img { width: 44px; height: 44px; border-radius: 4px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25); }
+.fpop-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+.fpop-text b { font: 600 15.5px/1.2 var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpop-text small { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 13px; color: #d4dade; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpop-text small svg { flex: none; color: #8edb46; }
+
+/* ——— a game's friends: the leaderboard under who's playing now ——— */
+.friends-here [hidden] { display: none; }
+.friends-here .lb-tabs { display: flex; margin: 12px 0 8px; }
+.friends-here .fh-list:empty + .lb-tabs { margin-top: 0; }
+.lb-tabs button { flex: 1 1 0; min-width: 0; padding: 8px 6px; }
+.lb-row { gap: 10px; }
+.lb-rank { flex: none; width: 22px; text-align: center; font: 700 15px/1 var(--font); color: #5f656b; }
+.lb-row:first-child .lb-rank { color: #3a8a12; }
+.lb-value { flex: none; font: 700 15px/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lb-me { background: rgb(142 219 70 / 0.22); box-shadow: inset 3px 0 0 #5cb82a; }
+.lb-me:hover { background: rgb(142 219 70 / 0.22); color: inherit; }
+.fh-row:hover .lb-rank, .fh-row:focus-visible .lb-rank { color: #fff; }
+
+/* ——— a game's trophies: the friends who have each one ——— */
+.tg-who { display: flex; align-items: center; gap: 0; min-width: 0; margin-top: 3px; }
+.tg-who[hidden] { display: none; }
+.tg-who img { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 2px #e3e3e3; }
+.tg-who img + img { margin-left: -6px; }
+.tg-who span { min-width: 0; margin-left: 8px; font-size: 12.5px; color: #4f555a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ——— a game you've played: Continue leads, Play starts afresh ——— */
+.hero-continue { max-width: min(100%, 460px); min-width: 0; }
+.hero-continue > svg { flex: none; }
+.game-hero .hero-body { max-width: 780px; }
+.hero-continue > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ——— a player's page: you and them, game by game ——— */
+.cmp-body { display: grid; gap: 2px; }
+.cmp-head, .cmp-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: center; }
+.cmp-head { padding: 0 10px 6px; font: 600 13px/1.2 var(--font); color: #5f656b; text-transform: lowercase; }
+.cmp-head b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-row { padding: 8px 10px; border-radius: 3px; background: rgb(255 255 255 / 0.55); color: var(--dash-ink); text-decoration: none; outline: none; transition: background 0.12s linear, box-shadow 0.12s linear; }
+.cmp-row:hover, .cmp-row:focus-visible, html[data-input="pad"] .cmp-row:focus { background: #fff; box-shadow: 0 0 0 2px var(--dash-green-hi), 0 0 12px rgb(111 210 60 / 0.4); }
+.cmp-game { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cmp-game .thumb { flex: none; width: 40px; height: 40px; border-radius: 3px; background: var(--dash-tile, #888) center / cover; }
+.cmp-game b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-side { display: grid; gap: 4px; min-width: 0; padding: 4px 8px; border-radius: 3px; }
+.cmp-side.ahead { background: rgb(142 219 70 / 0.2); box-shadow: inset 3px 0 0 #5cb82a; }
+.cmp-tro { display: flex; align-items: center; gap: 5px; font-size: 14px; }
+.cmp-tro svg { color: #3a8a12; }
+.cmp-side .gs-bar { margin: 0; height: 5px; border-radius: 3px; }
+.cmp-side small { font-size: 12.5px; color: #4f555a; }
+@media (max-width: 560px) {
+  .cmp-head, .cmp-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .cmp-head > span { display: none; }
+  .cmp-game { grid-column: 1 / -1; }
+}
+
+/* ——— a new account's first steps ——— */
+.ck-card .card-title { display: flex; align-items: center; }
+.ck-count { margin-left: auto; font: 500 14px/1 var(--font); opacity: 0.9; }
+.ck-hide { display: grid; place-items: center; width: 34px; height: 34px; margin-right: -10px; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.ck-hide:hover { background: rgb(255 255 255 / 0.18); }
+.ck-bar { display: block; height: 5px; margin: -8px 0 14px; border-radius: 3px; background: rgb(0 0 0 / 0.08); overflow: hidden; }
+.ck-bar i { display: block; height: 100%; background: linear-gradient(90deg, #5cb82a, #8edb46); transition: width 0.5s var(--ease); }
+.ck-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.ck-step {
+  display: flex; align-items: center; gap: 10px; min-width: 0; height: 100%; padding: 10px 12px; border-radius: 3px;
+  background: rgb(255 255 255 / 0.6); color: var(--dash-ink); text-decoration: none; outline: none; transition: background 0.12s linear, box-shadow 0.12s linear;
+}
+.ck-step:hover, .ck-step:focus-visible, html[data-input="pad"] .ck-step:focus { background: #fff; box-shadow: 0 0 0 2px var(--dash-green-hi), 0 0 12px rgb(111 210 60 / 0.4); }
+.ck-step > svg { flex: none; color: #3a8a12; }
+.ck-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgb(0 0 0 / 0.08); font: 700 14px/1 var(--font); color: #4f555a; }
+.ck-step.done .ck-mark { background: var(--dash-green); color: #fff; }
+.ck-step.done .ck-text b { color: #4f555a; text-decoration: line-through; text-decoration-color: rgb(0 0 0 / 0.3); }
+.ck-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.ck-text b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-text small { font-size: 12.5px; color: #5f656b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-done { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 12px; color: #2f7d14; }
+.ck-done svg { flex: none; }
+@media (max-width: 560px) {
+  .ck-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ck-step { align-items: flex-start; gap: 8px; padding: 10px; }
+  .ck-step > svg { display: none; }
+  .ck-mark { width: 24px; height: 24px; font-size: 13px; }
+  .ck-text b, .ck-text small { white-space: normal; overflow-wrap: anywhere; }
+  .ck-text b { font-size: 14px; line-height: 1.25; }
+}
+
+/* ——— the notification centre: mark all read ——— */
+.nc-clear {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 0; border-radius: 3px; background: rgb(0 0 0 / 0.07); color: #2f7d14;
+  font: 600 12.5px/1.2 var(--font); text-transform: lowercase; cursor: pointer;
+}
+.nc-clear:hover { background: var(--dash-green); color: #fff; }
+.nc-sec > h3 .nc-n + .nc-clear { margin-left: 4px; }
+
+/* ——— a forum thread: how far down you've read, and a reply dock that stays to hand ——— */
+.fm-progress { position: fixed; z-index: 60; top: 0; left: 0; right: 0; height: 3px; pointer-events: none; }
+.fm-progress i { display: block; height: 100%; background: linear-gradient(90deg, #5cb82a, #8edb46); transform: scaleX(0); transform-origin: left; box-shadow: 0 0 6px rgb(142 219 70 / 0.7); }
+.fm-dock {
+  position: sticky; z-index: 5; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 8px; width: min(560px, 100%); margin: 14px auto 0;
+  padding: 6px; border-radius: 4px; background: linear-gradient(180deg, #4a5257, #262d31); box-shadow: 0 12px 30px -10px rgb(0 0 0 / 0.5);
+  opacity: 0; transform: translateY(10px); visibility: hidden; transition: opacity 0.18s linear, transform 0.18s var(--ease), visibility 0s 0.18s;
+}
+.fm-dock.on { opacity: 1; transform: none; visibility: visible; transition: opacity 0.18s linear, transform 0.18s var(--ease); }
+.fm-dock button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: 0; border-radius: 3px; cursor: pointer; font: 500 15px/1 var(--font); }
+.fm-dock-btn { flex: 1 1 auto; min-width: 0; justify-content: flex-start !important; padding: 0 14px; background: rgb(255 255 255 / 0.92); color: #5f656b; }
+.fm-dock-btn:hover { background: #fff; color: var(--dash-ink); }
+.fm-dock-top { flex: none; width: 42px; background: rgb(255 255 255 / 0.12); color: #fff; }
+.fm-dock-top:hover { background: var(--dash-green); }
+html:has(.party-dock .tzp:not([hidden])) .fm-dock { bottom: calc(84px + env(safe-area-inset-bottom)); }
+@media (max-width: 720px) {
+  .fm-dock { bottom: calc(var(--tabs-h) + 10px + env(safe-area-inset-bottom)); }
+}
+html[data-motion="less"] .fm-dock { transition: none; }
+@media (prefers-reduced-motion: reduce) { .fm-dock { transition: none; } }
+
+/* ——— focus you can see, on the newer small buttons ——— */
+.fm-fold-btn:focus-visible, .nc-clear:focus-visible, .ck-hide:focus-visible, .fm-dock button:focus-visible,
+.lb-tabs button:focus-visible, html[data-input="pad"] :is(.fm-fold-btn, .nc-clear, .ck-hide, .fm-dock button, .lb-tabs button):focus {
+  outline: 2px solid var(--dash-green-hi); outline-offset: 2px; box-shadow: 0 0 10px rgb(111 210 60 / 0.5);
+}

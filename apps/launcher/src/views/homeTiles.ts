@@ -3,7 +3,7 @@ import {
   type AccountState, type Friend, type SocialState,
 } from "@joanagame/shared";
 import { badgesOf, playerBadges, type PlayerBadge } from "@joanagame/shared/badges";
-import { boardThreads, followedThreads, forumsEnabled, peopleActivity, type Thread } from "@joanagame/shared/forums";
+import { boardThreads, followedThreads, forumActivity, forumsEnabled, peopleActivity, type Thread } from "@joanagame/shared/forums";
 import { TROPHY_EVENT, TROPHY_TIERS, earnedTrophies, playerTrophies, trophyCounts, trophyDef, trophyProgress, trophyScore, trophySet, trophySvg } from "@joanagame/shared/trophies";
 import { GAMES, formatDate, gameById } from "../catalog/catalog";
 import { link } from "../app/router";
@@ -436,4 +436,64 @@ function newsPanel(): HTMLElement {
 /** Under the tiles: friends' activity beside the games' news (just the news without accounts). */
 export function spotlight(acc: AccountState): HTMLElement {
   return h("div", { class: `dash-spot${accountsEnabled() ? "" : " solo"}` }, accountsEnabled() && activityPanel(acc), newsPanel());
+}
+
+/**
+ * For a new account, a strip of four first steps over the activity: pick an avatar, add a friend,
+ * win a trophy, post in the forums. Each ticks itself off as it's done; with all four done it says
+ * so once and goes for good. The × puts it away for good too.
+ */
+export function checklist(acc: AccountState): HTMLElement | null {
+  if (!accountsEnabled() || acc.status !== "signed-in" || !acc.userId) return null;
+  const key = `joanagame.checklist.${acc.userId}`;
+  try { if (localStorage.getItem(key)) return null; } catch { return null; }
+  const forget = (why: string) => { try { localStorage.setItem(key, why); } catch { /* private mode */ } };
+  const me = acc.userId;
+
+  const done = { avatar: false, friend: false, trophy: earnedTrophies().length > 0, post: !forumsEnabled() };
+  const steps = h("ol", { class: "ck-steps", role: "list" });
+  const count = h("span", { class: "ck-count" });
+  const bar = h("span", { class: "ck-bar", "aria-hidden": "true" }, h("i"));
+  const box = h("section", { class: "card card-pad ck-card", "aria-label": "Getting started" },
+    h("h2", { class: "card-title" }, icon("flag", 18), "getting started", count,
+      h("button", { class: "ck-hide", type: "button", "aria-label": "Put away the first steps", title: "Put away", "data-sfx": "close", onclick: () => { forget("hidden"); box.remove(); } }, icon("x", 16))),
+    bar, steps);
+
+  let finished = false;
+  const draw = () => {
+    if (!box.isConnected && shown) return stop();
+    if (finished) return;
+    const list = [
+      { id: "avatar", ic: "palette", title: "Pick your avatar", hint: "hundreds to choose from", href: link("profile"), ok: done.avatar },
+      { id: "friend", ic: "userPlus", title: "Add a friend", hint: "by their username", href: link("social"), ok: done.friend },
+      { id: "trophy", ic: "trophy", title: "Win a trophy", hint: "every game has them", href: link("games"), ok: done.trophy },
+      ...(forumsEnabled() ? [{ id: "post", ic: "forum", title: "Say hello in the forums", hint: "start a thread or reply", href: link("forums"), ok: done.post }] : []),
+    ];
+    const n = list.filter(s => s.ok).length;
+    count.textContent = `${n} of ${list.length}`;
+    (bar.firstChild as HTMLElement).style.width = `${Math.round((n / list.length) * 100)}%`;
+    steps.replaceChildren(...list.map((s, i) => h("li", null,
+      h("a", { class: `ck-step${s.ok ? " done" : ""}`, href: s.href, "data-sfx": "nav", "aria-label": `${s.title}${s.ok ? ": done" : ""}` },
+        h("span", { class: "ck-mark", "aria-hidden": "true" }, s.ok ? icon("check", 16) : String(i + 1)),
+        h("span", { class: "ck-text" }, h("b", null, s.title), h("small", null, s.ok ? "done" : s.hint)),
+        !s.ok && icon(s.ic, 20)))));
+    if (n === list.length) {
+      finished = true;
+      forget("done");
+      box.classList.add("ck-all");
+      steps.replaceChildren(h("li", { class: "ck-done" }, icon("check", 20), h("b", null, "All set: you know your way around. Have fun!")));
+      window.setTimeout(() => box.remove(), 6000);
+    }
+  };
+  let shown = false;
+  const offs: (() => void)[] = [];
+  const stop = () => { for (const f of offs.splice(0)) f(); };
+  const check = () => { if (box.isConnected) shown = true; draw(); };
+  offs.push(account.subscribe(s => { done.avatar = avatarPic(s.profile?.avatar) !== 1; check(); }));
+  offs.push(social.subscribe(s => { done.friend = s.friends.length + s.outgoing.length > 0; check(); }));
+  const onTrophy = () => { done.trophy = earnedTrophies().length > 0; check(); };
+  window.addEventListener(TROPHY_EVENT, onTrophy);
+  offs.push(() => window.removeEventListener(TROPHY_EVENT, onTrophy));
+  if (forumsEnabled()) void forumActivity(me, 1).then(f => { done.post = f.posts + f.threads > 0; check(); }, () => undefined);
+  return box;
 }

@@ -1,4 +1,5 @@
-import { PLATFORM, accountStats, accountsEnabled, avatarImg, formatPlayTime, recentActivity, social, timeAgo, type GameStats, type SocialState } from "@joanagame/shared";
+import { PLATFORM, accountStats, accountsEnabled, avatarImg, formatPlayTime, myAvatar, recentActivity, social, timeAgo, type GameStats, type SocialState } from "@joanagame/shared";
+import { friendStats, friendTrophies, friendsReady } from "../components/friendData";
 import { earnedTrophies, trophyProgress, trophySet } from "@joanagame/shared/trophies";
 import { boardThreads, forumBoards, forumsEnabled } from "@joanagame/shared/forums";
 import { ghostBlock, ghostRows } from "../components/ghost";
@@ -8,7 +9,7 @@ import { link } from "../app/router";
 import { append, h } from "../components/dom";
 import { icon } from "../components/icons";
 import { openLightbox } from "../components/lightbox";
-import { empty, hero, playLink, sectionHead, tint, type View, type ViewContext } from "./parts";
+import { empty, hero, playLink, sectionHead, shortTime, tint, type View, type ViewContext } from "./parts";
 import { playOnClick } from "../components/launch";
 import { NotFoundView } from "./notFound";
 import { isIOS } from "../app/install";
@@ -33,56 +34,82 @@ async function share(game: Game, btn: HTMLButtonElement): Promise<void> {
   }
 }
 
-/** Each friend's games, asked once a visit (a few friends at a time is plenty for this panel). */
-const statsOf = new Map<string, Promise<GameStats[] | null>>();
-const friendStats = (id: string) => {
-  let p = statsOf.get(id);
-  if (!p) statsOf.set(id, p = social.playerStats(id).catch(() => null));
-  return p;
-};
+type Who = { id: string; name: string; pic: number; online: boolean; username: string | null; st?: GameStats; got: number };
+type Board = "lately" | "trophies" | "time";
 
 /**
- * Friends and this game: those in it right now first, each a way to their chat, then friends who
- * have played it, the latest first (hidden while there are none).
+ * Friends and this game. At the top, those in it right now (each a way to their chat). Under them,
+ * a leaderboard with three views: who played it lately, the most trophies, the most time played
+ * (you're in the last two, so you can see where you stand). Hidden while no friend has played it.
  */
-function friendsCard(game: Game): HTMLElement | null {
-  if (!accountsEnabled()) return null;
-  const list = h("div", { class: "fh-list" });
+function friendsCard(game: Game, ctx: ViewContext): HTMLElement | null {
+  if (!accountsEnabled() || ctx.account.status !== "signed-in") return null;
+  const now = h("div", { class: "fh-list" });
+  const list = h("div", { class: "fh-list lb-list", role: "list" });
+  const total = trophySet(game.id)?.trophies.length ?? 0;
+  let mode: Board = "lately";
+  let rows: Who[] = [];
+  const tabs = h("div", { class: "segmented lb-tabs", role: "group", "aria-label": "Leaderboard" });
   const box = h("section", { class: "card card-pad friends-here", hidden: true },
-    h("h2", { class: "card-title" }, icon("users", 18), "Friends"), list);
+    h("h2", { class: "card-title" }, icon("users", 18), "Friends"), now, tabs, list);
+
+  const drawBoard = () => {
+    tabs.replaceChildren(...([["lately", "Lately"], ...(total ? [["trophies", "Trophies"]] : []), ["time", "Time"]] as [Board, string][]).map(([v, label]) =>
+      h("button", { type: "button", "aria-pressed": String(v === mode), "data-sfx": "tab", onclick: () => { mode = v; drawBoard(); } }, label)));
+    const friendsOnly = rows.filter(r => r.username);
+    const shown = mode === "lately"
+      ? friendsOnly.filter(r => r.st?.last_played).sort((a, b) => (b.st!.last_played ?? "").localeCompare(a.st!.last_played ?? ""))
+      : mode === "trophies"
+        ? rows.filter(r => r.got > 0 || r.st).sort((a, b) => b.got - a.got || (b.st?.play_seconds ?? 0) - (a.st?.play_seconds ?? 0))
+        : rows.filter(r => r.st).sort((a, b) => (b.st?.play_seconds ?? 0) - (a.st?.play_seconds ?? 0));
+    const value = (r: Who) => mode === "lately" ? (r.st?.last_played ? timeAgo(Date.parse(r.st.last_played)) : "")
+      : mode === "trophies" ? `${r.got}/${total}` : shortTime(r.st?.play_seconds ?? 0);
+    list.replaceChildren(...shown.slice(0, 6).map((r, i) => {
+      const inner = [
+        mode !== "lately" && h("span", { class: "lb-rank", "aria-hidden": "true" }, String(i + 1)),
+        h("span", { class: `gpic${r.online ? " on" : ""}`, style: { "--px": "36px" } }, avatarImg(r.pic, 36), r.online && h("i", { class: "gpic-dot" })),
+        h("span", { class: "fh-name" }, r.username ? r.name : "You",
+          h("small", null, mode === "lately" ? (r.st && r.st.play_seconds >= 60 ? `${formatPlayTime(r.st.play_seconds)} in all` : "has played it") : mode === "trophies" ? "trophies" : "played")),
+        h("b", { class: "lb-value" }, value(r)),
+      ];
+      const label = `${mode === "lately" ? "" : `${i + 1}. `}${r.username ? r.name : "You"}: ${value(r)}`;
+      return r.username
+        ? h("a", { class: "fh-row lb-row", role: "listitem", href: link(`social/${encodeURIComponent(r.username)}`), "data-sfx": "nav", "aria-label": label }, inner)
+        : h("div", { class: "fh-row lb-row lb-me", role: "listitem", "aria-label": label }, inner);
+    }));
+    const any = friendsOnly.some(r => r.st || r.got);
+    tabs.hidden = list.hidden = !any;
+    box.hidden = !any && !now.childElementCount;
+  };
+
   let shown = "";
   let once = false;
   let off = () => {};
-  const row = (f: SocialState["friends"][number], now: boolean, note: string) =>
-    h("a", { class: "fh-row", href: link(`social/${f.username}`), "data-sfx": "nav", "aria-label": `${f.display_name}, ${note}: open your chat` },
-      h("span", { class: `gpic${f.online ? " on" : ""}`, style: { "--px": "36px" } }, avatarImg(f.pic, 36), f.online && h("i", { class: "gpic-dot" })),
-      h("span", { class: "fh-name" }, f.display_name, h("small", { class: now ? "fh-now" : "" }, note)),
-      icon("chat", 18));
-  const draw = (s: SocialState) => {
+  const drawNow = (s: SocialState) => {
     if (once && !box.isConnected) return void off();
     if (box.isConnected) once = true;
-    const friends = s.friends.filter(f => f.status === "friend");
-    const here = friends.filter(f => f.online && f.playing === game.id);
-    const key = friends.map(f => `${f.id}:${here.includes(f)}`).join() || "-";
+    const here = s.friends.filter(f => f.status === "friend" && f.online && f.playing === game.id);
+    const key = here.map(f => f.id + f.pic).join() || "-";
     if (key === shown) return;
     shown = key;
-    const draw2 = (played: { f: SocialState["friends"][number]; st: GameStats }[]) => {
-      box.hidden = !here.length && !played.length;
-      list.replaceChildren(
-        ...here.map(f => row(f, true, "playing now")),
-        ...played.slice(0, Math.max(0, 5 - here.length)).map(({ f, st }) =>
-          row(f, false, [st.last_played ? `played ${timeAgo(Date.parse(st.last_played))}` : "has played it",
-            st.play_seconds >= 60 && formatPlayTime(st.play_seconds)].filter(Boolean).join(" · "))));
-    };
-    draw2([]);
-    const others = friends.filter(f => !here.includes(f)).slice(0, 12);
-    void Promise.all(others.map(async f => ({ f, st: (await friendStats(f.id))?.find(x => x.game === game.id) }))).then(got => {
-      if (shown !== key) return;
-      draw2(got.filter((x): x is { f: typeof x.f; st: GameStats } => !!x.st)
-        .sort((a, b) => (b.st.last_played ?? "").localeCompare(a.st.last_played ?? "")));
-    });
+    now.replaceChildren(...here.map(f => h("a", { class: "fh-row", href: link(`social/${encodeURIComponent(f.username)}`), "data-sfx": "nav", "aria-label": `${f.display_name}, playing now: open your chat` },
+      h("span", { class: "gpic on", style: { "--px": "36px" } }, avatarImg(f.pic, 36), h("i", { class: "gpic-dot" })),
+      h("span", { class: "fh-name" }, f.display_name, h("small", { class: "fh-now" }, "playing now")),
+      icon("chat", 18))));
+    now.hidden = !here.length;
+    drawBoard();
   };
-  off = social.subscribe(draw);
+  off = social.subscribe(drawNow);
+
+  void friendsReady(12).then(async friends => {
+    const got = await Promise.all(friends.map(async f => {
+      const [st, tr] = await Promise.all([friendStats(f.id), friendTrophies(f.id)]);
+      return { id: f.id, name: f.display_name, pic: f.pic, online: f.online, username: f.username, st: st?.find(x => x.game === game.id), got: (tr ?? []).filter(t => t.game === game.id).length };
+    }));
+    const mine = (await accountStats())[game.id];
+    rows = [...got, { id: "me", name: "You", pic: myAvatar(), online: false, username: null, st: mine?.last_played || mine?.play_seconds ? mine : undefined, got: earnedTrophies(game.id).length }];
+    drawBoard();
+  });
   return box;
 }
 
@@ -151,6 +178,19 @@ function trophiesSection(game: Game): HTMLElement | false {
   const list = gameTrophies(game.id, earned);
   if (!list) return false;
   const p = trophyProgress(game.id, earned);
+  // friends who have each one: their faces under it
+  void friendsReady(12).then(friends => Promise.all(friends.map(async f => ({ f, list: (await friendTrophies(f.id)) ?? [] })))).then(all => {
+    for (const li of list.querySelectorAll<HTMLElement>(".tg-t")) {
+      const who = all.filter(x => x.list.some(t => t.game === game.id && t.id === li.dataset.id)).map(x => x.f);
+      const slot = li.querySelector<HTMLElement>(".tg-who");
+      if (!slot || !who.length) continue;
+      slot.hidden = false;
+      slot.setAttribute("aria-label", `Friends who have it: ${who.map(f => f.display_name).join(", ")}`);
+      slot.title = who.map(f => f.display_name).join(", ");
+      slot.replaceChildren(...who.slice(0, 4).map(f => avatarImg(f.pic, 22)),
+        h("span", null, who.length === 1 ? `${who[0]!.display_name} has it` : `${who.length} friends have it`));
+    }
+  });
   return h("div", { id: "trophies" },
     h("div", { class: "card card-pad tg-card" },
       h("div", { class: "tg-head" },
@@ -160,12 +200,13 @@ function trophiesSection(game: Game): HTMLElement | false {
       list));
 }
 
-/** Your progress: trophies, time played, and the places to carry on from. */
+/** Your progress: trophies, time played, and older places to carry on from (the latest is the hero's). */
 function progressCard(game: Game, ctx: ViewContext): HTMLElement {
   const body = h("div", null, ghostBlock(16, "gp-ghost"), ghostRows(2, { pic: false }));
   void accountStats().then(all => {
     const s = all[game.id];
-    const recent = recentActivity().filter(a => a.game === game.id).slice(0, 3);
+    // the latest is the hero's Continue, so here only the ones before it
+    const recent = recentActivity().filter(a => a.game === game.id).slice(1, 4);
     const p = trophySet(game.id) ? trophyProgress(game.id) : null;
     body.replaceChildren();
     append(body, [
@@ -177,10 +218,10 @@ function progressCard(game: Game, ctx: ViewContext): HTMLElement {
         h("span", { class: "gs-bar", role: "progressbar", "aria-label": "Trophy progress", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(p.share * 100)) },
           h("i", { style: { width: `${Math.round(p.share * 100)}%` } }))),
       h("dl", { class: "facts" },
-        h("div", null, h("dt", null, icon("clock", 16), "Play time"), h("dd", null, formatPlayTime(s?.play_seconds ?? 0))),
+        h("div", null, h("dt", null, icon("clock", 16), "Play time"), h("dd", null, formatPlayTime(s?.play_seconds ?? 0, !!s?.last_played))),
         h("div", null, h("dt", null, icon("calendar", 16), "Last played"), h("dd", null, s?.last_played ? timeAgo(new Date(s.last_played).getTime()) : "Never"))),
       recent.length > 0 && h("div", { class: "gp-resume" },
-        h("b", null, "Continue"),
+        h("b", null, "Or carry on from"),
         recent.map(a => {
           const el = playOnClick(h("a", { class: "btn btn-sm", href: playUrl(game, a.resume ?? "") },
             icon("play", 14), h("span", null, a.title), h("small", null, timeAgo(a.at))), game);
@@ -224,7 +265,15 @@ export const GameView: View = ctx => {
 
   const top = hero(game, ctx.prefs, { className: "game-hero" });
   const actions = top.querySelector(".hero-actions");
-  // With a controller, the page starts on Play.
+  // Played it before: Continue (straight back into what you were doing) leads, and Play starts afresh.
+  const last = recentActivity().find(a => a.game === game.id);
+  if (last && actions) {
+    const go = playLink(game, ctx.prefs, { label: `Continue: ${last.title}`, resume: last.resume });
+    go.classList.add("hero-continue");
+    go.title = `Continue ${last.title}`;
+    actions.replaceChildren(go, playLink(game, ctx.prefs, { className: "btn btn-lg hero-fresh", label: "Play" }));
+  }
+  // With a controller, the page starts on Play (or Continue).
   actions?.querySelector("a")?.setAttribute("data-pad-first", "");
   actions?.append(h("button", { class: "btn btn-lg hero-share", type: "button", "data-sfx": "pick", onclick: (e: Event) => void share(game, e.currentTarget as HTMLButtonElement) }, icon("external", 18), "Share"));
 
@@ -252,7 +301,7 @@ export const GameView: View = ctx => {
         { id: "howto", label: "How to play", icon: "gamepad", build: () => howToPlay(game) },
         { id: "updates", label: "Updates", icon: "history", count: String(game.news.length), build: () => updates(game) },
       ], ctx.route.query.get("tab") ?? (location.hash === "#trophies" ? "trophies" : null), { label: game.title, className: "game-pivot" }),
-      h("aside", { class: "game-aside" }, progressCard(game, ctx), friendsCard(game), forumCard(game), infoCard(game))),
+      h("aside", { class: "game-aside" }, progressCard(game, ctx), friendsCard(game, ctx), forumCard(game), infoCard(game))),
     playDock(game, ctx, [actions]),
   );
 };

@@ -409,6 +409,21 @@ export async function countView(thread: number): Promise<void> {
   await c.rpc("forum_view", { p_thread: thread }).then(() => undefined, () => undefined);
 }
 
+/**
+ * Mark threads read without opening them (0013_forum_mark_read.sql). False when the site doesn't
+ * have that yet: the caller can remember them on this device instead.
+ */
+export async function markThreadsRead(threads: number[]): Promise<boolean> {
+  if (!threads.length) return true;
+  try {
+    await call<void>("forum_mark_read", { p_threads: threads });
+    return true;
+  } catch (e) {
+    if (e instanceof ForumsUnavailable) return false;
+    throw e;
+  }
+}
+
 // ——— writing ———
 
 async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> {

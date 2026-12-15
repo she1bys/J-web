@@ -65,16 +65,40 @@ export async function addPlayTime(game: string, seconds: number, newSession = fa
 /** The signed-in player's play time for every game (falls back to this device's). */
 export async function accountStats(): Promise<Record<string, GameStats>> {
   const sb = await supabase();
-  if (!sb || account.state.status !== "signed-in") return localStats();
+  if (!sb || account.state.status !== "signed-in") return withActivity(localStats());
   const { data, error } = await sb.from("game_stats").select("game, play_seconds, sessions, last_played");
-  if (error || !data) return localStats();
-  return Object.fromEntries(data.map(r => [r.game, r as GameStats]));
+  if (error || !data) return withActivity(localStats());
+  return withActivity(Object.fromEntries(data.map(r => [r.game, { ...(r as GameStats) }])), localStats());
 }
 
-/** "3 h 20 min", "45 min", "under a minute". */
-export function formatPlayTime(seconds: number): string {
+/**
+ * The account's numbers, made to agree with this device: a game played here but not counted yet
+ * (offline, or before signing in) keeps the higher time, and a game in the recent list always has
+ * a last-played time and at least one session.
+ */
+export function withActivity(stats: Record<string, GameStats>, local: Record<string, GameStats> = {}, recent: Activity[] = recentActivity()): Record<string, GameStats> {
+  const out: Record<string, GameStats> = {};
+  for (const [g, s] of Object.entries(stats)) out[g] = { ...s };
+  const later = (a: string | null, b: string | null) => (!a ? b : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b);
+  for (const [g, l] of Object.entries(local)) {
+    const c = out[g];
+    out[g] = c
+      ? { game: g, play_seconds: Math.max(c.play_seconds, l.play_seconds), sessions: Math.max(c.sessions, l.sessions), last_played: later(c.last_played, l.last_played) }
+      : { ...l };
+  }
+  for (const a of recent) {
+    const at = new Date(a.at).toISOString();
+    const c = out[a.game] ?? (out[a.game] = { game: a.game, play_seconds: 0, sessions: 0, last_played: null });
+    c.sessions = Math.max(1, c.sessions);
+    c.last_played = later(c.last_played, at);
+  }
+  return out;
+}
+
+/** "3 h 20 min", "45 min", "under a minute". `played`: it has been played, even if no time is counted yet. */
+export function formatPlayTime(seconds: number, played = false): string {
   const m = Math.floor(seconds / 60);
-  if (m < 1) return seconds > 0 ? "under a minute" : "not played yet";
+  if (m < 1) return seconds > 0 || played ? "under a minute" : "not played yet";
   const h = Math.floor(m / 60);
   if (!h) return `${m} min`;
   return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;

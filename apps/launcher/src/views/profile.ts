@@ -35,7 +35,7 @@ function gameStatsList(stats: Record<string, GameStats>, other?: string): HTMLEl
         h("small", null, `${s.sessions} ${s.sessions === 1 ? "session" : "sessions"}${s.last_played ? ` · ${timeAgo(new Date(s.last_played).getTime())}` : ""}`),
         // (how its play time measures up to your most played game's)
         h("span", { class: "gs-bar", "aria-hidden": "true" }, h("i", { style: { width: `${Math.max(4, Math.round((s.play_seconds / most) * 100))}%` } }))),
-      h("b", { class: "stat-time" }, formatPlayTime(s.play_seconds)));
+      h("b", { class: "stat-time" }, formatPlayTime(s.play_seconds, !!s.last_played)));
   }));
 }
 
@@ -411,20 +411,13 @@ function meCard(title: string, subtitle: HTMLElement, name?: string, extra?: HTM
  * how many, who's on, a tap to Social.
  */
 function gamerLine(load: Promise<Record<string, GameStats>>, withFriends: boolean): HTMLElement {
-  const { score, level, along, toNext } = trophyScore(trophyCounts());
   const time = h("b", null, "–"), games = h("b", null, "–");
   void load.then(st => {
     const all = Object.values(st).filter(x => gameById(x.game));
     time.textContent = shortTime(all.reduce((t, x) => t + x.play_seconds, 0));
     games.textContent = `${all.length}/${GAMES.length}`;
   }, () => {});
-  const lvl = h("div", { class: "me-level" },
-    h("div", { class: "me-level-top" },
-      h("b", null, `level ${level}`),
-      h("span", null, h("b", null, score.toLocaleString()), " trophy score")),
-    h("div", { class: "me-meter", role: "progressbar", "aria-label": `Level ${level}`, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(along * 100)) },
-      h("span", { style: { "--along": String(along) } })),
-    h("small", null, `${toNext} pts to level ${level + 1}`));
+  const lvl = levelBlock(trophyCounts());
   const fact = (ic: string, value: HTMLElement, label: string) => h("li", null, icon(ic, 16), value, h("span", null, label));
   const line = h("ul", { class: "me-facts", role: "list", "aria-label": "Your gamercard" },
     fact("clock", time, "played"),
@@ -451,47 +444,80 @@ function gamerLine(load: Promise<Record<string, GameStats>>, withFriends: boolea
   return box;
 }
 
+/** Level, its bar to the next, and the trophy score it comes from. */
+export function levelBlock(counts: Record<TrophyTier, number>): HTMLElement {
+  const { score, level, along, toNext } = trophyScore(counts);
+  return h("div", { class: "me-level" },
+    h("div", { class: "me-level-top" },
+      h("b", null, `level ${level}`),
+      h("span", null, h("b", null, score.toLocaleString()), " trophy score")),
+    h("div", { class: "me-meter", role: "progressbar", "aria-label": `Level ${level}`, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(along * 100)) },
+      h("span", { style: { "--along": String(along) } })),
+    h("small", null, `${toNext} pts to level ${level + 1}`));
+}
+
 /**
  * What you've been up to lately, in three short columns: the games you played last, your newest
  * trophies, and your latest forum threads (each hidden while it has nothing).
  */
 function recentStrip(userId: string | null): HTMLElement | null {
-  const played = recentActivity().filter(a => gameById(a.game)).slice(0, 3);
-  const trophies = [...earnedTrophies()].sort((a, b) => b.at - a.at).slice(0, 3);
-  const col = (ic: string, title: string, rows: HTMLElement[]) =>
-    h("div", { class: "mr-col" }, h("h3", null, icon(ic, 16), title), h("div", { class: "mr-list" }, rows));
-  const cols: HTMLElement[] = [];
-  if (played.length) cols.push(col("history", "Played", played.map(a => {
+  return recentPanel({
+    played: recentActivity().filter(a => gameById(a.game)).slice(0, 3).map(a => ({ game: a.game, detail: a.title, at: a.at })),
+    trophies: earnedTrophies(),
+    userId,
+  });
+}
+
+/**
+ * What someone's been up to lately, in three short columns: games played, newest trophies, latest
+ * forum threads (a column only when it has something; the panel only when one does). `trophies`
+ * may come later (another player's), and replaces the column when it does.
+ */
+export function recentPanel(o: { played: { game: string; detail: string; at: number }[]; trophies: EarnedTrophy[] | Promise<EarnedTrophy[] | null>; userId: string | null; title?: string }): HTMLElement {
+  const col = (ic: string, title: string, rows: HTMLElement[], cls: string) =>
+    h("div", { class: `mr-col ${cls}` }, h("h3", null, icon(ic, 16), title), h("div", { class: "mr-list" }, rows));
+  const cols = h("div", { class: "mr-cols" });
+  const strip = h("section", { class: "card card-pad me-recent", hidden: true },
+    h("h2", { class: "card-title" }, icon("history", 18), o.title ?? "Recently"), cols);
+  const show = () => { strip.hidden = !cols.childElementCount; };
+  if (o.played.length) cols.append(col("history", "Played", o.played.map(a => {
     const g = gameById(a.game)!;
     return h("a", { class: "mr-row", href: link(`games/${g.id}`), "data-sfx": "nav" },
       h("span", { class: "mr-art", style: bg(g.coverSmall), "aria-hidden": "true" }),
-      h("span", { class: "mr-text" }, h("b", null, g.title), h("small", null, `${a.title} · ${timeAgo(a.at)}`)));
-  })));
-  if (trophies.length) cols.push(col("trophy", "Trophies", trophies.map(t => {
-    const def = trophyDef(t.game, t.id);
-    const pic = h("span", { class: "mr-trophy", "aria-hidden": "true" });
-    pic.innerHTML = trophySvg(def?.tier ?? "bronze", 30);
-    return h("a", { class: "mr-row", href: link(`games/${t.game}?tab=trophies`), "data-sfx": "nav" }, pic,
-      h("span", { class: "mr-text" }, h("b", null, def?.name ?? "Trophy"), h("small", null, `${gameById(t.game)?.title ?? t.game} · ${timeAgo(t.at)}`)));
-  })));
-  const strip = h("section", { class: "card card-pad me-recent" },
-    h("h2", { class: "card-title" }, icon("history", 18), "Recently"), h("div", { class: "mr-cols" }, cols));
-  if (userId && forumsEnabled()) {
-    void forumActivity(userId, 3).then(f => {
+      h("span", { class: "mr-text" }, h("b", null, g.title), h("small", null, `${a.detail} · ${timeAgo(a.at)}`)));
+  }), "mr-played"));
+  const putTrophies = (list: EarnedTrophy[]) => {
+    const top = [...list].sort((a, b) => b.at - a.at).filter(t => trophyDef(t.game, t.id)).slice(0, 3);
+    if (!top.length) return;
+    const el = col("trophy", "Trophies", top.map(t => {
+      const def = trophyDef(t.game, t.id)!;
+      const pic = h("span", { class: "mr-trophy", "aria-hidden": "true" });
+      pic.innerHTML = trophySvg(def.tier, 30);
+      return h("a", { class: "mr-row", href: link(`games/${t.game}?tab=trophies`), "data-sfx": "nav" }, pic,
+        h("span", { class: "mr-text" }, h("b", null, def.name), h("small", null, `${gameById(t.game)?.title ?? t.game} · ${timeAgo(t.at)}`)));
+    }), "mr-trophies");
+    const after = cols.querySelector(".mr-played");
+    if (after) after.after(el); else cols.prepend(el);
+    show();
+  };
+  if (Array.isArray(o.trophies)) putTrophies(o.trophies);
+  else void o.trophies.then(l => l && putTrophies(l));
+  if (o.userId && forumsEnabled()) {
+    void forumActivity(o.userId, 3).then(f => {
       if (!f.latest.length) return;
-      strip.querySelector(".mr-cols")?.append(col("forum", "Forums", f.latest.slice(0, 3).map(t =>
+      cols.append(col("forum", "Forums", f.latest.slice(0, 3).map(t =>
         h("a", { class: "mr-row", href: link(`forums/t/${t.id}`), "data-sfx": "nav" },
           h("span", { class: "mr-dot", "aria-hidden": "true" }, icon("forum", 16)),
-          h("span", { class: "mr-text" }, h("b", null, t.title), h("small", null, `${t.replies} ${t.replies === 1 ? "reply" : "replies"} · ${timeAgo(Date.parse(t.lastPostAt))}`))))));
-      strip.hidden = false;
+          h("span", { class: "mr-text" }, h("b", null, t.title), h("small", null, `${t.replies} ${t.replies === 1 ? "reply" : "replies"} · ${timeAgo(Date.parse(t.lastPostAt))}`)))), "mr-forums"));
+      show();
     }).catch(() => {});
   }
-  strip.hidden = !cols.length;
+  show();
   return strip;
 }
 
 /** Your trophies as four small badges, one per kind, with how many you have of each. */
-function trophyBadges(counts: Record<TrophyTier, number> = { platinum: 0, gold: 0, silver: 0, bronze: 0 }): HTMLElement {
+export function trophyBadges(counts: Record<TrophyTier, number> = { platinum: 0, gold: 0, silver: 0, bronze: 0 }): HTMLElement {
   return h("ul", { class: "me-badges", role: "list", "aria-label": "Trophies" }, TROPHY_TIERS.map(({ tier, name }) => {
     const pic = h("span", { class: "mb-pic", "aria-hidden": "true" });
     pic.innerHTML = trophySvg(tier, 30);

@@ -54,11 +54,13 @@ export function gameTrophies(gameId: string, earned: EarnedTrophy[]): HTMLElemen
   const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   return h("ul", { class: "tg-all", role: "list" }, order.map(t => {
     const at = got.get(t.id);
-    return h("li", { class: `tg-t tt-${t.tier}${at ? " got" : ""}` },
+    return h("li", { class: `tg-t tt-${t.tier}${at ? " got" : ""}`, "data-id": t.id },
       pic(t.tier, 36, "tg-pic"),
       h("span", { class: "tg-t-words" },
         h("b", null, t.name),
-        h("small", null, t.text)),
+        h("small", null, t.text),
+        // (friends who have it: filled in by the game's page)
+        h("span", { class: "tg-who", hidden: true })),
       h("span", { class: "tg-t-side" },
         h("span", { class: "tg-tier" }, `${TIER_NAME[t.tier]} · ${TROPHY_POINTS[t.tier]}`),
         at ? h("small", null, icon("check", 12), day(at)) : h("small", { class: "tg-locked" }, icon("lock", 12), "Locked")));

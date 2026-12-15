@@ -8,7 +8,7 @@ import {
 } from "@joanagame/shared/forums";
 import { gameById, playUrl } from "../catalog/catalog";
 import { playOnClick } from "../components/launch";
-import { link, navigate } from "../app/router";
+import { ROUTE_EVENT, link, navigate } from "../app/router";
 import { avatar } from "../components/avatar";
 import { openAuth } from "../components/authDialog";
 import { Dialog } from "../components/dialog";
@@ -916,7 +916,53 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
 
     // (a line above the first post you haven't seen)
     const firstNew = since ? posts.find(p => Date.parse(p.createdAt) > Date.parse(since) && p.author?.id !== me) : undefined;
-    if (firstNew) list.querySelector(`#p${firstNew.id}`)?.before(h("div", { class: "fm-new-line", role: "separator" }, h("span", null, "new since your last visit")));
+    if (firstNew) {
+      list.querySelector(`#p${firstNew.id}`)?.before(h("div", { class: "fm-new-line", role: "separator" }, h("span", null, "new since your last visit")));
+      // (and a way back to it from the top, once you've scrolled about)
+      head.querySelector(".fm-thead-acts")?.prepend(h("button", { class: "btn btn-sm btn-accent", type: "button", "data-sfx": "nav",
+        onclick: () => { const el = document.getElementById(`p${firstNew.id}`); if (el) flash(el); } }, icon("down", 16), "First new reply"));
+    }
+
+    // ——— reading: a thin bar along the top of the screen for how far through this page you are,
+    // and, while the reply box is further down, a strip at the foot to start a reply from
+    const progress = posts.length > 2 ? h("div", { class: "fm-progress", "aria-hidden": "true" }, h("i")) : null;
+    let ticking = false;
+    const along = () => {
+      ticking = false;
+      if (!list.isConnected) { window.removeEventListener("scroll", onScroll); progress?.remove(); return; }
+      const r = list.getBoundingClientRect();
+      const f = Math.min(1, Math.max(0, (window.innerHeight - r.top) / Math.max(1, r.height)));
+      (progress?.firstChild as HTMLElement | undefined)?.style.setProperty("transform", `scaleX(${f})`);
+    };
+    const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(along); } };
+    document.querySelectorAll(".fm-progress").forEach(el => el.remove());
+    if (progress) {
+      // (it lives on the body, clear of the page's slide; any change of page takes it away)
+      document.body.append(progress);
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener(ROUTE_EVENT, () => { progress.remove(); window.removeEventListener("scroll", onScroll); }, { once: true });
+      requestAnimationFrame(along);
+    }
+    const dock = reply ? h("div", { class: "fm-dock", inert: true },
+      h("button", { class: "fm-dock-btn", type: "button", "data-sfx": "nav", onclick: () => { replyBox.scrollIntoView({ behavior: "smooth", block: "center" }); reply!.focus(); } },
+        icon("reply", 18), h("span", null, "Write a reply…")),
+      h("button", { class: "fm-dock-top", type: "button", "aria-label": "Back to the top", title: "Back to the top", "data-sfx": "nav", onclick: () => window.scrollTo({ top: 0, behavior: "smooth" }) }, icon("up", 18))) : null;
+    if (dock && "IntersectionObserver" in window) {
+      // (shown once the thread's own buttons have scrolled away, while the reply box is still
+      // below you; not once you've gone past it)
+      let replyBelow = false, headGone = false;
+      const io = new IntersectionObserver(entries => {
+        if (!dock.isConnected) return io.disconnect();
+        for (const e of entries) {
+          if (e.target === replyBox) replyBelow = !e.isIntersecting && e.boundingClientRect.top > 0;
+          else headGone = !e.isIntersecting && e.boundingClientRect.top < 0;
+        }
+        const show = replyBelow && headGone;
+        dock.classList.toggle("on", show);
+        dock.inert = !show;
+      });
+      requestAnimationFrame(() => { io.observe(replyBox); io.observe(head); });
+    }
 
     // ——— replies that arrive while you read: a bar to see them (looked for every half minute)
     const newBar = h("button", { class: "fm-newbar", type: "button", hidden: true, "data-sfx": "nav" });
@@ -955,7 +1001,7 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
       }, () => more.remove());
     }
 
-    body.replaceChildren(head, answerNote || "", pg ?? "", list, newBar, pager(total, POSTS_PER_PAGE, at, pageOf) ?? "", replyBox, more ?? "");
+    body.replaceChildren(head, answerNote || "", pg ?? "", list, dock ?? "", newBar, pager(total, POSTS_PER_PAGE, at, pageOf) ?? "", replyBox, more ?? "");
     if (goPost) requestAnimationFrame(() => { const el = document.getElementById(`p${goPost}`); if (el) flash(el, "auto"); });
   })().catch(e => body.replaceWith(trouble(e, () => threadPage(page, ctx, id, signedIn, redraw))));
 }

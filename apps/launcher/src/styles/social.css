@@ -103,7 +103,7 @@ html.dash .chat-menu:hover, html.dash .chat-menu:focus-visible { background: rgb
 }
 .chat-log:focus-visible { outline: 2px solid var(--dash-green); outline-offset: -2px; }
 .chat-more { align-self: center; margin-bottom: 8px; }
-.chat-day { display: flex; align-items: center; gap: 12px; margin: 14px 0 8px; color: #8a8a8a; font: 600 12px/1 var(--font); letter-spacing: 0.05em; text-transform: lowercase; }
+.chat-day { display: flex; align-items: center; gap: 12px; margin: 14px 0 8px; color: #666; font: 600 12px/1 var(--font); letter-spacing: 0.05em; text-transform: lowercase; }
 .chat-day::before, .chat-day::after { content: ""; flex: 1; height: 1px; background: rgb(0 0 0 / 0.1); }
 .chat-day:first-child { margin-top: 0; }
 
@@ -113,7 +113,7 @@ html.dash .chat-menu:hover, html.dash .chat-menu:focus-visible { background: rgb
   padding: 9px 14px; font: 400 15.5px/1.4 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 4px;
   max-width: calc(100% - 40px);
 }
-.bubble time { flex-basis: 100%; font: 400 12px/1 var(--font); color: #8a8a8a; padding-top: 3px; }
+.bubble time { flex-basis: 100%; font: 400 12px/1 var(--font); color: #666; padding-top: 3px; }
 .bubble.theirs { align-self: flex-start; }
 .bubble.theirs .bubble-text { background: #fff; color: var(--dash-ink); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.09), 0 1px 2px rgb(0 0 0 / 0.08); }
 .bubble.theirs time { padding-left: 40px; }
@@ -268,7 +268,7 @@ html.dash .bp-join[hidden] { display: none; }
 html.dash .bp-join { justify-self: start; margin-top: 6px; gap: 6px; }
 html.dash .bp-join svg { width: 16px; height: 16px; }
 .bubble-party.ended .bp-icon { background: #b9b9b9; }
-.bubble-party.ended .bp-note { color: #8a8a8a; }
+.bubble-party.ended .bp-note { color: #666; }
 html.dash .bubble-main > .bubble-party { max-width: 100%; }
 html.dash .chat-party { color: #fff; border: 0; text-shadow: none; gap: 6px; }
 html.dash .chat-party:hover, html.dash .chat-party:focus-visible { background: var(--x-green); color: #fff; }
@@ -415,13 +415,7 @@ a.chat-pic { display: block; border-radius: 4px; }
 .pc-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #a9a9a9; box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.5); }
 .pc-status.on { color: #3a8a12; }
 .pc-status.on .pc-dot { background: radial-gradient(circle at 35% 35%, #c9f59a, #6fd23c 60%, #3f9a1f); box-shadow: 0 0 8px 1px rgb(111 210 60 / 0.75); }
-.pc-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.pc-num {
-  display: grid; gap: 6px; padding: 12px 14px; border-radius: 6px;
-  background: var(--x-silver-hi); box-shadow: var(--x-edge);
-}
-.pc-num b { font: 300 30px/1 var(--font); color: var(--dash-ink); font-variant-numeric: tabular-nums; }
-.pc-num span { font: 600 12.5px/1 var(--font); letter-spacing: 0.05em; color: #6b6b6b; text-transform: lowercase; }
+.pc-gamer { display: grid; gap: 16px; min-width: 0; }
 .pc-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .pc-actions:empty { display: none; }
 .pc-state { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; color: #6b6b6b; font: 500 15px/1 var(--font); }
@@ -459,7 +453,7 @@ html.dash .chat-blade:not(.chat-empty) { grid-template-rows: auto auto auto minm
 
 .chat-muted { display: inline-grid; margin-left: 8px; vertical-align: -1px; opacity: 0.8; }
 .chat-muted.pop-in { animation: jump-in 0.35s var(--ease); }
-.fl-muted { display: inline-grid; margin-left: 6px; vertical-align: -1px; color: #8a8a8a; }
+.fl-muted { display: inline-grid; margin-left: 6px; vertical-align: -1px; color: #666; }
 
 /* the "…" by a message (pointing at it); on a touch screen, hold the message instead */
 .bubble-text { position: relative; }
@@ -498,7 +492,7 @@ html.dash .bubble-main > .bubble-text, html.dash .bubble .bubble-main > .bubble-
 
 /* deleted: an outline where it was */
 html.dash .bubble.deleted .bubble-text {
-  display: inline-flex; align-items: center; gap: 6px; background: transparent; color: #8a8a8a; font-style: italic; text-shadow: none;
+  display: inline-flex; align-items: center; gap: 6px; background: transparent; color: #666; font-style: italic; text-shadow: none;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.16);
 }
 
@@ -647,7 +641,7 @@ html[data-motion="less"] .fn-game, html[data-motion="less"] .fn-row { animation:
 .fn-chat.unread .fn-who b { font-weight: 700; }
 .fn-chat.unread .fn-who small { color: var(--dash-ink); }
 .fn-when { display: grid; justify-items: end; gap: 5px; flex: none; }
-.fn-when small { color: #8a8a8a; font: 400 12.5px/1 var(--font); white-space: nowrap; }
+.fn-when small { color: #666; font: 400 12.5px/1 var(--font); white-space: nowrap; }
 .fn-later .fm-doings { margin: 0 12px; background: rgb(255 255 255 / 0.55); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06); }
 .fn-later .fm-doing { padding: 10px 12px; }
 
@@ -666,7 +660,7 @@ html[data-motion="less"] .fn-game, html[data-motion="less"] .fn-row { animation:
 .tray-none { margin: 4px 0; color: #6b6b6b; font-size: 14px; }
 
 /* ——— find a friend, with a long list ——— */
-.fl-find { display: flex; align-items: center; gap: 8px; margin: 12px 14px 2px; padding: 0 10px; background: #fff; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.14), 0 0 0 1px rgb(0 0 0 / 0.08); color: #8a8a8a; }
+.fl-find { display: flex; align-items: center; gap: 8px; margin: 12px 14px 2px; padding: 0 10px; background: #fff; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.14), 0 0 0 1px rgb(0 0 0 / 0.08); color: #666; }
 .fl-find[hidden] { display: none; }
 html.dash .fl-find .fl-find-in { flex: 1; min-width: 0; height: 38px; padding: 0; border: 0; background: none; box-shadow: none; font-size: 15px; }
 .fl-find:focus-within { box-shadow: 0 0 0 2px var(--dash-green-hi); }

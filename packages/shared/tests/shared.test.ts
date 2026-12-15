@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { usernameProblem, passwordProblem, emailProblem, cleanDisplayName } from "../src/validation";
-import { addPlayTime, formatPlayTime, localStats, recentActivity, recordActivity, forgetActivity, timeAgo } from "../src/activity";
+import { addPlayTime, formatPlayTime, localStats, recentActivity, recordActivity, forgetActivity, timeAgo, withActivity } from "../src/activity";
 import { accountsEnabled } from "../src/config";
 import { account } from "../src/account";
 
@@ -50,8 +50,19 @@ describe("activity and play time", () => {
     expect(localStats().gracia).toMatchObject({ play_seconds: 120, sessions: 1 });
   });
 
+  it("makes the account's numbers agree with this device", () => {
+    const cloud = { gracia: { game: "gracia", play_seconds: 60, sessions: 1, last_played: "2026-01-01T00:00:00.000Z" } };
+    const local = { gracia: { game: "gracia", play_seconds: 300, sessions: 3, last_played: "2025-12-01T00:00:00.000Z" } };
+    const at = Date.parse("2026-02-01T00:00:00.000Z");
+    const out = withActivity(cloud, local, [{ game: "gracia", title: "W", detail: "", at }, { game: "chess", title: "Game", detail: "", at }]);
+    expect(out.gracia).toEqual({ game: "gracia", play_seconds: 300, sessions: 3, last_played: "2026-02-01T00:00:00.000Z" });
+    expect(out.chess).toMatchObject({ play_seconds: 0, sessions: 1, last_played: "2026-02-01T00:00:00.000Z" });
+    expect(cloud.gracia.play_seconds).toBe(60);
+  });
+
   it("formats times for people", () => {
     expect(formatPlayTime(0)).toBe("not played yet");
+    expect(formatPlayTime(0, true)).toBe("under a minute");
     expect(formatPlayTime(30)).toBe("under a minute");
     expect(formatPlayTime(45 * 60)).toBe("45 min");
     expect(formatPlayTime(200 * 60)).toBe("3 h 20 min");

@@ -1,17 +1,17 @@
-import { avatarImg, avatarInfo, social, type Friend, type GameStats, type PlayerCard } from "@joanagame/shared";
-import { formatDate, gameById } from "../catalog/catalog";
+import { accountStats, avatarImg, avatarInfo, social, type Friend, type GameStats, type PlayerCard } from "@joanagame/shared";
+import { GAMES, formatDate, gameById } from "../catalog/catalog";
 import { link } from "../app/router";
 import { h } from "../components/dom";
 import { icon } from "../components/icons";
 import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
 import { empty, playLink, shortTime, type View } from "./parts";
-import { ProfileView, statsCard, trophyCase } from "./profile";
-import { playerTrophies, type EarnedTrophy } from "@joanagame/shared/trophies";
+import { ProfileView, levelBlock, recentPanel, statsCard, trophyBadges, trophyCase } from "./profile";
+import { playerTrophies, trophyCounts, trophyProgress, trophySet, type EarnedTrophy } from "@joanagame/shared/trophies";
 import { act, confirmRemove, signedOut, statusLine } from "./social";
 import { forumActivityCard } from "./forums";
 import { badgeCard, nameInsignia } from "./badges";
-import { ghostBlock } from "../components/ghost";
+import { ghostBlock, ghostRows } from "../components/ghost";
 
 /**
  * Another player's profile (/players/<username>): their gamercard (big avatar on its lit stage,
@@ -49,8 +49,16 @@ export const PlayerView: View = ctx => {
     const card = gamercard(p, ctx.prefs, stats, trophies);
     // (the insignia beside their name follows a badge given or taken here)
     const redrawRank = () => card.querySelector(".name-insignia")?.replaceWith(nameInsignia(p.id, 30));
+    const recent = recentPanel({ played: [], trophies, userId: p.id });
+    void stats.then(list => {
+      const played = (list ?? []).filter(g => gameById(g.game) && g.last_played).sort((a, b) => (b.last_played ?? "").localeCompare(a.last_played ?? "")).slice(0, 3);
+      if (!played.length || !recent.isConnected) return;
+      recent.replaceWith(recentPanel({ played: played.map(g => ({ game: g.game, detail: `${shortTime(g.play_seconds)} in all`, at: Date.parse(g.last_played!) })), trophies, userId: p.id }));
+    });
     body.replaceChildren(
       card,
+      recent,
+      compareCard(p.display_name, stats, trophies),
       h("div", { class: "section" }, badgeCard(p, false, redrawRank)),
       shelf,
       h("div", { class: "section" }, statsCard(stats.then(list => Object.fromEntries((list ?? []).map(g => [g.game, g]))), `${p.display_name}'s games`, p.display_name)),
@@ -73,7 +81,7 @@ function gamercard(p: PlayerCard, prefs: Parameters<View>[0]["prefs"], stats: Pr
   const title = h("h1", null, p.display_name);
   const status = h("p", { class: "pc-status", "aria-live": "polite" });
   const actions = h("div", { class: "pc-actions", "data-pad-row": "" });
-  const numbers = h("div", { class: "pc-numbers" });
+  const numbers = h("div", { class: "pc-gamer" });
   let shownPic = -1;
 
   const showPic = (pic: number) => {
@@ -134,14 +142,18 @@ function gamercard(p: PlayerCard, prefs: Parameters<View>[0]["prefs"], stats: Pr
     draw();
   });
 
-  // The gamercard's numbers: trophies, games played, play time.
-  const num = (value: string, label: string) => h("div", { class: "pc-num" }, h("b", null, value), h("span", null, label));
-  numbers.replaceChildren(num("–", "trophies"), num("–", "games"), num("–", "played"));
-  void Promise.all([stats, trophies]).then(([list, won]) => {
+  // The gamercard's numbers, as on your own: trophies of each kind, level and score, then time and games.
+  const fact = (ic: string, value: string, label: string) => h("li", null, icon(ic, 16), h("b", null, value), h("span", null, label));
+  const facts = (list: GameStats[] | null) => {
     const games = (list ?? []).filter(g => gameById(g.game));
-    const n = won?.length ?? 0;
-    numbers.replaceChildren(num(String(n), n === 1 ? "trophy" : "trophies"), num(list ? String(games.length) : "–", games.length === 1 ? "game" : "games"),
-      num(list ? shortTime(games.reduce((t, g) => t + g.play_seconds, 0)) : "–", "played"));
+    return h("ul", { class: "me-facts", role: "list" },
+      fact("clock", list ? shortTime(games.reduce((t, g) => t + g.play_seconds, 0)) : "–", "played"),
+      fact("grid", list ? `${games.length}/${GAMES.length}` : "–", "games"));
+  };
+  const counts = (won: EarnedTrophy[] | null) => trophyCounts(won ?? []);
+  numbers.replaceChildren(trophyBadges(counts(null)), h("div", { class: "me-gamer" }, levelBlock(counts(null)), facts(null)));
+  void Promise.all([stats, trophies]).then(([list, won]) => {
+    numbers.replaceChildren(trophyBadges(counts(won)), h("div", { class: "me-gamer" }, levelBlock(counts(won)), facts(list)));
   });
 
   stage.append(h("div", { class: "me-spot" }), h("div", { class: "me-avatar-wrap" }, h("div", { class: "me-avatar-frame" }, card), h("div", { class: "me-floor" })));
@@ -151,4 +163,39 @@ function gamercard(p: PlayerCard, prefs: Parameters<View>[0]["prefs"], stats: Pr
       h("div", { class: "me-name" }, h("div", { class: "me-title-row" }, title, nameInsignia(p.id, 30)), h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.joined)}`), status),
       numbers,
       actions));
+}
+
+/**
+ * You and them, game by game: trophies won and time played side by side, the one ahead lit green
+ * (each game a row; only games either of you has played).
+ */
+function compareCard(them: string, stats: Promise<GameStats[] | null>, trophies: Promise<EarnedTrophy[] | null>): HTMLElement {
+  const body = h("div", { class: "cmp-body" }, ghostRows(3));
+  const card = h("section", { class: "card card-pad cmp-card" },
+    h("h2", { class: "card-title" }, icon("users", 18), `You and ${them}`), body);
+  void Promise.all([stats, trophies, accountStats()]).then(([theirs, won, mine]) => {
+    const rows = GAMES.map(g => {
+      const total = trophySet(g.id)?.trophies.length ?? 0;
+      const me = { got: trophyProgress(g.id).earned, secs: mine[g.id]?.play_seconds ?? 0, played: !!mine[g.id]?.last_played };
+      const th = { got: (won ?? []).filter(t => t.game === g.id).length, secs: theirs?.find(x => x.game === g.id)?.play_seconds ?? 0, played: !!theirs?.find(x => x.game === g.id) };
+      return { g, total, me, th };
+    }).filter(r => r.me.played || r.th.played || r.me.got || r.th.got);
+    if (!rows.length) { wrap.remove(); return; }
+    const side = (who: string, got: number, total: number, secs: number, played: boolean, ahead: boolean, time = secs >= 60 ? shortTime(secs) : played ? "under a minute" : "not played") =>
+      h("span", { class: `cmp-side${ahead ? " ahead" : ""}`, "aria-label": `${who}: ${total ? `${got} of ${total} trophies, ` : ""}${time}${secs >= 60 ? " played" : ""}` },
+        total ? h("span", { class: "cmp-tro" }, icon("trophy", 13), h("b", null, `${got}/${total}`)) : null,
+        total ? h("span", { class: "gs-bar", "aria-hidden": "true" }, h("i", { style: { width: `${Math.round((got / total) * 100)}%` } })) : null,
+        h("small", null, time));
+    body.replaceChildren(
+      h("div", { class: "cmp-head", "aria-hidden": "true" }, h("span"), h("b", null, "You"), h("b", null, them)),
+      ...rows.map(({ g, total, me, th }) => {
+        const score = (x: typeof me) => x.got * 1e7 + x.secs;
+        return h("a", { class: "cmp-row", href: link(`games/${g.id}`), "data-sfx": "nav" },
+          h("span", { class: "cmp-game" }, h("span", { class: "thumb", style: { backgroundImage: `url("${g.coverSmall}")` } }), h("b", null, g.title)),
+          side("You", me.got, total, me.secs, me.played, score(me) > score(th)),
+          side(them, th.got, total, th.secs, th.played, score(th) > score(me)));
+      }));
+  });
+  const wrap = h("div", { class: "section" }, card);
+  return wrap;
 }

@@ -195,6 +195,12 @@ And a twelfth, after the eleventh:
 profile), and a moderator arrange anyone's, through `arrange_badges`. Badges given later go after the
 arranged ones. Without it, badges show senior first, and **Arrange** says it isn't set up yet.
 
+And a thirteenth, after the tenth:
+[`supabase/migrations/0013_forum_mark_read.sql`](../supabase/migrations/0013_forum_mark_read.sql)
+(safe to run again). It lets the notification centre's **mark all read** mark the threads you
+follow as read (`forum_mark_read`) without opening them. Without it, they're only cleared from the
+notification centre on that device; the forums still show them as new until opened.
+
 ## 3. Set up sign-in
 
 In **Authentication**:
