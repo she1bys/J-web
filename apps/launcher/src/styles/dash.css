@@ -105,16 +105,15 @@ html.dash[data-input="pad"] :focus { outline-color: var(--dash-green); }
   grid-template-columns: repeat(6, var(--u));
   grid-template-rows: var(--u) var(--u) calc(var(--u) * 0.82);
   grid-template-areas:
-    "me   feat feat feat all  news"
-    "back feat feat feat set  news"
-    "row  row  row  row  row  row";
+    "me   feat feat feat back  frnd"
+    "me   feat feat feat forum frnd"
+    "row  row  row  row  row   row";
 }
-.dt-me { grid-area: me; }
+.dt-gc { grid-area: me; }
 .dt-back, .dt-dice { grid-area: back; }
 .dash-feature { grid-area: feat; position: relative; }
-.dt-all { grid-area: all; }
-.dt-settings { grid-area: set; }
-.dt-news { grid-area: news; }
+.dt-forum { grid-area: forum; }
+.dt-friends, .dt-all { grid-area: frnd; }
 .dash-row { grid-area: row; display: flex; gap: var(--gap); min-width: 0; overflow-x: auto; scrollbar-width: none; margin: -12px; padding: 12px; }
 .dash-row::-webkit-scrollbar { display: none; }
 /* the cards grow to fill the row when there are only a few games; with more, it scrolls */
@@ -158,21 +157,8 @@ html:has(.pills .pill:focus-visible) .dt-game.on, html[data-input="pad"]:has(.pi
 .dt:hover .dt-icon, .dt:focus-visible .dt-icon { transform: scale(1.1); }
 .dt-new { position: absolute; top: 8px; right: 8px; padding: 3px 7px; background: var(--dash-green); color: #fff; font: 600 11px/1 var(--font); letter-spacing: 0.06em; }
 
-.dt-me { background: linear-gradient(160deg, #5c636b, #3b4046); align-items: center; justify-content: center; }
-.dt-me .avatar { width: 46%; height: auto; aspect-ratio: 1; background: rgb(255 255 255 / 0.15); box-shadow: 0 0 0 3px rgb(255 255 255 / 0.85); translate: 0 -4%; }
-.dt-me .dt-label { position: absolute; left: 0; right: 0; bottom: 0; }
 .dt-all { background: linear-gradient(150deg, #58b52c, #2f8115); }
-.dt-settings { background: linear-gradient(150deg, #6b7178, #4a4f56); }
 .dt-dice { background: linear-gradient(150deg, #3d8fd0, #1f5f99); }
-.dt-news { background: linear-gradient(170deg, #ffffff, #eef0f2); color: var(--dash-ink); justify-content: flex-start; padding: 32px 14px 0; gap: 8px; }
-.dt-news .dt-kicker { color: var(--dash-green); opacity: 1; text-shadow: none; font-weight: 600; }
-.dt-news-title { font: 600 clamp(16px, calc(var(--u) * 0.12), 22px)/1.1 var(--font); }
-.dt-news-text { font-size: 14px; line-height: 1.35; color: var(--dash-ink-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.dt-news .dt-label { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; color: #fff; }
-/* the game's picture fills the rest of the tile, under its name */
-.dt-news-art { position: relative; flex: 1 1 0; min-height: 0; margin: 6px -14px 0; background: center / cover no-repeat var(--dash-tile); transition: transform 0.6s var(--ease); }
-.dt-news-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(255 255 255 / 0.35), transparent 30%, transparent 40%, rgb(0 0 0 / 0.72)); }
-.dt-news:hover .dt-news-art, .dt-news:focus-visible .dt-news-art { transform: scale(1.04); }
 
 /* the big tile: the chosen game's picture fading into the next, and all about it at the foot */
 .df-art { position: absolute; inset: 0; background: center 35% / cover no-repeat #3a3f45; opacity: 0; transform: scale(1.05); transition: opacity 0.6s var(--ease), transform 1.2s var(--ease); }
@@ -209,18 +195,16 @@ html.dash .dash-home { justify-content: start; }
 
 /* a narrower screen: four columns, the news under the row */
 @media (max-width: 1100px) and (min-width: 721px) {
-  html.dash { --u: clamp(104px, calc((100vw - 96px) / 4.3), 190px); }
+  html.dash { --u: clamp(104px, calc((100vw - 96px) / 4.3), 230px); }
   .dash-grid {
     grid-template-columns: repeat(4, var(--u));
     grid-template-rows: var(--u) var(--u) var(--u) calc(var(--u) * 0.82);
     grid-template-areas:
       "feat feat feat me"
-      "feat feat feat back"
-      "all  set  news news"
+      "feat feat feat me"
+      "back forum frnd frnd"
       "row  row  row  row";
   }
-  .dt-news { padding-top: 30px; }
-  .dt-news-text { -webkit-line-clamp: 3; }
   /* (four columns: the games share the row, all of them in sight, instead of running past its end) */
   .dash-slot { flex: 1 1 calc(var(--u) * 0.9); min-width: 0; }
 }
@@ -230,25 +214,23 @@ html.dash .dash-home { justify-content: start; }
   html.dash { --u: calc((100vw - 32px - var(--gap)) / 2); --gap: 10px; }
   /* (the tabs along the bottom: x360.css) */
   html.dash .dash-home { justify-content: stretch; }
+  /* (your games two by two, all in sight: nothing scrolls sideways) */
   .dash-grid {
     grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto calc(var(--u) * 0.78) var(--u) var(--u) auto;
+    grid-template-rows: auto auto auto var(--u) auto;
     grid-template-areas:
+      "me   me"
       "feat feat"
       "row  row"
-      "me   all"
-      "back set"
-      "news news";
+      "back forum"
+      "frnd frnd";
   }
   .dash-feature { aspect-ratio: 4 / 3.4; }
-  .dash-row { margin: -12px -16px; padding: 12px 16px; }
-  .dash-slot { flex: none; width: calc(var(--u) * 0.9); }
+  .dash-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); overflow: visible; margin: 0; padding: 0; }
+  .dash-slot { max-width: none; aspect-ratio: 16 / 10; }
   .df-meta > span:nth-child(3) { display: none; }
-  .dt-news-art { min-height: 90px; }
   .df-info { padding: 0 16px 16px; }
   .df-tag { display: none; }
-  .dt-news { min-height: 240px; }
-  .dt-news-text { -webkit-line-clamp: 3; }
   .dash-legend { display: none; }
 }
 @media (hover: none) and (pointer: coarse) { .dash-legend { display: none; } }
@@ -263,16 +245,3 @@ html.dash .dash-home { justify-content: start; }
 @media (max-width: 1100px) and (min-width: 721px) {
   html.dash .topbar .account-chip .who, html.dash .chip-slot .btn-ghost { display: none; }
 }
-/* the settings cog turns by one tooth when you're on its tile */
-.dt-settings .dt-icon svg { transition: transform 0.5s var(--ease); }
-.dt-settings:hover .dt-icon svg, .dt-settings:focus-visible .dt-icon svg, html[data-input="pad"] .dt-settings:focus .dt-icon svg { transform: rotate(45deg); }
-
-/* What's new on a short tile (a tablet, a phone held sideways): its words step back line by line
-   as the tile gets shorter, so the picture with the game's name always has room under them. */
-@media (min-width: 721px) {
-  .dt-news { container-type: size; }
-  .dt-news-art { min-height: 52px; }
-}
-@container (max-height: 240px) { .dt-news-text { -webkit-line-clamp: 2; } }
-@container (max-height: 175px) { .dt-news-text { display: none; } }
-@container (max-height: 125px) { .dt-news-title { display: none; } }

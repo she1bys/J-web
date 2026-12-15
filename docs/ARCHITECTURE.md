@@ -32,10 +32,10 @@ Plain TypeScript and CSS, no framework: pages are built with a tiny `h()` helper
 | Folder | What's there |
 | --- | --- |
 | `src/app/` | `Launcher.ts` (top bar with page pills, phone tabs, router), `router.ts` (plain addresses through the History API: `/social/maya`, `/settings`, a game's page at `/game/gracia` since `/games/gracia/` is the game; `vercel.json` sends every address that isn't a file to the launcher, and old `#/…` links are turned into plain ones), preferences, install-as-app |
-| `src/views/` | One file per page: `home`, `games`, `game`, `profile`, `settings`, `notFound`; `parts.ts` has the shared pieces (game cards, banner, Play button) |
+| `src/views/` | One file per page: `home`, `games`, `game`, `profile`, `settings`, `notFound`; `parts.ts` has the shared pieces (game cards, banner, Play button); `homeTiles.ts` has the home dashboard's live tiles (your gamercard, friends, the forums, and the activity and what's new under the tiles) |
 | `src/components/` | Sign-in dialog, dialogs, screenshot viewer, toasts, avatar, icons; `buddy.ts` (the character that watches the pointer), `sound.ts` (UI sounds made with Web Audio, no files), `fx.ts` (cards fading in), `launch.ts` (Play links and the loading card shown when a game starts), `gamepad.ts` (controller support: moves focus by direction on any page, A/B/shoulders/Start, which pad is in use), `buttonHint.ts` (button symbols for PlayStation, Xbox or keys) |
 | `src/catalog/catalog.ts` | Finds every game by its `games/*/store/manifest.json` at build time |
-| `src/styles/` | `tokens.css` (colours, sizes, motion), `layout.css`, `components.css`, `views.css`, `alive.css` (the character, its plinth, animations), `console.css` (the console-style home screen and button hints) |
+| `src/styles/` | `tokens.css` (colours, sizes, motion), `layout.css`, `components.css`, `views.css`, `alive.css` (the character, its plinth, animations), `console.css` (the console-style home screen and button hints), `dash.css` (the home dashboard's grid of tiles), `home.css` (its live tiles) |
 
 ## Games (`games/<id>`)
 

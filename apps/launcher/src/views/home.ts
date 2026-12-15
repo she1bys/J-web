@@ -1,26 +1,26 @@
-import { PLATFORM, account, accountStats, recentActivity, timeAgo, type GameStats } from "@joanagame/shared";
-import { CONTROL_LABELS, GAMES, formatDate, gameById, playUrl } from "../catalog/catalog";
+import { PLATFORM, accountStats, accountsEnabled, recentActivity, timeAgo, type GameStats } from "@joanagame/shared";
+import { CONTROL_LABELS, GAMES, gameById, playUrl } from "../catalog/catalog";
 import { link, navigate } from "../app/router";
-import { myAvatarFrame } from "../components/avatar";
 import { h } from "../components/dom";
 import { launchGame, playOnClick } from "../components/launch";
 import { currentInput, focusEl, moveFocus, onInputChange, onPadButton, onPadMove, topDialog, type Dir } from "../components/gamepad";
 import { discordMark, icon } from "../components/icons";
 import { openDiscord } from "../components/discord";
 import { sfx } from "../components/sound";
-import { trophyScore } from "../components/trophy";
-import { trophyCounts } from "@joanagame/shared/trophies";
 import { buttonCap } from "../components/buttonHint";
-import { bg, greetingWord, isNew, shortTime, tint, type View, type ViewContext } from "./parts";
+import { bg, isNew, shortTime, tint, type View, type ViewContext } from "./parts";
+import { forumsTile, friendsTile, gamercard, spotlight, trophyLine } from "./homeTiles";
+import { reducedMotion } from "../components/motion";
 import { appSystems, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
 
 const SELECTED_KEY = "jg.home.selected";
 
 /**
- * The home screen, a dashboard of tiles: the chosen game big in the middle (press it to play), your
- * games in a row under it (point at one, tap it or move to it to choose it), and around them you,
- * the game you played last, every game, settings and what's new. The tabs along the top
- * (home, games, me, settings) are the launcher's own, drawn to match on this page.
+ * The home screen, a dashboard of tiles: the chosen game big in the middle (press it to play; left
+ * alone, it moves on to the next game every so often), your games in a row under it (point at one,
+ * tap it or move to it to choose it), and around them your gamercard, the game you played last,
+ * the forums and who's on. Under the tiles, what your friends have been up to and what's new in
+ * the games. The tabs along the top are the launcher's own, drawn to match on this page.
  */
 function dashboard(ctx: ViewContext): HTMLElement {
   const games = [...GAMES].sort((a, b) => b.updated.localeCompare(a.updated) || a.title.localeCompare(b.title));
@@ -54,7 +54,9 @@ function dashboard(ctx: ViewContext): HTMLElement {
     e.stopImmediatePropagation();
     if (games[at]) navigate(`games/${games[at].id}`);
   }, { capture: true });
-  const featureBox = h("div", { class: "dash-feature" }, feature, details);
+  // which game it's on, and (while you leave it be) a bar filling towards the next one
+  const dots = h("span", { class: "df-dots", "aria-hidden": "true" });
+  const featureBox = h("div", { class: "dash-feature" }, feature, details, dots);
 
   const drawFeature = () => {
     const game = games[at];
@@ -105,14 +107,14 @@ function dashboard(ctx: ViewContext): HTMLElement {
   });
   const row = h("div", { class: "dash-row", role: "list", "aria-label": "Your games" }, cards.map(c => h("div", { class: "dash-slot", role: "listitem" }, c)));
 
-  const select = (i: number) => {
+  const select = (i: number, auto = false) => {
     i = Math.max(0, Math.min(games.length - 1, i));
     const changed = i !== at;
     at = i;
     cards.forEach((c, k) => c.classList.toggle("on", k === i));
     if (!changed && info.childElementCount) return;
-    if (info.childElementCount) sfx("hover");
-    try { sessionStorage.setItem(SELECTED_KEY, games[i].id); } catch { /* fine */ }
+    if (info.childElementCount && !auto) sfx("hover");
+    if (!auto) try { sessionStorage.setItem(SELECTED_KEY, games[i].id); } catch { /* fine */ }
     const next = layers[1 - front];
     next.style.backgroundImage = games[i].coverUrl ? `url("${games[i].coverUrl}")` : "none";
     next.classList.add("on");
@@ -120,18 +122,20 @@ function dashboard(ctx: ViewContext): HTMLElement {
     front = 1 - front;
     drawFeature();
     drawLegend();
+    drawDots();
   };
 
-  // ——— Around them.
+  // Left alone (nothing pointed at or moved to on the tiles), the big tile moves on to the next game
+  // when the bar under its dot fills, like the old dashboard's spotlight. The bar is a CSS animation
+  // that stands still while you're on the tiles; with less motion asked for, it doesn't run at all.
+  function drawDots(): void {
+    if (games.length < 2) return;
+    dots.replaceChildren(...games.map((g, k) => h("i", { class: k === at ? "on" : "", style: tint(g) }, k === at && !reducedMotion() ? h("b", { onanimationend: () => select((at + 1) % games.length, true) }) : null)));
+  }
+
+  // ——— Around them: you, where you left off, the forums and who's on.
   const s = ctx.account;
-  const signedIn = s.status === "signed-in" || (s.status === "loading" && !!s.profile);
-  const myScore = trophyScore(trophyCounts());
-  const me = h("a", { class: "dt dt-me", href: link("profile"), "data-sfx": "nav" },
-    h("span", { class: "dt-kicker" }, greetingWord().toLowerCase()),
-    myAvatarFrame("md"),
-    h("span", { class: "dt-label" }, signedIn ? account.displayName.toLowerCase() : "guest",
-      // (like a gamer card: your score and level under your name)
-      h("small", { class: "dt-card" }, icon("trophy", 12), `${myScore.score}`, h("i", null, "·"), `level ${myScore.level}`)));
+  const me = gamercard(s);
 
   const last = recent[0];
   let back: HTMLElement;
@@ -140,34 +144,25 @@ function dashboard(ctx: ViewContext): HTMLElement {
     back = playOnClick(h("a", { class: "dt dt-back", href: playUrl(game, last.resume ?? ""), style: tint(game), target: newTab ? "_blank" : null, "aria-label": `Jump back in: ${last.title}, ${game.title}` },
       h("span", { class: "dt-art", style: bg(game.coverSmall) }),
       h("span", { class: "dt-kicker" }, "jump back in"),
-      h("span", { class: "dt-label" }, last.title.toLowerCase(), h("small", null, `${game.title.toLowerCase()} · ${timeAgo(last.at)}`))), game);
+      h("span", { class: "dt-label" }, last.title.toLowerCase(), h("small", null, `${game.title.toLowerCase()} · ${timeAgo(last.at)}`), trophyLine(game.id))), game);
   } else {
     // nothing played yet: a game picked for you
     back = h("button", { class: "dt dt-dice", type: "button", "aria-label": "Surprise me: play a game picked for you" },
+      h("span", { class: "dt-kicker" }, "new here?"),
       h("span", { class: "dt-icon" }, icon("dice", 40)),
-      h("span", { class: "dt-label" }, "surprise me"));
+      h("span", { class: "dt-label" }, "surprise me", h("small", null, "a game picked for you")));
     back.addEventListener("click", () => {
       const game = games[Math.floor(Math.random() * games.length)];
       launchGame(game, playUrl(game), newTab);
     });
   }
 
-  const all = h("a", { class: "dt dt-all", href: link("games"), "data-sfx": "nav" },
-    h("span", { class: "dt-icon" }, icon("grid", 40)),
-    h("span", { class: "dt-label" }, "all games", h("small", null, `${GAMES.length} to play`)));
-  const settings = h("a", { class: "dt dt-settings", href: link("settings"), "data-sfx": "nav" },
-    h("span", { class: "dt-icon" }, icon("gear", 36)),
-    h("span", { class: "dt-label" }, "settings"));
-
-  const news = GAMES.flatMap(g => g.news.map(item => ({ ...item, game: g }))).sort((a, b) => b.date.localeCompare(a.date))[0];
-  const whatsNew = news
-    ? h("a", { class: "dt dt-news", href: link(`games/${news.game.id}`), "data-sfx": "nav", style: tint(news.game) },
-      h("span", { class: "dt-kicker" }, "what's new"),
-      h("span", { class: "dt-news-title" }, news.title),
-      h("span", { class: "dt-news-text" }, news.text),
-      h("span", { class: "dt-news-art", style: bg(news.game.coverSmall) }),
-      h("span", { class: "dt-label" }, news.game.title.toLowerCase(), h("small", null, formatDate(news.date))))
-    : h("a", { class: "dt dt-news", href: link("games"), "data-sfx": "nav" }, h("span", { class: "dt-kicker" }, "what's new"), h("span", { class: "dt-label" }, "all games"));
+  const forum = forumsTile(s);
+  // (no accounts on this site: no friends either, so every game in their place)
+  const friends = accountsEnabled() ? friendsTile(s)
+    : h("a", { class: "dt dt-all", href: link("games"), "data-sfx": "nav" },
+      h("span", { class: "dt-icon" }, icon("grid", 40)),
+      h("span", { class: "dt-label" }, "all games", h("small", null, `${GAMES.length} to play`)));
 
   // ——— What the buttons do.
   const legend = h("div", { class: "dash-legend", "aria-hidden": "true" });
@@ -184,7 +179,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
   }
 
   const grid = h("div", { class: "dash-grid" },
-    me, back, featureBox, all, settings, whatsNew, row);
+    me, featureBox, back, forum, friends, row);
   // ——— The bar along the foot: the platform's tagline, the app (Windows or Mac) and the community on Discord.
   const foot = h("footer", { class: "dash-foot" },
     h("span", { class: "dash-foot-brand" }, h("span", null, PLATFORM.tagline)),
@@ -192,7 +187,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
       h("span", { class: "foot-orb foot-orb-app", "aria-hidden": "true" }, icon("download", 18)), h("span", null, "get the app")),
     h("button", { type: "button", class: "foot-btn foot-discord", "aria-label": "Discord: chat with other players", "data-sfx": "", onclick: openDiscord },
       h("span", { class: "foot-orb", "aria-hidden": "true" }, discordMark(20)), h("span", null, "discord")));
-  const el = h("section", { class: "dash-home", "aria-label": "Home" }, grid, legend, foot);
+  const el = h("section", { class: "dash-home", "aria-label": "Home" }, grid, legend, spotlight(s), foot);
 
   // Moving with the arrow keys or a controller: the general nearest-in-that-direction, with a few
   // turns of the dashboard's own. Up from the big tile is the tabs (not the tile beside its top),
@@ -232,7 +227,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
       if (dir === "up") {
         const r = active!.getBoundingClientRect(), mid = r.left + r.width / 2;
         let best: HTMLElement | null = null, bestD = Infinity;
-        for (const t of grid.querySelectorAll<HTMLElement>(":scope > .dt, :scope > .dash-feature > .dt")) {
+        for (const t of grid.querySelectorAll<HTMLElement>(":scope > .dt, :scope > .dash-feature > .dt, :scope > .dt-friends a, :scope > .dt-friends button")) {
           const b = t.getBoundingClientRect();
           if (b.bottom > r.top + 4 || !b.width) continue;
           const d = (r.top - b.bottom) * 3 + (mid < b.left ? b.left - mid : mid > b.right ? mid - b.right : 0);
@@ -243,7 +238,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
     }
     // up from any tile along the top goes to the tabs, as it does from the big tile
     const current = document.querySelector<HTMLElement>('.pills .pill[aria-current="page"]');
-    if (dir === "up" && current?.offsetParent && active?.matches(".dash-grid .dt") && active.getBoundingClientRect().top - grid.getBoundingClientRect().top < 12) {
+    if (dir === "up" && current?.offsetParent && active?.matches(".dash-grid .dt, .dash-grid .fr-head") && active.getBoundingClientRect().top - grid.getBoundingClientRect().top < 12) {
       focusEl(current);
       return true;
     }
@@ -251,9 +246,9 @@ function dashboard(ctx: ViewContext): HTMLElement {
     if (document.activeElement === feature) {
       // (only where the layout puts them there: on narrower screens the tiles sit differently)
       const f = feature.getBoundingClientRect();
-      if (dir === "right" && all.getBoundingClientRect().left < f.right - 4) return false;
+      if (dir === "right" && back.getBoundingClientRect().left < f.right - 4) return false;
       if (dir === "down" && cards[at] && cards[at].getBoundingClientRect().top - f.bottom > 48) return false;
-      if (dir === "right") { focusEl(all); return true; }
+      if (dir === "right") { focusEl(back); return true; }
       if (dir === "down" && cards[at]) { focusEl(cards[at]); return true; }
     }
     return false;
@@ -309,6 +304,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
   cards[at]?.classList.add("on");
   drawFeature();
   drawLegend();
+  drawDots();
   if (currentInput() === "pad") requestAnimationFrame(() => focusEl(feature));
   void accountStats().then(got => {
     stats = got;

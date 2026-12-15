@@ -6,12 +6,6 @@
 /* (the soft-edged keycaps of that era; the controls keep their flat silver and green) */
 html.dash .icon-btn, html.dash .account-chip, html.dash .btn, html.dash .chip-btn, html.dash .segmented button { border-radius: 4px; }
 
-/* ——— your tile reads like a gamer card ——— */
-.dt-me .dt-label { gap: 1px; }
-.dt-card { display: flex; align-items: center; gap: 5px; font-size: 12px !important; letter-spacing: 0.02em; }
-.dt-card svg { color: #ffd34d; flex: none; }
-.dt-card i { font-style: normal; opacity: 0.6; }
-
 /* ——— notifications: a dark capsule with a round icon, sliding up from the bottom ——— */
 /* (the holder sits at the middle of the screen; without a width of its own a message wraps at half of it) */
 html.dash .toasts { width: max-content; max-width: calc(100vw - 32px); }
