@@ -12,7 +12,7 @@ import { sfx } from "../components/sound";
 import type { RoutedPage, View, ViewContext } from "./parts";
 import { link } from "../app/router";
 import { GAMES } from "../catalog/catalog";
-import { appAutostart, appCan, appOs, deviceOs, confirmUninstall, inDesktopApp, setAppAutostart, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
+import { appAutostart, appCan, appOs, appSystems, deviceOs, confirmUninstall, inAndroidApp, inDesktopApp, onAndroid, setAppAutostart, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
 
 function setting(title: string, text: Child, control: Child): HTMLElement {
   return h("div", { class: "setting" }, h("div", null, h("b", null, title), h("small", null, text)), control);
@@ -329,6 +329,10 @@ function summary(id: Category, ctx: ViewContext): string {
 }
 
 function installRow(): HTMLElement {
+  if (inAndroidApp()) {
+    return setting("App", `You're playing in ${PLATFORM.name} for Android, version ${window.TuckzedAndroid!.version()}. It updates itself: it looks for a new version each time it opens.`,
+      h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: () => window.TuckzedAndroid!.checkForUpdate() }, icon("download", 16), "Check for updates"));
+  }
   if (inDesktopApp()) {
     const mac = appOs() === "mac";
     return setting("App", `You're playing in ${PLATFORM.name} for ${mac ? "Mac" : "Windows"}, version ${window.__TUCKZED_APP__!.version}. It updates itself, and ${mac ? "Control-Command-F" : "F11"} makes it full screen.`,
@@ -380,10 +384,11 @@ function rows(id: Category, ctx: ViewContext): Child[] {
         h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: shortcuts }, icon("keyboard", 16), "Show")),
     ];
     case "playing": return [
-      !inDesktopApp() && setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
+      !inDesktopApp() && !inAndroidApp() && setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",
         segmented<Prefs["openIn"]>("Open games", ctx.prefs.openIn, [["same", "This tab"], ["new", "New tab"]], openIn => ctx.setPrefs({ openIn }))),
-      offerDesktopApp() && setting(`${PLATFORM.name} for Windows and Mac`,
-        `The whole platform in a window of its own on your computer${deviceOs() ? ` (this one's a ${deviceOs() === "mac" ? "Mac" : "Windows PC"})` : ""}. It stays up to date with the site, and updates itself.`,
+      offerDesktopApp() && setting(`${PLATFORM.name} for ${appSystems()}`,
+        onAndroid() ? "The whole platform as an app on your phone. It stays up to date with the site, and updates itself."
+          : `The whole platform in a window of its own on your computer${deviceOs() ? ` (this one's a ${deviceOs() === "mac" ? "Mac" : "Windows PC"})` : ""}. It stays up to date with the site, and updates itself.`,
         h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: openDesktopApp }, icon("download", 16), "Download")),
       installRow(),
       appCanNotify() && setting("Notifications", "When the app isn't in front, a friend's message or invite shows as your computer's own notification.",

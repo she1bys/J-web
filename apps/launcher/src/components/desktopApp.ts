@@ -1,5 +1,6 @@
 import { DESKTOP_APP } from "../catalog/desktopApp";
 import { DESKTOP_APP_MAC } from "../catalog/desktopAppMac";
+import { ANDROID_APP } from "../catalog/androidApp";
 import { Dialog } from "./dialog";
 import { h } from "./dom";
 import { icon } from "./icons";
@@ -16,8 +17,23 @@ declare global {
     /** set by the app (desktop/src-tauri/src/main.rs): its version, and what it can do for the page */
     __TUCKZED_APP__?: { platform: string; version: string; can?: readonly string[] };
     __TAURI_INTERNALS__?: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+    /** set by the Android app (android/.../MainActivity.java) */
+    TuckzedAndroid?: { version(): string; build(): number; checkForUpdate(): void; bars(colour: string): void };
   }
 }
+
+/** This page is inside tuckzed. for Android. */
+export const inAndroidApp = (): boolean => typeof window !== "undefined" && !!window.TuckzedAndroid;
+
+/** An Android phone or tablet, in its browser: where the Android app runs. */
+export const onAndroid = (): boolean => /Android/i.test(navigator.userAgent) && !inAndroidApp();
+
+/** The Android app, as the site has it now (null: not built yet). */
+export const androidApp = ANDROID_APP && {
+  ...ANDROID_APP,
+  href: `${import.meta.env.BASE_URL}download/${ANDROID_APP.file}?v=${ANDROID_APP.versionCode}`,
+  label: `${ANDROID_APP.sizeMb} MB · version ${ANDROID_APP.version} · Android 7 or later`,
+};
 
 export type DesktopOs = "windows" | "mac";
 
@@ -128,8 +144,11 @@ export function onMac(): boolean {
 /** This computer, if it's one there's an app for. */
 export const deviceOs = (): DesktopOs | null => (onWindowsPc() ? "windows" : onMac() ? "mac" : null);
 
-/** Offer the app: not inside it, and not on a phone or tablet (where it can't be had). */
-export const offerDesktopApp = (): boolean => !inDesktopApp() && !matchMedia("(pointer: coarse)").matches;
+/** Offer the app: not inside one, and on a computer, or an Android phone or tablet (not an iPhone or iPad). */
+export const offerDesktopApp = (): boolean => !inDesktopApp() && !inAndroidApp() && (!matchMedia("(pointer: coarse)").matches || (onAndroid() && !!androidApp));
+
+/** What the app is for, in words: "Android" on an Android phone, else "Windows and Mac". */
+export const appSystems = (): string => (onAndroid() ? "Android" : "Windows and Mac");
 
 /** How to install each one (Windows and macOS ask about apps they don't know yet). */
 const STEPS: Record<DesktopOs, (b: DesktopBuild) => [string, string][]> = {
@@ -145,42 +164,57 @@ const STEPS: Record<DesktopOs, (b: DesktopBuild) => [string, string][]> = {
   ],
 };
 
-const OS_NAMES: Record<DesktopOs, string> = { windows: "Windows", mac: "Mac" };
+type AppPick = DesktopOs | "android";
+const OS_NAMES: Record<AppPick, string> = { windows: "Windows", mac: "Mac", android: "Android" };
 
-/** Get the app: this computer's is picked for you (Windows or Mac, from the browser), and the other
- * is one click away; on a computer that's neither, it asks which. Then the download and how to
- * install it. */
+/** Installing it on an Android phone: Android asks about apps that aren't from Google Play. */
+const ANDROID_STEPS = (sizeMb: string): [string, string][] => [
+  ["Download", `the app (${sizeMb} MB).`],
+  ["Open it", "from the download notification, or Files then Downloads. If Android asks, let your browser install apps, then choose Install. If Play Protect says it doesn't know the app, choose More details, then Install anyway: the app is new."],
+  ["Play", "from your home screen. Sign in once and you're set. It updates itself."],
+];
+
+/** Get the app: this device's is picked for you (Windows, Mac or Android, from the browser), and the
+ * others are one tap away; on a device that's none of them, it asks which. Then the download and
+ * how to install it. */
 export function openDesktopApp(): void {
-  const detected = deviceOs();
-  let os: DesktopOs | null = detected;
+  const detected: AppPick | null = onAndroid() ? "android" : deviceOs();
+  let os: AppPick | null = detected;
   const d = new Dialog("Get the app", "app-dialog");
+  const choices: AppPick[] = !androidApp ? ["windows", "mac"] : detected === "android" ? ["android", "windows", "mac"] : ["windows", "mac", "android"];
+  const sub: Record<AppPick, string> = { windows: "Windows 10 and 11", mac: "macOS 11 or later", android: "Android 7 or later" };
 
   const draw = () => {
-    const b = os && desktopApps[os];
-    const pick = h("div", { class: "app-os", role: "radiogroup", "aria-label": "Your computer" },
-      ...(["windows", "mac"] as const).map(o => h("button", {
+    const b = os === "android" ? null : os && desktopApps[os];
+    const a = os === "android" ? androidApp : null;
+    const pick = h("div", { class: `app-os${choices.length > 2 ? " three" : ""}`, role: "radiogroup", "aria-label": "Your device" },
+      ...choices.map(o => h("button", {
         type: "button", class: "app-os-opt", role: "radio", "aria-checked": String(o === os), "data-sfx": "pick",
         onclick: () => { if (os !== o) { os = o; draw(); d.el.querySelector<HTMLElement>(`.app-os-opt[aria-checked="true"]`)?.focus(); } },
       },
-        icon(o === "windows" ? "monitor" : "laptop", 26),
-        h("span", null, h("b", null, o === "windows" ? "Windows PC" : "Mac"),
-          h("small", null, o === detected ? "this computer" : o === "windows" ? "Windows 10 and 11" : "macOS 11 or later")))));
+        icon(o === "windows" ? "monitor" : o === "mac" ? "laptop" : "phone", 26),
+        h("span", null, h("b", null, o === "windows" ? "Windows PC" : o === "mac" ? "Mac" : "Android"),
+          h("small", null, o === detected ? (o === "android" ? "this phone" : "this computer") : sub[o])))));
+    const thisOne = detected === "android" ? "phone" : "computer";
     d.set(
       h("header", { class: "app-head" },
         h("img", { class: "app-orb", src: `${import.meta.env.BASE_URL}icons/icon-192.png`, alt: "", width: 64, height: 64 }),
-        h("span", null, h("b", null, os ? `tuckzed. for ${OS_NAMES[os]}` : "tuckzed. for your computer"),
-          h("small", null, "Every game in a window of its own, with your account, friends, parties and controller. It's always up to date with the site, and updates itself."))),
-      !detected && !os && h("p", { class: "app-ask" }, "Which computer is it for?"),
+        h("span", null, h("b", null, os ? `tuckzed. for ${OS_NAMES[os]}` : "tuckzed. for your device"),
+          h("small", null, os === "android"
+            ? "Every game as an app on your phone, with your account, friends, parties and controller. It's always up to date with the site, and updates itself."
+            : "Every game in a window of its own, with your account, friends, parties and controller. It's always up to date with the site, and updates itself."))),
+      !detected && !os && h("p", { class: "app-ask" }, "Which device is it for?"),
       pick,
-      os && os !== detected && detected && h("p", { class: "app-note" }, icon("info", 16), h("span", null, `This computer is a ${detected === "mac" ? "Mac" : "Windows PC"}: this one is for another computer.`)),
-      os && !b && h("p", { class: "app-note" }, icon("clock", 16), h("span", null, `The ${OS_NAMES[os]} app is being built: check back in a few minutes.`)),
+      os && os !== detected && detected && h("p", { class: "app-note" }, icon("info", 16), h("span", null, `This ${thisOne} is ${detected === "android" ? "an Android phone" : detected === "mac" ? "a Mac" : "a Windows PC"}: this one is for another device.`)),
+      os && os !== "android" && !b && h("p", { class: "app-note" }, icon("clock", 16), h("span", null, `The ${OS_NAMES[os]} app is being built: check back in a few minutes.`)),
       b && h("ol", { class: "app-steps" }, ...STEPS[b.os](b).map(([t, text]) => h("li", null, h("b", null, t), h("span", null, text)))),
-      b && h("div", { class: "app-actions" },
+      a && h("ol", { class: "app-steps" }, ...ANDROID_STEPS(a.sizeMb).map(([t, text]) => h("li", null, h("b", null, t), h("span", null, text)))),
+      (b || a) && h("div", { class: "app-actions" },
         h("a", {
-          class: "btn btn-primary", href: b.href, download: b.file, "data-sfx": "yay",
+          class: "btn btn-primary", href: (b ?? a)!.href, download: (b ?? a)!.file, "data-sfx": "yay",
           onclick: () => window.setTimeout(() => d.close(), 400),
-        }, icon("download", 18), `Download for ${b.name}`),
-        h("small", null, b.label)),
+        }, icon("download", 18), `Download for ${b ? b.name : "Android"}`),
+        h("small", null, (b ?? a)!.label)),
     );
   };
   draw();

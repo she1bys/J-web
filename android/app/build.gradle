@@ -1,0 +1,50 @@
+plugins {
+    id "com.android.application"
+}
+
+// The app's version: raise both to release a new one (versionCode by 1 each time). Installed apps
+// see the new one in download/android.json on the site, and update themselves (Updater.java).
+def appVersionCode = 1
+def appVersionName = "1.0.0"
+
+android {
+    namespace "com.tuckzed.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.tuckzed.app"
+        minSdk 24
+        targetSdk 35
+        versionCode appVersionCode
+        versionName appVersionName
+    }
+
+    // Signed with the release key, from the environment (android/build.sh): never in the repository.
+    signingConfigs {
+        release {
+            def store = System.getenv("ANDROID_KEYSTORE")
+            if (store) {
+                storeFile file(store)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "tuckzed"
+                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv("ANDROID_KEYSTORE") ? signingConfigs.release : null
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

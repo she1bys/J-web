@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>No internet</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; place-items: center; padding: 24px; box-sizing: border-box;
+    background: linear-gradient(#f4f5f6, #e2e4e7); color: #1d1d1f;
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center;
+  }
+  main { max-width: 340px; }
+  .logo { font-weight: 700; font-size: 34px; letter-spacing: -0.03em; margin: 0 0 26px; }
+  h1 { font-weight: 300; font-size: 30px; margin: 0 0 8px; text-transform: lowercase; }
+  p { margin: 0 0 26px; color: #5f6368; }
+  button {
+    min-width: 170px; height: 48px; padding: 0 24px; border: 0; border-radius: 4px; cursor: pointer;
+    background: linear-gradient(0deg, #738f32 0%, #8edb46 100%); color: #fff; font: 600 17px/1 inherit;
+    text-transform: lowercase; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  }
+  button:active { transform: translateY(1px); }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo">tuckzed.</div>
+  <h1>No internet</h1>
+  <p>tuckzed. needs the internet to open. Check your Wi-Fi or mobile data, then try again.</p>
+  <button type="button" onclick="TuckzedAndroid.retry()">Try again</button>
+</main>
+<script>
+  // back online: straight back in
+  addEventListener("online", function () { TuckzedAndroid.retry(); });
+</script>
+</body>
+</html>

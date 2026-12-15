@@ -108,7 +108,7 @@ function items(hooks: SearchHooks): Item[] {
 
   list.push({ kind: "action", label: "Surprise me", note: "a game picked for you", icon: "dice", words: "random any", run: () => { const g = GAMES[Math.floor(Math.random() * GAMES.length)]; if (g) play(g)(); } });
   list.push({ kind: "action", label: "Join the Discord", icon: "chat", words: "community server", run: () => openDiscord() });
-  if (offerDesktopApp()) list.push({ kind: "action", label: "Get the app", note: "tuckzed for Windows and Mac", icon: "download", words: "desktop windows mac install download", run: () => openDesktopApp() });
+  if (offerDesktopApp()) list.push({ kind: "action", label: "Get the app", note: "tuckzed for Windows, Mac and Android", icon: "download", words: "desktop windows mac android phone apk install download", run: () => openDesktopApp() });
   if (hooks.signIn && account.state.status === "guest") list.push({ kind: "action", label: "Sign in or join", note: "friends, chat and your saves everywhere", icon: "user", words: "account login register", run: () => hooks.signIn?.() });
   return list;
 }
