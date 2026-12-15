@@ -72,8 +72,8 @@ export const insigniaSlot = (userId: string): HTMLElement => h("span", { class: 
 // ——— on a profile
 
 /**
- * A player's badges, senior first, each with who gave it, when, and the note. Moderators can give
- * another and take one back. `changed` is told after either (to redraw the name's insignia). Shown
+ * A player's badges, senior first: each its picture and name, and its details when pressed.
+ * Moderators can give another, and take one back from its details. `changed` is told after either (to redraw the name's insignia). Shown
  * only when they hold one, or to a moderator.
  */
 export function badgeCard(user: { id: string; display_name: string }, mine = false, changed?: () => void): HTMLElement {
@@ -89,25 +89,39 @@ export function badgeCard(user: { id: string; display_name: string }, mine = fal
       h("h2", { class: "card-title" }, icon("rank", 20), "Badges",
         list.length ? h("small", null, list.length === 1 ? "1 badge" : `${list.length} badges`) : null, give),
       list.length
-        ? h("div", { class: "bd-list", role: "list" }, list.map(b => badgeRow(user, b, mod, () => { draw(); changed?.(); })))
+        ? h("div", { class: "bd-list", role: "list" }, list.map(b => badgeTile(user, b, mod, () => { draw(); changed?.(); })))
         : h("p", { class: "bd-none" }, `${user.display_name} hasn't been given a badge yet.`));
   }, drop);
   draw();
   return box;
 }
 
-function badgeRow(user: { id: string; display_name: string }, b: PlayerBadge, mod: boolean, done: () => void): HTMLElement {
-  return h("div", { class: `bd-row bd-${b.badge.group}`, role: "listitem" },
-    insignia(b.badge.id, 64),
-    h("div", { class: "bd-text" },
-      h("h3", null, b.badge.name),
-      h("span", { class: `bd-grade${b.badge.group === "honor" ? " bd-about" : ""}` }, describe(b.badge)),
-      b.note && h("q", { class: "bd-note" }, b.note),
-      h("small", { class: "bd-by" }, b.givenBy ? `Given by ${b.givenBy} · ${formatDate(b.givenAt)}` : `Given ${formatDate(b.givenAt)}`)),
-    mod && h("button", {
-      class: "icon-btn bd-take", type: "button", title: "Take this badge back", "aria-label": `Take back ${b.badge.name}`,
-      onclick: () => takeBox(user, b, done),
-    }, icon("trash", 18)));
+/** A badge on a profile: its picture and its name. Pressed, its details. */
+function badgeTile(user: { id: string; display_name: string }, b: PlayerBadge, mod: boolean, done: () => void): HTMLElement {
+  return h("button", {
+    class: `bd-tile bd-${b.badge.group}`, type: "button", role: "listitem", "aria-label": `${b.badge.name}: details`,
+    onclick: () => badgeDetails(user, b, mod, done),
+  }, insignia(b.badge.id, 76, ""), h("span", { class: "bd-tile-name" }, b.badge.name));
+}
+
+/** A badge's details: what it is, the note it came with, when; a moderator can take it back here. */
+function badgeDetails(user: { id: string; display_name: string }, b: PlayerBadge, mod: boolean, done: () => void): void {
+  const honored = b.badge.group === "honor";
+  const d = new Dialog(b.badge.name, "bd-promo bd-detail");
+  d.set(
+    h("div", { class: "bd-promo-stage" }, insignia(b.badge.id, 132)),
+    h("p", { class: "bd-promo-kicker" }, honored ? "Honor" : BADGE_GROUPS.find(g => g.id === b.badge.group)?.title ?? "Rank"),
+    h("h2", null, b.badge.name),
+    h("p", { class: `bd-promo-grade${honored ? " bd-about" : ""}` }, describe(b.badge)),
+    b.note && h("q", { class: "bd-note" }, b.note),
+    h("p", { class: "bd-promo-by" }, `Given ${formatDate(b.givenAt)}`),
+    h("div", { class: "dialog-actions" },
+      mod && h("button", {
+        class: "btn btn-danger", type: "button",
+        onclick: () => { d.close(); takeBox(user, b, done); },
+      }, icon("trash", 18), "Take it back"),
+      h("button", { class: "btn btn-accent", type: "button", onclick: () => d.close() }, "Close")));
+  d.open();
 }
 
 function takeBox(user: { id: string; display_name: string }, b: PlayerBadge, done: () => void): void {
