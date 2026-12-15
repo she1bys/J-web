@@ -15,6 +15,7 @@ import { toast } from "../components/toast";
 import { welcomeBack } from "../components/welcomeBack";
 import { TROPHY_EVENT, startTrophySync, trophyCounts } from "@joanagame/shared/trophies";
 import { trophyScore } from "../components/trophy";
+import { notifyButton } from "../components/notifications";
 import { searchButton, openQuickSearch, wireQuickSearch, type SearchHooks } from "../components/quickSearch";
 import { gameById } from "../catalog/catalog";
 import { watchBadges } from "../views/badges";
@@ -306,7 +307,7 @@ export class Launcher {
       h("div", { class: "top-right" },
         // The guide, where it can be seen: it's also the controller's View button, and G.
         h("button", { class: "qs-btn guide-btn", type: "button", "aria-label": "Guide (G)", title: "Guide (G)", "data-sfx": "", onclick: () => this.guide() }, icon("gamepad", 20)),
-        searchButton(this.search), this.clock(), this.chipSlot));
+        notifyButton(), searchButton(this.search), this.clock(), this.chipSlot));
     this.pills.append(...NAV.map(n => this.navLink(n.path, n.label, n.icon, "pill")), this.tabBar);
     window.addEventListener("resize", () => placeTabBar(this.pills, this.tabBar));
     void document.fonts?.ready.then(() => placeTabBar(this.pills, this.tabBar));

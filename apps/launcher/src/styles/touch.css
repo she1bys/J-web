@@ -61,11 +61,6 @@ button, .btn, .pill, .tab-link, .tab, .chip-btn, .segmented, .icon-btn, .tile, .
   .tab-link:active { background: rgb(0 0 0 / 0.05); }
 }
 
-/* rows that scroll sideways settle on a whole tile, like a phone's own carousels */
-@media (max-width: 720px) and (pointer: coarse) {
-  html.dash .filters .chips { scroll-snap-type: x proximity; }
-  html.dash .filters .chip { scroll-snap-align: start; }
-}
 
 /* phones: every page ends clear of the tab bar, whatever else sets its bottom space (Home's own,
    controller hints); the game page and a chat set theirs themselves */

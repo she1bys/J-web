@@ -107,10 +107,14 @@ html[data-motion="less"] .sys-panel.sys-in :is(.sys-body, .sys-head) { animation
 @keyframes pivot-in { from { opacity: 0; transform: translateX(var(--from, 18px)); } }
 html[data-motion="less"] .pivot-part.pivot-in { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pivot-part.pivot-in { animation: none; } }
+/* phones: one row, every pivot an equal share, its icon over a short word (never two rows) */
 @media (max-width: 720px) {
-  .pivot-tabs { gap: 0 18px; }
-  .pivot-tab { font-size: 19px; height: 44px; gap: 6px; }
-  .pivot-tab svg { width: 16px; height: 16px; }
+  .pivot-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .pivot-tab { flex-direction: column; justify-content: center; height: 58px; gap: 5px; padding: 0 4px; min-width: 0; font-size: 14px; }
+  .pivot-tab > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pivot-tab svg { width: 20px; height: 20px; flex: none; }
+  .pivot-tab small { position: absolute; top: 5px; left: calc(50% + 13px); font-size: 11px; }
+  .pivot-tab::after { left: 18%; right: 18%; }
 }
 /* (inside a pivot, a panel's own title bar would only say the pivot's word again) */
 .me-pivot .pivot-part > .card-pad > .card-title:first-child { display: none; }

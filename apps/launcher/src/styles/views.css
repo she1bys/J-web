@@ -21,14 +21,6 @@
 .tile .tile-play { position: absolute; z-index: 3; right: 16px; top: 16px; height: 42px; padding: 0 18px; font-size: 15px; opacity: 0; transform: translateY(6px); transition: opacity var(--mid) var(--ease), transform var(--mid) var(--ease), background var(--fast), border-color var(--fast); }
 .tile:hover .tile-play, .tile:focus-within .tile-play { opacity: 1; transform: none; }
 @media (hover: none) { .tile .tile-play { opacity: 1; transform: none; } }
-.tile-soon {
-  display: grid; place-items: center; align-content: center; gap: 14px; text-align: center; padding: 30px; min-height: 300px;
-  background: rgb(255 255 255 / 0.03); color: var(--muted);
-}
-.tile-soon { box-shadow: none; }
-.tile-soon:hover { outline-color: transparent; }
-.tile-soon b { color: var(--ink-2); font: 800 24px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
-.soon-q { display: grid; place-items: center; width: 72px; height: 72px; font: 800 40px/1 var(--display); color: var(--ink-2); background: rgb(255 255 255 / 0.06); }
 
 /* ---------- Jump back in ---------- */
 .rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(270px, 340px); gap: 16px; overflow-x: auto; padding: 4px 4px 14px; margin: -4px; scroll-snap-type: x mandatory; }

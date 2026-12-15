@@ -11,6 +11,7 @@ import { playerTrophies, type EarnedTrophy } from "@joanagame/shared/trophies";
 import { act, confirmRemove, signedOut, statusLine } from "./social";
 import { forumActivityCard } from "./forums";
 import { badgeCard, nameInsignia } from "./badges";
+import { ghostBlock } from "../components/ghost";
 
 /**
  * Another player's profile (/players/<username>): their gamercard (big avatar on its lit stage,
@@ -30,7 +31,7 @@ export const PlayerView: View = ctx => {
     page.append(signedOut());
     return page;
   }
-  const body = h("div", null, h("div", { class: "card skeleton", style: { height: "360px" } }));
+  const body = h("div", null, ghostBlock(360, "card"));
   page.append(body);
 
   void social.player(name).then(p => {

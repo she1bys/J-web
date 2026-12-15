@@ -24,6 +24,7 @@ import "./styles/touch.css";
 import "./styles/retro.css";
 // the home dashboard's live tiles: gamercard, friends, forums, activity
 import "./styles/home.css";
+import "./styles/polish.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
 import { startRouter } from "./app/router";

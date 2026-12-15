@@ -1,4 +1,4 @@
-import { PLATFORM, forumShareBody, isOnline, social, timeAgo, type Friend } from "@joanagame/shared";
+import { PLATFORM, avatarImg, forumShareBody, isOnline, social, timeAgo, type Friend } from "@joanagame/shared";
 import {
   ForumsUnavailable, POSTS_PER_PAGE, POST_MAX, THREADS_PER_PAGE, TITLE_MAX,
   amModerator, boardThreads, forumActivity, knownPeople, moreFromBoard, peopleActivity, popularThreads, postCounts, closeReport, countView, deletePost, editPost, firstNewPost, followThread, followedThreads, forumBoards,
@@ -16,6 +16,7 @@ import { h, type Child } from "../components/dom";
 import { icon } from "../components/icons";
 import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
+import { ghostRows } from "../components/ghost";
 import { bg, empty, type RoutedPage, type View, type ViewContext } from "./parts";
 import { profileLink } from "./social";
 import { fillNameInsignia, insigniaSlot } from "./badges";
@@ -388,7 +389,28 @@ function sendBox(t: Thread): void {
 // ——— the page ———
 
 function loading(): HTMLElement {
-  return h("div", { class: "fm-loading", "aria-busy": "true" }, Array.from({ length: 5 }, () => h("span", { class: "skeleton" })));
+  return ghostRows(4, { className: "fm-loading" });
+}
+
+/**
+ * On a phone the side panels sit under the boards: each folds to its title bar, with a button to
+ * open it (Following starts open). On a wider screen the button isn't there and they all show.
+ */
+function foldOnPhone(side: Element | null): void {
+  for (const card of side?.querySelectorAll<HTMLElement>(":scope > section.card") ?? []) {
+    const title = card.querySelector(":scope > .card-title");
+    if (!title) continue;
+    const open = title.textContent === "Following";
+    card.classList.add("fm-fold");
+    card.classList.toggle("open", open);
+    const btn = h("button", { class: "fm-fold-btn", type: "button", "aria-expanded": String(open), "aria-label": `Show ${title.textContent}`, "data-sfx": "pick" }, icon("down", 18));
+    btn.addEventListener("click", () => {
+      const now = !card.classList.contains("open");
+      card.classList.toggle("open", now);
+      btn.setAttribute("aria-expanded", String(now));
+    });
+    title.append(btn);
+  }
 }
 
 /** The forums can't be shown: accounts off, not set up, or something went wrong. */
@@ -477,6 +499,7 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
         popular,
         h("section", { class: "card" }, h("h2", { class: "card-title" }, icon("clock", 20), "Latest"), latestBox))));
 
+  foldOnPhone(page.querySelector(".fm-side"));
   const retry = () => front(page, ctx, signedIn);
   void forumBoards().then(boards => {
     const map = new Map(boards.map(b => [b.id, b]));
@@ -492,8 +515,9 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
         h("span", { class: "fm-bt" }, h("b", null, b.title, b.modsOnly && h("span", { class: "fm-badge lock", title: "Only moderators start threads here" }, icon("lock", 12))), h("small", null, b.blurb)),
         h("span", { class: "fm-num hide-phone" }, h("b", null, b.threads.toLocaleString()), h("small", null, b.threads === 1 ? "thread" : "threads")),
         h("span", { class: "fm-num hide-phone" }, h("b", null, b.posts.toLocaleString()), h("small", null, b.posts === 1 ? "post" : "posts")),
-        h("span", { class: "fm-last" }, b.last
-          ? [h("small", { class: "fm-last-title" }, b.last.title), h("small", null, `${ago(b.last.at)}${b.last.by ? ` · ${b.last.by.display_name}` : ""}`)]
+        h("span", { class: `fm-last${b.last?.by ? " with-pic" : ""}` }, b.last
+          ? [b.last.by && h("span", { class: "fm-last-pic", title: b.last.by.display_name }, avatarImg(b.last.by.pic, 32)),
+            h("span", { class: "fm-last-text" }, h("small", { class: "fm-last-title" }, b.last.title), h("small", null, `${ago(b.last.at)}${b.last.by ? ` · ${b.last.by.display_name}` : ""}`))]
           : h("small", null, "no threads yet"))));
     const readAll = boards.some(isNew) && h("button", {
       class: "fm-readall", type: "button", "data-sfx": "pick",

@@ -1,4 +1,5 @@
-import type { AccountState } from "@joanagame/shared";
+import { recentActivity, timeAgo, type AccountState } from "@joanagame/shared";
+import { trophyProgress, trophySet } from "@joanagame/shared/trophies";
 import { CONTROL_LABELS, formatDate, playUrl, type Game } from "../catalog/catalog";
 import type { Prefs } from "../app/prefs";
 import { link, type Route } from "../app/router";
@@ -64,31 +65,37 @@ export function isUpdated(game: Game, days = 14): boolean {
   return !isNew(game) && Date.now() - new Date(`${game.updated}T12:00:00`).getTime() < days * 864e5;
 }
 
-/** A big game tile: leans towards the pointer, the picture drifts, and Play pops up. */
+/**
+ * A big game tile: leans towards the pointer, the picture drifts, and Play pops up. Once you've
+ * played it, it shows how far along its trophies you are and when you last played, and Play
+ * becomes Continue, straight back into what you were doing. A spot at its top left is kept for the
+ * faces of friends playing it now (filled by the Games page).
+ */
 export function gameTile(game: Game, prefs: Prefs): HTMLElement {
   const tag = isNew(game) ? h("span", { class: "sticker" }, "New") : isUpdated(game) ? h("span", { class: "sticker" }, "Updated") : null;
-  const tile = h("article", { class: "tile", style: tint(game) },
+  const last = recentActivity().find(a => a.game === game.id);
+  const p = trophySet(game.id) ? trophyProgress(game.id) : null;
+  const you = (last || (p && p.earned > 0)) && h("div", { class: "tile-you" },
+    p && h("span", { class: "tile-tro", "aria-label": `${p.earned} of ${p.total} trophies` }, icon("trophy", 14), `${p.earned}/${p.total}`,
+      h("i", { "aria-hidden": "true" }, h("b", { style: { width: `${Math.round(p.share * 100)}%` } }))),
+    last && h("span", null, icon("history", 14), `played ${timeAgo(last.at)}`));
+  const tile = h("article", { class: `tile${last ? " tile-played" : ""}`, style: tint(game), "data-game": game.id },
     h("a", { class: "tile-link", href: link(`games/${game.id}`), "aria-label": `${game.title}: details`, "data-sfx": "nav" },
       h("div", { class: `tile-cover${game.coverUrl ? "" : " no-art"}` },
-        h("div", { class: "tile-img", style: bg(game.coverSmall) }), tag),
+        h("div", { class: "tile-img", style: bg(game.coverSmall) }), tag, h("span", { class: "tile-friends", hidden: true })),
       h("div", { class: "tile-body" },
         h("h3", null, game.title),
         h("p", null, game.tagline),
+        you,
         h("div", { class: "tile-meta" },
           h("span", null, icon("users", 16), game.players.max > 1 ? `1–${game.players.max}` : "1"),
           game.offline && h("span", { title: "Works offline too" }, icon("offline", 16), "Offline too"),
           h("span", { "aria-label": game.controls.map(c => CONTROL_LABELS[c].label).join(", ") }, game.controls.map(c => icon(CONTROL_LABELS[c].icon, 16)))))),
-    playLink(game, prefs, { className: "btn btn-accent tile-play", label: "Play" }),
+    playLink(game, prefs, { className: "btn btn-accent tile-play", label: last ? "Continue" : "Play", resume: last?.resume }),
   );
   // A controller chooses the tile, and plays it with X (no stop on the little Play button).
   tile.querySelector(".tile-play")?.setAttribute("data-pad-skip", "");
   return tile;
-}
-
-export function soonTile(): HTMLElement {
-  return h("div", { class: "tile tile-soon" },
-    h("div", { class: "soon-q", "aria-hidden": "true" }, "?"),
-    h("b", null, "More games soon"));
 }
 
 /** A big banner for a game, with its cover behind it. */

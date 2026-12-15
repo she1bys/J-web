@@ -255,15 +255,16 @@ html.dash .filters .chips { flex: 1 1 auto; min-width: 0; }
 html.dash .head-tools { display: flex; align-items: center; gap: 12px; flex: 1 1 320px; min-width: 0; max-width: 680px; margin-left: auto; margin-bottom: 4px; }
 html.dash .head-tools .big-search { flex: 1 1 auto; min-width: 0; max-width: none; margin: 0; }
 html.dash .head-tools .select { flex: none; height: 54px; }
+html.dash .head-sels { display: contents; }
+html.dash .genre-sel { display: none; }
 @media (max-width: 720px) {
-  html.dash .filters { flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
-  /* the genres: one row that scrolls sideways, running to the screen's edges */
-  html.dash .filters .chips { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -6px -16px; padding: 6px 16px; scroll-padding: 0 16px; }
-  html.dash .filters .chips::-webkit-scrollbar { display: none; }
-  html.dash .filters .chip { flex: none; }
-  html.dash .head-tools { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; max-width: none; }
+  /* the genres become a menu beside the sort: nothing to scroll sideways */
+  html.dash .filters { display: none; }
+  html.dash .head-tools { flex: 1 1 100%; flex-wrap: wrap; max-width: none; }
   html.dash .head-tools .big-search { flex: 1 1 100%; }
-  html.dash .head-tools .select { height: 40px; font-size: 14px; }
+  html.dash .head-sels { display: flex; gap: 10px; flex: 1 1 100%; min-width: 0; }
+  html.dash .head-sels .select { flex: 1 1 0; min-width: 0; height: 44px; font-size: 15px; }
+  html.dash .genre-sel { display: block; }
 }
 /* a long value in the facts wraps into even lines, not one word left over */
 html.dash .facts dt { flex: none; white-space: nowrap; }
@@ -331,7 +332,8 @@ html.dash .tile p {
 }
 html.dash .tile:hover p, html.dash .tile:focus-within p { max-height: 3em; opacity: 1; margin: 0; }
 /* (the words keep clear of Play while it's showing) */
-html.dash .tile:hover :is(p, .tile-meta), html.dash .tile:focus-within :is(p, .tile-meta) { margin-right: 108px; }
+html.dash .tile:hover :is(p, .tile-meta, .tile-you), html.dash .tile:focus-within :is(p, .tile-meta, .tile-you) { margin-right: 108px; }
+html.dash .tile.tile-played:hover :is(p, .tile-meta, .tile-you), html.dash .tile.tile-played:focus-within :is(p, .tile-meta, .tile-you) { margin-right: 142px; }
 html.dash .tile-meta { display: flex; gap: 14px; margin: 0; color: rgb(255 255 255 / 0.78); font: 500 13px/1 var(--font); letter-spacing: 0; text-transform: lowercase; }
 html.dash .tile-meta svg { opacity: 0.9; }
 /* Play: a green button low on the right, there when you're on the tile */
@@ -341,13 +343,7 @@ html.dash .tile .tile-play {
   box-shadow: 0 4px 12px -2px rgb(0 0 0 / 0.45);
 }
 html.dash .tile .tile-play:hover, html.dash .tile .tile-play:focus-visible { background: var(--dash-green-hi); color: #fff; box-shadow: 0 0 0 2px #fff, 0 4px 14px -2px rgb(0 0 0 / 0.5); }
-@media (hover: none) { html.dash .tile p { max-height: none; opacity: 1; margin: 0; -webkit-line-clamp: 1; } html.dash .tile :is(p, .tile-meta) { margin-right: 108px; } }
-/* "more games soon": an empty slot, as on the console */
-html.dash .tile-soon { aspect-ratio: 16 / 10; min-height: 0; padding: 0; gap: 10px; background: linear-gradient(160deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.25)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 1px 2px rgb(0 0 0 / 0.08); }
-html.dash .tile-soon:hover { transform: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 1px 2px rgb(0 0 0 / 0.08); }
-html.dash .tile-soon:hover::after { border-color: transparent; }
-html.dash .tile-soon b { color: var(--dash-ink-2); font: 300 24px/1 var(--font); text-transform: lowercase; letter-spacing: -0.01em; }
-html.dash .soon-q { width: 60px; height: 60px; background: rgb(0 0 0 / 0.06); color: var(--dash-ink-2); font: 300 38px/1 var(--font); }
+@media (hover: none) { html.dash .tile p { max-height: none; opacity: 1; margin: 0; -webkit-line-clamp: 1; } html.dash .tile :is(p, .tile-meta, .tile-you) { margin-right: 108px; } html.dash .tile.tile-played :is(p, .tile-meta, .tile-you) { margin-right: 142px; } }
 @media (max-width: 720px) { html.dash .tiles { gap: 16px; } }
 
 html.dash .setting .segmented { flex: none; }

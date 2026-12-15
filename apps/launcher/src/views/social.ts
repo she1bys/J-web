@@ -3,7 +3,7 @@ import {
   forumShare, forumShareBody, inviteBody, inviteGame, inviteJoin, isMuted, party, partyInvite, pinnedMessage, setMuted, setPinned, social, timeAgo,
   type Friend, type Message, type Player, type SocialState,
 } from "@joanagame/shared";
-import { followedThreads, forumsEnabled, latestThreads, type Thread } from "@joanagame/shared/forums";
+import { followedThreads, forumsEnabled, latestThreads, type ForumAuthor, type Thread } from "@joanagame/shared/forums";
 import { GAMES, gameById } from "../catalog/catalog";
 import type { Prefs } from "../app/prefs";
 import { link, navigate } from "../app/router";
@@ -16,6 +16,7 @@ import { holdParty } from "../components/partySlot";
 import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
 import { reducedMotion } from "../components/motion";
+import { ghostRows } from "../components/ghost";
 import { bg, empty, playLink, type RoutedPage, type View } from "./parts";
 import { friendsOnForums } from "./forums";
 
@@ -300,7 +301,50 @@ function friendsBlade(s: SocialState, chosen: string | undefined, mem: ListMemor
   mem.rows = rows;
   mem.online = new Map(s.friends.map(f => [f.id, f.online]));
   mem.unread = new Map(s.friends.map(f => [f.id, s.unread[f.id] ?? 0]));
+  const maybe = mightKnow(s);
+  if (maybe) body.push(maybe);
   return h("div", { class: "fl-body" }, body);
+}
+
+/** People seen in the forums lately (asked again after five minutes at most). */
+let forumFolk: { at: number; list: Promise<ForumAuthor[]> } | null = null;
+const forumPeople = (): Promise<ForumAuthor[]> => {
+  if (!forumFolk || Date.now() - forumFolk.at > 5 * 60e3) {
+    forumFolk = {
+      at: Date.now(),
+      list: latestThreads(30).then(ts => {
+        const seen = new Map<string, ForumAuthor>();
+        for (const t of ts) for (const p of [t.lastPostBy, t.author]) if (p && !seen.has(p.id)) seen.set(p.id, p);
+        return [...seen.values()];
+      }).catch(() => []),
+    };
+  }
+  return forumFolk.list;
+};
+
+/**
+ * Under the friends: a few people from the forums who aren't your friends yet, each with Add (hidden
+ * while there's no one to suggest).
+ */
+function mightKnow(s: SocialState): HTMLElement | null {
+  if (!forumsEnabled() || s.status !== "ready") return null;
+  const box = h("div", { class: "fl-suggest", hidden: true });
+  const skip = new Set([account.state.userId, ...s.friends.map(f => f.id), ...s.incoming.map(f => f.id), ...s.outgoing.map(f => f.id)]);
+  void forumPeople().then(list => {
+    const pick = list.filter(p => !skip.has(p.id)).slice(0, 4);
+    if (!pick.length) return;
+    box.hidden = false;
+    box.replaceChildren(
+      h("h3", { class: "fl-head" }, "People you might know", h("span", { class: "fl-count" }, "from the forums")),
+      ...pick.map(p => h("div", { class: "fl-row fl-sent fl-maybe", "data-pad-row": "" },
+        pic(p.pic, 40),
+        h("a", { class: "fl-who fl-link", href: profileLink(p.username), "data-sfx": "nav", title: "See their profile" }, h("b", null, p.display_name), h("small", null, `@${p.username}`)),
+        h("button", {
+          class: "btn btn-sm btn-accent", type: "button", "aria-label": `Add ${p.display_name} as a friend`,
+          onclick: (e: Event) => void rowAct(e, () => social.add(p.username), `Friend request sent to ${p.display_name}`).then(ok => ok && sfx("yay")),
+        }, icon("userPlus", 16), h("span", { class: "hide-narrow" }, "Add")))));
+  });
+  return box;
 }
 
 /**
@@ -951,7 +995,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     gameBtn.setAttribute("aria-expanded", String(kind === "game"));
     forumBtn?.setAttribute("aria-expanded", String(kind === "forum"));
     if (kind === "forum") {
-      const list = h("div", { class: "tray-threads", role: "list" }, h("div", { class: "skeleton tray-skel" }), h("div", { class: "skeleton tray-skel" }));
+      const list = h("div", { class: "tray-threads", role: "list" }, ghostRows(2, { pic: false }));
       tray.replaceChildren(h("p", { class: "tray-label" }, `Share a forum thread with ${f.display_name}`), list);
       void keep("share-threads", async () => {
         const [mine, latest] = await Promise.all([followedThreads(4).catch(() => [] as Thread[]), latestThreads(6)]);
@@ -1479,7 +1523,7 @@ export const SocialView: View = ctx => {
   let chosen = ctx.route.parts[1];
   const blade = h("section", { class: "card friends-blade", "aria-label": "Friends" },
     h("h2", { class: "card-title" }, icon("users", 20), "Friends"),
-    h("div", { class: "fl-body" }, h("div", { class: "skeleton fl-skel" }), h("div", { class: "skeleton fl-skel" }), h("div", { class: "skeleton fl-skel" })));
+    h("div", { class: "fl-body" }, ghostRows(5, { className: "fl-ghost" })));
   // (with a lot of friends: a box to find one by name)
   const findIn = h("input", { class: "field fl-find-in", type: "search", placeholder: "Find a friend", "aria-label": "Find a friend", autocomplete: "off", spellcheck: "false" });
   const find = h("div", { class: "fl-find", hidden: true }, icon("search", 16), findIn);
@@ -1564,7 +1608,7 @@ export const SocialView: View = ctx => {
     } else if (s.status === "error") {
       showSide("error", () => h("div", { class: "card chat-blade chat-empty" }, empty("offline", "Can't reach your friends", s.error ?? "Check your connection and try again.", h("button", { class: "btn btn-sm", type: "button", onclick: () => void social.refresh() }, "Try again"))));
     } else {
-      showSide("loading", () => h("div", { class: "card chat-blade chat-empty" }, h("div", { class: "skeleton", style: { height: "100%", minHeight: "320px" } })));
+      showSide("loading", () => h("div", { class: "card chat-blade chat-empty" }, ghostRows(6, { className: "chat-ghost" })));
     }
   };
 

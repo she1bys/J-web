@@ -1,0 +1,196 @@
+/*
+ * The pages' second pass: loading rows that shimmer, the game page's side panels, the Games page's
+ * tiles with your progress, the notification centre, the Me page's gamercard, Social's people you
+ * might know, and the forums' board rows.
+ */
+
+/* ——— waiting: grey rows that shimmer (components/ghost.ts) ——— */
+.ghost-rows { display: grid; gap: 4px; }
+.ghost-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; pointer-events: none; }
+.ghost-row > .ghost-pic { flex: none; width: 36px; height: 36px; border-radius: 4px; }
+.ghost-row > span { flex: 1; display: grid; gap: 7px; }
+.ghost-row > span i { height: 11px; width: 72%; border-radius: 3px; }
+.ghost-row > span i + i { width: 38%; }
+.ghost-row i, .ghost-block {
+  display: block; background: linear-gradient(90deg, #dde0e3, #eceef0, #dde0e3); background-size: 200% 100%;
+  animation: home-shimmer 1.4s linear infinite;
+}
+.ghost-block { border-radius: 4px; }
+.gp-ghost { margin: 4px 10px 10px; }
+html[data-motion="less"] :is(.ghost-row i, .ghost-block) { animation: none; }
+@media (prefers-reduced-motion: reduce) { :is(.ghost-row i, .ghost-block) { animation: none; } }
+
+/* ——— the game page: Share beside Play, and the side panels ——— */
+.hero-actions { align-items: center; }
+.hero-share { flex: none; }
+.gp-trophies { display: grid; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border-radius: 3px; background: rgb(255 255 255 / 0.55); color: var(--dash-ink); text-decoration: none; outline: none; transition: background 0.12s linear, box-shadow 0.12s linear; }
+.gp-trophies:hover, .gp-trophies:focus-visible, html[data-input="pad"] .gp-trophies:focus { background: #fff; box-shadow: 0 0 0 2px var(--dash-green-hi), 0 0 12px rgb(111 210 60 / 0.4); }
+.gp-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gp-head > svg { flex: none; color: #c99a17; }
+.gp-head b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-head small { flex: none; font-weight: 600; color: #2f7d14; }
+.gp-trophies .gs-bar { max-width: none; height: 6px; margin: 0; border-radius: 3px; }
+.gp-resume { display: grid; gap: 8px; margin-top: 14px; }
+.gp-resume > b { font-size: 13px; color: var(--muted); }
+.gp-resume .btn { justify-content: flex-start; min-width: 0; }
+.gp-resume .btn > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.gp-resume .btn > small { flex: none; font-weight: 500; opacity: 0.7; }
+.fh-name small.fh-now { color: #2f7d14; opacity: 1; font-weight: 600; }
+.fh-row:hover .fh-name small.fh-now, .fh-row:focus-visible .fh-name small.fh-now { color: #fff; }
+.gf-list { display: grid; gap: 2px; }
+.gf-row { position: relative; display: grid; gap: 3px; padding: 8px 10px 8px 12px; border-radius: 3px; color: var(--dash-ink); text-decoration: none; outline: none; transition: background 0.12s linear, box-shadow 0.12s linear; }
+.gf-row:hover, .gf-row:focus-visible, html[data-input="pad"] .gf-row:focus { background: #fff; box-shadow: 0 0 0 2px var(--dash-green-hi), 0 0 12px rgb(111 210 60 / 0.4); }
+.gf-row b { font-weight: 600; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gf-row small { font-size: 12.5px; color: #7a8086; }
+.gf-row.unread::before { content: ""; position: absolute; left: 2px; top: 14px; width: 6px; height: 6px; border-radius: 50%; background: var(--dash-green); }
+.gf-none { margin: 4px 10px; color: var(--dash-ink-2); }
+.gf-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.gf-foot .btn { flex: 1 1 auto; justify-content: center; }
+
+/* ——— the Me page: one gamercard (level, score and a quiet line of facts), then what's recent ——— */
+.me-gamer { display: grid; gap: 14px; min-width: 0; }
+.me-level { display: grid; gap: 7px; max-width: 460px; }
+.me-level-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }
+.me-level-top > b { font: 600 20px/1 var(--font); color: var(--dash-ink); }
+.me-level-top > span { font-size: 14px; color: #5f656b; white-space: nowrap; }
+.me-level-top > span b { font-weight: 700; color: var(--dash-ink); }
+.me-level > small { font-size: 12.5px; color: #7a8086; }
+.me-meter { height: 10px; border-radius: 5px; overflow: hidden; background: rgb(0 0 0 / 0.12); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25); }
+.me-meter span {
+  display: block; height: 100%; width: max(8px, calc(var(--along) * 100%)); border-radius: 5px;
+  background: linear-gradient(180deg, #b6f36c 0%, #6cc02a 50%, #4f9f1e 100%); box-shadow: 0 0 8px rgb(126 214 62 / 0.5);
+  transform-origin: left; animation: tc-fill 0.9s var(--ease) 0.25s both;
+}
+.me-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; color: #5f656b; }
+.me-facts li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.me-facts svg { flex: none; color: #3a8a12; }
+.me-facts b { font-weight: 700; color: var(--dash-ink); }
+.me-friends { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; margin: -4px -8px; border-radius: 3px; color: inherit; text-decoration: none; outline: none; transition: background 0.12s linear, box-shadow 0.12s linear; }
+.me-friends:hover, .me-friends:focus-visible, html[data-input="pad"] .me-friends:focus { background: #fff; box-shadow: 0 0 0 2px var(--dash-green-hi); }
+.me-friends .gl-faces { display: inline-flex; margin-left: 2px; }
+.me-friends .gl-faces:empty { display: none; }
+.me-friends .gl-faces img { width: 22px; height: 22px; box-shadow: 0 0 0 2px #fff; }
+.me-friends .gl-faces img + img { margin-left: -5px; }
+html[data-motion="less"] .me-meter span { animation: none; }
+@media (prefers-reduced-motion: reduce) { .me-meter span { animation: none; } }
+
+.me-recent { margin-top: 22px; }
+.mr-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 22px; }
+.mr-col { min-width: 0; }
+.mr-col > h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; padding: 0 10px; font: 600 13px/1.2 var(--font); text-transform: lowercase; color: #5f656b; }
+.mr-col > h3 svg { color: #3a8a12; }
+.mr-list { display: grid; gap: 2px; }
+.mr-row { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 3px; color: var(--dash-ink); text-decoration: none; outline: none; transition: background 0.12s linear, box-shadow 0.12s linear; }
+.mr-row:hover, .mr-row:focus-visible, html[data-input="pad"] .mr-row:focus { background: #fff; box-shadow: 0 0 0 2px var(--dash-green-hi), 0 0 12px rgb(111 210 60 / 0.4); }
+.mr-art { flex: none; width: 56px; aspect-ratio: 16 / 10; background: center / cover no-repeat var(--dash-tile); border-radius: 2px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); }
+.mr-trophy { flex: none; line-height: 0; }
+.mr-trophy svg { width: 30px; height: 30px; display: block; }
+.mr-dot { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: var(--dash-green); color: #fff; }
+.mr-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.mr-text b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-text small { font-size: 12.5px; color: #7a8086; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ——— the Games page's tiles: your progress, and friends in the game now ——— */
+html.dash .tile-you { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; min-width: 0; color: rgb(255 255 255 / 0.9); font: 500 13px/1 var(--font); text-transform: lowercase; transition: margin 0.3s var(--ease); }
+html.dash .tile-you > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+html.dash .tile-tro > svg { color: #f3c94a; }
+html.dash .tile-tro > i { display: block; width: 46px; height: 4px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.25); }
+html.dash .tile-tro > i b { display: block; height: 100%; min-width: 3px; background: linear-gradient(90deg, #6cc02a, #b6f36c); }
+html.dash .tile-friends {
+  position: absolute; z-index: 2; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 0; height: 32px; padding: 0 10px 0 3px;
+  border-radius: 16px; background: rgb(0 0 0 / 0.62); color: #fff; font: 500 12.5px/1 var(--font); text-transform: lowercase; white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(142 219 70 / 0.65);
+}
+html.dash .tile-friends[hidden] { display: none; }
+html.dash .tile-friends img { width: 26px; height: 26px; border-radius: 50%; box-shadow: 0 0 0 2px #2f7d14; }
+html.dash .tile-friends img + img { margin-left: -7px; }
+html.dash .tile-friends img:last-of-type { margin-right: 6px; }
+
+/* ——— the notification centre (components/notifications.ts): a bell with a count, and a panel down
+   the right side in the guide's silver, a dark bar over it ——— */
+.nc-btn { position: relative; }
+.nc-btn[hidden] { display: none; }
+.nc-count {
+  position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  display: grid; place-items: center; background: linear-gradient(#8be04e, #4c9a22); color: #fff; font: 700 11.5px/1 var(--font);
+  box-shadow: 0 0 0 2px #fff, 0 2px 6px rgb(0 0 0 / 0.35); pointer-events: none;
+}
+.nc-count[hidden] { display: none; }
+.nc-btn.ring svg { animation: nc-ring 0.7s var(--ease); transform-origin: 50% 10%; }
+@keyframes nc-ring { 20% { rotate: 14deg; } 40% { rotate: -11deg; } 60% { rotate: 7deg; } 80% { rotate: -3deg; } }
+html[data-motion="less"] .nc-btn.ring svg { animation: none; }
+@media (prefers-reduced-motion: reduce) { .nc-btn.ring svg { animation: none; } }
+
+html.dash .dialog.nc {
+  width: min(420px, 100vw); max-width: 100vw; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0;
+  border: 0; border-radius: 0; overflow: hidden;
+  background: linear-gradient(180deg, #eef1f3 0%, #dde3e7 55%, #c6cfd5 100%);
+  box-shadow: -1px 0 0 rgb(0 0 0 / 0.25), -18px 0 50px -10px rgb(0 0 0 / 0.55);
+}
+html.dash .dialog.nc[open] { animation: nc-in 0.24s var(--ease); }
+@keyframes nc-in { from { opacity: 0; transform: translateX(24px); } }
+html.dash .dialog.nc::backdrop { background: rgb(20 24 27 / 0.4); backdrop-filter: blur(2px); }
+html.dash .dialog.nc .dialog-close { top: 10px; margin: 0; right: 10px; z-index: 2; width: 44px; height: 44px; border: 0; background: none; box-shadow: none; color: #fff; }
+html.dash .dialog.nc .dialog-close:hover, html.dash .dialog.nc .dialog-close:focus-visible { background: rgb(255 255 255 / 0.14); color: #fff; }
+html.dash .dialog.nc .dialog-body { padding: 0; height: 100%; display: flex; flex-direction: column; }
+html.dash .dialog.nc .dialog-body::before { display: none; }
+html[data-motion="less"] .dialog.nc[open] { animation: none; }
+@media (prefers-reduced-motion: reduce) { html.dash .dialog.nc[open] { animation: none; } }
+.nc-head {
+  flex: none; display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 64px 0 20px;
+  background: linear-gradient(180deg, #3a4449, #232b2f); color: #fff; box-shadow: inset 0 -3px 0 #8edb46;
+}
+.nc-head h2 { margin: 0; font: 500 22px/1 var(--font); text-transform: lowercase; }
+.nc-head svg { color: #8edb46; }
+.nc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 10px 24px; display: grid; align-content: start; gap: 14px; }
+.nc-sec > h3 { display: flex; align-items: center; gap: 8px; margin: 6px 10px 6px; font: 600 13px/1.2 var(--font); color: #5f656b; text-transform: lowercase; }
+.nc-sec > h3 svg { color: #3a8a12; }
+.nc-sec > h3 span { margin-left: auto; min-width: 22px; padding: 3px 6px; border-radius: 10px; background: rgb(0 0 0 / 0.08); text-align: center; font-size: 12px; }
+.nc-list { display: grid; gap: 2px; }
+.nc-row {
+  display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 10px; border-radius: 3px; background: rgb(255 255 255 / 0.55);
+  color: var(--dash-ink); text-decoration: none; outline: none; transition: background 0.12s linear, box-shadow 0.12s linear, opacity 0.2s linear, transform 0.2s var(--ease);
+}
+a.nc-row:hover, a.nc-row:focus-visible, html[data-input="pad"] a.nc-row:focus { background: #fff; box-shadow: 0 0 0 2px var(--dash-green-hi), 0 0 12px rgb(111 210 60 / 0.4); }
+.nc-row.leaving { opacity: 0.4; transform: translateX(10px); }
+.nc-pic { flex: none; position: relative; line-height: 0; }
+.nc-pic img { width: 40px; height: 40px; border-radius: 4px; }
+.nc-pic.on::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: #6cc02a; box-shadow: 0 0 0 2px #fff; }
+.nc-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 4px; background: var(--dash-green); color: #fff; }
+.nc-ins { flex: none; line-height: 0; }
+.nc-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; color: inherit; text-decoration: none; }
+.nc-text b { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-text small { font-size: 12.5px; color: #6b7177; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-acts { flex: none; display: flex; gap: 6px; }
+.nc-acts .btn { width: 38px; padding: 0; justify-content: center; }
+.nc-badge { flex: none; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 11px; display: grid; place-items: center; background: var(--dash-green); color: #fff; font: 700 12px/1 var(--font); }
+.nc-empty { display: grid; justify-items: center; gap: 8px; padding: 48px 20px; text-align: center; color: #5f656b; }
+.nc-empty svg { width: 44px; height: 44px; padding: 8px; border-radius: 50%; background: var(--dash-green); color: #fff; }
+.nc-empty b { color: var(--dash-ink); font: 600 18px/1.2 var(--font); }
+.nc-empty span { max-width: 32ch; font-size: 14px; line-height: 1.4; }
+@media (max-width: 720px) {
+  .nc-btn { width: 40px; height: 40px; }
+}
+
+/* ——— the forums: who posted last on each board, and the side panels folding on a phone ——— */
+.fm-last.with-pic { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.fm-last-text { display: grid; gap: 4px; min-width: 0; justify-items: end; }
+.fm-last-pic { flex: none; line-height: 0; }
+.fm-last-pic img { width: 32px; height: 32px; border-radius: 4px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12); }
+.fm-fold-btn { display: none; }
+@media (max-width: 760px) {
+  .fm-board .fm-last.with-pic { justify-content: flex-start; gap: 8px; }
+  .fm-board .fm-last-text { justify-items: start; }
+  .fm-last-pic img { width: 22px; height: 22px; }
+  .fm-fold:not(.open) > :not(.card-title) { display: none; }
+  .fm-fold-btn {
+    display: grid; place-items: center; width: 36px; height: 36px; margin: -6px -6px -6px auto; border: 0; border-radius: 4px;
+    background: rgb(255 255 255 / 0.12); color: inherit; cursor: pointer;
+  }
+  .fm-fold-btn svg { transition: rotate 0.2s var(--ease); }
+  .fm-fold.open .fm-fold-btn svg { rotate: 180deg; }
+}
+.fl-ghost { padding: 6px 4px; }
+.fl-ghost .ghost-row > .ghost-pic { width: 52px; height: 52px; }
+html.dash .chat-empty > .chat-ghost { place-self: stretch; align-content: start; padding: 18px; }
+.dialog-body > .nc-head:first-child { margin-right: 0; }
