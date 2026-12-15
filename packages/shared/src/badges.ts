@@ -9,7 +9,7 @@ import { accountsEnabled } from "./config";
  * highest is the one shown beside their name.
  */
 
-export type BadgeGroup = "enlisted" | "officer" | "general";
+export type BadgeGroup = "honor" | "enlisted" | "warrant" | "officer" | "general";
 
 export interface BadgeInfo {
   id: string;
@@ -17,21 +17,26 @@ export interface BadgeInfo {
   name: string;
   /** "SSG" */
   short: string;
-  /** "E-6" */
+  /** "E-6" (for an honor, "Honor") */
   grade: string;
   group: BadgeGroup;
-  /** higher is senior: the one shown beside a name is the highest */
+  /** higher is senior, among the ranks and among the honors: beside a name go the senior one of each */
   rank: number;
   /** what the insignia looks like */
   look: string;
+  /** what an honor is for ("Started tuckzed"); empty for a rank */
+  about: string;
 }
 
-const b = (id: string, name: string, short: string, grade: string, group: BadgeGroup, look: string): Omit<BadgeInfo, "rank"> => ({ id, name, short, grade, group, look });
+const b = (id: string, name: string, short: string, grade: string, group: BadgeGroup, look: string, about = ""): Omit<BadgeInfo, "rank"> =>
+  ({ id, name, short, grade, group, look, about });
+const honor = (id: string, name: string, short: string, look: string, about: string) => b(id, name, short, "Honor", "honor", look, about);
 
-/** Every badge, junior to senior. */
+/** Every badge: the ranks junior to senior, then the honors, least to most. */
 export const BADGES: readonly BadgeInfo[] = [
   b("pv2", "Private", "PV2", "E-2", "enlisted", "One chevron"),
   b("pfc", "Private First Class", "PFC", "E-3", "enlisted", "One chevron above a rocker"),
+  b("spc", "Specialist", "SPC", "E-4", "enlisted", "An eagle on an arched shield"),
   b("cpl", "Corporal", "CPL", "E-4", "enlisted", "Two chevrons"),
   b("sgt", "Sergeant", "SGT", "E-5", "enlisted", "Three chevrons"),
   b("ssg", "Staff Sergeant", "SSG", "E-6", "enlisted", "Three chevrons above a rocker"),
@@ -40,6 +45,12 @@ export const BADGES: readonly BadgeInfo[] = [
   b("1sg", "First Sergeant", "1SG", "E-8", "enlisted", "Three chevrons and three rockers, with a diamond"),
   b("sgm", "Sergeant Major", "SGM", "E-9", "enlisted", "Three chevrons and three rockers, with a star"),
   b("csm", "Command Sergeant Major", "CSM", "E-9", "enlisted", "Three chevrons and three rockers, with a star in a wreath"),
+  b("sma", "Sergeant Major of the Army", "SMA", "E-9", "enlisted", "Three chevrons and three rockers, with an eagle between two stars"),
+  b("wo1", "Warrant Officer 1", "WO1", "W-1", "warrant", "A silver bar with one black square"),
+  b("cw2", "Chief Warrant Officer 2", "CW2", "W-2", "warrant", "A silver bar with two black squares"),
+  b("cw3", "Chief Warrant Officer 3", "CW3", "W-3", "warrant", "A silver bar with three black squares"),
+  b("cw4", "Chief Warrant Officer 4", "CW4", "W-4", "warrant", "A silver bar with four black squares"),
+  b("cw5", "Chief Warrant Officer 5", "CW5", "W-5", "warrant", "A silver bar with a black line"),
   b("2lt", "Second Lieutenant", "2LT", "O-1", "officer", "A gold bar"),
   b("1lt", "First Lieutenant", "1LT", "O-2", "officer", "A silver bar"),
   b("cpt", "Captain", "CPT", "O-3", "officer", "Two silver bars"),
@@ -51,14 +62,27 @@ export const BADGES: readonly BadgeInfo[] = [
   b("ltg", "Lieutenant General", "LTG", "O-9", "general", "Three silver stars"),
   b("gen", "General", "GEN", "O-10", "general", "Four silver stars"),
   b("ga", "General of the Army", "GA", "Special", "general", "Five silver stars in a ring"),
+  honor("veteran", "Veteran", "VET", "Gold service stripes", "Has been playing for a long time"),
+  honor("heart", "Kind Heart", "HEART", "A purple heart with a gold rim", "Always kind and helpful to others"),
+  honor("sharp", "Sharpshooter", "SHARP", "A silver cross with a target", "Seriously good at a game"),
+  honor("bughunt", "Bug Hunter", "BUGS", "A gold beetle in a silver sight", "Found and reported bugs"),
+  honor("pathfind", "Pathfinder", "PATH", "A winged torch", "Tried new things before everyone else"),
+  honor("champ", "Champion", "CHAMP", "A gold star on a red, white and blue ribbon", "Won a tuckzed tournament"),
+  honor("legend", "Legend", "LEGEND", "A gold star in a green wreath, under a blue ribbon of stars", "A true legend of tuckzed"),
+  honor("contrib", "Contributor", "CONTRIB", "A gold castle on scarlet, over a scroll that says Contributor", "Helped build tuckzed"),
+  honor("og", "OG", "OG", "OG in a gold ring, under an Old Guard tab", "Here since the early days"),
+  honor("founder", "Founder", "FOUNDER", "A gold star in a laurel wreath, over a scroll that says Founder", "Started tuckzed"),
 ].map((x, i) => ({ ...x, rank: i + 1 }));
 
 const byId = new Map(BADGES.map(x => [x.id, x]));
 /** A badge by its id, or undefined for one this site doesn't know (yet). */
 export const badgeInfo = (id: string): BadgeInfo | undefined => byId.get(id);
 
+/** The groups, in the order they're shown (honors first). */
 export const BADGE_GROUPS: readonly { id: BadgeGroup; title: string }[] = [
+  { id: "honor", title: "Honors" },
   { id: "enlisted", title: "Enlisted" },
+  { id: "warrant", title: "Warrant officers" },
   { id: "officer", title: "Officers" },
   { id: "general", title: "Generals" },
 ];
@@ -76,9 +100,16 @@ export interface PlayerBadge {
   givenAt: string;
 }
 
-/** The senior one of these (what's shown beside a name), or null. */
+const senior = (list: readonly PlayerBadge[]): PlayerBadge | null =>
+  list.length ? list.reduce((a, x) => (x.badge.rank > a.badge.rank ? x : a)) : null;
+
+/** The senior rank among these (shown beside a name), or null. Honors aren't ranks: see topHonor. */
 export const topBadge = (list: readonly PlayerBadge[] | undefined): PlayerBadge | null =>
-  list?.length ? list.reduce((a, x) => (x.badge.rank > a.badge.rank ? x : a)) : null;
+  senior((list ?? []).filter(x => x.badge.group !== "honor"));
+
+/** The highest honor among these (shown beside a name, after the rank), or null. */
+export const topHonor = (list: readonly PlayerBadge[] | undefined): PlayerBadge | null =>
+  senior((list ?? []).filter(x => x.badge.group === "honor"));
 
 /** Whether badges can be had on this site at all (they need accounts). */
 export const badgesEnabled = (): boolean => accountsEnabled();

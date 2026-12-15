@@ -174,13 +174,18 @@ Without it, the Forums page says the forums aren't set up yet.
 
 And an eleventh, after the tenth:
 [`supabase/migrations/0011_badges.sql`](../supabase/migrations/0011_badges.sql)
-(safe to run again). It adds `player_badges`: insignia in the style of the U.S. Army's ranks, from
-Private (one chevron) to General of the Army (five stars), that moderators give to players. On a
-player's page a moderator picks **Give a badge**, chooses one, adds a note if they like, and gives
-it; a badge can be taken back the same way. A player can hold several, and the highest shows beside
-their name in the forums. Everyone can see who holds what; only moderators (those in `forum_mods`)
-can give or take them, through `give_badge` and `take_badge`. A player who's given one sees a
-"promoted" pop-up the next time they open the site (at once, if it's open).
+(safe to run again). It adds `player_badges`: badges that moderators give to players. There are
+ranks in the style of the U.S. Army's insignia, from Private (one chevron) through the warrant
+officers to General of the Army (five stars), and honors after the Army's badges and medals:
+Founder, OG, Contributor, Legend, Champion, Pathfinder, Bug Hunter, Sharpshooter, Kind Heart and
+Veteran. On a player's page a moderator picks **Give a badge**, chooses one, adds a note if they
+like, and gives it; a badge can be taken back the same way. A player can hold several: beside their
+name show their senior rank and their highest honor. Everyone can see who holds what; only
+moderators (those in `forum_mods`) can give or take them, through `give_badge` and `take_badge`. A
+player who's given one sees a pop-up the next time they open the site (at once, if it's open).
+
+Which badges there are is up to the site (`packages/shared/src/badges.ts`): the database takes any
+well-formed id, so adding a badge needs no new SQL.
 
 Without it, the badges simply don't show.
 

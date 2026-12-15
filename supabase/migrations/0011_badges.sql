@@ -1,14 +1,18 @@
 -- Badges: insignia that moderators give to players, in the style of the U.S. Army's ranks. Run
 -- after 0010 (it needs forum_mods and is_forum_mod; it's safe to run again).
 --
--- A player can hold several badges, one of each; the highest shows beside their name. Everyone
--- can see who holds what. Nobody writes the table directly: moderators give and take badges with
--- give_badge and take_badge, which check that the one asking is a moderator (listed in forum_mods).
+-- A player can hold several badges, one of each; beside their name show the senior rank and the
+-- highest honor. Everyone can see who holds what. Nobody writes the table directly: moderators give
+-- and take badges with give_badge and take_badge, which check that the one asking is a moderator
+-- (listed in forum_mods).
 --
--- The badges, lowest to highest (the ids the site uses):
---   enlisted  pv2 pfc cpl sgt ssg sfc msg 1sg sgm csm
+-- Which badges there are is up to the site (packages/shared/src/badges.ts): the database takes any
+-- well-formed id, so new badges need no change here. The site's badges, lowest to highest:
+--   enlisted  pv2 pfc spc cpl sgt ssg sfc msg 1sg sgm csm sma
+--   warrant   wo1 cw2 cw3 cw4 cw5
 --   officers  2lt 1lt cpt maj ltc col
 --   generals  bg mg ltg gen ga
+--   honors    veteran heart sharp bughunt pathfind champ legend contrib og founder
 
 create table if not exists public.player_badges (
   id bigint generated always as identity primary key,
@@ -34,8 +38,7 @@ declare
 begin
   if me is null then raise exception 'Sign in first'; end if;
   if not public.is_forum_mod(me) then raise exception 'Only moderators can give badges'; end if;
-  if p_badge is null or p_badge not in ('pv2', 'pfc', 'cpl', 'sgt', 'ssg', 'sfc', 'msg', '1sg', 'sgm', 'csm',
-      '2lt', '1lt', 'cpt', 'maj', 'ltc', 'col', 'bg', 'mg', 'ltg', 'gen', 'ga') then
+  if p_badge is null or p_badge !~ '^[a-z0-9]{2,8}$' then
     raise exception 'There''s no badge called %', coalesce(p_badge, '(none)');
   end if;
   if not exists (select 1 from public.profiles where id = p_user) then raise exception 'That player wasn''t found'; end if;

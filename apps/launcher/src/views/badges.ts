@@ -1,7 +1,7 @@
 import { account } from "@joanagame/shared";
 import {
   BADGES, BADGE_GROUPS, BADGE_NOTE_MAX, badgesEnabled, badgesOf, giveBadge, markBadgesSeen, newBadges, onBadgeGiven,
-  playerBadges, takeBadge, topBadge, type BadgeInfo, type PlayerBadge,
+  playerBadges, takeBadge, topBadge, topHonor, type BadgeInfo, type PlayerBadge,
 } from "@joanagame/shared/badges";
 import { amModerator } from "@joanagame/shared/forums";
 import { formatDate } from "../catalog/catalog";
@@ -19,7 +19,8 @@ import { toast } from "../components/toast";
  * given one. The insignia themselves are drawn in components/insignia.ts.
  */
 
-const describe = (b: BadgeInfo): string => `${b.short} · ${b.grade}`;
+/** "SSG · E-6", or what an honor is for. */
+const describe = (b: BadgeInfo): string => (b.group === "honor" ? b.about : `${b.short} · ${b.grade}`);
 
 /** Something that may fail: a message on the toast, and false. */
 async function act(btn: HTMLButtonElement | null, work: () => Promise<unknown>, done?: string): Promise<boolean> {
@@ -39,7 +40,7 @@ async function act(btn: HTMLButtonElement | null, work: () => Promise<unknown>, 
 
 // ——— beside a name
 
-/** The player's senior insignia, small, to sit beside their name (empty until it's known, or if none). */
+/** The player's senior rank and highest honor, small, to sit beside their name (empty until known, or if none). */
 export function nameInsignia(userId: string, px = 22): HTMLElement {
   const slot = h("span", { class: "name-insignia", hidden: true });
   if (!badgesEnabled() || !userId) return slot;
@@ -48,10 +49,10 @@ export function nameInsignia(userId: string, px = 22): HTMLElement {
 }
 
 function fillInsignia(slot: HTMLElement, list: PlayerBadge[], px: number): void {
-  const top = topBadge(list);
-  slot.hidden = !top;
-  slot.replaceChildren(...(top ? [insignia(top.badge.id, px, top.badge.name)] : []));
-  if (top) slot.title = `${top.badge.name} (${describe(top.badge)})`;
+  const shown = [topBadge(list), topHonor(list)].filter((x): x is PlayerBadge => !!x);
+  slot.hidden = !shown.length;
+  slot.replaceChildren(...shown.map(x => insignia(x.badge.id, px, x.badge.name)));
+  if (shown.length) slot.title = shown.map(x => x.badge.name).join(" · ");
   else slot.removeAttribute("title");
 }
 
@@ -100,7 +101,7 @@ function badgeRow(user: { id: string; display_name: string }, b: PlayerBadge, mo
     insignia(b.badge.id, 64),
     h("div", { class: "bd-text" },
       h("h3", null, b.badge.name),
-      h("span", { class: "bd-grade" }, describe(b.badge)),
+      h("span", { class: `bd-grade${b.badge.group === "honor" ? " bd-about" : ""}` }, describe(b.badge)),
       b.note && h("q", { class: "bd-note" }, b.note),
       h("small", { class: "bd-by" }, b.givenBy ? `Given by ${b.givenBy} · ${formatDate(b.givenAt)}` : `Given ${formatDate(b.givenAt)}`)),
     mod && h("button", {
@@ -131,7 +132,13 @@ export function giveBox(user: { id: string; display_name: string }, held: readon
   const d = new Dialog("Give a badge", "bd-give");
   const has = new Set(held.map(b => b.badge.id));
   const top = topBadge(held);
-  let chosen: BadgeInfo | null = top ? BADGES.find(b => b.rank === top.badge.rank + 1) ?? null : BADGES[0] ?? null;
+  const ranks = BADGES.filter(b => b.group !== "honor");
+  let chosen: BadgeInfo | null = top ? ranks[ranks.findIndex(b => b.id === top.badge.id) + 1] ?? null : ranks[0] ?? null;
+  /** the choices in the order they're shown: honors highest first, ranks junior to senior */
+  const order = BADGE_GROUPS.flatMap(g => {
+    const list = BADGES.filter(b => b.group === g.id);
+    return g.id === "honor" ? [...list].reverse() : list;
+  });
 
   const chosenLine = h("div", { class: "bd-chosen", "aria-live": "polite" });
   const note = h("textarea", { class: "fm-area bd-note-in", rows: "2", maxlength: String(BADGE_NOTE_MAX), placeholder: "Why they've earned it (optional)" });
@@ -143,7 +150,7 @@ export function giveBox(user: { id: string; display_name: string }, held: readon
     for (const [id, el] of opts) {
       el.classList.toggle("on", id === chosen?.id);
       el.setAttribute("aria-checked", String(id === chosen?.id));
-      el.tabIndex = id === (chosen?.id ?? BADGES[0]!.id) ? 0 : -1;
+      el.tabIndex = id === (chosen?.id ?? order[0]!.id) ? 0 : -1;
     }
     giveBtn.disabled = !chosen;
     chosenLine.replaceChildren(...(chosen
@@ -166,16 +173,16 @@ export function giveBox(user: { id: string; display_name: string }, held: readon
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = BADGES[(BADGES.indexOf(b) + step + BADGES.length) % BADGES.length]!;
+    const next = order[(order.indexOf(b) + step + order.length) % order.length]!;
     pick(next, true);
   };
 
   const groups = BADGE_GROUPS.map(g => h("div", { class: "bd-group" },
     h("h3", null, g.title),
-    h("div", { class: "bd-pick" }, BADGES.filter(b => b.group === g.id).map(b => {
+    h("div", { class: "bd-pick" }, order.filter(b => b.group === g.id).map(b => {
       const el = h("button", {
         class: `bd-opt${has.has(b.id) ? " held" : ""}`, type: "button", role: "radio", "aria-checked": "false",
-        "aria-label": `${b.name}, ${b.grade}${has.has(b.id) ? ", already held" : ""}`, title: b.name, "data-sfx": "",
+        "aria-label": `${b.name}, ${b.group === "honor" ? "honor" : b.grade}${has.has(b.id) ? ", already held" : ""}`, title: b.name, "data-sfx": "",
         onclick: () => pick(b), onkeydown: (e: KeyboardEvent) => onKey(e, b),
       }, insignia(b.id, 48, b.name), h("small", null, b.short), has.has(b.id) && h("i", { class: "bd-held", "aria-hidden": "true" }, icon("check", 12)));
       opts.set(b.id, el);
@@ -208,17 +215,18 @@ export function giveBox(user: { id: string; display_name: string }, held: readon
 
 let showing = false;
 
-/** The pop-up for badges you've just been given: the senior one large, with its note. */
+/** The pop-up for badges you've just been given: the best one large (an honor before a rank), with its note. */
 function promoted(user: string, fresh: PlayerBadge[], all: PlayerBadge[]): void {
-  const best = fresh.reduce((a, x) => (x.badge.rank > a.badge.rank ? x : a));
+  const best = topHonor(fresh) ?? topBadge(fresh)!;
+  const honored = best.badge.group === "honor";
   showing = true;
   const d = new Dialog("You've been given a badge", "bd-promo");
   d.openSfx = "yay";
   d.set(
     h("div", { class: "bd-promo-stage" }, h("span", { class: "bd-promo-rays", "aria-hidden": "true" }), insignia(best.badge.id, 132)),
-    h("p", { class: "bd-promo-kicker" }, best.badge.group === "enlisted" && best.badge.rank > 1 ? "You've been promoted" : "You've been given a badge"),
+    h("p", { class: "bd-promo-kicker" }, honored ? "You've been awarded" : best.badge.rank > 1 ? "You've been promoted" : "You've been given a badge"),
     h("h2", null, best.badge.name),
-    h("p", { class: "bd-promo-grade" }, describe(best.badge)),
+    h("p", { class: `bd-promo-grade${honored ? " bd-about" : ""}` }, describe(best.badge)),
     best.note && h("q", { class: "bd-note" }, best.note),
     h("p", { class: "bd-promo-by" }, best.givenBy ? `From ${best.givenBy}` : "From the moderators"),
     fresh.length > 1 && h("p", { class: "bd-promo-more" }, `And ${fresh.length - 1} more: see them on your profile.`),
