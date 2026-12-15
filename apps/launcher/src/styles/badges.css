@@ -1,7 +1,7 @@
 /* ——— Badges: insignia that moderators give (views/badges.ts, components/insignia.ts) ——— */
 
 .insignia-wrap { display: inline-flex; flex: none; line-height: 0; }
-.insignia { display: block; flex: none; }
+.insignia { display: block; flex: none; object-fit: contain; user-select: none; -webkit-user-drag: none; }
 
 /* the senior insignia beside a name */
 .name-insignia { display: inline-flex; flex: none; align-items: center; gap: 4px; line-height: 0; }
@@ -58,7 +58,7 @@
 .bd-promo .dialog-body { display: grid; justify-items: center; text-align: center; padding-top: 36px; }
 .bd-promo h2 { margin: 2px 0 4px; font-size: 32px; }
 .bd-promo-stage { position: relative; display: grid; place-items: center; width: 180px; height: 170px; margin-bottom: 8px; }
-.bd-promo-stage .insignia-wrap { position: relative; animation: bd-rise 0.7s var(--ease, ease-out) both; filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.3)); }
+.bd-promo-stage .insignia-wrap { position: relative; animation: bd-rise 0.7s var(--ease, ease-out) both; filter: drop-shadow(0 10px 16px rgb(0 0 0 / 0.22)); }
 .bd-promo-rays {
   position: absolute; inset: 0; border-radius: 50%;
   background: radial-gradient(circle, rgb(232 192 98 / 0.4), rgb(232 192 98 / 0) 68%);
@@ -76,7 +76,7 @@
 @media (max-width: 600px) {
   .bd-list { grid-template-columns: minmax(0, 1fr); }
   .bd-row { grid-template-columns: 52px minmax(0, 1fr) auto; }
-  .bd-row > .insignia-wrap svg { width: 52px; height: 52px; }
+  .bd-row > .insignia-wrap .insignia { width: 52px; height: 52px; }
   .bd-pick { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
   .bd-opt .insignia { width: 40px; height: 40px; }
   .me-title-row .insignia { width: 24px; height: 24px; }

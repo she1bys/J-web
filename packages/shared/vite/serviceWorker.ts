@@ -30,9 +30,9 @@ export function serviceWorker(opts: { cachePrefix: string; label: string; public
     generateBundle(_options, bundle) {
       const pub = publicFiles(publicDir);
       const files = [...Object.keys(bundle), ...(opts.lazyPublic ? [] : pub)]
-        // (not the avatar pictures: hundreds, and each page needs a few; they're kept as they're shown)
+        // (not the avatar or badge pictures: many, and each page needs a few; they're kept as they're shown)
         // (nor anything under a skipped folder: another app's, or a download like the Windows app)
-        .filter(f => f !== "sw.js" && !f.endsWith(".map") && !f.startsWith("avatars/") && !(opts.skip ?? []).some(p => f.startsWith(p)))
+        .filter(f => f !== "sw.js" && !f.endsWith(".map") && !f.startsWith("avatars/") && !f.startsWith("badges/") && !(opts.skip ?? []).some(p => f.startsWith(p)))
         .map(f => `./${f}`);
       const precache = ["./", ...new Set(files)].sort();
       // (the built files' names carry their own hash; public/'s don't, so their contents count)

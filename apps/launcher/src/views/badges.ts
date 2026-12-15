@@ -16,7 +16,7 @@ import { toast } from "../components/toast";
 /**
  * Badges in the launcher: the insignia a player holds (on their profile), the one beside their name
  * (the senior one), giving and taking them (moderators), and the "promoted" pop-up when you're
- * given one. The insignia themselves are drawn in components/insignia.ts.
+ * given one. The insignia themselves are pictures (components/insignia.ts).
  */
 
 /** "SSG · E-6", or what an honor is for. */

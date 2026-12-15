@@ -252,7 +252,9 @@ The build bakes them in.
   a shared device is never sent into yours. Guests, and sites without Supabase, never wait.
   Songs added to Gracia stay on the device (they're audio files).
 - `packages/shared/src/badges.ts`: the badges (insignia) players hold, and giving and taking them
-  for moderators. The launcher draws the insignia in `apps/launcher/src/components/insignia.ts`.
+  for moderators. The insignia are 3D renders in `apps/launcher/public/badges/`, made by
+  `apps/launcher/scripts/badges/` (`npm run badges -w apps/launcher`) and shown by
+  `apps/launcher/src/components/insignia.ts`. A new badge needs a design in `scripts/badges/designs.js`.
 - `packages/shared/src/forums.ts`: the forums (boards, threads, posts, likes, follows, reports and
   moderation), and the small text format posts are written in (**bold**, *italic*, `code`,
   ||spoilers||, quotes, links and @mentions).
