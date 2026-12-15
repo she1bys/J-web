@@ -178,8 +178,8 @@ And an eleventh, after the tenth:
 ranks in the style of the U.S. Army's insignia, from Private (one chevron) through the warrant
 officers to General of the Army (five stars), and honors after the Army's badges and medals:
 Founder, OG, Contributor, Legend, Champion, Pathfinder, Bug Hunter, Sharpshooter, Kind Heart and
-Veteran. On a player's page a moderator picks **Give a badge**, chooses one, adds a note if they
-like, and gives it; a badge can be taken back the same way. A player can hold several: beside their
+Veteran. On a player's page a moderator picks **Give badges**, chooses one or several, adds a note
+if they like (it goes with each), and gives them; a badge can be taken back from its details. A player can hold several: beside their
 name show their senior rank and their highest honor. Everyone can see who holds what; only
 moderators (those in `forum_mods`) can give or take them, through `give_badge` and `take_badge`. A
 player who's given one sees a pop-up the next time they open the site (at once, if it's open).
@@ -188,6 +188,12 @@ Which badges there are is up to the site (`packages/shared/src/badges.ts`): the 
 well-formed id, so adding a badge needs no new SQL.
 
 Without it, the badges simply don't show.
+
+And a twelfth, after the eleventh:
+[`supabase/migrations/0012_badge_order.sql`](../supabase/migrations/0012_badge_order.sql)
+(safe to run again). It lets a player put their badges in their own order (**Arrange** on their
+profile), and a moderator arrange anyone's, through `arrange_badges`. Badges given later go after the
+arranged ones. Without it, badges show senior first, and **Arrange** says it isn't set up yet.
 
 ## 3. Set up sign-in
 

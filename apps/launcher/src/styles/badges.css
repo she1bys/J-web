@@ -15,6 +15,7 @@
 .bd-card .card-title small { margin-left: auto; font-size: 13.5px; opacity: 0.85; text-transform: none; }
 .bd-card .card-title .bd-give-btn { margin-left: auto; }
 .bd-card .card-title small + .bd-give-btn { margin-left: 12px; }
+.bd-card .card-title .bd-give-btn + .bd-give-btn { margin-left: 8px; }
 .bd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
 .bd-tile {
   display: grid; justify-items: center; align-content: start; gap: 8px; min-width: 0; padding: 14px 8px 12px;
@@ -50,6 +51,27 @@
 .bd-held { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #5aa82a; color: #fff; }
 .bd-chosen { display: flex; align-items: center; gap: 12px; min-height: 56px; margin-bottom: 14px; padding: 6px 12px; border-radius: 6px; background: rgb(0 0 0 / 0.04); }
 .bd-chosen > span { display: grid; gap: 3px; min-width: 0; }
+.bd-chosen > .bd-chosen-many { display: flex; align-items: center; gap: 2px; flex: none; }
+.bd-chosen-many i { margin-left: 4px; font: 600 13px/1 var(--font); font-style: normal; color: #6b6b6b; }
+.bd-arr-hint { margin: -8px 0 14px; color: #6b6b6b; font-size: 14px; }
+
+/* ——— arranging them ——— */
+.dialog.bd-arrange { width: min(520px, calc(100vw - 24px)); }
+.bd-arrange h2 { margin: 0 0 16px; }
+.bd-arr-list { display: grid; gap: 6px; margin: 0 0 6px; padding: 0; list-style: none; max-height: min(56vh, 520px); overflow-y: auto; }
+.bd-arr-row {
+  display: grid; grid-template-columns: 18px 22px 40px minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  padding: 6px 8px; border-radius: 6px; background: rgb(0 0 0 / 0.04); border: 1px solid rgb(0 0 0 / 0.08); cursor: grab;
+}
+.bd-arr-row.dragging { opacity: 0.5; border-style: dashed; }
+.bd-arr-grip { display: grid; place-items: center; color: #9a9a9a; }
+.bd-arr-n { font: 600 13px/1 var(--font); color: #8a8a8a; text-align: center; }
+.bd-arr-name { display: grid; gap: 2px; min-width: 0; }
+.bd-arr-name b { font-size: 15.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-arr-name small { color: #6b6b6b; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-arr-row .icon-btn:disabled { opacity: 0.3; }
+.bd-arrange .dialog-actions { margin-top: 16px; }
+.bd-arrange .dialog-actions .bd-arr-reset { margin-right: auto; }
 .bd-chosen b { font-size: 17px; }
 .bd-chosen small { color: #6b6b6b; font-size: 12.5px; line-height: 1.35; }
 .bd-note-field > span { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
@@ -81,7 +103,16 @@
   .bd-tile { padding: 10px 6px; }
   .bd-tile .insignia { width: 60px; height: 60px; }
   .bd-tile-name { font-size: 14px; }
+  .bd-card .card-title small { display: none; }
+  .bd-card .card-title .bd-give-btn, .bd-card .card-title small + .bd-give-btn { margin-left: auto; }
+  .bd-arr-row { grid-template-columns: 22px 40px minmax(0, 1fr) auto auto; gap: 8px; }
+  .bd-arr-grip { display: none; }
   .bd-pick { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
   .bd-opt .insignia { width: 40px; height: 40px; }
   .me-title-row .insignia { width: 24px; height: 24px; }
+}
+
+@media (max-width: 480px) {
+  .bd-card .bd-btn-label { display: none; }
+  .bd-card .card-title .bd-give-btn { min-width: 40px; padding-inline: 10px; justify-content: center; }
 }

@@ -98,6 +98,8 @@ export interface PlayerBadge {
   /** who gave it (their display name), when they're still around */
   givenBy: string | null;
   givenAt: string;
+  /** where its player has put it (null: not arranged) */
+  place: number | null;
 }
 
 const senior = (list: readonly PlayerBadge[]): PlayerBadge | null =>
@@ -126,24 +128,44 @@ async function db() {
 const missing = (e: { code?: string; message?: string } | null): boolean =>
   !!e && (e.code === "42P01" || e.code === "PGRST205" || e.code === "PGRST202" || /does not exist|could not find/i.test(e.message ?? ""));
 
-interface Row { id: number; user_id: string; badge: string; note: string | null; given_by: string | null; created_at: string }
+interface Row { id: number; user_id: string; badge: string; note: string | null; given_by: string | null; created_at: string; place?: number | null }
+
+/** The database has no badge order yet (0012_badge_order.sql not run): read without it. */
+let noPlaces = false;
+const noColumn = (e: { code?: string; message?: string } | null): boolean => !!e && (e.code === "42703" || /column .*place/i.test(e.message ?? ""));
+
+/**
+ * The order badges are shown in: the ones a player has arranged, in their order, then the rest,
+ * senior first (which is every badge, until they arrange them).
+ */
+export function badgeOrder(a: { badge: BadgeInfo; place: number | null }, b: { badge: BadgeInfo; place: number | null }): number {
+  if (a.place != null && b.place != null) return a.place - b.place;
+  if (a.place != null) return -1;
+  if (b.place != null) return 1;
+  return b.badge.rank - a.badge.rank;
+}
 
 // ——— read once per player per visit, and kept (given or taken away here: read again)
 const held = new Map<string, Promise<PlayerBadge[]>>();
 const names = new Map<string, string>();
 
-/** Each of these players' badges, senior first (none for a player who has none). */
+/** Each of these players' badges, in their order (none for a player who has none). */
 export async function badgesOf(ids: readonly string[]): Promise<Map<string, PlayerBadge[]>> {
   const want = [...new Set(ids.filter(Boolean))].filter(id => !held.has(id));
   if (want.length) {
     const batch = (async () => {
       const c = await db();
-      const { data, error } = await c.from("player_badges").select("id, user_id, badge, note, given_by, created_at").in("user_id", want);
+      const read = (places: boolean) => c.from("player_badges").select(`id, user_id, badge, note, given_by, created_at${places ? ", place" : ""}`).in("user_id", want);
+      let { data, error } = await read(!noPlaces);
+      if (!noPlaces && noColumn(error)) {
+        noPlaces = true;
+        ({ data, error } = await read(false));
+      }
       if (error) {
         if (missing(error)) return new Map<string, PlayerBadge[]>();
         throw new Error(friendlyError(error));
       }
-      const rows = (data ?? []) as Row[];
+      const rows = (data ?? []) as unknown as Row[];
       const givers = [...new Set(rows.map(r => r.given_by).filter((x): x is string => !!x && !names.has(x)))];
       if (givers.length) {
         const { data: ps } = await c.from("profiles").select("id, username, display_name").in("id", givers);
@@ -154,10 +176,10 @@ export async function badgesOf(ids: readonly string[]): Promise<Map<string, Play
         const info = badgeInfo(r.badge);
         if (!info) continue;
         const list = out.get(r.user_id) ?? [];
-        list.push({ id: r.id, badge: info, note: r.note ?? "", givenBy: r.given_by ? names.get(r.given_by) ?? null : null, givenAt: r.created_at });
+        list.push({ id: r.id, badge: info, note: r.note ?? "", givenBy: r.given_by ? names.get(r.given_by) ?? null : null, givenAt: r.created_at, place: r.place ?? null });
         out.set(r.user_id, list);
       }
-      for (const list of out.values()) list.sort((a, x) => x.badge.rank - a.badge.rank);
+      for (const list of out.values()) list.sort(badgeOrder);
       return out;
     })();
     for (const id of want) {
@@ -171,7 +193,7 @@ export async function badgesOf(ids: readonly string[]): Promise<Map<string, Play
   return out;
 }
 
-/** One player's badges, senior first. */
+/** One player's badges, in their order. */
 export const playerBadges = async (id: string): Promise<PlayerBadge[]> => (await badgesOf([id])).get(id) ?? [];
 
 /** Read this player's badges again next time (they've changed). */
@@ -183,6 +205,18 @@ export async function giveBadge(user: string, badge: string, note = ""): Promise
   const c = await db();
   const { error } = await c.rpc("give_badge", { p_user: user, p_badge: badge, p_note: note.trim().slice(0, BADGE_NOTE_MAX) });
   if (error) throw missing(error) ? new Error("Badges aren't set up on this site yet (0011_badges.sql)") : new Error(friendlyError(error));
+  forgetBadges(user);
+}
+
+/** The player, or a moderator: show their badges in this order (badge ids, first first). */
+export async function arrangeBadges(user: string, badges: readonly string[]): Promise<void> {
+  const c = await db();
+  const { error } = await c.rpc("arrange_badges", { p_user: user, p_badges: [...badges] });
+  if (error) {
+    throw missing(error) || noColumn(error)
+      ? new Error("Arranging badges isn't set up on this site yet (0012_badge_order.sql)")
+      : new Error(friendlyError(error));
+  }
   forgetBadges(user);
 }
 
@@ -214,7 +248,7 @@ export function markBadgesSeen(user: string, list: readonly PlayerBadge[]): void
 }
 
 /**
- * Badges you've been given since this device last looked, senior first. The very first look on a
+ * Badges you've been given since this device last looked, in their order. The very first look on a
  * device only remembers what you have (no pop-up for badges from before), unless they're from the
  * last week.
  */

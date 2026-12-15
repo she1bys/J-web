@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BADGES, BADGE_GROUPS, badgeInfo, topBadge, topHonor, type PlayerBadge } from "../src/badges";
+import { BADGES, BADGE_GROUPS, badgeInfo, badgeOrder, topBadge, topHonor, type PlayerBadge } from "../src/badges";
 
 describe("badges", () => {
   it("are ranked in order, with unique ids the database accepts", () => {
@@ -25,7 +25,7 @@ describe("badges", () => {
   });
 
   it("show the senior one beside a name", () => {
-    const held = (id: string, n: number): PlayerBadge => ({ id: n, badge: badgeInfo(id)!, note: "", givenBy: null, givenAt: "" });
+    const held = (id: string, n: number): PlayerBadge => ({ id: n, badge: badgeInfo(id)!, note: "", givenBy: null, givenAt: "", place: null });
     expect(topBadge([])).toBeNull();
     expect(topBadge(undefined)).toBeNull();
     expect(topBadge([held("sgt", 1), held("2lt", 2), held("csm", 3)])?.badge.id).toBe("2lt");
@@ -33,5 +33,12 @@ describe("badges", () => {
     expect(topHonor([held("founder", 1), held("og", 2), held("gen", 3)])?.badge.id).toBe("founder");
     expect(topHonor([held("gen", 3)])).toBeNull();
     expect(badgeInfo("nope")).toBeUndefined();
+  });
+
+  it("show a player's badges in their order, then the rest senior first", () => {
+    const held = (id: string, place: number | null) => ({ badge: badgeInfo(id)!, place });
+    const ids = (list: { badge: { id: string } }[]) => list.map(x => x.badge.id);
+    expect(ids([held("sgt", null), held("founder", null), held("2lt", null)].sort(badgeOrder))).toEqual(["founder", "2lt", "sgt"]);
+    expect(ids([held("sgt", 1), held("founder", 2), held("gen", null), held("2lt", 0)].sort(badgeOrder))).toEqual(["2lt", "sgt", "founder", "gen"]);
   });
 });

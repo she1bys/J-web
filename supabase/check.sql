@@ -1,4 +1,4 @@
--- Checks that every migration (0001 to 0011) is in place. It only reads: nothing is changed.
+-- Checks that every migration (0001 to 0012) is in place. It only reads: nothing is changed.
 -- Paste it all into the Supabase SQL editor and run it. Every row should say OK; a row that says
 -- MISSING names what to look at, and the migration that adds it.
 
@@ -27,7 +27,8 @@ functions(migration, name) as (values
   ('0010', 'forum_reply'), ('0010', 'forum_edit_post'), ('0010', 'forum_delete_post'), ('0010', 'forum_like'),
   ('0010', 'forum_view'), ('0010', 'forum_follow'), ('0010', 'forum_answer'), ('0010', 'forum_report'),
   ('0010', 'forum_moderate'), ('0010', 'forum_close_report'),
-  ('0011', 'give_badge'), ('0011', 'take_badge')
+  ('0011', 'give_badge'), ('0011', 'take_badge'),
+  ('0012', 'arrange_badges')
 ),
 live(migration, name) as (values
   ('0003', 'friendships'), ('0003', 'messages'), ('0003', 'profiles'), ('0003', 'presence'),
@@ -35,7 +36,8 @@ live(migration, name) as (values
 ),
 columns(migration, tbl, col) as (values
   ('0006', 'messages', 'edited_at'), ('0006', 'messages', 'deleted_at'),
-  ('0006', 'messages', 'reply_to'), ('0006', 'messages', 'reactions')
+  ('0006', 'messages', 'reply_to'), ('0006', 'messages', 'reactions'),
+  ('0012', 'player_badges', 'place')
 ),
 checks(migration, what, ok) as (
   select migration, 'table ' || name, to_regclass('public.' || name) is not null from tables
@@ -78,7 +80,7 @@ checks(migration, what, ok) as (
   select '0011', 'only signed-in players can call give_badge (it checks for a moderator)',
     exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'give_badge')
     and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'public' and p.proname in ('give_badge', 'take_badge') and has_function_privilege('anon', p.oid, 'execute'))
+            where n.nspname = 'public' and p.proname in ('give_badge', 'take_badge', 'arrange_badges') and has_function_privilege('anon', p.oid, 'execute'))
   union all
   select '0011', 'nobody writes player_badges directly',
     to_regclass('public.player_badges') is not null and not exists (
