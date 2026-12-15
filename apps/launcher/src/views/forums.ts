@@ -1,10 +1,10 @@
 import { PLATFORM, forumShareBody, isOnline, social, timeAgo, type Friend } from "@joanagame/shared";
 import {
   ForumsUnavailable, POSTS_PER_PAGE, POST_MAX, THREADS_PER_PAGE, TITLE_MAX,
-  amModerator, boardThreads, forumActivity, knownPeople, popularThreads, postCounts, closeReport, countView, deletePost, editPost, firstNewPost, followThread, followedThreads, forumBoards,
+  amModerator, boardThreads, forumActivity, knownPeople, moreFromBoard, peopleActivity, popularThreads, postCounts, closeReport, countView, deletePost, editPost, firstNewPost, followThread, followedThreads, forumBoards,
   forumThread, forumsEnabled, latestThreads, likePost, loadDraft, markAnswer, moderateThread, newThread, openReports,
   pageOfPost, parsePost, postPreview, postSnippet, quoteOf, replyTo, reportPost, saveDraft, searchThreads, threadPosts, threadPulse,
-  type Board, type ForumAuthor, type Inline, type Post, type Thread, type ThreadSort,
+  type Board, type ForumAuthor, type ForumDoing, type Inline, type Post, type Thread, type ThreadSort,
 } from "@joanagame/shared/forums";
 import { gameById, playUrl } from "../catalog/catalog";
 import { playOnClick } from "../components/launch";
@@ -459,6 +459,8 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
   const followBox = h("div", null, loading());
   const popularBox = h("div", null, loading());
   const popular = h("section", { class: "card" }, h("h2", { class: "card-title" }, icon("trophy", 20), "Popular this week"), popularBox);
+  const friendsBox = h("div", null, loading());
+  const friends = signedIn ? h("section", { class: "card", hidden: true }, h("h2", { class: "card-title" }, icon("users", 20), "Your friends"), friendsBox) : null;
   const modSlot = h("div", { class: "fm-modslot" });
   page.replaceChildren(
     h("header", { class: "page-head fm-head" },
@@ -470,6 +472,7 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
       h("aside", { class: "fm-side" },
         modSlot,
         signedIn && h("section", { class: "card" }, h("h2", { class: "card-title" }, icon("bell", 20), "Following"), followBox),
+        friends,
         popular,
         h("section", { class: "card" }, h("h2", { class: "card-title" }, icon("clock", 20), "Latest"), latestBox))));
 
@@ -502,6 +505,13 @@ function front(page: HTMLElement, ctx: ViewContext, signedIn: boolean): void {
     boardsBox.replaceChildren(
       h("div", { class: "fm-boards-head" }, h("span", null, "boards"), readAll, h("small", null, `${plural(boards.reduce((n, b) => n + b.threads, 0), "thread")} · ${plural(total, "post")}`)),
       h("div", { role: "list" }, rows));
+    if (friends) {
+      void friendIds().then(ids => ids.length ? peopleActivity(ids, 4) : []).then(ds => {
+        if (!ds.length) { friends.remove(); return; }
+        friendsBox.replaceChildren(forumDoings(ds));
+        friends.hidden = false;
+      }, () => friends.remove());
+    }
     void popularThreads(5).then(ts => { if (ts.length) popularBox.replaceChildren(sideList(ts, map, "")); else popular.remove(); }, () => popular.remove());
     void latestThreads(8).then(ts => latestBox.replaceChildren(sideList(ts, map, "Nothing posted yet.")), e => latestBox.replaceChildren(trouble(e, retry)));
     if (signedIn) void followedThreads().then(ts => followBox.replaceChildren(sideList(ts, map, "Threads you start, reply to or follow show up here.")), () => followBox.replaceChildren());
@@ -531,6 +541,42 @@ export function forumActivityCard(user: { id: string; display_name: string }): H
       a.latest.length ? sideList(a.latest, new Map(boards.map(b => [b.id, b])), "") : h("p", { class: "fm-none" }, `${user.display_name} hasn't started a thread yet.`));
   }, drop);
   return box;
+}
+
+/** Your friends' ids, once the friends list has loaded (none if it can't). */
+function friendIds(): Promise<string[]> {
+  return new Promise(done => {
+    let off = () => {};
+    const timer = window.setTimeout(() => { off(); done([]); }, 10_000);
+    off = social.subscribe(s => {
+      if (s.status === "loading") return;
+      window.clearTimeout(timer);
+      queueMicrotask(() => off());
+      done(s.status === "ready" ? s.friends.map(f => f.id) : []);
+    });
+  });
+}
+
+/**
+ * What friends have posted lately, one line each: who, whether they started the thread or replied,
+ * the thread, and a little of what they said. Each goes straight to their post.
+ */
+export function forumDoings(ds: ForumDoing[], boards?: Map<string, Board>): HTMLElement {
+  return h("div", { class: "fm-mini fm-doings", role: "list" }, ds.map(d => h("a", {
+    class: "fm-mini-row fm-doing", href: link(`forums/t/${d.thread.id}?post=${d.post}`), role: "listitem", "data-sfx": "nav",
+  },
+  avatar(d.who.pic, "sm"),
+  h("span", { class: "fm-doing-text" },
+    h("small", null, h("b", null, d.who.display_name), d.started ? " started a thread" : " replied",
+      boards?.get(d.thread.board) ? ` in ${boards.get(d.thread.board)!.title}` : "", ` · ${ago(d.at)}`),
+    h("span", { class: "fm-title-text" }, d.thread.title),
+    d.snippet && !d.started && h("small", { class: "fm-doing-say" }, `“${d.snippet}”`)))));
+}
+
+/** What friends have posted on the forums lately, for the Social page; null when the forums are off. */
+export function friendsOnForums(ids: string[], into: (list: HTMLElement | null) => void): void {
+  if (!forumsEnabled() || !ids.length) { into(null); return; }
+  void Promise.all([peopleActivity(ids, 3), forumBoards()]).then(([ds, boards]) => into(ds.length ? forumDoings(ds, new Map(boards.map(b => [b.id, b]))) : null), () => into(null));
 }
 
 /** A short list of threads for the side of the front page. */
@@ -871,7 +917,19 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
       }, () => undefined);
     }, 30_000);
 
-    body.replaceChildren(head, answerNote || "", pg ?? "", list, newBar, pager(total, POSTS_PER_PAGE, at, pageOf) ?? "", replyBox);
+    // ——— under it all, on its last page: more to read from the same board
+    const lastPage = at >= Math.ceil(total / POSTS_PER_PAGE);
+    const more = lastPage ? h("section", { class: "card fm-more", "aria-label": "Keep reading" },
+      h("h2", { class: "card-title" }, icon("forum", 20), "Keep reading", board && h("small", null, `in ${board.title}`)), loading()) : null;
+    if (more) {
+      void moreFromBoard(t.board, id, 4).then(ts => {
+        if (!ts.length) { more.remove(); return; }
+        more.lastElementChild!.replaceWith(sideList(ts, new Map(boards.map(b => [b.id, b])), ""));
+        if (board) more.append(h("a", { class: "fm-more-all", href: link(`forums/${board.id}`), "data-sfx": "nav" }, `All of ${board.title}`, icon("chevronRight", 16)));
+      }, () => more.remove());
+    }
+
+    body.replaceChildren(head, answerNote || "", pg ?? "", list, newBar, pager(total, POSTS_PER_PAGE, at, pageOf) ?? "", replyBox, more ?? "");
     if (goPost) requestAnimationFrame(() => { const el = document.getElementById(`p${goPost}`); if (el) flash(el, "auto"); });
   })().catch(e => body.replaceWith(trouble(e, () => threadPage(page, ctx, id, signedIn, redraw))));
 }

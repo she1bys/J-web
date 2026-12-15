@@ -635,3 +635,41 @@ html.dash .friends-now > .card-title svg { color: #fff; }
 @media (max-width: 1000px) { .fn-cover { width: 84px; } .fn-game { gap: 10px; } }
 @media (prefers-reduced-motion: reduce) { .fn-game, .fn-row { animation: none; } }
 html[data-motion="less"] .fn-game, html[data-motion="less"] .fn-row { animation: none; }
+
+/* ——— friends now: recent chats, and the forums ——— */
+.fn-later { margin-top: 4px; }
+.fn-later[hidden] { display: none; }
+.fn-later .fl-head { margin-top: 16px; }
+.fn-head-link { margin-left: auto; color: #3f7d16; font-weight: 600; letter-spacing: 0; text-decoration: none; }
+.fn-head-link:hover, .fn-head-link:focus-visible { text-decoration: underline; }
+.fn-chat { animation: none; }
+.fn-chat .fn-who { padding: 1px 0; }
+.fn-chat.unread .fn-who b { font-weight: 700; }
+.fn-chat.unread .fn-who small { color: var(--dash-ink); }
+.fn-when { display: grid; justify-items: end; gap: 5px; flex: none; }
+.fn-when small { color: #8a8a8a; font: 400 12.5px/1 var(--font); white-space: nowrap; }
+.fn-later .fm-doings { margin: 0 12px; background: rgb(255 255 255 / 0.55); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06); }
+.fn-later .fm-doing { padding: 10px 12px; }
+
+/* ——— chat: share a thread ——— */
+.tray-threads { display: grid; gap: 6px; max-height: min(46vh, 330px); overflow-y: auto; }
+.tray-skel { height: 52px; }
+.tray-thread {
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 0; background: #fff; color: var(--dash-ink);
+  text-align: left; cursor: pointer; box-shadow: 0 1px 3px rgb(0 0 0 / 0.16); transition: box-shadow 0.15s var(--ease), background-color 0.15s linear;
+}
+.tt-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; background: linear-gradient(#8d8d8d, #5f5f5f); color: #fff; border-radius: 3px; }
+.tt-text { display: grid; gap: 3px; min-width: 0; }
+.tt-text b { font: 600 14.5px/1.2 var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-text small { color: #6b6b6b; font: 400 12.5px/1.2 var(--font); }
+.tray-thread:hover, .tray-thread:focus-visible, html.dash[data-input="pad"] .tray-thread:focus { outline: none; box-shadow: 0 0 0 3px var(--dash-green-hi), 0 6px 16px -8px rgb(0 0 0 / 0.4); }
+.tray-none { margin: 4px 0; color: #6b6b6b; font-size: 14px; }
+
+/* ——— find a friend, with a long list ——— */
+.fl-find { display: flex; align-items: center; gap: 8px; margin: 12px 14px 2px; padding: 0 10px; background: #fff; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.14), 0 0 0 1px rgb(0 0 0 / 0.08); color: #8a8a8a; }
+.fl-find[hidden] { display: none; }
+html.dash .fl-find .fl-find-in { flex: 1; min-width: 0; height: 38px; padding: 0; border: 0; background: none; box-shadow: none; font-size: 15px; }
+.fl-find:focus-within { box-shadow: 0 0 0 2px var(--dash-green-hi); }
+.fl-find .fl-find-in:focus { outline: none; }
+.fl-nomatch { margin: 8px 18px; color: #6b6b6b; font-size: 14px; }
+.fl-friend[hidden] { display: none; }

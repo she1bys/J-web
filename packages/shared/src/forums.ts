@@ -343,6 +343,47 @@ export async function popularThreads(limit = 5): Promise<Thread[]> {
   return toThreads(c, rows);
 }
 
+/** Something one of these people posted: which thread, whether they started it, and a little of what they said. */
+export interface ForumDoing { who: ForumAuthor; thread: Thread; post: number; started: boolean; at: string; snippet: string }
+
+/** What these people (your friends) have posted lately: their latest post in each thread, the newest first. */
+export async function peopleActivity(ids: string[], limit = 5): Promise<ForumDoing[]> {
+  const want = [...new Set(ids)].slice(0, 100);
+  if (!want.length) return [];
+  const c = await db();
+  const { data, error } = await c.from("forum_posts").select("id, thread, author, body, created_at, first")
+    .in("author", want).is("deleted_at", null).order("created_at", { ascending: false }).limit(40);
+  if (error) throw fail(error);
+  const rows = (data ?? []) as { id: number; thread: number; author: string; body: string; created_at: string; first: boolean }[];
+  const pick: typeof rows = [];
+  const seen = new Set<number>();
+  for (const r of rows) {
+    if (seen.has(r.thread)) continue;
+    seen.add(r.thread);
+    pick.push(r);
+    if (pick.length >= limit) break;
+  }
+  if (!pick.length) return [];
+  const { data: ts, error: e2 } = await c.from("forum_threads").select(THREAD_COLUMNS).in("id", pick.map(r => r.thread));
+  if (e2) throw fail(e2);
+  const threads = new Map((await toThreads(c, (ts ?? []) as ThreadRow[])).map(t => [t.id, t]));
+  await authors(c, pick.map(r => r.author));
+  return pick.flatMap(r => {
+    const t = threads.get(r.thread);
+    const w = who(r.author);
+    return t && w ? [{ who: w, thread: t, post: r.id, started: r.first, at: r.created_at, snippet: postSnippet(r.body, 90) }] : [];
+  });
+}
+
+/** Other threads from the same board, the most active first (for "keep reading" under a thread). */
+export async function moreFromBoard(board: string, not: number, limit = 4): Promise<Thread[]> {
+  const c = await db();
+  const { data, error } = await c.from("forum_threads").select(THREAD_COLUMNS).eq("board", board).neq("id", not).is("deleted_at", null)
+    .order("last_post_at", { ascending: false }).limit(limit);
+  if (error) throw fail(error);
+  return toThreads(c, (data ?? []) as ThreadRow[]);
+}
+
 /** Everyone the forums have shown so far on this visit (to suggest when writing @name). */
 export const knownPeople = (): ForumAuthor[] => [...people.values()];
 

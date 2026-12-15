@@ -333,3 +333,17 @@ html[data-input="pad"] .fm-newbar:focus { background: var(--dash-green); color: 
 @media (prefers-reduced-motion: reduce) {
   .fm-post.flash, .fm-like.pop svg { animation: none; }
 }
+
+/* ——— friends on the forums: who, what, and a little of it ——— */
+.fm-doing { grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 12px; }
+.fm-doing .avatar { margin-top: 2px; }
+.fm-doing-text { display: grid; gap: 3px; min-width: 0; }
+.fm-doing-text small b { color: var(--x-ink); font-weight: 600; }
+.fm-doing-text .fm-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-doing .fm-doing-say { font-style: italic; }
+
+/* ——— keep reading, under a thread's last page ——— */
+.fm-more { margin-top: 22px; }
+.fm-more .card-title small { margin-left: auto; font-size: 13px; text-transform: none; opacity: 0.85; }
+.fm-more-all { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 12px 18px; border-top: 1px solid var(--fm-line); color: #3f7d16; font-size: 14px; font-weight: 600; text-decoration: none; text-transform: lowercase; }
+.fm-more-all:hover, .fm-more-all:focus-visible { background: rgb(255 255 255 / 0.55); }

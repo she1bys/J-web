@@ -1,8 +1,9 @@
 import {
   MESSAGE_MAX, PARTY_MAX, REACTIONS, account, accountsEnabled, avatarImg, avatarInfo, clearChat, clearedAt, hiddenMessages, hideMessage,
-  forumShare, inviteBody, inviteGame, inviteJoin, isMuted, party, partyInvite, pinnedMessage, setMuted, setPinned, social, timeAgo,
+  forumShare, forumShareBody, inviteBody, inviteGame, inviteJoin, isMuted, party, partyInvite, pinnedMessage, setMuted, setPinned, social, timeAgo,
   type Friend, type Message, type Player, type SocialState,
 } from "@joanagame/shared";
+import { followedThreads, forumsEnabled, latestThreads, type Thread } from "@joanagame/shared/forums";
 import { GAMES, gameById } from "../catalog/catalog";
 import type { Prefs } from "../app/prefs";
 import { link, navigate } from "../app/router";
@@ -16,6 +17,29 @@ import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
 import { reducedMotion } from "../components/motion";
 import { bg, empty, playLink, type RoutedPage, type View } from "./parts";
+import { friendsOnForums } from "./forums";
+
+/** A message in one line (an invite or a shared thread in words). */
+function messageLine(m: Message): string {
+  if (m.deleted_at) return "Message deleted";
+  const g = inviteGame(m.body);
+  if (g) return inviteJoin(m.body) ? `♟️ Challenge to a game of ${gameById(g)?.title ?? "chess"}` : `🎮 Invite to play ${gameById(g)?.title ?? "a game"}`;
+  if (partyInvite(m.body)) return "🎧 Invite to a voice party";
+  const shared = forumShare(m.body);
+  if (shared) return `📌 ${shared.title}`;
+  return m.body.length > 90 ? `${m.body.slice(0, 90)}…` : m.body;
+}
+
+/** Things for "Friends now" that take a request to read, kept a minute so it doesn't ask on every redraw. */
+const kept = new Map<string, { at: number; v: Promise<unknown> }>();
+function keep<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const k = kept.get(key);
+  if (k && Date.now() - k.at < 60_000) return k.v as Promise<T>;
+  const v = read();
+  kept.set(key, { at: Date.now(), v });
+  v.catch(() => kept.delete(key));
+  return v;
+}
 
 /** A gamerpic with a light for online friends. */
 function pic(n: number, px: number, online?: boolean): HTMLElement {
@@ -249,7 +273,7 @@ function friendsBlade(s: SocialState, chosen: string | undefined, mem: ListMemor
       const more = !first && unread > (mem.unread.get(f.id) ?? 0);
       return h("a", {
         class: `fl-row fl-friend${f.online ? " on" : ""}${unread ? " unread" : ""}${a.cls}`, style: a.style,
-        href: link(`social/${encodeURIComponent(f.username)}`), "data-sfx": "nav", "data-user": f.username.toLowerCase(),
+        href: link(`social/${encodeURIComponent(f.username)}`), "data-sfx": "nav", "data-user": f.username.toLowerCase(), "data-name": f.display_name.toLowerCase(),
         "aria-current": f.username.toLowerCase() === chosen?.toLowerCase() ? "true" : null,
         "aria-label": `${f.display_name}, ${statusLine(f)}${unread ? `, ${unread} new message${unread === 1 ? "" : "s"}` : ""}`,
       },
@@ -322,6 +346,33 @@ function friendsNow(s: SocialState, prefs: Prefs): HTMLElement {
   const idle = on.filter(f => !byGame.has(f.playing ?? ""));
   const recent = on.length ? [] : s.friends.filter(f => f.lastSeen).sort((a, b) => Date.parse(b.lastSeen!) - Date.parse(a.lastSeen!)).slice(0, 4);
   const p = account.state.profile;
+  // ——— your latest chats, and what friends have said on the forums (each read in a moment)
+  const chatsBox = h("div", { class: "fn-later", hidden: true });
+  const byId = new Map(s.friends.map(f => [f.id, f]));
+  void keep("chats", () => social.recentChats(8)).then(ms => {
+    const mine = account.state.status === "signed-in" ? account.state.userId : null;
+    const rows = ms.flatMap(m => {
+      const f = byId.get(m.sender === mine ? m.recipient : m.sender);
+      return f ? [{ f, m }] : [];
+    }).slice(0, 4);
+    if (!rows.length) return;
+    chatsBox.replaceChildren(h("h3", { class: "fl-head" }, "Recent chats"),
+      h("ul", { class: "fn-list", role: "list" }, rows.map(({ f, m }) => {
+        const unread = s.unread[f.id] ?? 0;
+        return h("li", { class: `fn-row fn-chat${unread ? " unread" : ""}`, "data-pad-row": "" },
+          h("a", { class: "fn-who", href: link(`social/${encodeURIComponent(f.username)}`), "data-sfx": "nav", "aria-label": `Chat with ${f.display_name}${unread ? `, ${unread} new` : ""}` },
+            pic(f.pic, 44, f.online),
+            h("span", null, h("b", null, f.display_name), h("small", null, m.sender === mine ? `You: ${messageLine(m)}` : messageLine(m)))),
+          h("span", { class: "fn-when" }, h("small", null, timeAgo(Date.parse(m.created_at))), unread > 0 && h("span", { class: "fl-badge" }, unread > 99 ? "99+" : String(unread))));
+      })));
+    chatsBox.hidden = false;
+  }, () => undefined);
+  const forumBox = h("div", { class: "fn-later", hidden: true });
+  friendsOnForums(s.friends.map(f => f.id), list => {
+    if (!list) return;
+    forumBox.replaceChildren(h("h3", { class: "fl-head" }, "On the forums", h("a", { class: "fn-head-link", href: link("forums"), "data-sfx": "nav" }, "see all")), list);
+    forumBox.hidden = false;
+  });
   return h("div", { class: "card chat-blade friends-now" },
     h("h2", { class: "card-title" }, icon("spark", 20), "Friends now", h("span", { class: "fl-total" }, on.length ? `${on.length} online` : "nobody on")),
     h("div", { class: "fn-body" },
@@ -332,6 +383,8 @@ function friendsNow(s: SocialState, prefs: Prefs): HTMLElement {
       !on.length && h("div", { class: "fn-quiet" }, h("span", { class: "chat-pick-ic" }, icon("users", 34)), h("b", null, "None of your friends are on right now"), h("p", null, "They'll show up here the moment they are, with what they're playing.")),
       recent.length > 0 && h("h3", { class: "fl-head" }, "On last"),
       recent.length > 0 && h("ul", { class: "fn-list", role: "list" }, recent.map(row)),
+      chatsBox,
+      forumBox,
       p && h("p", { class: "chat-mine fn-mine" }, "Your username: ", h("b", null, `@${p.username}`),
         h("button", {
           class: "icon-btn chat-copy", type: "button", "aria-label": "Copy your username", title: "Copy",
@@ -554,15 +607,7 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
   let pinned = pinnedMessage(f.id);
   const nameOf = (m: Message) => (m.sender === me ? "You" : f.display_name);
   /** a message in a line: for quotes, the pinned bar and search */
-  const snippet = (m: Message): string => {
-    if (m.deleted_at) return "Message deleted";
-    const g = inviteGame(m.body);
-    if (g) return inviteJoin(m.body) ? `♟️ Challenge to a game of ${gameById(g)?.title ?? "chess"}` : `🎮 Invite to play ${gameById(g)?.title ?? "a game"}`;
-    if (partyInvite(m.body)) return "🎧 Invite to a voice party";
-    const shared = forumShare(m.body);
-    if (shared) return `📌 ${shared.title}`;
-    return m.body.length > 90 ? `${m.body.slice(0, 90)}…` : m.body;
-  };
+  const snippet = messageLine;
   /** an invite card, not words: no copying, editing or searching it */
   const special = (body: string) => !!inviteGame(body) || !!partyInvite(body) || !!forumShare(body);
 
@@ -897,12 +942,33 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     trayKind = "";
     emojiBtn.setAttribute("aria-expanded", "false");
     gameBtn.setAttribute("aria-expanded", "false");
+    forumBtn?.setAttribute("aria-expanded", "false");
   };
-  const openTray = (kind: "emoji" | "game") => {
+  const openTray = (kind: "emoji" | "game" | "forum") => {
     if (trayKind === kind) return closeTray();
     trayKind = kind;
     emojiBtn.setAttribute("aria-expanded", String(kind === "emoji"));
     gameBtn.setAttribute("aria-expanded", String(kind === "game"));
+    forumBtn?.setAttribute("aria-expanded", String(kind === "forum"));
+    if (kind === "forum") {
+      const list = h("div", { class: "tray-threads", role: "list" }, h("div", { class: "skeleton tray-skel" }), h("div", { class: "skeleton tray-skel" }));
+      tray.replaceChildren(h("p", { class: "tray-label" }, `Share a forum thread with ${f.display_name}`), list);
+      void keep("share-threads", async () => {
+        const [mine, latest] = await Promise.all([followedThreads(4).catch(() => [] as Thread[]), latestThreads(6)]);
+        return [...new Map([...mine, ...latest].map(t => [t.id, t])).values()].slice(0, 6);
+      }).then(ts => {
+        if (trayKind !== "forum") return;
+        list.replaceChildren(...(ts.length ? ts.map(t => h("button", {
+          type: "button", class: "tray-thread", role: "listitem", "data-sfx": "pick",
+          onclick: () => { closeTray(); submit(forumShareBody(t.id, t.title)); },
+        }, h("span", { class: "tt-ic", "aria-hidden": "true" }, icon("forum", 18)),
+        h("span", { class: "tt-text" }, h("b", null, t.title), h("small", null, `${t.following ? "following · " : ""}${t.replies} ${t.replies === 1 ? "reply" : "replies"} · ${timeAgo(Date.parse(t.lastPostAt))}`))))
+          : [h("p", { class: "tray-none" }, "Nothing on the forums yet.")]));
+      }, () => { if (trayKind === "forum") list.replaceChildren(h("p", { class: "tray-none" }, "Can't reach the forums right now.")); });
+      tray.hidden = false;
+      once(tray, "pop-in");
+      return;
+    }
     if (kind === "emoji") {
       tray.replaceChildren(h("div", { class: "tray-emoji", "data-pad-row": "" }, EMOJI.map(e => keepKeyboard(h("button", {
         type: "button", class: "tray-key", "data-sfx": "pick", "aria-label": e,
@@ -936,8 +1002,9 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
     else if (mode) { e.stopPropagation(); setMode(null); }
   });
 
-  for (const b of [emojiBtn, gameBtn, send]) keepKeyboard(b, input);
-  const form = h("form", { class: "chat-compose" }, emojiBtn, gameBtn, input, send);
+  const forumBtn = forumsEnabled() ? h("button", { type: "button", class: "icon-btn chat-tool", "aria-label": `Share a forum thread with ${f.display_name}`, title: "Share a forum thread", "aria-expanded": "false", "data-sfx": "", onclick: () => openTray("forum") }, icon("forum", 20)) : null;
+  for (const b of [emojiBtn, gameBtn, forumBtn, send]) if (b) keepKeyboard(b, input);
+  const form = h("form", { class: "chat-compose" }, emojiBtn, gameBtn, forumBtn, input, send);
   let tempId = -1;
   form.addEventListener("submit", e => {
     e.preventDefault();
@@ -1413,6 +1480,28 @@ export const SocialView: View = ctx => {
   const blade = h("section", { class: "card friends-blade", "aria-label": "Friends" },
     h("h2", { class: "card-title" }, icon("users", 20), "Friends"),
     h("div", { class: "fl-body" }, h("div", { class: "skeleton fl-skel" }), h("div", { class: "skeleton fl-skel" }), h("div", { class: "skeleton fl-skel" })));
+  // (with a lot of friends: a box to find one by name)
+  const findIn = h("input", { class: "field fl-find-in", type: "search", placeholder: "Find a friend", "aria-label": "Find a friend", autocomplete: "off", spellcheck: "false" });
+  const find = h("div", { class: "fl-find", hidden: true }, icon("search", 16), findIn);
+  const applyFind = () => {
+    const q = find.hidden ? "" : findIn.value.trim().toLowerCase().replace(/^@/, "");
+    const body = blade.querySelector(".fl-body");
+    if (!body) return;
+    let shown = 0;
+    for (const a of body.querySelectorAll<HTMLElement>(".fl-friend")) {
+      const hit = !q || a.dataset.user!.includes(q) || (a.dataset.name ?? "").includes(q);
+      a.hidden = !hit;
+      if (hit) shown++;
+    }
+    body.querySelector(".fl-nomatch")?.remove();
+    if (q && !shown) body.querySelector(".fl-friend")?.before(h("p", { class: "fl-nomatch" }, `No friend called “${findIn.value.trim()}”`));
+  };
+  findIn.addEventListener("input", applyFind);
+  findIn.addEventListener("keydown", e => {
+    if (e.key === "Escape" && findIn.value) { e.stopPropagation(); findIn.value = ""; applyFind(); }
+    if (e.key === "Enter") { e.preventDefault(); blade.querySelector<HTMLElement>(".fl-friend:not([hidden])")?.click(); }
+  });
+  blade.querySelector(".card-title")!.after(find);
   const side = h("div", { class: "chat-side" });
   const wrap = h("div", { class: `social${chosen ? " has-chat" : ""}` }, blade, side);
   page.append(wrap);
@@ -1496,6 +1585,8 @@ export const SocialView: View = ctx => {
         const fresh = friendsBlade(s, chosen, mem);
         old.replaceWith(fresh);
         if (at >= 0) focusAt(fresh, Math.min(at, fresh.querySelectorAll("a, button").length - 1));
+        find.hidden = s.friends.length < 7;
+        applyFind();
         blade.querySelector(".card-title")!.replaceChildren(icon("users", 20), "Friends", ...(s.friends.length ? [h("span", { class: "fl-total" }, String(s.friends.length))] : []));
       }
     } else if (s.status === "missing" || s.status === "error") {
@@ -1526,10 +1617,13 @@ export const SocialView: View = ctx => {
     return true;
   };
 
+  // (a message in or out: "Recent chats" reads again next time)
+  const stopKeep = social.onMessage(() => kept.delete("chats"));
   // Follow changes while this page is shown; stop once it's gone.
   const unsub = social.subscribe(s => {
     if (mounted && !page.isConnected) {
       unsub();
+      stopKeep();
       chat?.stop();
       return;
     }

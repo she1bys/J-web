@@ -522,6 +522,25 @@ class SocialStore {
     return ((data ?? []) as unknown as Message[]).reverse();
   }
 
+  /** Your latest message with each person you've talked to, the newest chat first ("Recent chats"). */
+  async recentChats(limit = 6): Promise<Message[]> {
+    const { sb, me } = await this.client();
+    const { data, error } = await sb.from("messages").select(this.chatOptions ? MESSAGE_COLUMNS : MESSAGE_BASIC)
+      .or(`sender.eq.${me},recipient.eq.${me}`)
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(200);
+    if (error) throw fail(error);
+    const seen = new Set<string>();
+    const out: Message[] = [];
+    for (const m of (data ?? []) as unknown as Message[]) {
+      const other = m.sender === me ? m.recipient : m.sender;
+      if (seen.has(other)) continue;
+      seen.add(other);
+      out.push(m);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
   /** One message by its id (one of yours or a friend's to you), or null. */
   async message(id: number): Promise<Message | null> {
     const { sb } = await this.client();
