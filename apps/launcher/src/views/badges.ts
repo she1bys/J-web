@@ -40,20 +40,19 @@ async function act(btn: HTMLButtonElement | null, work: () => Promise<unknown>, 
 
 // ——— beside a name
 
-/** The player's senior rank and highest honor, small, to sit beside their name (empty until known, or if none). */
+/** Every badge the player holds, small and in their order, to sit beside their name (empty until known, or if none). */
 export function nameInsignia(userId: string, px = 22): HTMLElement {
-  const slot = h("span", { class: "name-insignia", hidden: true });
+  const slot = h("span", { class: "name-insignia", role: "img", hidden: true });
   if (!badgesEnabled() || !userId) return slot;
   void playerBadges(userId).then(list => fillInsignia(slot, list, px), () => undefined);
   return slot;
 }
 
 function fillInsignia(slot: HTMLElement, list: PlayerBadge[], px: number): void {
-  const shown = [topBadge(list), topHonor(list)].filter((x): x is PlayerBadge => !!x);
-  slot.hidden = !shown.length;
-  slot.replaceChildren(...shown.map(x => insignia(x.badge.id, px, x.badge.name)));
-  if (shown.length) slot.title = shown.map(x => x.badge.name).join(" · ");
-  else slot.removeAttribute("title");
+  slot.hidden = !list.length;
+  slot.replaceChildren(...list.map(x => insignia(x.badge.id, px, x.badge.name)));
+  if (list.length) slot.setAttribute("aria-label", `Badges: ${list.map(x => x.badge.name).join(", ")}`);
+  else slot.removeAttribute("aria-label");
 }
 
 /** Fill in every `[data-insignia="<user id>"]` slot inside `root`, in one read. */
@@ -67,7 +66,7 @@ export function fillNameInsignia(root: ParentNode, px = 22): void {
 }
 
 /** An empty slot for fillNameInsignia. */
-export const insigniaSlot = (userId: string): HTMLElement => h("span", { class: "name-insignia", hidden: true, dataset: { insignia: userId } });
+export const insigniaSlot = (userId: string): HTMLElement => h("span", { class: "name-insignia", role: "img", hidden: true, dataset: { insignia: userId } });
 
 // ——— on a profile
 

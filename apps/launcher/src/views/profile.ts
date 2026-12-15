@@ -16,7 +16,7 @@ import { TROPHY_SETS, earnedTrophies, trophyCounts, type EarnedTrophy } from "@j
 import { gameProgressList, latestShelf } from "../components/trophyList";
 import { bg, empty, shortTime, type View } from "./parts";
 import { pivot } from "../components/pivot";
-import { badgeCard } from "./badges";
+import { badgeCard, nameInsignia } from "./badges";
 
 
 function gameStatsList(stats: Record<string, GameStats>, other?: string): HTMLElement {
@@ -507,8 +507,17 @@ export const ProfileView: View = ctx => {
   // (password, sign out and the rest live in Settings, a press away)
   card.querySelector(".me-actions")?.append(
     h("a", { class: "btn btn-sm", href: link("settings/account"), "data-sfx": "nav" }, icon("gear", 18), "Account settings"));
+  // (your badges beside your name, as on your page)
+  const name = card.querySelector(".me-name h1");
+  const badgesBy = () => (s.userId ? nameInsignia(s.userId, 30) : null);
+  if (name && s.userId) {
+    const row = h("div", { class: "me-title-row" });
+    name.replaceWith(row);
+    row.append(name, badgesBy()!);
+  }
+  const redraw = () => { const b = badgesBy(); if (b) card.querySelector(".name-insignia")?.replaceWith(b); };
   return h("div", { class: "page" }, card,
-    s.userId && h("div", { class: "section" }, badgeCard({ id: s.userId, display_name: p.display_name || p.username }, true)),
+    s.userId && h("div", { class: "section" }, badgeCard({ id: s.userId, display_name: p.display_name || p.username }, true, redraw)),
     mePivots(ctx.route.query.get("tab"), mine, "Your games"));
 };
 

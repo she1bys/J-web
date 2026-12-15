@@ -780,7 +780,7 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
       const el = h("article", { class: `fm-post card${p.id === t.answer ? " is-answer" : ""}${p.deleted ? " deleted" : ""}`, id: `p${p.id}`, "aria-label": `Post ${n} by ${p.author?.display_name ?? "someone"}` });
       const who = h("aside", { class: "fm-author" },
         p.author ? h("a", { href: profileLink(p.author.username), "aria-hidden": "true", tabindex: "-1" }, avatar(p.author.pic, "md")) : h("span", { class: "avatar avatar-md fm-noone" }),
-        h("span", { class: "fm-who" }, h("span", { class: "fm-name-row" }, nameOf(p.author), p.author && insigniaSlot(p.author.id)), p.author && h("small", null, `@${p.author.username}`),
+        h("span", { class: "fm-who" }, nameOf(p.author), p.author && insigniaSlot(p.author.id), p.author && h("small", null, `@${p.author.username}`),
           p.author?.joined && h("small", { class: "fm-joined hide-phone" }, `joined ${joinedOn(p.author.joined)}`),
           p.author && h("small", { class: "fm-joined fm-pcount hide-phone", dataset: { who: p.author.id } })),
         h("span", { class: "fm-roles" },
