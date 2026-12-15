@@ -12,6 +12,7 @@
     "./padNotice": "./src/padNotice.ts",
     "./sync": "./src/deviceSync.ts",
     "./social": "./src/social.ts",
+    "./badges": "./src/badges.ts",
     "./messageBanner": "./src/messageBanner.ts",
     "./party": "./src/party.ts",
     "./partyBar": "./src/partyBar.ts",

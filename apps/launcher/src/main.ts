@@ -18,6 +18,7 @@ import "./styles/system.css";
 import "./styles/launch.css";
 import "./styles/social.css";
 import "./styles/forums.css";
+import "./styles/badges.css";
 import "./styles/trophies.css";
 import "./styles/touch.css";
 import "./styles/retro.css";

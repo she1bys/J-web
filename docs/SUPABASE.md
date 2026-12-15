@@ -170,6 +170,20 @@ To take it away: `delete from public.forum_mods where user_id = (select id from 
 
 Without it, the Forums page says the forums aren't set up yet.
 
+### Badges
+
+And an eleventh, after the tenth:
+[`supabase/migrations/0011_badges.sql`](../supabase/migrations/0011_badges.sql)
+(safe to run again). It adds `player_badges`: insignia in the style of the U.S. Army's ranks, from
+Private (one chevron) to General of the Army (five stars), that moderators give to players. On a
+player's page a moderator picks **Give a badge**, chooses one, adds a note if they like, and gives
+it; a badge can be taken back the same way. A player can hold several, and the highest shows beside
+their name in the forums. Everyone can see who holds what; only moderators (those in `forum_mods`)
+can give or take them, through `give_badge` and `take_badge`. A player who's given one sees a
+"promoted" pop-up the next time they open the site (at once, if it's open).
+
+Without it, the badges simply don't show.
+
 ## 3. Set up sign-in
 
 In **Authentication**:
@@ -232,6 +246,8 @@ The build bakes them in.
   device sends what was played there as a guest up to a new account. Data another account left on
   a shared device is never sent into yours. Guests, and sites without Supabase, never wait.
   Songs added to Gracia stay on the device (they're audio files).
+- `packages/shared/src/badges.ts`: the badges (insignia) players hold, and giving and taking them
+  for moderators. The launcher draws the insignia in `apps/launcher/src/components/insignia.ts`.
 - `packages/shared/src/forums.ts`: the forums (boards, threads, posts, likes, follows, reports and
   moderation), and the small text format posts are written in (**bold**, *italic*, `code`,
   ||spoilers||, quotes, links and @mentions).

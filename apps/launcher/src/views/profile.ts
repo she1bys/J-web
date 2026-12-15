@@ -16,6 +16,7 @@ import { TROPHY_SETS, earnedTrophies, trophyCounts, type EarnedTrophy } from "@j
 import { gameProgressList, latestShelf } from "../components/trophyList";
 import { bg, empty, shortTime, type View } from "./parts";
 import { pivot } from "../components/pivot";
+import { badgeCard } from "./badges";
 
 
 function gameStatsList(stats: Record<string, GameStats>, other?: string): HTMLElement {
@@ -506,7 +507,9 @@ export const ProfileView: View = ctx => {
   // (password, sign out and the rest live in Settings, a press away)
   card.querySelector(".me-actions")?.append(
     h("a", { class: "btn btn-sm", href: link("settings/account"), "data-sfx": "nav" }, icon("gear", 18), "Account settings"));
-  return h("div", { class: "page" }, card, mePivots(ctx.route.query.get("tab"), mine, "Your games"));
+  return h("div", { class: "page" }, card,
+    s.userId && h("div", { class: "section" }, badgeCard({ id: s.userId, display_name: p.display_name || p.username }, true)),
+    mePivots(ctx.route.query.get("tab"), mine, "Your games"));
 };
 
 /** Under your gamercard, your trophies and what you've played, one at a time. */

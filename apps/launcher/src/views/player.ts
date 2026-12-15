@@ -10,6 +10,7 @@ import { ProfileView, statsCard, trophyCase } from "./profile";
 import { playerTrophies, type EarnedTrophy } from "@joanagame/shared/trophies";
 import { act, confirmRemove, signedOut, statusLine } from "./social";
 import { forumActivityCard } from "./forums";
+import { badgeCard, nameInsignia } from "./badges";
 
 /**
  * Another player's profile (/players/<username>): their gamercard (big avatar on its lit stage,
@@ -44,8 +45,12 @@ export const PlayerView: View = ctx => {
     const trophies: Promise<EarnedTrophy[] | null> = playerTrophies(p.id).catch(() => null);
     const shelf = h("div", { class: "section" }, trophyCase([], p.display_name));
     void trophies.then(list => { if (list?.length && shelf.isConnected) shelf.replaceChildren(trophyCase(list, p.display_name)); });
+    const card = gamercard(p, ctx.prefs, stats, trophies);
+    // (the insignia beside their name follows a badge given or taken here)
+    const redrawRank = () => card.querySelector(".name-insignia")?.replaceWith(nameInsignia(p.id, 30));
     body.replaceChildren(
-      gamercard(p, ctx.prefs, stats, trophies),
+      card,
+      h("div", { class: "section" }, badgeCard(p, false, redrawRank)),
       shelf,
       h("div", { class: "section" }, statsCard(stats.then(list => Object.fromEntries((list ?? []).map(g => [g.game, g]))), `${p.display_name}'s games`, p.display_name)),
       h("div", { class: "section" }, forumActivityCard(p)));
@@ -142,7 +147,7 @@ function gamercard(p: PlayerCard, prefs: Parameters<View>[0]["prefs"], stats: Pr
   return h("section", { class: "card me-card player-card", "aria-label": `${p.display_name}'s gamercard` },
     stage,
     h("div", { class: "me-side" },
-      h("div", { class: "me-name" }, title, h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.joined)}`), status),
+      h("div", { class: "me-name" }, h("div", { class: "me-title-row" }, title, nameInsignia(p.id, 30)), h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.joined)}`), status),
       numbers,
       actions));
 }

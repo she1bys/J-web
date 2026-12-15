@@ -18,6 +18,7 @@ import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
 import { bg, empty, type RoutedPage, type View, type ViewContext } from "./parts";
 import { profileLink } from "./social";
+import { fillNameInsignia, insigniaSlot } from "./badges";
 
 /**
  * The forums: boards (one per game, and general ones), each a list of threads, each thread a list
@@ -779,7 +780,7 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
       const el = h("article", { class: `fm-post card${p.id === t.answer ? " is-answer" : ""}${p.deleted ? " deleted" : ""}`, id: `p${p.id}`, "aria-label": `Post ${n} by ${p.author?.display_name ?? "someone"}` });
       const who = h("aside", { class: "fm-author" },
         p.author ? h("a", { href: profileLink(p.author.username), "aria-hidden": "true", tabindex: "-1" }, avatar(p.author.pic, "md")) : h("span", { class: "avatar avatar-md fm-noone" }),
-        h("span", { class: "fm-who" }, nameOf(p.author), p.author && h("small", null, `@${p.author.username}`),
+        h("span", { class: "fm-who" }, h("span", { class: "fm-name-row" }, nameOf(p.author), p.author && insigniaSlot(p.author.id)), p.author && h("small", null, `@${p.author.username}`),
           p.author?.joined && h("small", { class: "fm-joined hide-phone" }, `joined ${joinedOn(p.author.joined)}`),
           p.author && h("small", { class: "fm-joined fm-pcount hide-phone", dataset: { who: p.author.id } })),
         h("span", { class: "fm-roles" },
@@ -881,6 +882,7 @@ function threadPage(page: HTMLElement, ctx: ViewContext, id: number, signedIn: b
         here.slice(0, 8).map(a => h("a", { href: profileLink(a.username), title: a.display_name, "aria-hidden": "true", tabindex: "-1" }, avatar(a.pic, "sm"))),
         here.length > 8 && h("small", null, `+${here.length - 8}`)));
     }
+    fillNameInsignia(list, 24);
     void postCounts(here.map(a => a.id)).then(counts => {
       for (const el of list.querySelectorAll<HTMLElement>(".fm-pcount")) {
         const n = counts.get(el.dataset.who ?? "");

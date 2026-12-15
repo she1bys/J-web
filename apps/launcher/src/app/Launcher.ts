@@ -17,6 +17,7 @@ import { TROPHY_EVENT, startTrophySync, trophyCounts } from "@joanagame/shared/t
 import { trophyScore } from "../components/trophy";
 import { searchButton, openQuickSearch, wireQuickSearch, type SearchHooks } from "../components/quickSearch";
 import { gameById } from "../catalog/catalog";
+import { watchBadges } from "../views/badges";
 import { GameView } from "../views/game";
 import { GamesView } from "../views/games";
 import { HomeView } from "../views/home";
@@ -200,6 +201,8 @@ export class Launcher {
     // Back from a game: a word about it (and once the intro, if any, has made way).
     const back = () => welcomeBack(this.prefs.openIn === "new");
     window.setTimeout(back, document.documentElement.classList.contains("intro") ? 2900 : 500);
+    // Badges a moderator gave you: a pop-up for each new one (after the intro and the welcome back).
+    watchBadges(document.documentElement.classList.contains("intro") ? 4200 : 1500);
     window.addEventListener("pageshow", e => { if (e.persisted) back(); });
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") back(); });
 
