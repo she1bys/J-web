@@ -1,0 +1,22 @@
+{
+  "name": "@joanagame/open-world",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The open-world game (working name): the character and player-physics prototype. Runs inside tuckzed at /games/open-world/.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5181",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "characters": "node tools/build-characters.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "@gltf-transform/core": "^4.2.1",
+    "@gltf-transform/functions": "^4.2.1"
+  }
+}
