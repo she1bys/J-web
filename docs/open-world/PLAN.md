@@ -4,8 +4,8 @@ A 3D open world you can walk and drive around, in the spirit of the big open-wor
 but **entirely our own**: our own city, characters, name and story. The thing that matters most is
 the **player physics**: a body that reacts in real time to everything around it.
 
-This document is for discussing the plan before we build. Nothing here is final: the open
-questions are at the end.
+This document is for discussing the plan as we build. The decisions so far, and the questions
+still open, are at the end.
 
 **Working name:** none yet (the game's folder will be `games/<name>` once we choose one).
 
@@ -278,13 +278,13 @@ Each one ends with something you can play in the browser.
 | 0 | **This plan** | Read it and discuss |
 | 1 | **Character template** | The base model in the plain area, with height, weight, muscle and look sliders, and a crowd of 30 random people walking around |
 | 2 | **Moving with weight** | Walk, jog, sprint and jump with momentum, leaning, feet on stairs and slopes, and the follow camera |
-| 3 | **The muscle ragdoll** | The ragdoll follows the animation; poke any part and it reacts and recovers; limp ragdoll on a big hit |
+| 3 | **The muscle ragdoll** | The ragdoll follows the animation; poke or hit any part and it reacts and recovers; limp ragdoll on a big hit |
 | 4 | **Balance and behaviours** | Catch steps, stumbles, falls with bracing and rolling, getting up; ledges and stairs |
 | 5 | **The world pushes back** | A car, explosions, moving platforms, and bumping through the crowd with different weights |
 | 6 | **Tuning pass** | Playing through §5.4 together and tuning until it all passes |
 
-After the playground: cars to drive (with Jolt's car model), then the first district, traffic and
-pedestrians, missions, and online play with friends.
+After the playground: fist fighting, then weapons (see §10), cars to drive (with Jolt's car
+model), then the first district, traffic and pedestrians, missions, and online play with friends.
 
 ---
 
@@ -338,17 +338,32 @@ The playground is a page of its own while we build, and later stays as a hidden 
 
 ---
 
-## 10. Open questions to discuss
+## 10. Decisions and open questions
 
-1. **Name:** a working name for the game (and its folder).
-2. **What can hurt the player:** falls, bumps, cars and explosions only (good for a general
-   audience), or fighting too? *Assumed for now: no fighting in the first version.*
-3. **Camera:** third-person over the shoulder, with first-person later? *Assumed: yes.*
-4. **Look:** stylised (as recommended), or as realistic as possible? Realistic would mean MakeHuman
-   bodies instead of Quaternius, with every animation converted to its skeleton.
-5. **Bodies:** a female and a male body on one skeleton (as recommended), or a single body for
-   everyone?
-6. **Devices:** desktop with keyboard, mouse and controller first, phones later?
-7. **Character creator:** do you want one for the player, tied to the tuckzed profile?
-8. **"Additional content":** what you have in mind beyond walking and driving around. It decides
+Decided (December 2026):
+
+| Question | Decision |
+|---|---|
+| What can hurt the player | **Fighting and weapons**, as well as falls, bumps, cars and explosions |
+| How a hit lands | **Stagger, then fall:** a hit makes the body stumble and try to keep its balance; a strong hit, or several, knocks it down, and it gets back up |
+| Camera | **Third person** over the shoulder; first person later (mainly for aiming) |
+| Look | **Stylised** (Quaternius bodies; faces and hair from their character pack) |
+| Bodies | **A female and a male body on one skeleton** |
+| Devices | **Desktop first:** keyboard, mouse and controller; phones later |
+| Character creator | **Yes, later:** the test panel becomes a creator saved to the tuckzed profile once the physics works |
+| Vehicles | **Cars first** (they hit people and throw them out); motorbikes and others later |
+
+What fighting and weapons add to the plan:
+
+- **Hit reactions** move up: in milestone 3 a hit is a push on one body part, with its strength and
+  direction; milestone 4's balance decides between a flinch, a stagger and a fall.
+- **Fist fighting** (punches, blocks, being hit) comes after milestone 4, once the body can keep its
+  balance, so blows land on a body that really reacts.
+- **Weapons** come after that: holding and aiming (with the arms' muscles following the aim, so
+  recoil and being bumped move the aim), then guns' hits as strong pushes on one body part.
+
+Still open:
+
+1. **Name:** a working name for the game (and its folder, now `games/open-world`).
+2. **"Additional content":** what you have in mind beyond walking, driving and fighting. It decides
    what comes after the playground.
