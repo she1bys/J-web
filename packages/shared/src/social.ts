@@ -46,6 +46,8 @@ export interface Message {
   reply_to?: number | null;
   /** one emoji per player: { [player id]: emoji } */
   reactions?: Record<string, string> | null;
+  /** in a group: "event" is a line about something that happened (groups.ts) */
+  kind?: "text" | "event";
 }
 
 export interface SocialState {

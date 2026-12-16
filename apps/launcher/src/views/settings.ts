@@ -1,4 +1,5 @@
-import { AVATAR_PACKS, PLATFORM, account, accountsEnabled, appCanDiscord, appCanNotify, discordStatus, setDiscordStatus, appNotify, setAppNotify, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
+import { AVATAR_PACKS, PLATFORM, setTypingShared, account, accountsEnabled, appCanDiscord, appCanNotify, discordStatus, setDiscordStatus, appNotify, setAppNotify, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
+import { typingShared } from "@joanagame/shared/typing";
 import { canInstall, install, installed, isIOS } from "../app/install";
 import { DEFAULT_PREFS, THEMES, type Prefs, type Theme } from "../app/prefs";
 import { openAuth } from "../components/authDialog";
@@ -361,6 +362,8 @@ function rows(id: Category, ctx: ViewContext): Child[] {
       installRow(),
       accountsEnabled() && setting("Friend pop-ups", "A note at the foot of the page when a friend comes online, starts a game or wins a trophy. Friends you've muted never pop up.",
         segmented<"on" | "off">("Friend pop-ups", ctx.prefs.friendPops ? "on" : "off", [["on", "On"], ["off", "Off"]], v => ctx.setPrefs({ friendPops: v === "on" }))),
+      accountsEnabled() && setting("Show when I'm typing", "Friends (and groups you're in) see \u201ctyping\u2026\u201d while you write to them. Turn it off and they won't; you'll still see theirs.",
+        segmented<"on" | "off">("Show when I'm typing", typingShared() ? "on" : "off", [["on", "On"], ["off", "Off"]], v => setTypingShared(v === "on"))),
       appCanNotify() && setting("Notifications", "When the app isn't in front, a friend's message or invite shows as your computer's own notification.",
         segmented<"on" | "off">("Notifications", appNotify() ? "on" : "off", [["on", "On"], ["off", "Off"]], v => setAppNotify(v === "on"))),
       appCanDiscord() && setting("Show on Discord", "While the app's open, your Discord status shows the game you're playing, for how long, and your party.",

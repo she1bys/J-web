@@ -44,6 +44,6 @@ describe("your chat choices", () => {
 
   it("reads anything odd as nothing chosen", () => {
     localStorage.setItem(CHAT_PREFS_KEY, JSON.stringify({ muted: "x", hidden: [1, "2"], pinned: null }));
-    expect(chatPrefs()).toEqual({ muted: [], cleared: {}, hidden: [1], pinned: {}, favourites: [] });
+    expect(chatPrefs()).toEqual({ muted: [], cleared: {}, hidden: [1], pinned: {}, favourites: [], typingOff: false });
   });
 });

@@ -14,6 +14,7 @@ import { VOLUMES, setSoundEnabled, setSoundVolume, sfx, wireSounds } from "../co
 import { toast } from "../components/toast";
 import { welcomeBack } from "../components/welcomeBack";
 import { TROPHY_EVENT, startTrophySync, trophyCounts } from "@joanagame/shared/trophies";
+import { groups } from "@joanagame/shared/groups";
 import { trophyScore } from "../components/trophy";
 import { notifyButton, openNotifications } from "../components/notifications";
 import { openShortcuts } from "../components/shortcuts";
@@ -243,6 +244,8 @@ export class Launcher {
     // Friends: the count of unread messages on the Social tab, and a note when one arrives
     // while you're somewhere else. Friends also see you're around.
     social.start();
+    // Group chats (and "is typing…", which comes with them).
+    groups.start();
     // In the desktop app: the computer's own notifications for them while it isn't in front.
     startDesktopNotifications({ gameTitle: id => gameById(id)?.title });
     startPresence(null);
@@ -264,8 +267,9 @@ export class Launcher {
       },
       onInvite: () => sfx("pick"),
     });
-    social.subscribe(s => {
-      const n = Object.values(s.unread).reduce((a, b) => a + b, 0) + s.incoming.length;
+    const socialBadge = () => {
+      const s = social.state;
+      const n = Object.values(s.unread).reduce((a, b) => a + b, 0) + s.incoming.length + groups.unreadTotal + groups.state.invites.length;
       for (const a of this.navLinks) {
         if (a.dataset.path !== "social") continue;
         let badge = a.querySelector<HTMLElement>(".nav-badge");
@@ -282,6 +286,22 @@ export class Launcher {
         }
       }
       for (const a of this.navLinks) if (a.dataset.path === "social") a.setAttribute("aria-label", n ? `Social, ${n} new` : "Social");
+    };
+    social.subscribe(socialBadge);
+    groups.subscribe(socialBadge);
+    // A message in a group, while you're somewhere else: a note (not for a muted group).
+    groups.onMessage(m => {
+      if (m.kind === "event" || m.sender === this.acct.userId || isMuted(`g:${m.recipient}`)) return;
+      const route = currentRoute();
+      if (route.parts[0] === "social" && route.parts[1] === "g" && route.parts[2] === m.recipient) return;
+      const g = groups.group(m.recipient);
+      if (!g) return;
+      sfx("pick");
+      const who = social.state.friends.find(x => x.id === m.sender)?.display_name ?? "Someone";
+      const game = inviteGame(m.body);
+      const text = partyInvite(m.body) ? "invited everyone to a party" : forumShare(m.body) ? `shared a thread: ${forumShare(m.body)!.title}`
+        : game ? `invited everyone to play ${gameById(game)?.title ?? "a game"}` : m.body.length > 70 ? `${m.body.slice(0, 70)}…` : m.body;
+      toast(`${g.name} · ${who}: ${text}`);
     });
     social.onMessage(m => {
       if (m.sender === this.acct.userId || isMuted(m.sender)) return;

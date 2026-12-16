@@ -4,10 +4,11 @@
  * panel down the right side, like the 360 guide's, with each of those as a row to act on, and the
  * badges you've been given lately. Only there while you're signed in (styles: polish.css).
  */
-import { account, accountsEnabled, avatarImg, social, timeAgo, type SocialState } from "@joanagame/shared";
+import { account, accountsEnabled, avatarImg, isMuted, social, timeAgo, type SocialState } from "@joanagame/shared";
 import { badgeInfo, badgesEnabled, playerBadges, type PlayerBadge } from "@joanagame/shared/badges";
 import { reactionsEnabled, reactionsToMe, type ReactionToYou } from "@joanagame/shared/reactions";
 import { trophyDef, trophySet } from "@joanagame/shared/trophies";
+import { groups, type Group } from "@joanagame/shared/groups";
 import { followedThreads, forumsEnabled, markThreadsRead, type Thread } from "@joanagame/shared/forums";
 import { ROUTE_EVENT, link } from "../app/router";
 import { Dialog } from "./dialog";
@@ -16,6 +17,7 @@ import { icon } from "./icons";
 import { insignia } from "./insignia";
 import { sfx } from "./sound";
 import { toast } from "./toast";
+import { groupPicHtml } from "./groupPicSmall";
 
 /** Badges given in the last fortnight count as news. */
 const BADGE_NEWS_MS = 14 * 864e5;
@@ -56,7 +58,9 @@ function refresh(force = false): Promise<void> {
 }
 
 const chatsWaiting = (s: SocialState) => s.friends.filter(f => (s.unread[f.id] ?? 0) > 0);
-const countOf = (s: SocialState) => s.incoming.length + chatsWaiting(s).length + threads.length + newNices();
+const groupsWaiting = (): Group[] => groups.state.groups.filter(g => g.unread > 0 && !isMutedGroup(g));
+const isMutedGroup = (g: Group) => isMuted(`g:${g.id}`);
+const countOf = (s: SocialState) => s.incoming.length + chatsWaiting(s).length + groups.state.invites.length + groupsWaiting().length + threads.length + newNices();
 
 /** What a "nice!" was on, in words, and where it takes you. */
 function niceOn(target: string): { what: string; href: string; ic: string } {
@@ -90,7 +94,7 @@ export function notifyButton(): HTMLElement {
     const signedIn = accountsEnabled() && account.state.status === "signed-in";
     btn.hidden = !signedIn;
     const n = signedIn ? countOf(social.state) : 0;
-    const q = signedIn ? social.state.incoming.length + threads.length + newNices() : 0;
+    const q = signedIn ? social.state.incoming.length + groups.state.invites.length + threads.length + newNices() : 0;
     if (quiet >= 0 && q > quiet) sfx("notify");
     quiet = q;
     if (n === last) return;
@@ -102,6 +106,7 @@ export function notifyButton(): HTMLElement {
     if (more) { btn.classList.remove("ring"); void btn.offsetWidth; btn.classList.add("ring"); }
   };
   social.subscribe(() => draw());
+  groups.subscribe(() => draw());
   account.subscribe(s => {
     if (s.status === "signed-in") void refresh(true).then(draw);
     else { threads = []; badges = []; nices = []; draw(); }
@@ -175,6 +180,22 @@ function openCentre(after: () => void): void {
         h("span", { class: "nc-text" }, h("b", null, f.display_name), h("small", null, `${n} new ${n === 1 ? "message" : "messages"}`)),
         h("span", { class: "nc-badge" }, n > 99 ? "99+" : String(n)));
     })));
+    const invites = groups.state.invites;
+    if (invites.length) parts.push(section("users", "Group invites", invites.map(g => {
+      const by = s.friends.find(f => f.id === g.invitedBy);
+      return h("div", { class: "nc-row" },
+        h("span", { class: "nc-pic" }, groupPicHtml(g, 40)),
+        h("a", { class: "nc-text", href: link(`social/g/${g.id}`) }, h("b", null, g.name), h("small", null, `${by ? `${by.display_name} invited you` : "You're invited"} · ${g.members} ${g.members === 1 ? "member" : "members"}`)),
+        h("span", { class: "nc-acts" },
+          h("button", { class: "btn btn-sm btn-accent", type: "button", "aria-label": `Join ${g.name}`, onclick: (e: Event) => { sfx("yay"); void act(e.currentTarget as HTMLButtonElement, () => groups.answer(g.id, true), `You joined ${g.name}`); } }, icon("check", 16)),
+          h("button", { class: "btn btn-sm", type: "button", "aria-label": `Decline the invite to ${g.name}`, onclick: (e: Event) => void act(e.currentTarget as HTMLButtonElement, () => groups.answer(g.id, false), "Invite declined") }, icon("x", 16))));
+    })));
+    const gchats = groupsWaiting();
+    if (gchats.length) parts.push(section("users", "Group messages", gchats.map(g =>
+      h("a", { class: "nc-row", href: link(`social/g/${g.id}`), "data-sfx": "nav" },
+        h("span", { class: "nc-pic" }, groupPicHtml(g, 40)),
+        h("span", { class: "nc-text" }, h("b", null, g.name), h("small", null, `${g.unread} new ${g.unread === 1 ? "message" : "messages"}`)),
+        h("span", { class: "nc-badge" }, g.unread > 99 ? "99+" : String(g.unread))))));
     if (threads.length) parts.push(section("forum", "Forum replies", threads.map(t =>
       h("a", { class: "nc-row", href: link(`forums/t/${t.id}`), "data-sfx": "nav" },
         h("span", { class: "nc-ic" }, icon("forum", 18)),
@@ -194,7 +215,7 @@ function openCentre(after: () => void): void {
       h("a", { class: "nc-row", href: link("profile"), "data-sfx": "nav" },
         h("span", { class: "nc-ins" }, insignia(b.badge.id, 40, b.badge.name)),
         h("span", { class: "nc-text" }, h("b", null, b.badge.name), h("small", null, `given to you ${timeAgo(Date.parse(b.givenAt))}`))))));
-    body.replaceChildren(...(parts.length ? parts : [h("div", { class: "nc-empty" }, icon("check", 30), h("b", null, "You're all caught up"), h("span", null, "Friend requests, messages, replies to threads you follow and your friends' nice! show up here."))]));
+    body.replaceChildren(...(parts.length ? parts : [h("div", { class: "nc-empty" }, icon("check", 30), h("b", null, "You're all caught up"), h("span", null, "Friend requests, messages, group invites, replies to threads you follow and your friends' nice! show up here."))]));
   };
 
   // The first thing to act on takes the focus, for a controller or the keyboard (not the close
@@ -210,7 +231,9 @@ function openCentre(after: () => void): void {
   d.el.addEventListener("keydown", e => { if (e.key !== "n" && e.key !== "N") moved = true; });
 
   draw2(social.state);
-  const off = social.subscribe(s => { if (d.el.isConnected) draw2(s); });
+  const off0 = social.subscribe(s => { if (d.el.isConnected) draw2(s); });
+  const offGroups = groups.subscribe(() => { if (d.el.isConnected) draw2(social.state); });
+  const off = () => { off0(); offGroups(); };
   void refresh(true).then(() => { if (d.el.isConnected) { markSeen(); draw2(social.state); after(); } });
   d.open(() => { queueMicrotask(off); after(); });
 }

@@ -18,6 +18,8 @@ export interface ChatPrefs {
   pinned: Record<string, number>;
   /** friends kept at the top of your friends list */
   favourites: string[];
+  /** don't show others when you're typing to them */
+  typingOff: boolean;
 }
 
 export const CHAT_PREFS_KEY = `${PLATFORM.storagePrefix}.chat`;
@@ -33,6 +35,7 @@ export function chatPrefs(): ChatPrefs {
     hidden: Array.isArray(s.hidden) ? s.hidden.filter(x => typeof x === "number") : [],
     pinned: s.pinned && typeof s.pinned === "object" ? s.pinned : {},
     favourites: Array.isArray(s.favourites) ? s.favourites.filter(x => typeof x === "string") : [],
+    typingOff: s.typingOff === true,
   };
 }
 
@@ -70,3 +73,6 @@ export const setPinned = (friend: string, id: number | null): void =>
     if (id) p.pinned[friend] = id;
     else delete p.pinned[friend];
   });
+
+/** Show others when you're typing to them (on unless you turn it off). */
+export const setTypingShared = (on: boolean): void => change(p => { p.typingOff = !on; });

@@ -22,7 +22,9 @@
     "./forums": "./src/forums.ts",
     "./ui.css": "./ui/ui.css",
     "./gamercard": "./src/gamercard.ts",
-    "./reactions": "./src/reactions.ts"
+    "./reactions": "./src/reactions.ts",
+    "./groups": "./src/groups.ts",
+    "./typing": "./src/typing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

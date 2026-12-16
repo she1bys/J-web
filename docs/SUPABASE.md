@@ -213,6 +213,24 @@ And a fourteenth, after the eighth and the tenth:
 
 Without it, **Edit card**, the rarity lines and the **nice** buttons simply don't show.
 
+And a fifteenth, after the third, the sixth and the fourteenth:
+[`supabase/migrations/0015_chat_groups_typing.sql`](../supabase/migrations/0015_chat_groups_typing.sql)
+(safe to run again). It adds:
+- **group chats**: `chat_groups`, `chat_group_members` and `group_messages`, and the functions the
+  Social page calls (`create_group`, `invite_to_group`, `answer_group_invite`, `leave_group`,
+  `remove_from_group`, `set_group_admin`, `rename_group`, `set_group_pic`, `send_group_message` and
+  the edit, delete, react and read ones, `my_groups`, `group_members`). Only friends can be invited,
+  an invite has to be accepted, a group holds up to 20 people, and you see a group's messages from
+  the moment you joined. The owner and the admins they choose can rename it, change its picture,
+  add people and remove members; when the owner leaves, the oldest admin (or member) takes over.
+- a public **group-pics** storage bucket (512 KB pictures) that only a group's admins can upload to;
+- the **typing** channels: policies on `realtime.messages` so each player hears on their own private
+  `inbox:<id>` channel, friends can send to it ("is typing"), and a group's members share
+  `group:<id>`.
+
+Without it, the **New group** button and the groups list don't show, and the typing dots don't
+appear. Typing also needs **Realtime** turned on (it is by default).
+
 ## 3. Set up sign-in
 
 In **Authentication**:
