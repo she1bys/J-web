@@ -115,6 +115,8 @@ any of them.
 
 The heart of the game. It's built in layers; each one works on its own and makes the next better.
 
+How others built this, and the research behind each layer: [RESEARCH.md](RESEARCH.md).
+
 ### 4.1 The physical body
 A ragdoll of **13 parts** joined like a human skeleton, with limits on how far each joint bends:
 - pelvis, lower spine, chest, head;
