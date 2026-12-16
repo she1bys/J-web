@@ -16,7 +16,7 @@ import { clockText, newTimeAttack, type TimeAttack } from "../core/timeAttack";
 import { LEVEL_PRIZE, XP, addXp, levelOf, loadXp, titleOf } from "./xp";
 import { buzzFoul, buzzWin, setHaptics } from "../ui/haptics";
 import { ACHIEVEMENTS, award } from "./achievements";
-import { TIER_NAME, TROPHY_POINTS, startTrophySync } from "@joanagame/shared/trophies";
+import { TIER_NAME, TROPHY_POINTS, setCount, startTrophySync } from "@joanagame/shared/trophies";
 import { setSound, sfxCallout, sfxBack, sfxCoins, sfxMove, sfxResult, sfxTap, unlockAudio } from "../ui/audio";
 import { cpuSays, type ChatEvent } from "./chat";
 import { CPU_NAMES, playerAvatar } from "../ui/avatars";
@@ -1529,7 +1529,11 @@ export class App {
         ...(total >= 15 ? ["stars15"] : []), ...(total >= 45 ? ["stars45"] : []), ...(total >= CHALLENGES.length * 3 ? ["stars-all"] : []),
         ...(drills.every(n => n > 0) ? ["drills"] : []), ...(drills.every(n => n >= 3) ? ["drills3"] : []),
       ]);
-    } else if (cleared && dailyStreak() >= 7) this.awards(["week"]);
+    } else if (cleared) {
+      // (the launcher shows how far along "Every day" you are)
+      setCount("pocket-stars", "daily-streak", dailyStreak());
+      if (dailyStreak() >= 7) this.awards(["week"]);
+    }
     // every new star pays $10 into the wallet
     const prize = Math.max(0, best - was) * STAR_PRIZE;
     if (prize) { earn(prize); window.setTimeout(() => sfxCoins(), 2600); }
@@ -1623,6 +1627,7 @@ export class App {
     const to = rate(c.rating, opp, won, c.rated);
     this.ratingMove = { from: c.rating, to };
     updateCareer(k => { k.rating = to; k.rated++; k.ratingBest = Math.max(k.ratingBest, to); });
+    setCount("pocket-stars", "rating", to);
     if (to >= 1400) this.awards(["rated1400"]);
     if (won && opp - c.rating >= 300) this.awards(["giant"]);
   }

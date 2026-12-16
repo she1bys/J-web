@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { TROPHY_SETS, countUp, earnTrophies, earnTrophy, earnedTrophies, hasTrophy, trophyCounts, trophyProgress, trophySet } from "../src/trophies";
+import { TROPHY_SETS, countUp, earnTrophies, earnTrophy, earnedTrophies, hasTrophy, nextTrophies, rarityName, rarityText, setCount, trophyCount, trophyCounts, trophyProgress, trophySet } from "../src/trophies";
 
 beforeEach(() => {
   const store = new Map<string, string>();
@@ -46,5 +46,33 @@ describe("trophies", () => {
   it("keeps running totals", () => {
     expect(countUp("kickoff", "wins")).toBe(1);
     expect(countUp("kickoff", "wins", 2)).toBe(3);
+  });
+});
+
+describe("what to aim for next", () => {
+  it("puts the trophies under way first, closest to done, and never the platinum", () => {
+    setCount("chess", "wins", 6);
+    setCount("pocket-stars", "rating", 1210);
+    expect(trophyCount("chess", "wins")).toBe(6);
+    const next = nextTrophies({ max: 3 });
+    expect(next.slice(0, 2).map(t => t.def.id)).toEqual(["rated1400", "wins10"]);
+    expect(next[2]!.progress).toBeNull();
+    expect(next[0]!.have).toBe("1,210 of 1,400");
+    expect(nextTrophies({ game: "chess", max: 50 }).some(t => t.def.tier === "platinum")).toBe(false);
+  });
+
+  it("leaves out a trophy once won", () => {
+    setCount("chess", "wins", 6);
+    earnTrophy("chess", "wins10", { popup: false });
+    expect(nextTrophies({ game: "chess", max: 50 }).some(t => t.def.id === "wins10")).toBe(false);
+  });
+
+  it("says how rare a trophy is", () => {
+    expect(rarityText(0.123)).toBe("12% of players");
+    expect(rarityText(0.004)).toBe("under 1% of players");
+    expect(rarityText(0.05)).toBe("5% of players");
+    expect(rarityName(0.04)).toBe("Ultra rare");
+    expect(rarityName(0.12)).toBe("Rare");
+    expect(rarityName(0.5)).toBeNull();
   });
 });

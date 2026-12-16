@@ -1,6 +1,7 @@
 import { timeAgo } from "@joanagame/shared";
 import {
-  TIER_NAME, TROPHY_POINTS, TROPHY_SETS, trophyDef, trophyProgress, trophySet, trophySvg, type EarnedTrophy,
+  TIER_NAME, TROPHY_POINTS, TROPHY_SETS, nextTrophies, rarityName, rarityText, trophyCount, trophyDef, trophyGoal,
+  trophyProgress, trophyRarity, trophySet, trophySvg, type EarnedTrophy, type NextTrophy,
 } from "@joanagame/shared/trophies";
 import { gameById } from "../catalog/catalog";
 import { link } from "../app/router";
@@ -47,6 +48,71 @@ export function gameProgressList(earned: EarnedTrophy[]): HTMLElement {
 
 /** Every trophy of one game: earned ones lit with the day, the rest dimmed with how to win them. */
 export function gameTrophies(gameId: string, earned: EarnedTrophy[]): HTMLElement | null {
+  const list = trophyRows(gameId, earned);
+  if (!list) return null;
+  void trophyRarity().then(r => {
+    const shares = r?.[gameId];
+    if (!shares) return;
+    for (const li of list.querySelectorAll<HTMLElement>(".tg-t")) {
+      const share = shares[li.dataset.id ?? ""];
+      const slot = li.querySelector<HTMLElement>(".tg-rare");
+      if (share === undefined || !slot) continue;
+      slot.hidden = false;
+      slot.replaceChildren(rarityTag(share), rarityText(share));
+    }
+  });
+  return list;
+}
+
+/** "Rare" or "Ultra rare" as a small tag, or nothing for a common one. */
+function rarityTag(share: number): HTMLElement | "" {
+  const name = rarityName(share);
+  return name ? h("span", { class: `rare-tag${share <= 0.05 ? " ultra" : ""}` }, icon("spark", 11), name) : "";
+}
+
+/** "38 of 50" and a bar, for a locked trophy the game counts towards (nothing when not started). */
+function progressLine(game: string, id: string): HTMLElement | false {
+  const goal = trophyGoal(game, id);
+  const n = goal ? trophyCount(game, goal.count) : 0;
+  if (!goal || n <= 0) return false;
+  const pct = Math.round(Math.min(0.99, n / goal.of) * 100);
+  return h("span", { class: "tg-prog" },
+    h("span", { class: "gs-bar", role: "progressbar", "aria-label": "Progress", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct) },
+      h("i", { style: { width: `${pct}%` } })),
+    h("small", null, `${Math.min(n, goal.of).toLocaleString()} of ${goal.of.toLocaleString()}`));
+}
+
+/**
+ * The trophies to aim for next (one game, or every game), closest first: each with how far along
+ * you are where the game counts, and how rare it is once that's known.
+ */
+export function aimNext(o: { game?: string; max?: number }): HTMLElement | null {
+  const first = nextTrophies({ game: o.game, max: o.max });
+  if (!first.length) return null;
+  const list = h("ul", { class: "an-list", role: "list" });
+  const draw = (items: NextTrophy[]) => list.replaceChildren(...items.map(t => {
+    const game = gameById(t.game);
+    const where = o.game ? null : game?.title ?? t.game;
+    const pct = t.progress === null ? null : Math.round(t.progress * 100);
+    return h("li", null,
+      h("a", { class: `an-item tt-${t.def.tier}`, href: link(`games/${t.game}?tab=trophies`), "data-sfx": "nav" },
+        pic(t.def.tier, 40, "an-pic"),
+        h("span", { class: "an-words" },
+          h("b", null, t.def.name),
+          h("small", null, where ? `${where} · ${t.def.text}` : t.def.text),
+          pct !== null && h("span", { class: "an-prog" },
+            h("span", { class: "gs-bar", role: "progressbar", "aria-label": `${t.def.name} progress`, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct) },
+              h("i", { style: { width: `${pct}%` } })),
+            h("small", null, t.have ?? `${pct}%`)),
+          t.rarity !== null && h("span", { class: "an-rare" }, rarityTag(t.rarity), rarityText(t.rarity))),
+        h("span", { class: "an-pts" }, `+${TROPHY_POINTS[t.def.tier]}`)));
+  }));
+  draw(first);
+  void trophyRarity().then(r => { if (r) draw(nextTrophies({ game: o.game, max: o.max, rarity: r })); });
+  return list;
+}
+
+function trophyRows(gameId: string, earned: EarnedTrophy[]): HTMLElement | null {
   const set = trophySet(gameId);
   if (!set) return null;
   const got = new Map(earned.filter(e => e.game === gameId).map(e => [e.id, e.at]));
@@ -59,6 +125,9 @@ export function gameTrophies(gameId: string, earned: EarnedTrophy[]): HTMLElemen
       h("span", { class: "tg-t-words" },
         h("b", null, t.name),
         h("small", null, t.text),
+        !at && progressLine(gameId, t.id),
+        // (how many players have it: filled in below, once known)
+        h("span", { class: "tg-rare", hidden: true }),
         // (friends who have it: filled in by the game's page)
         h("span", { class: "tg-who", hidden: true })),
       h("span", { class: "tg-t-side" },

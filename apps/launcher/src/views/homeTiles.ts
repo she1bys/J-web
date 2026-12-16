@@ -3,6 +3,8 @@ import {
   type AccountState, type Friend, type SocialState,
 } from "@joanagame/shared";
 import { badgesOf, playerBadges, type PlayerBadge } from "@joanagame/shared/badges";
+import { cardColor, cardOf, type CardInfo } from "@joanagame/shared/gamercard";
+import { react, reactionKey, reactionsEnabled, reactionsOn } from "@joanagame/shared/reactions";
 import { boardThreads, followedThreads, forumActivity, forumsEnabled, peopleActivity, type Thread } from "@joanagame/shared/forums";
 import { TROPHY_EVENT, TROPHY_TIERS, earnedTrophies, playerTrophies, trophyCounts, trophyDef, trophyProgress, trophyScore, trophySet, trophySvg } from "@joanagame/shared/trophies";
 import { GAMES, formatDate, gameById } from "../catalog/catalog";
@@ -24,6 +26,12 @@ import { bg, greetingWord } from "./parts";
 const signedIn = (s: AccountState): boolean => s.status === "signed-in" || (s.status === "loading" && !!s.profile);
 
 /** A small gamerpic, with a light when they're online. */
+/** Mark a picture as a player's: resting on it opens their mini gamercard (components/playerCard.ts). */
+function withPlayer(el: HTMLElement, username: string | undefined): HTMLElement {
+  if (username) el.dataset.player = username;
+  return el;
+}
+
 function pic(n: number, px: number, online?: boolean): HTMLElement {
   return h("span", { class: `gpic${online ? " on" : ""}`, style: { "--px": `${px}px` }, "aria-hidden": "true" }, avatarImg(n, px), online !== undefined && h("i", { class: "gpic-dot" }));
 }
@@ -87,6 +95,15 @@ export function gamercard(acc: AccountState): HTMLElement {
     ? h("button", { class: "dt dt-gc", type: "button", "aria-label": "Your gamercard: sign in", "data-sfx": "open", onclick: () => openAuth("signin") }, body)
     : h("a", { class: "dt dt-gc", href: link("profile"), "data-sfx": "nav", "aria-label": `Your gamercard: ${name}` }, body);
 
+  // your card colour, if you've picked one (Me → Edit card)
+  const tint = (c: CardInfo) => {
+    const col = cardColor(c.color);
+    if (!col) { delete card.dataset.cardColor; return; }
+    card.dataset.cardColor = col.id;
+    card.style.setProperty("--gc-a", col.from);
+    card.style.setProperty("--gc-b", col.to);
+  };
+  if (me && acc.userId) void cardOf(acc.userId).then(tint);
   if (me && acc.userId) {
     void playerBadges(acc.userId).then(list => {
       if (!list.length) return;
@@ -182,7 +199,9 @@ export function friendsTile(acc: AccountState): HTMLElement {
     if (s.status === "loading" || (s.status === "off" && !list.length)) {
       content = h("span", { class: "fr-list", "aria-busy": "true" }, [0, 1, 2].map(() => h("span", { class: "fr-row fr-ghost", "aria-hidden": "true" }, h("i"), h("span", null, h("i"), h("i")))));
     } else if (s.status === "missing" || s.status === "error") {
-      content = h("span", { class: "fr-empty" }, h("b", null, "Friends aren't on yet"), h("small", null, s.status === "error" ? "Couldn't load your friends. Try again in a moment." : "This site isn't set up for friends yet."));
+      content = s.status === "error"
+        ? h("span", { class: "fr-empty" }, h("b", null, "Can't reach your friends"), h("small", null, "Reconnecting… (the strip at the top tries again)"))
+        : h("span", { class: "fr-empty" }, h("b", null, "Friends aren't on yet"), h("small", null, "This site isn't set up for friends yet."));
     } else if (!list.length) {
       content = h("span", { class: "fr-empty" },
         h("span", { class: "fr-faces", "aria-hidden": "true" }, [3, 15, 26].map(n => pic(n, 34))),
@@ -194,7 +213,7 @@ export function friendsTile(acc: AccountState): HTMLElement {
         const unread = s.unread[f.id] ?? 0;
         return h("li", { class: `fr-item${f.online ? " on" : ""}` },
           h("a", { class: "fr-row", href: chatLink(f.username), "data-sfx": "nav", "aria-label": `${f.display_name}, ${friendStatus(f)}${unread ? `, ${unread} unread` : ""}: chat` },
-            pic(f.pic, 34, f.online),
+            withPlayer(pic(f.pic, 34, f.online), f.username),
             h("span", { class: "fr-text" }, h("b", null, f.display_name), h("small", null, friendStatus(f))),
             unread ? h("span", { class: "fr-unread", "aria-hidden": "true" }, String(Math.min(unread, 99))) : null),
           f.online && canParty && !inParty.has(f.id) ? inviteBtn(f) : null);
@@ -264,11 +283,13 @@ interface FeedItem {
   at: number;
   /** a forum thread it's about (one line per thread) */
   thread?: number;
-  who?: { name: string; pic: number; online?: boolean };
+  who?: { name: string; pic: number; online?: boolean; username?: string };
   text: Child[];
   badge?: HTMLElement;
   href: string;
   label: string;
+  /** a friend's thing you can say "nice!" to */
+  react?: { owner: string; target: string };
 }
 
 /** How long back the feed looks. */
@@ -281,7 +302,7 @@ async function feedItems(acc: AccountState, friends: Friend[]): Promise<FeedItem
   const since = Date.now() - FEED_DAYS * 864e5;
   const items: FeedItem[] = [];
   const byId = new Map(friends.map(f => [f.id, f]));
-  const who = (f: Friend) => ({ name: f.display_name, pic: f.pic, online: f.online });
+  const who = (f: Friend) => ({ name: f.display_name, pic: f.pic, online: f.online, username: f.username });
   const ids = friends.map(f => f.id);
 
   // friends in a game right now
@@ -299,7 +320,7 @@ async function feedItems(acc: AccountState, friends: Friend[]): Promise<FeedItem
         const at = Date.parse(d.at);
         if (!f || at < since) continue;
         items.push({
-          at, thread: d.thread.id, who: who(f), href: link(`forums/t/${d.thread.id}?post=${d.post}`),
+          at, thread: d.thread.id, who: who(f), href: link(`forums/t/${d.thread.id}?post=${d.post}`), react: { owner: f.id, target: `post:${d.post}` },
           text: [h("b", null, f.display_name), d.started ? " started " : " replied in ", quote(d.thread.title)],
           label: `${f.display_name} ${d.started ? "started" : "replied in"} ${d.thread.title}`,
         });
@@ -316,7 +337,7 @@ async function feedItems(acc: AccountState, friends: Friend[]): Promise<FeedItem
           const at = Date.parse(b.givenAt);
           if (at < since) continue;
           items.push({
-            at, who: who(f), href: link(`players/${encodeURIComponent(f.username)}`), badge: insignia(b.badge.id, 28, b.badge.name),
+            at, who: who(f), href: link(`players/${encodeURIComponent(f.username)}`), badge: insignia(b.badge.id, 28, b.badge.name), react: { owner: f.id, target: `badge:${b.badge.id}` },
             text: [h("b", null, f.display_name), " earned ", h("b", null, b.badge.name)], label: `${f.display_name} earned the ${b.badge.name} badge`,
           });
         }
@@ -333,7 +354,7 @@ async function feedItems(acc: AccountState, friends: Friend[]): Promise<FeedItem
         const g = gameById(t.game);
         if (!def || !g || t.at < since) continue;
         items.push({
-          at: t.at, who: who(f), href: link(`players/${encodeURIComponent(f.username)}`), badge: trophyIcon(def.tier),
+          at: t.at, who: who(f), href: link(`players/${encodeURIComponent(f.username)}`), badge: trophyIcon(def.tier), react: { owner: f.id, target: `trophy:${t.game}:${t.id}` },
           text: [h("b", null, f.display_name), " unlocked ", h("b", null, def.name), ` in ${g.title}`], label: `${f.display_name} unlocked ${def.name} in ${g.title}`,
         });
       }
@@ -345,7 +366,7 @@ async function feedItems(acc: AccountState, friends: Friend[]): Promise<FeedItem
       for (const t of list.filter(x => x.unread)) {
         const by = t.lastPostBy && t.lastPostBy.id !== acc.userId ? t.lastPostBy : null;
         items.push({
-          at: Date.parse(t.lastPostAt), thread: t.id, who: by ? { name: by.display_name, pic: by.pic } : undefined, href: link(`forums/t/${t.id}`),
+          at: Date.parse(t.lastPostAt), thread: t.id, who: by ? { name: by.display_name, pic: by.pic, username: by.username } : undefined, href: link(`forums/t/${t.id}`),
           text: [by ? h("b", null, by.display_name) : "Someone", " replied in ", quote(t.title)], label: `New replies in ${t.title}`,
         });
       }
@@ -358,7 +379,7 @@ async function feedItems(acc: AccountState, friends: Friend[]): Promise<FeedItem
     const def = trophyDef(t.game, t.id);
     const g = gameById(t.game);
     if (!def || !g) continue;
-    items.push({ at: t.at, who: mine, badge: trophyIcon(def.tier), href: link("trophies"), text: [h("b", null, "You"), " unlocked ", h("b", null, def.name), ` in ${g.title}`], label: `You unlocked ${def.name} in ${g.title}` });
+    items.push({ at: t.at, who: mine, badge: trophyIcon(def.tier), href: link(`games/${t.game}?tab=trophies`), text: [h("b", null, "You"), " unlocked ", h("b", null, def.name), ` in ${g.title}`], label: `You unlocked ${def.name} in ${g.title}` });
   }
   const threads = new Set<number>();
   return items.sort((a, b) => b.at - a.at)
@@ -374,11 +395,54 @@ function trophyIcon(tier: Parameters<typeof trophySvg>[0]): HTMLElement {
 
 function feedRow(x: FeedItem, i: number): HTMLElement {
   const now = Date.now() - x.at < 60_000;
-  return h("li", { style: { "--i": String(i) } },
+  return h("li", { style: { "--i": String(i) }, class: x.react ? "hf-can-react" : undefined, "data-react": x.react ? reactionKey(x.react.owner, x.react.target) : null },
     h("a", { class: "hf-row", href: x.href, "data-sfx": "nav", "aria-label": `${x.label}, ${now ? "now" : ago(x.at)}` },
-      x.who ? pic(x.who.pic, 36, x.who.online) : h("span", { class: "hf-dot", "aria-hidden": "true" }, icon("forum", 18)),
+      x.who ? withPlayer(pic(x.who.pic, 36, x.who.online), x.who.username) : h("span", { class: "hf-dot", "aria-hidden": "true" }, icon("forum", 18)),
       h("span", { class: "hf-text" }, h("span", null, ...x.text), h("small", null, now ? "now" : ago(x.at))),
       x.badge ?? null));
+}
+
+/**
+ * "Nice!" on each friend's trophy, badge and post in the feed: how many said it, and a press to
+ * say it too (or take it back). Only with reactions set up (0014).
+ */
+function addReactions(list: HTMLElement, items: FeedItem[]): void {
+  const can = items.filter((x): x is FeedItem & { react: { owner: string; target: string } } => !!x.react);
+  if (!can.length || !reactionsEnabled()) return;
+  void reactionsOn(can.map(x => x.react)).then(sums => {
+    if (!reactionsEnabled()) return;
+    for (const x of can) {
+      const li = list.querySelector<HTMLElement>(`li[data-react="${CSS.escape(reactionKey(x.react.owner, x.react.target))}"]`);
+      if (!li) continue;
+      const sum = sums.get(reactionKey(x.react.owner, x.react.target)) ?? { count: 0, mine: false, by: [] };
+      let mine = sum.mine;
+      let count = sum.count;
+      const who = x.who?.name ?? "them";
+      const btn = h("button", { class: "hf-nice", type: "button", "data-sfx": "" }) as HTMLButtonElement;
+      const draw = () => {
+        btn.setAttribute("aria-pressed", String(mine));
+        btn.setAttribute("aria-label", mine ? `You said nice to ${who}${count > 1 ? ` (${count} in all)` : ""}: take it back` : `Say nice to ${who}${count ? ` (${count} so far)` : ""}`);
+        btn.title = mine ? "Take back your nice" : "Nice!";
+        btn.replaceChildren(icon("thumb", 16), h("span", null, count ? String(count) : "nice"));
+      };
+      btn.addEventListener("click", async () => {
+        mine = !mine;
+        count += mine ? 1 : -1;
+        draw();
+        if (mine) { sfx("pick"); btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); }
+        try {
+          await react(x.react.owner, x.react.target, mine);
+        } catch (e) {
+          mine = !mine;
+          count += mine ? 1 : -1;
+          draw();
+          toast((e as Error).message, "bad");
+        }
+      });
+      draw();
+      li.append(btn);
+    }
+  });
 }
 
 /** What your friends have been up to: playing, posting, badges and trophies, the latest first. */
@@ -412,6 +476,7 @@ function activityPanel(acc: AccountState): HTMLElement {
       }
       list.removeAttribute("aria-busy");
       list.replaceChildren(...items.map(feedRow));
+      addReactions(list, items);
     });
   });
   return panel;

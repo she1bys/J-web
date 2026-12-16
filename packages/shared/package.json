@@ -20,7 +20,9 @@
     "./offline": "./src/offline.ts",
     "./trophies": "./src/trophies.ts",
     "./forums": "./src/forums.ts",
-    "./ui.css": "./ui/ui.css"
+    "./ui.css": "./ui/ui.css",
+    "./gamercard": "./src/gamercard.ts",
+    "./reactions": "./src/reactions.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

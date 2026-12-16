@@ -1,10 +1,10 @@
 import { AVATAR_PACKS, PLATFORM, account, accountsEnabled, appCanDiscord, appCanNotify, discordStatus, setDiscordStatus, appNotify, setAppNotify, forgetActivity, passwordProblem, PASSWORD_MIN, recentActivity } from "@joanagame/shared";
 import { canInstall, install, installed, isIOS } from "../app/install";
 import { DEFAULT_PREFS, THEMES, type Prefs, type Theme } from "../app/prefs";
-import { buttonCap } from "../components/buttonHint";
 import { openAuth } from "../components/authDialog";
 import { Dialog } from "../components/dialog";
 import { openPadTest } from "../components/padTest";
+import { openShortcuts } from "../components/shortcuts";
 import { h, type Child } from "../components/dom";
 import { icon } from "../components/icons";
 import { toast } from "../components/toast";
@@ -35,41 +35,6 @@ function themePicker(value: Theme, onPick: (v: Theme) => void): HTMLElement {
       h("span", { class: "scene-name" }, name))));
   draw(value);
   return box;
-}
-
-/** Every key and button the launcher answers to, in one place. */
-function shortcuts(): void {
-  const d = new Dialog("Shortcuts", "shortcuts-dialog");
-  const key = (...k: string[]) => h("span", { class: "keys" }, k.map(x => h("kbd", null, x)));
-  const pad = (...b: Parameters<typeof buttonCap>[0][]) => h("span", { class: "keys" }, b.map(x => buttonCap(x, "pad")));
-  const table = (rows: [HTMLElement, string][]) =>
-    h("table", { class: "howto" }, h("tbody", null, rows.map(([k, what]) => h("tr", null, h("th", { scope: "row" }, what), h("td", null, k)))));
-  d.set(
-    h("div", { class: "auth-head" }, icon("gamepad", 32), h("h2", null, "Shortcuts")),
-    h("div", { class: "shortcut-cols" },
-      h("section", null, h("h3", null, icon("keyboard", 18), "Keyboard"), table([
-        [key("[", "]"), "Tab before, tab after"],
-        [key("←", "↑", "→", "↓"), "Move on Home"],
-        [key("Enter"), "Choose, play"],
-        [key("I"), "The chosen game's page (Home)"],
-        [key(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl", "K"), "Quick search: games, friends, settings"],
-        [key("/"), "Search games"],
-        [key("G"), "The guide: pages, recent games, sound"],
-        [key("N"), "Notifications"],
-        [key("Home"), "In a game: the guide over it"],
-        [key("Esc"), "Close"],
-      ])),
-      h("section", null, h("h3", null, icon("gamepad", 18), "Controller"), table([
-        [pad("lb", "rb"), "Tab before, tab after"],
-        [pad("a"), "Choose, play"],
-        [pad("b"), "Back, close"],
-        [pad("x"), "Play the chosen game (Games)"],
-        [pad("y"), "The chosen game's page (Home)"],
-        [pad("rs"), "Scroll (or the triggers)"],
-        [pad("start"), "Settings"],
-        [h("span", { class: "keys" }, h("kbd", null, "View / Share")), "The guide, here and over any game"],
-      ]))));
-  d.open();
 }
 
 function changePassword(): void {
@@ -372,6 +337,8 @@ function rows(id: Category, ctx: ViewContext): Child[] {
         themePicker(ctx.prefs.theme, theme => ctx.setPrefs({ theme }))),
       setting("Background", "Whether the theme's lights and ribbons drift slowly, or hold still.",
         segmented<Prefs["background"]>("Background", ctx.prefs.background, [["moving", "Moving"], ["still", "Still"]], background => ctx.setPrefs({ background }))),
+      setting("Seasonal touches", "A little snow drifting behind the pages, 1 December to 6 January (never with less motion).",
+        segmented<"on" | "off">("Seasonal touches", ctx.prefs.seasonal ? "on" : "off", [["on", "On"], ["off", "Off"]], v => ctx.setPrefs({ seasonal: v === "on" }))),
       setting("Motion", "Less: pages swap without sliding, and nothing moves that doesn't have to.",
         segmented<Prefs["motion"]>("Motion", ctx.prefs.motion, [["auto", "Full"], ["less", "Less"]], motion => ctx.setPrefs({ motion }))),
     ];
@@ -382,7 +349,7 @@ function rows(id: Category, ctx: ViewContext): Child[] {
         segmented<"on" | "off">("Button hints", ctx.prefs.hints ? "on" : "off", [["on", "Show"], ["off", "Hide"]], v => ctx.setPrefs({ hints: v === "on" }))),
       padRow(),
       setting("Shortcuts", "Every key and button, on one card.",
-        h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: shortcuts }, icon("keyboard", 16), "Show")),
+        h("button", { class: "btn btn-sm", type: "button", "data-sfx": "open", onclick: openShortcuts }, icon("keyboard", 16), "Show")),
     ];
     case "playing": return [
       !inDesktopApp() && !inAndroidApp() && setting("Open games", "Play in this tab, or keep the launcher open in its own tab.",

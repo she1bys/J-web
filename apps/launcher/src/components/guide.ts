@@ -5,6 +5,7 @@ import { playOnClick } from "./launch";
 import { myAvatarFrame } from "./avatar";
 import { buttonCap } from "./buttonHint";
 import { Dialog } from "./dialog";
+import { openShortcuts } from "./shortcuts";
 import { h } from "./dom";
 import { focusEl } from "./gamepad";
 import { icon } from "./icons";
@@ -86,7 +87,9 @@ export function toggleGuide(hooks: GuideHooks): void {
           ? recent.map(game)
           : row("grid", "Find a game", link("games"), "nothing played yet"),
         h("p", { class: "guide-label" }, "this device"),
-        sound)),
+        sound,
+        h("button", { type: "button", class: "guide-row", "data-sfx": "open", onclick: () => { d.close(); openShortcuts(); } },
+          icon("keyboard", 20), h("span", null, "Shortcuts"), h("small", null, "keys and buttons")))),
     h("footer", { class: "guide-prompts", "aria-hidden": "true" },
       buttonCap("a"), h("span", null, "select"), buttonCap("b"), h("span", null, "back"),
       h("span", { class: "guide-brand" }, "tuckzed")));

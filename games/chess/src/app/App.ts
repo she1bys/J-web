@@ -1,6 +1,6 @@
 import { PLATFORM, account, avatarImg, forgetActivity, recordActivity } from "@joanagame/shared";
 import { Menu, type MenuItem } from "@joanagame/shared/menu";
-import { earnTrophies, startTrophySync } from "@joanagame/shared/trophies";
+import { earnTrophies, setCount, startTrophySync } from "@joanagame/shared/trophies";
 import type { Level } from "../core/ai";
 import { BISHOP, KNIGHT, QUEEN, ROOK, START_FEN, type Color, type Status } from "../core/chess";
 import { Game, type Mode } from "../game/Game";
@@ -335,6 +335,9 @@ export class App {
       if (net && winner === net.you && this.game.chess.plies >= 2) ids.push("online-win");
     } else {
       ids.push("first-game");
+      // (the launcher shows how far along "Ten wins" and "Orion's match" you are)
+      setCount(GAME_ID, "wins", stats.easy.won + stats.normal.won + stats.hard.won);
+      setCount(GAME_ID, "orion-wins", stats.hard.won);
       if (winner === 0) ids.push("draw");
       if (winner === cpu.you) {
         ids.push({ easy: "beat-pip", normal: "beat-nova", hard: "beat-orion" }[cpu.level]);

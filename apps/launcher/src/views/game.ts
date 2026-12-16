@@ -3,7 +3,7 @@ import { friendStats, friendTrophies, friendsReady } from "../components/friendD
 import { earnedTrophies, trophyProgress, trophySet } from "@joanagame/shared/trophies";
 import { boardThreads, forumBoards, forumsEnabled } from "@joanagame/shared/forums";
 import { ghostBlock, ghostRows } from "../components/ghost";
-import { gameTrophies } from "../components/trophyList";
+import { aimNext, gameTrophies } from "../components/trophyList";
 import { CONTROL_LABELS, formatDate, gameById, playUrl, type Control, type Game } from "../catalog/catalog";
 import { link } from "../app/router";
 import { append, h } from "../components/dom";
@@ -67,7 +67,7 @@ function friendsCard(game: Game, ctx: ViewContext): HTMLElement | null {
     list.replaceChildren(...shown.slice(0, 6).map((r, i) => {
       const inner = [
         mode !== "lately" && h("span", { class: "lb-rank", "aria-hidden": "true" }, String(i + 1)),
-        h("span", { class: `gpic${r.online ? " on" : ""}`, style: { "--px": "36px" } }, avatarImg(r.pic, 36), r.online && h("i", { class: "gpic-dot" })),
+        h("span", { class: `gpic${r.online ? " on" : ""}`, style: { "--px": "36px" }, "data-player": r.username ?? null }, avatarImg(r.pic, 36), r.online && h("i", { class: "gpic-dot" })),
         h("span", { class: "fh-name" }, r.username ? r.name : "You",
           h("small", null, mode === "lately" ? (r.st && r.st.play_seconds >= 60 ? `${formatPlayTime(r.st.play_seconds)} in all` : "has played it") : mode === "trophies" ? "trophies" : "played")),
         h("b", { class: "lb-value" }, value(r)),
@@ -93,7 +93,7 @@ function friendsCard(game: Game, ctx: ViewContext): HTMLElement | null {
     if (key === shown) return;
     shown = key;
     now.replaceChildren(...here.map(f => h("a", { class: "fh-row", href: link(`social/${encodeURIComponent(f.username)}`), "data-sfx": "nav", "aria-label": `${f.display_name}, playing now: open your chat` },
-      h("span", { class: "gpic on", style: { "--px": "36px" } }, avatarImg(f.pic, 36), h("i", { class: "gpic-dot" })),
+      h("span", { class: "gpic on", style: { "--px": "36px" }, "data-player": f.username }, avatarImg(f.pic, 36), h("i", { class: "gpic-dot" })),
       h("span", { class: "fh-name" }, f.display_name, h("small", { class: "fh-now" }, "playing now")),
       icon("chat", 18))));
     now.hidden = !here.length;
@@ -200,6 +200,13 @@ function trophiesSection(game: Game): HTMLElement | false {
       list));
 }
 
+/** The two or three trophies of this game closest to done (or most players have): what to go for. */
+function aimCard(game: Game): HTMLElement | null {
+  const list = trophySet(game.id) ? aimNext({ game: game.id, max: 3 }) : null;
+  return list && h("section", { class: "card card-pad aim-card" },
+    h("h2", { class: "card-title" }, icon("target", 18), "Aim for next"), list);
+}
+
 /** Your progress: trophies, time played, and older places to carry on from (the latest is the hero's). */
 function progressCard(game: Game, ctx: ViewContext): HTMLElement {
   const body = h("div", null, ghostBlock(16, "gp-ghost"), ghostRows(2, { pic: false }));
@@ -301,7 +308,7 @@ export const GameView: View = ctx => {
         { id: "howto", label: "How to play", icon: "gamepad", build: () => howToPlay(game) },
         { id: "updates", label: "Updates", icon: "history", count: String(game.news.length), build: () => updates(game) },
       ], ctx.route.query.get("tab") ?? (location.hash === "#trophies" ? "trophies" : null), { label: game.title, className: "game-pivot" }),
-      h("aside", { class: "game-aside" }, progressCard(game, ctx), friendsCard(game, ctx), forumCard(game), infoCard(game))),
+      h("aside", { class: "game-aside" }, progressCard(game, ctx), aimCard(game), friendsCard(game, ctx), forumCard(game), infoCard(game))),
     playDock(game, ctx, [actions]),
   );
 };

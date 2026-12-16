@@ -128,3 +128,17 @@ export function trophySet(game: string): TrophySet | undefined {
 export function trophyDef(game: string, id: string): TrophyDef | undefined {
   return trophySet(game)?.trophies.find(t => t.id === id);
 }
+
+/** A trophy won by reaching a number: which running total the game keeps (`countUp`/`setCount`) and the number. */
+export interface TrophyGoal { count: string; of: number }
+
+const GOALS: Record<string, Record<string, TrophyGoal>> = {
+  "pocket-stars": { rated1400: { count: "rating", of: 1400 }, week: { count: "daily-streak", of: 7 } },
+  chess: { wins10: { count: "wins", of: 10 }, orion5: { count: "orion-wins", of: 5 } },
+  kickoff: { wins10: { count: "wins", of: 10 } },
+};
+
+/** The number a trophy counts up to, for the ones that do (the rest are won in one go). */
+export function trophyGoal(game: string, id: string): TrophyGoal | undefined {
+  return GOALS[game]?.[id];
+}

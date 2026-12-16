@@ -15,10 +15,12 @@ import { toast } from "../components/toast";
 import { TROPHY_POINTS, TROPHY_TIERS, trophyScore, trophySvg, type TrophyTier } from "../components/trophy";
 import { TROPHY_SETS, earnedTrophies, trophyCounts, trophyDef, type EarnedTrophy } from "@joanagame/shared/trophies";
 import { gameProgressList, latestShelf } from "../components/trophyList";
-import { bg, empty, shortTime, type View } from "./parts";
+import { accountUnlocks, bg, empty, shortTime, type View } from "./parts";
 import { pivot } from "../components/pivot";
 import { ghostBlock, ghostRows } from "../components/ghost";
 import { badgeCard, nameInsignia } from "./badges";
+import { aboutLine, cardEditor, tintCard } from "./cardBits";
+import { cardOf, cardsReady, type CardInfo } from "@joanagame/shared/gamercard";
 
 
 function gameStatsList(stats: Record<string, GameStats>, other?: string): HTMLElement {
@@ -196,8 +198,11 @@ export function trophyCase(earned: EarnedTrophy[] = [], other?: string, o: { sum
  * to jump to it. A group's tiles are only made when it's first opened, and each picture only
  * downloads as it scrolls into sight.
  */
-function meCard(title: string, subtitle: HTMLElement, name?: string, extra?: HTMLElement): HTMLElement {
+function meCard(title: string, subtitle: HTMLElement, name?: string, extra?: HTMLElement, cardOwner?: string): HTMLElement {
   let pic = myAvatar();
+  /** your gamercard's motto, favourite and colour (signed in, once read) */
+  let cardNow: CardInfo | null = null;
+  const about = h("div", { class: "me-about" });
   const card = h("div", { class: "me-avatar" });
   const caption = h("span", { class: "me-avatar-name" });
   const packLabel = h("span", { class: "me-avatar-pack" });
@@ -223,6 +228,8 @@ function meCard(title: string, subtitle: HTMLElement, name?: string, extra?: HTM
     packLabel.textContent = `${a.pack} pack`;
     stage.style.setProperty("--pic-a", a.colors[0]);
     stage.style.setProperty("--pic-b", a.colors[1]);
+    delete stage.dataset.cardColor;
+    if (cardNow) tintCard(stage, cardNow);
     mark();
   };
   const say = (text: string, cls = "") => {
@@ -390,14 +397,31 @@ function meCard(title: string, subtitle: HTMLElement, name?: string, extra?: HTM
   // (tapping your picture opens the pictures too)
   const frame = h("button", { class: "me-avatar-frame", type: "button", "aria-label": "Change avatar", title: "Change avatar", "data-sfx": "nav", onclick: () => openEditor(avatarPanel, avatarBtn) }, card);
   namePanel?.addEventListener("me-close", () => openEditor(null));
-  const actions = h("div", { class: "me-actions", "data-pad-row": "" }, avatarBtn, namePanel && toggle("Edit name", "tag", namePanel));
+  // your gamercard's motto, favourite game and colour (with 0014 run)
+  const cardPanel = cardOwner ? h("div", { class: "me-card-edit" }) : null;
+  const cardBtn = cardPanel && toggle("Edit card", "edit", cardPanel);
+  if (cardBtn) cardBtn.hidden = true;
+  const useCard = (c: CardInfo) => {
+    cardNow = c;
+    about.replaceChildren(...[aboutLine(c)].filter((x): x is HTMLElement => !!x));
+    show();
+  };
+  if (cardOwner && cardPanel && cardBtn) {
+    void cardOf(cardOwner, true).then(c => {
+      if (!cardsReady()) return;
+      cardBtn.hidden = false;
+      useCard(c);
+      cardPanel.replaceChildren(cardEditor(c, saved => { useCard(saved); openEditor(null); cardPanel.replaceChildren(cardEditor(saved, useCard)); }));
+    });
+  }
+  const actions = h("div", { class: "me-actions", "data-pad-row": "" }, avatarBtn, namePanel && toggle("Edit name", "tag", namePanel), cardBtn);
 
   stage.append(h("div", { class: "me-spot" }), h("div", { class: "me-avatar-wrap" }, frame, h("div", { class: "me-floor" }),
     h("div", { class: "me-avatar-caption" }, caption, packLabel)));
   card$.append(
     stage,
     h("div", { class: "me-side" },
-      h("div", { class: "me-name" }, h("h1", null, title), subtitle),
+      h("div", { class: "me-name" }, h("h1", null, title), subtitle, about),
       trophyBadges(trophyCounts()),
       extra,
       actions,
@@ -567,6 +591,7 @@ export const ProfileView: View = ctx => {
       meCard("Guest", h("p", { class: "muted" }, "Your avatar and progress are kept on this device."), undefined, gamerLine(local, false)),
       canJoin && h("section", { class: "card card-pad join-card" },
         h("div", null, h("h2", null, "Keep everything, everywhere"), h("p", null, "A free account keeps your games, trophies and play time in the cloud, and puts your name and avatar in every game.")),
+        accountUnlocks(),
         h("div", { class: "join-actions" },
           h("button", { class: "btn btn-accent", type: "button", onclick: () => openAuth("signup") }, icon("heart", 18), "Make an account"),
           h("button", { class: "btn", type: "button", onclick: () => openAuth("signin") }, "Sign in"))),
@@ -576,7 +601,7 @@ export const ProfileView: View = ctx => {
   }
   const mine = accountStats();
   const card = meCard(p.display_name || p.username,
-    h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`), p.display_name, gamerLine(mine, true));
+    h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.created_at)}`), p.display_name, gamerLine(mine, true), s.userId ?? undefined);
   // (password, sign out and the rest live in Settings, a press away)
   card.querySelector(".me-actions")?.append(
     h("a", { class: "btn btn-sm", href: link("settings/account"), "data-sfx": "nav" }, icon("gear", 18), "Account settings"));

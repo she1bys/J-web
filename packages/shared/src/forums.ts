@@ -594,3 +594,12 @@ export function postSnippet(body: string, max = 140): string {
     .replace(/\*\*|\|\||`|(^|\s)[*_]|[*_](\s|$)/g, "$1$2").replace(/\s+/g, " ").trim();
   return plain.length > max ? `${plain.slice(0, max).trimEnd()}…` : plain;
 }
+
+/** How many posts someone wrote between two times (for the weekly recap). */
+export async function postCount(author: string, from: number, to: number): Promise<number> {
+  const c = await db();
+  const { count, error } = await c.from("forum_posts").select("id", { count: "exact", head: true })
+    .eq("author", author).is("deleted_at", null).gte("created_at", new Date(from).toISOString()).lt("created_at", new Date(to).toISOString());
+  if (error) throw fail(error);
+  return count ?? 0;
+}

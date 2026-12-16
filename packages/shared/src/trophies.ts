@@ -2,7 +2,7 @@ import { account, supabase } from "./account";
 import { PLATFORM, accountsEnabled } from "./config";
 import { readJSON, writeJSON } from "./storage";
 import { TROPHY_POINTS, TROPHY_TIERS, trophySvg, type TrophyTier } from "./trophyArt";
-import { TROPHY_SETS, trophyDef, trophySet, type TrophyDef } from "./trophySets";
+import { TROPHY_SETS, trophyDef, trophyGoal, trophySet, type TrophyDef } from "./trophySets";
 
 export * from "./trophyArt";
 export * from "./trophySets";
@@ -143,6 +143,113 @@ export function countUp(game: string, name: string, by = 1): number {
   s.counts[name] = (s.counts[name] || 0) + by;
   store(game, s);
   return s.counts[name];
+}
+
+/** Set a running total the game keeps itself (a rating, a streak, wins it counts its own way). */
+export function setCount(game: string, name: string, n: number): void {
+  if (!Number.isFinite(n)) return;
+  const s = load(game);
+  if (s.counts[name] === n) return;
+  s.counts[name] = n;
+  store(game, s);
+}
+
+/** A running total as it stands on this device (0 when the game hasn't kept it). */
+export function trophyCount(game: string, name: string): number {
+  const n = load(game).counts[name];
+  return typeof n === "number" && Number.isFinite(n) ? n : 0;
+}
+
+/** A trophy still to win, with how far along it you are where the game counts towards it. */
+export interface NextTrophy {
+  game: string;
+  def: TrophyDef;
+  /** 0–1 where the game counts towards it, else null */
+  progress: number | null;
+  /** e.g. "38 of 50", where it counts */
+  have: string | null;
+  /** share of players who have it (0–1), when known */
+  rarity: number | null;
+}
+
+/**
+ * The trophies to aim for next: ones under way first (the closest to done), then the most common
+ * among players (when the share is known), then the lightest metals. Never the platinum.
+ */
+export function nextTrophies(o: { game?: string; max?: number; rarity?: TrophyRarity | null } = {}): NextTrophy[] {
+  const games = o.game ? [o.game] : TROPHY_SETS.map(s => s.game);
+  const out: NextTrophy[] = [];
+  for (const g of games) {
+    const set = trophySet(g);
+    if (!set) continue;
+    const s = load(g);
+    for (const def of set.trophies) {
+      if (def.tier === "platinum" || s.earned[def.id]) continue;
+      const goal = trophyGoal(g, def.id);
+      const n = goal ? trophyCount(g, goal.count) : 0;
+      const progress = goal && n > 0 ? Math.min(0.99, n / goal.of) : null;
+      out.push({ game: g, def, progress, have: progress !== null && goal ? `${Math.min(n, goal.of).toLocaleString()} of ${goal.of.toLocaleString()}` : null, rarity: o.rarity?.[g]?.[def.id] ?? null });
+    }
+  }
+  const metal = (d: TrophyDef) => TROPHY_POINTS[d.tier];
+  out.sort((a, b) =>
+    (b.progress ?? -1) - (a.progress ?? -1)
+    || (b.rarity ?? -1) - (a.rarity ?? -1)
+    || metal(a.def) - metal(b.def));
+  return out.slice(0, o.max ?? 3);
+}
+
+// ---------------------------------------------------------------------------------------------
+// How rare each trophy is
+// ---------------------------------------------------------------------------------------------
+
+/** game → trophy → share of players who have it (0–1). */
+export type TrophyRarity = Record<string, Record<string, number>>;
+
+let rarityAsk: Promise<TrophyRarity | null> | null = null;
+let rarityAt = 0;
+const RARITY_KEY = `${P}.trophyRarity`;
+
+/**
+ * How many of the players of each game have each trophy (needs migration 0014; null without it,
+ * or signed out). Kept for an hour, and on this device between visits.
+ */
+export function trophyRarity(): Promise<TrophyRarity | null> {
+  if (rarityAsk && Date.now() - rarityAt < 60 * 60e3) return rarityAsk;
+  rarityAt = Date.now();
+  rarityAsk = (async () => {
+    const kept = readJSON<{ at: number; data: TrophyRarity } | null>(RARITY_KEY, null);
+    if (kept && Date.now() - kept.at < 60 * 60e3) return kept.data;
+    const sb = await supabase();
+    if (!sb || account.state.status !== "signed-in") return kept?.data ?? null;
+    const { data, error } = await sb.rpc("trophy_rarity");
+    if (error || !Array.isArray(data)) return kept?.data ?? null;
+    const out: TrophyRarity = {};
+    for (const r of data as { game: string; trophy: string; holders: number; players: number }[]) {
+      if (!r.players) continue;
+      (out[r.game] ??= {})[r.trophy] = Math.min(1, r.holders / r.players);
+    }
+    writeJSON(RARITY_KEY, { at: Date.now(), data: out });
+    return out;
+  })().catch(() => null).then(r => {
+    // (nothing yet, signed out or offline: ask again next time rather than for the hour)
+    if (!r) rarityAsk = null;
+    return r;
+  });
+  return rarityAsk;
+}
+
+/** "Rare" and rarer, by the share of players who have it. */
+export function rarityName(share: number): string | null {
+  if (share <= 0.05) return "Ultra rare";
+  if (share <= 0.15) return "Rare";
+  return null;
+}
+
+/** "12% of players", "under 1% of players". */
+export function rarityText(share: number): string {
+  const pct = share * 100;
+  return pct < 1 ? "under 1% of players" : `${pct < 10 ? pct.toFixed(1).replace(/\.0$/, "") : Math.round(pct)}% of players`;
 }
 
 // ---------------------------------------------------------------------------------------------

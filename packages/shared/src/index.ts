@@ -15,7 +15,7 @@ export {
   type Friend, type Message, type Player, type PlayerCard, type SocialState,
 } from "./social";
 export {
-  CHAT_PREFS_EVENT, CHAT_PREFS_KEY, chatPrefs, clearChat, clearedAt, hiddenMessages, hideMessage, isMuted, pinnedMessage, setMuted, setPinned,
+  CHAT_PREFS_EVENT, CHAT_PREFS_KEY, chatPrefs, clearChat, clearedAt, hiddenMessages, hideMessage, isFavourite, isMuted, pinnedMessage, setFavourite, setMuted, setPinned,
   type ChatPrefs,
 } from "./chatPrefs";
 export { showMessageBanners, type BannerOptions } from "./messageBanner";

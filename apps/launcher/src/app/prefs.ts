@@ -23,6 +23,8 @@ export interface Prefs {
   clock: "auto" | "12" | "24";
   /** Pop-ups when a friend comes online, starts a game or wins a trophy. */
   friendPops: boolean;
+  /** Seasonal touches behind the pages: a little snow from December into the new year. */
+  seasonal: boolean;
 }
 
 /** The scenes to choose from, and what they're called. */
@@ -43,7 +45,7 @@ export const THEMES = [
 export type Theme = (typeof THEMES)[number][0];
 
 const KEY = `${PLATFORM.storagePrefix}.prefs`;
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: "medium", openIn: "same", motion: "auto", background: "moving", theme: "ribbons", buttons: "auto", hints: true, clock: "auto", friendPops: true };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: "medium", openIn: "same", motion: "auto", background: "moving", theme: "ribbons", buttons: "auto", hints: true, clock: "auto", friendPops: true, seasonal: true };
 
 const pick = <T>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
 
@@ -62,6 +64,12 @@ export function loadPrefs(): Prefs {
     hints: typeof s.hints === "boolean" ? s.hints : d.hints,
     clock: pick(s.clock, ["auto", "12", "24"] as const, d.clock),
     friendPops: typeof s.friendPops === "boolean" ? s.friendPops : d.friendPops,
+    seasonal: typeof s.seasonal === "boolean" ? s.seasonal : d.seasonal,
   };
 }
 export const savePrefs = (p: Prefs): void => void writeJSON(KEY, p);
+
+/** Winter on the dashboard: 1 December to 6 January. */
+export function isWinter(d = new Date()): boolean {
+  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+}

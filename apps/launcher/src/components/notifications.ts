@@ -5,7 +5,9 @@
  * badges you've been given lately. Only there while you're signed in (styles: polish.css).
  */
 import { account, accountsEnabled, avatarImg, social, timeAgo, type SocialState } from "@joanagame/shared";
-import { badgesEnabled, playerBadges, type PlayerBadge } from "@joanagame/shared/badges";
+import { badgeInfo, badgesEnabled, playerBadges, type PlayerBadge } from "@joanagame/shared/badges";
+import { reactionsEnabled, reactionsToMe, type ReactionToYou } from "@joanagame/shared/reactions";
+import { trophyDef, trophySet } from "@joanagame/shared/trophies";
 import { followedThreads, forumsEnabled, markThreadsRead, type Thread } from "@joanagame/shared/forums";
 import { ROUTE_EVENT, link } from "../app/router";
 import { Dialog } from "./dialog";
@@ -25,6 +27,12 @@ const CLEARED_KEY = "joanagame.nc.cleared";
 const cleared = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(CLEARED_KEY) ?? "{}") as Record<string, string>; } catch { return {}; } };
 const notCleared = (t: Thread) => { const at = cleared()[t.id]; return !at || Date.parse(t.lastPostAt) > Date.parse(at); };
 let badges: PlayerBadge[] = [];
+/** Friends' "nice!" on your trophies, badges and posts in the last fortnight. */
+let nices: ReactionToYou[] = [];
+/** When you last opened the centre: a "nice!" after it is new (and counts on the bell). */
+const NICE_SEEN_KEY = "joanagame.nc.niceSeen";
+const niceSeen = (): number => Number(localStorage.getItem(NICE_SEEN_KEY) ?? 0) || 0;
+const newNices = () => { const at = niceSeen(); return nices.filter(n => Date.parse(n.at) > at).length; };
 let fetchedAt = 0;
 let fetching: Promise<void> | null = null;
 
@@ -33,20 +41,33 @@ function refresh(force = false): Promise<void> {
   if (fetching) return fetching;
   if (!force && Date.now() - fetchedAt < REFRESH_MS) return Promise.resolve();
   const id = account.state.status === "signed-in" ? account.state.userId : null;
-  if (!id) { threads = []; badges = []; return Promise.resolve(); }
+  if (!id) { threads = []; badges = []; nices = []; return Promise.resolve(); }
   fetching = Promise.all([
     forumsEnabled() ? followedThreads(20).then(t => t.filter(x => x.unread && notCleared(x)), () => threads) : Promise.resolve([]),
     badgesEnabled() ? playerBadges(id).then(l => l.filter(b => Date.now() - Date.parse(b.givenAt) < BADGE_NEWS_MS), () => badges) : Promise.resolve([]),
-  ]).then(([t, b]) => {
+    reactionsEnabled() ? reactionsToMe(Date.now() - BADGE_NEWS_MS, 30).catch(() => nices) : Promise.resolve([]),
+  ]).then(([t, b, r]) => {
     threads = t;
     badges = b;
+    nices = r;
     fetchedAt = Date.now();
   }).finally(() => { fetching = null; });
   return fetching;
 }
 
 const chatsWaiting = (s: SocialState) => s.friends.filter(f => (s.unread[f.id] ?? 0) > 0);
-const countOf = (s: SocialState) => s.incoming.length + chatsWaiting(s).length + threads.length;
+const countOf = (s: SocialState) => s.incoming.length + chatsWaiting(s).length + threads.length + newNices();
+
+/** What a "nice!" was on, in words, and where it takes you. */
+function niceOn(target: string): { what: string; href: string; ic: string } {
+  const [kind, a = "", b = ""] = target.split(":");
+  if (kind === "trophy") {
+    const def = trophyDef(a, b);
+    return { what: def ? `your ${def.name} trophy${trophySet(a) ? ` in ${trophySet(a)!.title}` : ""}` : "a trophy of yours", href: link(`games/${a}?tab=trophies`), ic: "trophy" };
+  }
+  if (kind === "badge") return { what: `your ${badgeInfo(a)?.name ?? "badge"} badge`, href: link("profile"), ic: "rank" };
+  return { what: "your forum post", href: link("profile"), ic: "forum" };
+}
 
 let opener: (() => void) | null = null;
 
@@ -69,7 +90,7 @@ export function notifyButton(): HTMLElement {
     const signedIn = accountsEnabled() && account.state.status === "signed-in";
     btn.hidden = !signedIn;
     const n = signedIn ? countOf(social.state) : 0;
-    const q = signedIn ? social.state.incoming.length + threads.length : 0;
+    const q = signedIn ? social.state.incoming.length + threads.length + newNices() : 0;
     if (quiet >= 0 && q > quiet) sfx("notify");
     quiet = q;
     if (n === last) return;
@@ -83,7 +104,7 @@ export function notifyButton(): HTMLElement {
   social.subscribe(() => draw());
   account.subscribe(s => {
     if (s.status === "signed-in") void refresh(true).then(draw);
-    else { threads = []; badges = []; draw(); }
+    else { threads = []; badges = []; nices = []; draw(); }
   });
   window.addEventListener(ROUTE_EVENT, () => void refresh().then(draw));
   window.setInterval(() => { if (document.visibilityState === "visible") void refresh().then(draw); }, REFRESH_MS);
@@ -133,6 +154,10 @@ function openCentre(after: () => void): void {
     }
   };
 
+  // (what was new when it opened stays marked while it's open; the bell forgets it at once)
+  const seenThen = niceSeen();
+  const markSeen = () => { try { localStorage.setItem(NICE_SEEN_KEY, String(Date.now())); } catch { /* private mode */ } };
+  markSeen();
   const draw = (s: SocialState) => {
     const parts: HTMLElement[] = [];
     if (s.incoming.length) parts.push(section("userPlus", "Friend requests", s.incoming.map(f =>
@@ -154,11 +179,22 @@ function openCentre(after: () => void): void {
       h("a", { class: "nc-row", href: link(`forums/t/${t.id}`), "data-sfx": "nav" },
         h("span", { class: "nc-ic" }, icon("forum", 18)),
         h("span", { class: "nc-text" }, h("b", null, t.title), h("small", null, `${t.lastPostBy ? `${t.lastPostBy.display_name} replied` : "New replies"} · ${timeAgo(Date.parse(t.lastPostAt))}`)))), readAll()));
+    // (only friends can say nice, so the friends list has their names; a stranger's is left out)
+    const niceRows = nices.flatMap(n => {
+      const f = s.friends.find(x => x.id === n.from);
+      if (!f) return [];
+      const on = niceOn(n.target);
+      return [h("a", { class: `nc-row${Date.parse(n.at) > seenThen ? " nc-new" : ""}`, href: on.href, "data-sfx": "nav" },
+        h("span", { class: "nc-pic" }, avatarImg(f.pic, 40)),
+        h("span", { class: "nc-text" }, h("b", null, `${f.display_name} said nice`), h("small", null, `to ${on.what} · ${timeAgo(Date.parse(n.at))}`)),
+        h("span", { class: "nc-ic nc-thumb", "aria-hidden": "true" }, icon("thumb", 18)))];
+    });
+    if (niceRows.length) parts.push(section("thumb", "Nice!", niceRows));
     if (badges.length) parts.push(section("rank", "Badges", badges.map(b =>
       h("a", { class: "nc-row", href: link("profile"), "data-sfx": "nav" },
         h("span", { class: "nc-ins" }, insignia(b.badge.id, 40, b.badge.name)),
         h("span", { class: "nc-text" }, h("b", null, b.badge.name), h("small", null, `given to you ${timeAgo(Date.parse(b.givenAt))}`))))));
-    body.replaceChildren(...(parts.length ? parts : [h("div", { class: "nc-empty" }, icon("check", 30), h("b", null, "You're all caught up"), h("span", null, "Friend requests, messages and replies to threads you follow show up here."))]));
+    body.replaceChildren(...(parts.length ? parts : [h("div", { class: "nc-empty" }, icon("check", 30), h("b", null, "You're all caught up"), h("span", null, "Friend requests, messages, replies to threads you follow and your friends' nice! show up here."))]));
   };
 
   // The first thing to act on takes the focus, for a controller or the keyboard (not the close
@@ -175,6 +211,6 @@ function openCentre(after: () => void): void {
 
   draw2(social.state);
   const off = social.subscribe(s => { if (d.el.isConnected) draw2(s); });
-  void refresh(true).then(() => { if (d.el.isConnected) { draw2(social.state); after(); } });
+  void refresh(true).then(() => { if (d.el.isConnected) { markSeen(); draw2(social.state); after(); } });
   d.open(() => { queueMicrotask(off); after(); });
 }

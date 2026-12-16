@@ -201,6 +201,18 @@ And a thirteenth, after the tenth:
 follow as read (`forum_mark_read`) without opening them. Without it, they're only cleared from the
 notification centre on that device; the forums still show them as new until opened.
 
+And a fourteenth, after the eighth and the tenth:
+[`supabase/migrations/0014_cards_rarity_reactions.sql`](../supabase/migrations/0014_cards_rarity_reactions.sql)
+(safe to run again). It adds three things:
+- a **motto**, **favourite game** and **card colour** on each profile (**Edit card** on Me; they
+  show on your page and on the mini gamercard when someone points at your name);
+- `trophy_rarity()`: how many of each game's players have each trophy ("12% of players", Rare,
+  Ultra rare);
+- `reactions` and `react()`: a friend's **nice!** on your trophy, badge or forum post from the
+  activity feed, which you see in the notification centre. Only friends can give one.
+
+Without it, **Edit card**, the rarity lines and the **nice** buttons simply don't show.
+
 ## 3. Set up sign-in
 
 In **Authentication**:

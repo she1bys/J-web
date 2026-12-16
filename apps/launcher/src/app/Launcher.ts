@@ -16,7 +16,10 @@ import { welcomeBack } from "../components/welcomeBack";
 import { TROPHY_EVENT, startTrophySync, trophyCounts } from "@joanagame/shared/trophies";
 import { trophyScore } from "../components/trophy";
 import { notifyButton, openNotifications } from "../components/notifications";
+import { openShortcuts } from "../components/shortcuts";
+import { connectionStrip } from "../components/connection";
 import { startFriendPops } from "../components/friendPops";
+import { startPlayerCards } from "../components/playerCard";
 import { searchButton, openQuickSearch, wireQuickSearch, type SearchHooks } from "../components/quickSearch";
 import { gameById } from "../catalog/catalog";
 import { watchBadges } from "../views/badges";
@@ -30,7 +33,7 @@ import { ProfileView } from "../views/profile";
 import { SettingsView } from "../views/settings";
 import { SocialView } from "../views/social";
 import { ForumsView } from "../views/forums";
-import { loadPrefs, savePrefs, type Prefs } from "./prefs";
+import { isWinter, loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { ROUTE_EVENT, currentRoute, link, navigate, routeKey } from "./router";
 
 const NAV = [
@@ -88,7 +91,7 @@ export class Launcher {
     // the whole launcher is a light dashboard (index.html paints the first frame the same)
     document.documentElement.classList.add("dash");
     // a pale room with soft white ribbons behind every page
-    root.replaceChildren(h("div", { class: "space", "aria-hidden": "true" }, h("i", { class: "glow glow-a" }), h("i", { class: "glow glow-b" }), h("i", { class: "glow glow-c" }), h("i", { class: "wave wave-a" }), h("i", { class: "wave wave-b" }), h("i", { class: "wave wave-c" })), this.frame());
+    root.replaceChildren(h("div", { class: "space", "aria-hidden": "true" }, h("i", { class: "glow glow-a" }), h("i", { class: "glow glow-b" }), h("i", { class: "glow glow-c" }), h("i", { class: "wave wave-a" }), h("i", { class: "wave wave-b" }), h("i", { class: "wave wave-c" }), h("i", { class: "snow snow-a" }), h("i", { class: "snow snow-b" }), h("i", { class: "frost" })), this.frame());
     wireSounds(document.body);
     // G opens the guide too (not while typing, and not over another window).
     window.addEventListener("keydown", e => {
@@ -158,8 +161,7 @@ export class Launcher {
     // (and after a page change, which can land part-way down without a scroll of its own)
     window.addEventListener(ROUTE_EVENT, () => requestAnimationFrame(onScroll));
     onScroll();
-    window.addEventListener("offline", () => toast("Offline: games still work"));
-    window.addEventListener("online", () => toast("Back online", "good"));
+    // (offline and back: the connection strip under the top bar says so)
     document.addEventListener("keydown", e => {
       const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
       // [ and ] (like a controller's shoulder buttons): the tab before or after this one
@@ -192,6 +194,12 @@ export class Launcher {
       }
       if ((e.key === "n" || e.key === "N") && plain && !typing && !dialog && openNotifications()) {
         e.preventDefault();
+        return;
+      }
+      // ? (Shift and /): the shortcut sheet, with this page's own at the top
+      if (e.key === "?" && !typing && !dialog && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        openShortcuts();
         return;
       }
       if (e.key === "/" && !typing && !dialog) {
@@ -240,6 +248,7 @@ export class Launcher {
     startPresence(null);
     // Friends coming online, starting a game, winning a trophy: a pop-up at the foot of the page.
     startFriendPops(() => this.prefs.friendPops);
+    startPlayerCards();
     // The voice party you're in, on every page (packages/shared/src/party.ts).
     // It sits in the bottom-left corner, with room kept for it at the foot of every page (on
     // phones, a tab along the bottom), so it never covers anything on the page.
@@ -341,6 +350,7 @@ export class Launcher {
       h("a", { class: "skip-link", href: "#main", onclick: (e: Event) => { e.preventDefault(); this.main.focus(); } }, "Skip to content"),
       this.cornerBrand,
       this.topbar,
+      connectionStrip(),
       this.main,
       tabbar,
       this.padHints,
@@ -433,6 +443,7 @@ export class Launcher {
     root.dataset.bg = p.background;
     root.dataset.scene = p.theme;
     root.dataset.hints = p.hints ? "on" : "off";
+    if (p.seasonal && isWinter()) root.dataset.season = "winter"; else delete root.dataset.season;
     setPadStyle(p.buttons === "auto" ? null : p.buttons);
   }
 

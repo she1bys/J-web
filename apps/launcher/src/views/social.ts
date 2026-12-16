@@ -1,6 +1,6 @@
 import {
-  MESSAGE_MAX, PARTY_MAX, REACTIONS, account, accountsEnabled, avatarImg, avatarInfo, clearChat, clearedAt, hiddenMessages, hideMessage,
-  forumShare, forumShareBody, inviteBody, inviteGame, inviteJoin, isMuted, party, partyInvite, pinnedMessage, setMuted, setPinned, social, timeAgo,
+  CHAT_PREFS_EVENT, MESSAGE_MAX, PARTY_MAX, REACTIONS, account, accountsEnabled, avatarImg, avatarInfo, clearChat, clearedAt, hiddenMessages, hideMessage,
+  forumShare, forumShareBody, inviteBody, inviteGame, inviteJoin, isFavourite, isMuted, party, partyInvite, pinnedMessage, setFavourite, setMuted, setPinned, social, timeAgo,
   type Friend, type Message, type Player, type SocialState,
 } from "@joanagame/shared";
 import { followedThreads, forumsEnabled, latestThreads, type ForumAuthor, type Thread } from "@joanagame/shared/forums";
@@ -17,7 +17,7 @@ import { sfx } from "../components/sound";
 import { toast } from "../components/toast";
 import { reducedMotion } from "../components/motion";
 import { ghostRows } from "../components/ghost";
-import { bg, empty, playLink, type RoutedPage, type View } from "./parts";
+import { accountUnlocks, bg, empty, playLink, type RoutedPage, type View } from "./parts";
 import { friendsOnForums } from "./forums";
 
 /** A message in one line (an invite or a shared thread in words). */
@@ -260,28 +260,53 @@ function friendsBlade(s: SocialState, chosen: string | undefined, mem: ListMemor
     }));
   }
 
-  if (total) body.push(h("h3", { class: "fl-head" }, "Friends", h("span", { class: "fl-count" }, `${online} of ${total} online`)));
   if (!total) {
     body.push(h("div", { class: `fl-empty${first ? " enter" : ""}` },
       icon("users", 30),
       h("b", null, "No friends yet"),
       h("p", null, "Add friends by their username to chat and see what they're playing.")));
   } else {
-    body.push(...s.friends.map(f => {
+    const row = (f: Friend) => {
       const unread = s.unread[f.id] ?? 0;
       const a = arrive(`f:${f.id}`);
       const cameOnline = !first && f.online && mem.online.get(f.id) === false;
       const more = !first && unread > (mem.unread.get(f.id) ?? 0);
+      const fav = isFavourite(f.id);
       return h("a", {
         class: `fl-row fl-friend${f.online ? " on" : ""}${unread ? " unread" : ""}${a.cls}`, style: a.style,
         href: link(`social/${encodeURIComponent(f.username)}`), "data-sfx": "nav", "data-user": f.username.toLowerCase(), "data-name": f.display_name.toLowerCase(),
+        "data-player": f.username,
         "aria-current": f.username.toLowerCase() === chosen?.toLowerCase() ? "true" : null,
-        "aria-label": `${f.display_name}, ${statusLine(f)}${unread ? `, ${unread} new message${unread === 1 ? "" : "s"}` : ""}`,
+        "aria-label": `${f.display_name}${fav ? ", a favourite" : ""}, ${statusLine(f)}${unread ? `, ${unread} new message${unread === 1 ? "" : "s"}` : ""}`,
       },
       h("span", { class: cameOnline ? "came-online" : "" }, pic(f.pic, 52, f.online)),
-      h("span", { class: "fl-who" }, h("b", null, f.display_name, isMuted(f.id) && h("span", { class: "fl-muted", title: "Muted" }, icon("bellOff", 14))), h("small", null, statusLine(f))),
+      h("span", { class: "fl-who" }, h("b", null, f.display_name,
+        fav && h("span", { class: "fl-fav", title: "Favourite" }, icon("star", 14)),
+        isMuted(f.id) && h("span", { class: "fl-muted", title: "Muted" }, icon("bellOff", 14))), h("small", null, statusLine(f))),
       unread ? h("span", { class: `fl-badge${more ? " bump" : ""}` }, unread > 99 ? "99+" : String(unread)) : icon("chevronRight", 18));
-    }));
+    };
+    // Favourites at the top (as they are), then everyone else by what they're doing: in a game,
+    // online, and off (the most recently on first).
+    const favs = s.friends.filter(f => isFavourite(f.id));
+    const rest = s.friends.filter(f => !isFavourite(f.id));
+    const seen = (f: Friend) => (f.lastSeen ? Date.parse(f.lastSeen) : 0);
+    const groups: [string, Friend[], string?][] = [
+      ["Favourites", [...favs].sort((a, b) => Number(b.online) - Number(a.online)), "star"],
+      ["Playing", rest.filter(f => f.online && f.playing)],
+      ["Online", rest.filter(f => f.online && !f.playing)],
+      ["Offline", rest.filter(f => !f.online).sort((a, b) => seen(b) - seen(a))],
+    ];
+    // (with only a few friends, one list reads better than four short ones)
+    if (total <= 3 && !favs.length) {
+      body.push(h("h3", { class: "fl-head" }, "Friends", h("span", { class: "fl-count" }, `${online} of ${total} online`)));
+      body.push(...[...groups[1]![1], ...groups[2]![1], ...groups[3]![1]].map(row));
+    } else {
+      for (const [title, list, ic] of groups) {
+        if (!list.length) continue;
+        body.push(h("h3", { class: `fl-head${ic ? " fl-head-fav" : ""}` }, ic && icon(ic, 14), title, h("span", { class: "fl-count" }, String(list.length))));
+        body.push(...list.map(row));
+      }
+    }
   }
 
   if (s.outgoing.length) {
@@ -1445,6 +1470,11 @@ function chatBlade(f: Friend, cascade: boolean, prefs: Prefs): { el: HTMLElement
       item("search", "Search this chat", openSearch),
       item("user", "See their profile", () => navigate(`players/${encodeURIComponent(f.username)}`)),
       pinned && item("pin", "Go to the pinned message", () => void jumpTo(pinned!)),
+      item("star", isFavourite(f.id) ? "Remove from favourites" : "Add to favourites", () => {
+        const on = !isFavourite(f.id);
+        setFavourite(f.id, on);
+        toast(on ? `${f.display_name} is at the top of your friends now` : `${f.display_name} is back with everyone else`);
+      }),
       item(muted ? "bell" : "bellOff", muted ? "Unmute" : "Mute notifications", () => {
         setMuted(f.id, !muted);
         muteMark.hidden = muted;
@@ -1499,6 +1529,7 @@ export function signedOut(): HTMLElement {
     h("p", null, canJoin
       ? "Make an account (it's free) to add friends, chat with them and see what they're playing."
       : "Friends and chat need accounts, and accounts aren't switched on for this site yet."),
+    canJoin && accountUnlocks(),
     canJoin && h("div", { class: "sg-actions" },
       h("button", { class: "btn btn-accent btn-lg", type: "button", onclick: () => openAuth("signup") }, icon("heart", 18), "Make an account"),
       h("button", { class: "btn btn-lg", type: "button", onclick: () => openAuth("signin") }, "Sign in")));
@@ -1620,7 +1651,7 @@ export const SocialView: View = ctx => {
     add.hidden = s.status === "missing";
     if (s.status === "ready") {
       // Only when something in it changed (the list is read again every minute).
-      const key = JSON.stringify([s.friends.map(f => [f.link, f.display_name, f.pic, statusLine(f), s.unread[f.id] ?? 0]), s.incoming.map(f => f.link), s.outgoing.map(f => [f.link, timeAgo(Date.parse(f.since))])]);
+      const key = JSON.stringify([s.friends.map(f => [f.link, f.display_name, f.pic, statusLine(f), s.unread[f.id] ?? 0, isFavourite(f.id), isMuted(f.id)]), s.incoming.map(f => f.link), s.outgoing.map(f => [f.link, timeAgo(Date.parse(f.since))])]);
       if (key !== lastList) {
         lastList = key;
         // Drawn again as things change: keep the controller's (or keyboard's) place in the list.
@@ -1635,7 +1666,8 @@ export const SocialView: View = ctx => {
       }
     } else if (s.status === "missing" || s.status === "error") {
       lastList = "";
-      blade.querySelector(".fl-body")!.replaceChildren(h("div", { class: "fl-empty" }, icon("users", 30), h("b", null, s.status === "missing" ? "Not ready yet" : "Can't load friends")));
+      blade.querySelector(".fl-body")!.replaceChildren(h("div", { class: "fl-empty" }, icon("users", 30), h("b", null, s.status === "missing" ? "Not ready yet" : "Can't load friends"),
+        s.status === "error" && h("button", { class: "btn btn-sm", type: "button", "data-sfx": "pick", onclick: () => void social.refresh() }, icon("refresh", 16), "Try again")));
     }
     drawSide(s);
   };
@@ -1662,7 +1694,11 @@ export const SocialView: View = ctx => {
   };
 
   // (a message in or out: "Recent chats" reads again next time)
-  const stopKeep = social.onMessage(() => kept.delete("chats"));
+  const stopKeep0 = social.onMessage(() => kept.delete("chats"));
+  // (a friend made a favourite, or muted, here or on another device: the list again)
+  const onPrefs = () => { if (page.isConnected && social.state.status === "ready") draw(social.state); };
+  window.addEventListener(CHAT_PREFS_EVENT, onPrefs);
+  const stopKeep = () => { stopKeep0(); window.removeEventListener(CHAT_PREFS_EVENT, onPrefs); };
   // Follow changes while this page is shown; stop once it's gone.
   const unsub = social.subscribe(s => {
     if (mounted && !page.isConnected) {

@@ -12,6 +12,8 @@ import { act, confirmRemove, signedOut, statusLine } from "./social";
 import { forumActivityCard } from "./forums";
 import { badgeCard, nameInsignia } from "./badges";
 import { ghostBlock, ghostRows } from "../components/ghost";
+import { aboutLine, tintCard } from "./cardBits";
+import { cardOf, type CardInfo } from "@joanagame/shared/gamercard";
 
 /**
  * Another player's profile (/players/<username>): their gamercard (big avatar on its lit stage,
@@ -34,7 +36,7 @@ export const PlayerView: View = ctx => {
   const body = h("div", null, ghostBlock(360, "card"));
   page.append(body);
 
-  void social.player(name).then(p => {
+  const load = (): void => void social.player(name).then(p => {
     if (!body.isConnected) return;
     if (!p) {
       body.replaceChildren(h("section", { class: "card card-pad" },
@@ -64,8 +66,10 @@ export const PlayerView: View = ctx => {
       h("div", { class: "section" }, statsCard(stats.then(list => Object.fromEntries((list ?? []).map(g => [g.game, g]))), `${p.display_name}'s games`, p.display_name)),
       h("div", { class: "section" }, forumActivityCard(p)));
   }).catch((e: Error) => {
-    if (body.isConnected) body.replaceChildren(h("section", { class: "card card-pad" }, empty("users", "Couldn't open this profile", e.message)));
+    if (body.isConnected) body.replaceChildren(h("section", { class: "card card-pad" }, empty("offline", "Couldn't open this profile", e.message,
+      h("button", { class: "btn btn-sm", type: "button", "data-sfx": "pick", onclick: () => { body.replaceChildren(ghostBlock(360, "card")); load(); } }, icon("refresh", 16), "Try again"))));
   });
+  load();
   return page;
 };
 
@@ -82,7 +86,9 @@ function gamercard(p: PlayerCard, prefs: Parameters<View>[0]["prefs"], stats: Pr
   const status = h("p", { class: "pc-status", "aria-live": "polite" });
   const actions = h("div", { class: "pc-actions", "data-pad-row": "" });
   const numbers = h("div", { class: "pc-gamer" });
+  const about = h("div", { class: "me-about" });
   let shownPic = -1;
+  let theirCard: CardInfo | null = null;
 
   const showPic = (pic: number) => {
     if (pic === shownPic) return;
@@ -92,6 +98,7 @@ function gamercard(p: PlayerCard, prefs: Parameters<View>[0]["prefs"], stats: Pr
     card.replaceChildren(avatarImg(pic, 240, "avatar-pic"));
     stage.style.setProperty("--pic-a", a.colors[0]);
     stage.style.setProperty("--pic-b", a.colors[1]);
+    if (theirCard) tintCard(stage, theirCard);
     if (!first) { card.classList.remove("flip"); void card.offsetWidth; card.classList.add("flip"); }
   };
 
@@ -156,11 +163,18 @@ function gamercard(p: PlayerCard, prefs: Parameters<View>[0]["prefs"], stats: Pr
     numbers.replaceChildren(trophyBadges(counts(won)), h("div", { class: "me-gamer" }, levelBlock(counts(won)), facts(list)));
   });
 
+  // their motto, favourite game and card colour
+  void cardOf(p.id).then(c => {
+    theirCard = c;
+    tintCard(stage, c);
+    const line = aboutLine(c);
+    if (line) about.replaceChildren(line);
+  });
   stage.append(h("div", { class: "me-spot" }), h("div", { class: "me-avatar-wrap" }, h("div", { class: "me-avatar-frame" }, card), h("div", { class: "me-floor" })));
   return h("section", { class: "card me-card player-card", "aria-label": `${p.display_name}'s gamercard` },
     stage,
     h("div", { class: "me-side" },
-      h("div", { class: "me-name" }, h("div", { class: "me-title-row" }, title, nameInsignia(p.id, 30)), h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.joined)}`), status),
+      h("div", { class: "me-name" }, h("div", { class: "me-title-row" }, title, nameInsignia(p.id, 30)), h("p", { class: "muted" }, `@${p.username} · joined ${formatDate(p.joined)}`), status, about),
       numbers,
       actions));
 }
@@ -195,6 +209,8 @@ function compareCard(them: string, stats: Promise<GameStats[] | null>, trophies:
           side("You", me.got, total, me.secs, me.played, score(me) > score(th)),
           side(them, th.got, total, th.secs, th.played, score(th) > score(me)));
       }));
+    // (come from "Compare" on a mini gamercard: straight to it)
+    if (new URLSearchParams(location.search).has("compare")) requestAnimationFrame(() => card.scrollIntoView({ behavior: "smooth", block: "center" }));
   });
   const wrap = h("div", { class: "section" }, card);
   return wrap;

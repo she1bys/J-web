@@ -16,6 +16,8 @@ export interface ChatPrefs {
   hidden: number[];
   /** a friend's id -> the message pinned at the top of that chat */
   pinned: Record<string, number>;
+  /** friends kept at the top of your friends list */
+  favourites: string[];
 }
 
 export const CHAT_PREFS_KEY = `${PLATFORM.storagePrefix}.chat`;
@@ -30,6 +32,7 @@ export function chatPrefs(): ChatPrefs {
     cleared: s.cleared && typeof s.cleared === "object" ? s.cleared : {},
     hidden: Array.isArray(s.hidden) ? s.hidden.filter(x => typeof x === "number") : [],
     pinned: s.pinned && typeof s.pinned === "object" ? s.pinned : {},
+    favourites: Array.isArray(s.favourites) ? s.favourites.filter(x => typeof x === "string") : [],
   };
 }
 
@@ -42,6 +45,10 @@ function change(fn: (p: ChatPrefs) => void): void {
 }
 
 export const isMuted = (friend: string): boolean => chatPrefs().muted.includes(friend);
+
+export const isFavourite = (friend: string): boolean => chatPrefs().favourites.includes(friend);
+export const setFavourite = (friend: string, on: boolean): void =>
+  change(p => { p.favourites = p.favourites.filter(x => x !== friend).concat(on ? [friend] : []); });
 export const setMuted = (friend: string, on: boolean): void =>
   change(p => { p.muted = p.muted.filter(x => x !== friend).concat(on ? [friend] : []); });
 

@@ -9,6 +9,7 @@ import { openDiscord } from "../components/discord";
 import { sfx } from "../components/sound";
 import { buttonCap } from "../components/buttonHint";
 import { bg, isNew, shortTime, tint, type View, type ViewContext } from "./parts";
+import { aimNextHome, weeklyRecap } from "./homeWeek";
 import { checklist, forumsTile, friendsTile, gamercard, spotlight, trophyLine } from "./homeTiles";
 import { reducedMotion } from "../components/motion";
 import { appSystems, offerDesktopApp, openDesktopApp } from "../components/desktopApp";
@@ -187,7 +188,7 @@ function dashboard(ctx: ViewContext): HTMLElement {
       h("span", { class: "foot-orb foot-orb-app", "aria-hidden": "true" }, icon("download", 18)), h("span", null, "get the app")),
     h("button", { type: "button", class: "foot-btn foot-discord", "aria-label": "Discord: chat with other players", "data-sfx": "", onclick: openDiscord },
       h("span", { class: "foot-orb", "aria-hidden": "true" }, discordMark(20)), h("span", null, "discord")));
-  const el = h("section", { class: "dash-home", "aria-label": "Home" }, grid, legend, checklist(s), spotlight(s), foot);
+  const el = h("section", { class: "dash-home", "aria-label": "Home" }, grid, legend, weeklyRecap(s), checklist(s), aimNextHome(), spotlight(s), foot);
 
   // Moving with the arrow keys or a controller: the general nearest-in-that-direction, with a few
   // turns of the dashboard's own. Up from the big tile is the tabs (not the tile beside its top),

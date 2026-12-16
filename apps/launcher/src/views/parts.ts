@@ -134,3 +134,17 @@ export function shortTime(seconds: number): string {
 }
 
 export { formatDate };
+
+/** What a free account adds, for a guest: six things, each with a word on what it means. */
+export function accountUnlocks(): HTMLElement {
+  const items: [string, string, string][] = [
+    ["users", "Friends & chat", "add friends, see who's on, talk"],
+    ["headphones", "Party voice", "talk while you play"],
+    ["cloud", "Trophies synced", "your progress on every device"],
+    ["forum", "Forums", "post, reply and follow threads"],
+    ["rank", "Badges", "earn a rank beside your name"],
+    ["dice", "Online chess", "play your friends live"],
+  ];
+  return h("ul", { class: "unlocks", role: "list", "aria-label": "What an account unlocks" },
+    items.map(([ic, title, text]) => h("li", null, h("span", { class: "ul-ic", "aria-hidden": "true" }, icon(ic, 20)), h("b", null, title), h("small", null, text))));
+}
