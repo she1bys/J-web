@@ -226,6 +226,7 @@ then every change goes up a moment later, so you carry on where you left off on 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the launcher, the games and the shared package fit together
 - [docs/ADDING_A_GAME.md](docs/ADDING_A_GAME.md): put a new game on the platform
 - [docs/SUPABASE.md](docs/SUPABASE.md): turn on accounts and cloud saves
+- [docs/open-world/PLAN.md](docs/open-world/PLAN.md): the plan for the open-world game (player physics first), for discussion
 - [games/gracia/README.md](games/gracia/README.md): everything about Gracia
 - [games/pocket-stars/README.md](games/pocket-stars/README.md): everything about Pocket Stars
 - [games/kickoff/README.md](games/kickoff/README.md): where KICKOFF comes from, its licences, and what's changed
