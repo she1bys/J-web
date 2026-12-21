@@ -268,6 +268,9 @@ export class Board3D {
         mat.needsUpdate = true;
       }
     });
+    // the set's shaders made ready off the page's thread first (where the browser can), so the
+    // board and pieces arriving don't freeze the menu for a moment while they're made
+    await this.renderer.compileAsync(root, this.camera, this.scene).catch(() => undefined);
     const board = root.getObjectByName("board");
     if (!board) throw new Error("The chess set is missing its board");
     board.traverse(o => { if ((o as THREE.Mesh).isMesh) { o.receiveShadow = true; o.castShadow = true; } });

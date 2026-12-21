@@ -264,8 +264,29 @@ export class App {
     const c = clothOf(cloth);
     this.game.setLook({ cloth: c.cloth, dark: c.dark }, cueOf(cue));
     this.game.setRoom(roomOf(room).look);
-    this.powerCue.src = cueImage(cueOf(cue), 24, 300);
+    // (the power bar's cue is a 3D render read back from the graphics card: while only the menu
+    // is up, it's drawn once the page is quiet, so it never holds up the menu appearing)
+    const look = cueOf(cue);
+    this.whenHud(() => { this.powerCue.src = cueImage(look, 24, 300); });
   }
+
+  /**
+   * Draw something only the HUD shows: now if the HUD's up, else when the browser's next idle (and
+   * at the latest as the HUD comes up), so the first thing on screen, the menu, comes sooner.
+   */
+  private whenHud(draw: () => void): void {
+    if (!this.hud.hidden) { draw(); return; }
+    this.hudJobs.push(draw);
+    if (this.hudJobs.length > 1) return;
+    const run = () => { const jobs = this.hudJobs.splice(0); for (const job of jobs) job(); };
+    // (a few seconds in, so the start's own work, the table's first frames, is done first)
+    window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 3000 });
+      else run();
+    }, 3000);
+  }
+  private readonly hudJobs: (() => void)[] = [];
+  private spinWaiting = false;
 
   save(patch: Partial<Settings>): void {
     this.settings = { ...this.settings, ...patch };
@@ -453,13 +474,19 @@ export class App {
     // (shaded at the ends so it reads as a wheel, with arrows to say which way it turns)
     this.fine.append(this.roller, h("span", { class: "fine-shade", "aria-hidden": "true" }));
     let fineY = 0, fineOn = false, turn = 0;
+    let rollerWaiting = false;
     const paintRoller = () => {
+      // (a 3D render: while only the menu's up, at a quiet moment)
+      if (this.hud.hidden) {
+        if (!rollerWaiting) { rollerWaiting = true; this.whenHud(() => { rollerWaiting = false; paintRoller(); }); }
+        return;
+      }
       const k = Math.min(3, Math.max(1.5, window.devicePixelRatio || 1));
       const w = Math.round((this.fine.clientWidth || 34) * k), hh = Math.round((this.fine.clientHeight || 220) * k);
       if (this.roller.width !== w || this.roller.height !== hh) { this.roller.width = w; this.roller.height = hh; }
       drawRoller(this.roller, turn);
     };
-    requestAnimationFrame(paintRoller);
+    paintRoller();
     window.addEventListener("resize", () => requestAnimationFrame(paintRoller));
     this.fine.addEventListener("pointerdown", e => {
       fineOn = true;
@@ -531,6 +558,11 @@ export class App {
   private nextAt = -1e9;
 
   private paintSpinBtn(): void {
+    // (a 3D render too: while only the menu's up, at a quiet moment)
+    if (this.hud.hidden) {
+      if (!this.spinWaiting) { this.spinWaiting = true; this.whenHud(() => { this.spinWaiting = false; this.paintSpinBtn(); }); }
+      return;
+    }
     const s = this.game.spin;
     const key = `${s.x.toFixed(3)},${s.y.toFixed(3)}`;
     if (this.spinPic.dataset.key === key) return;
@@ -970,6 +1002,8 @@ export class App {
     hideBubble(this, 1);
     hideResults(this);
     this.hud.hidden = false;
+    // (whatever the HUD shows that was waiting for a quiet moment: now)
+    for (const job of this.hudJobs.splice(0)) job();
     // (measured now it's showing: the left-handed power bar keeps clear of the corner buttons)
     if (this.settings.hand === "left") this.layout();
     // the HUD comes in: the scoreboard drops down, the tools slide in from the sides (after the

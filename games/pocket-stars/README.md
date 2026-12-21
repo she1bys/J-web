@@ -612,8 +612,9 @@ over a hole (one can still rest on the lip, as on a real table).
   gently to the bottom right edge so they look round, with a satin finish that doesn't shine (only
   a faint, soft hint of the lamp, no bright spot, no reflections, no glare, and white parts never
   brighter than the ball's own colour). In the player's view they are polished: a small, sharp
-  reflection of the lamps, a soft sheen round it and a faint warm rim. Their pictures are 2048 ×
-  1024 with the numbers sampled smoothly (`ballTexture`), so they stay sharp.
+  reflection of the lamps, a soft sheen round it and a faint warm rim. Their pictures are 1024 ×
+  512 with the numbers sampled smoothly (`ballTexture`): as sharp as the balls are ever seen, at a
+  quarter of the memory of 2048 × 1024 (16 balls at that size held 170 MB).
 - **The cue.** Built in sections like a real one (`buildCue` in `three/models.ts`): a chalked
   leather tip, an ivory-white ferrule, a long maple shaft with fine grain and a light clearcoat, a
   steel joint, then the butt: a forearm with four inlaid points edged in the cue's colour, rings,
@@ -670,7 +671,12 @@ over a hole (one can still rest on the lip, as on a real table).
   second for two seconds; a phone in low-power mode holds 30, so that never counts) the picture
   steps down a quarter, never below 1.5×, for the rest of the session (`FrameWatch`).
 - **Loading.** A plain loading screen (the 8 ball and the name, made in `index.html` itself, so
-  it shows before any code has arrived) stands in until the game has drawn its first frame. The
+  it shows before any code has arrived) stands in until the menu is ready. The menu comes first:
+  the table's shaders are compiled in the background (`compileAsync`, off the main thread where the
+  browser allows) and the table fades in behind the menu once they are, and the in-game pictures
+  (the power bar's cue, the spin ball, the cue roller) are drawn after the menu is up, when the
+  page is idle, or straight away if a game starts first. On a slow phone the menu is usable in
+  about 8 seconds instead of 20. The
   table's model is fetched alongside the code rather than after it has started, and three.js
   is built into a file of its own (`vite.config.ts`): it changes far less often than the game, so
   after an update a returning player downloads only the game's own code again, about 100 KB

@@ -65,15 +65,21 @@ function decal(n: number, face?: Face): { data: Uint8ClampedArray; size: number 
 
 /** The decal's colour at a fractional pixel (bilinear; alpha 0…1, colour premultiplied back out). */
 function sample(dec: { data: Uint8ClampedArray; size: number }, fx: number, fy: number): [number, number, number, number] {
-  const n = dec.size - 1;
+  const n = dec.size - 1, d = dec.data, size = dec.size;
   const x0 = Math.min(n, Math.max(0, Math.floor(fx))), y0 = Math.min(n, Math.max(0, Math.floor(fy)));
   const x1 = Math.min(n, x0 + 1), y1 = Math.min(n, y0 + 1);
   const tx = Math.min(1, Math.max(0, fx - x0)), ty = Math.min(1, Math.max(0, fy - y0));
   let r = 0, g = 0, b = 0, a = 0;
-  for (const [x, y, w] of [[x0, y0, (1 - tx) * (1 - ty)], [x1, y0, tx * (1 - ty)], [x0, y1, (1 - tx) * ty], [x1, y1, tx * ty]] as const) {
-    const i = (y * dec.size + x) * 4, al = dec.data[i + 3] / 255;
-    r += dec.data[i] * al * w; g += dec.data[i + 1] * al * w; b += dec.data[i + 2] * al * w; a += al * w;
-  }
+  // the four pixels round the point, in this order, each by its share (no arrays: it runs for
+  // every pixel of every number spot)
+  const tap = (x: number, y: number, w: number) => {
+    const i = (y * size + x) * 4, al = d[i + 3] / 255;
+    r += d[i] * al * w; g += d[i + 1] * al * w; b += d[i + 2] * al * w; a += al * w;
+  };
+  tap(x0, y0, (1 - tx) * (1 - ty));
+  tap(x1, y0, tx * (1 - ty));
+  tap(x0, y1, (1 - tx) * ty);
+  tap(x1, y1, tx * ty);
   return a > 0 ? [r / a, g / a, b / a, a] : [0, 0, 0, 0];
 }
 
@@ -90,7 +96,7 @@ export function ballTexture(n: number, face?: Face): THREE.Texture {
   const key = `${n}|${face ?? ""}`;
   const cached = ballTextures.get(key);
   if (cached) return cached;
-  const w = 2048, h = 1024;
+  const w = 1024, h = 512;
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -106,19 +112,37 @@ export function ballTexture(n: number, face?: Face): THREE.Texture {
     cosPhi[px] = Math.cos(phi);
     sinPhi[px] = Math.sin(phi);
   }
+  // Each row is one colour (the ball's, or cream across a stripe ball's white bands) except near
+  // the number spots (or the cue ball's red dots): fill the row at once, then work out only the
+  // pixels round the spots. (1024 × 512 per ball, sharp even at the size the HUD draws a ball, and
+  // a quarter of the memory on the graphics card that 2048 × 1024 took: 16 balls of those were
+  // 170 MB, and drawn pixel by pixel took a second.)
+  const u32 = new Uint32Array(d.buffer);
+  const px8 = new Uint8ClampedArray(4), px32 = new Uint32Array(px8.buffer);
+  const pack = (r: number, gg: number, b: number) => { px8[0] = r; px8[1] = gg; px8[2] = b; px8[3] = 255; return px32[0]; };
+  const cue = n === 0 && !face;
+  // a pixel is near a spot when |qx| = |cos φ|·sin θ passes this
+  const near = cue ? 0.975 : SPOT_COS;
   for (let py = 0; py < h; py++) {
     const theta = ((py + 0.5) / h) * Math.PI;
     const st = Math.sin(theta), ct = Math.cos(theta);
-    for (let px = 0; px < w; px++) {
+    // (the stripe test is on qz, which is the row's own cos θ)
+    const [br, bgc, bb] = !cue && stripe && Math.abs(ct) > 0.5 ? CREAM : [cr, cg, cb];
+    u32.fill(pack(br, bgc, bb), py * w, py * w + w);
+    if ((!cue && !dec) || st * 1.001 < near) continue;
+    // the columns that can be near a spot: round φ = 0 and φ = π (a couple of pixels' margin;
+    // the exact test is below)
+    const half = Math.ceil((Math.acos(Math.min(1, near / (st * 1.001))) / (Math.PI * 2)) * w) + 2;
+    const spans: [number, number][] = [[0, half], [w - half, w], [w / 2 - half, w / 2 + half]];
+    for (const [from, to] of spans) for (let px = Math.max(0, from); px < Math.min(w, to); px++) {
       // three's sphere direction, then the ball's own frame
       const X = -cosPhi[px] * st, Y = ct, Z = sinPhi[px] * st;
       const qx = X, qy = -Z, qz = Y;
-      let r = cr, gg = cg, b = cb;
-      if (n === 0 && !face) {
+      let r = br, gg = bgc, b = bb;
+      if (cue) {
         // two small red dots, so you can see the cue ball spin
         if (Math.abs(qx) > 0.975) { r = 214; gg = 52; b = 70; }
       } else {
-        if (stripe && Math.abs(qz) > 0.5) [r, gg, b] = CREAM;
         // the spot on +x only for a face, on both sides for a number
         const onSpot = face ? qx > SPOT_COS : Math.abs(qx) > SPOT_COS;
         if (onSpot && dec) {

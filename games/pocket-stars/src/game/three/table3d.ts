@@ -291,6 +291,8 @@ export class Table3D {
   private readonly builtTable = new THREE.Group();
   private model: THREE.Object3D | null = null;
   private readonly floorMesh: THREE.Mesh;
+  /** The scene's shaders: not asked for yet (false), being made (null), ready (true). */
+  private compiled: boolean | null = false;
   /** The model's cloth colour and the lamp, shared with its shader. */
   private readonly modelCloth = { value: new THREE.Color("#0d7468") };
   /** The balls on the table for the cloth's shadows: centre (world) and radius; radius 0 for none. */
@@ -663,6 +665,10 @@ export class Table3D {
         window.setTimeout(() => this.give.push({ mesh, plain, fine: refine(plain, at, inGiveBand, 3) }), 400);
         mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dress) : dress(mesh.material);
       });
+      // its shaders made ready off the page's thread first (where the browser can), so the table
+      // swapping in doesn't hold up a frame
+      return this.renderer.compileAsync(m, this.camera, this.scene).catch(() => undefined).then(() => m);
+    }).then(m => {
       this.scene.add(m);
       this.scene.add(pocketCups());
       this.model = m;
@@ -1459,6 +1465,26 @@ export class Table3D {
     // (circling, a frame every 50 ms is smooth enough, and kinder to a phone's battery)
     const animated = (show && now - this.circledAt >= 50) || !!tv || !!this.flight || this.aidsFading || this.callPopping || !!this.shaking || this.streaks.active || this.aimFlow.active || this.effects.active || this.racking.active || this.lifts.size > 0 || this.dents.length > 0 || !this.calm && ((!!s.target && !s.target.in) || !!s.hand
       || (!!s.pocketCall && s.pocketCall.called !== null && s.pocketCall.sure));
+    // The first frame waits for the scene's shaders, made ready off the page's thread where the
+    // browser can (drawn straight away they'd be made on it, holding up the menu coming in for a
+    // second or more on a phone); then the table fades in behind the menu.
+    if (this.compiled !== true) {
+      if (this.compiled === false) {
+        this.compiled = null;
+        const c = this.renderer.domElement;
+        c.style.opacity = "0";
+        void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined).then(() => {
+          this.compiled = true;
+          this.gate.invalidate();
+          requestAnimationFrame(() => {
+            c.style.transition = "opacity 0.35s ease-out";
+            c.style.opacity = "";
+            window.setTimeout(() => { c.style.transition = ""; }, 400);
+          });
+        });
+      }
+      return;
+    }
     if (!this.gate.shouldDraw(this.signature(s), animated, now)) return;
     if (show) this.circledAt = now;
     // the shake: the camera knocked off where it is by a little, for this frame only
