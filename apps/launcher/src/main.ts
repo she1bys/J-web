@@ -27,7 +27,8 @@ import "./styles/home.css";
 import "./styles/polish.css";
 import { Launcher } from "./app/Launcher";
 import { listenForInstall } from "./app/install";
-import { startRouter } from "./app/router";
+import { currentRoute, startRouter } from "./app/router";
+import { loadPage, loadPagesSoon } from "./app/pages";
 import { startAutoUpdate } from "./components/autoUpdate";
 import { finishIntro } from "./components/intro";
 import { watchControllers } from "@joanagame/shared/padNotice";
@@ -49,7 +50,10 @@ if (/^#(error|access_token)=/.test(location.hash)) {
 startRouter();
 listenForInstall();
 watchControllers();
+// (opened straight at a page that loads on its own: it's here before the launcher draws it)
+await loadPage(currentRoute().parts[0] ?? "").catch(() => {});
 new Launcher(document.getElementById("app")!);
+loadPagesSoon();
 // The intro (vite/intro.ts) hands over to the dashboard, now that it's there.
 finishIntro();
 // New versions load by themselves, at a moment that interrupts nothing.

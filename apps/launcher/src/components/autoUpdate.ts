@@ -22,6 +22,7 @@ import { toast } from "./toast";
 const CHECK_MS = 5 * 60_000;
 const IDLE_MS = 45_000;
 const FLAG = "jg.updated";
+const MISSING = "jg.missingAt";
 
 let ready = false;
 let reloading = false;
@@ -66,8 +67,15 @@ export function startAutoUpdate(): void {
   } catch { /* private mode */ }
 
   // A piece of the page that's gone from the server (a release replaced it): load the new version now.
+  // (once a minute at most, so a file that can't be had at all doesn't reload the page over and over;
+  // and not over something a reload would lose: then at the next safe moment)
   window.addEventListener("vite:preloadError", e => {
     e.preventDefault();
+    let last = 0;
+    try { last = Number(sessionStorage.getItem(MISSING)) || 0; } catch { /* private mode */ }
+    if (Date.now() - last < 60_000) return;
+    if (busy({ call: true })) { ready = true; return; }
+    try { sessionStorage.setItem(MISSING, String(Date.now())); } catch { /* private mode */ }
     reload();
   });
 

@@ -24,16 +24,8 @@ import { startPlayerCards } from "../components/playerCard";
 import { searchButton, openQuickSearch, wireQuickSearch, type SearchHooks } from "../components/quickSearch";
 import { gameById } from "../catalog/catalog";
 import { watchBadges } from "../views/badges";
-import { GameView } from "../views/game";
-import { GamesView } from "../views/games";
-import { HomeView } from "../views/home";
-import { NotFoundView } from "../views/notFound";
-import type { RoutedPage, View, ViewContext } from "../views/parts";
-import { PlayerView } from "../views/player";
-import { ProfileView } from "../views/profile";
-import { SettingsView } from "../views/settings";
-import { SocialView } from "../views/social";
-import { ForumsView } from "../views/forums";
+import type { RoutedPage, ViewContext } from "../views/parts";
+import { loadPage, pageFor } from "./pages";
 import { isWinter, loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { ROUTE_EVENT, currentRoute, link, navigate, routeKey } from "./router";
 
@@ -45,19 +37,6 @@ const NAV = [
   { path: "profile", label: "Me", icon: "user" },
   { path: "settings", label: "Settings", icon: "gear" },
 ] as const;
-
-function viewFor(section: string): View {
-  switch (section) {
-    case "": return HomeView;
-    case "games": return currentRoute().parts[1] ? GameView : GamesView;
-    case "forums": return ForumsView;
-    case "social": return SocialView;
-    case "players": return PlayerView;
-    case "profile": return ProfileView;
-    case "settings": return SettingsView;
-    default: return NotFoundView;
-  }
-}
 
 /** The launcher: the frame around every page, and the router that swaps pages in it. */
 export class Launcher {
@@ -515,12 +494,25 @@ export class Launcher {
       if (currentInput() === "pad" && !shown.contains(document.activeElement)) requestAnimationFrame(() => padStart(shown));
       return;
     }
+    const view = pageFor(section);
+    if (!view) {
+      // (its page isn't here yet: in a moment; by then you may have gone somewhere else)
+      const key = routeKey();
+      loadPage(section).then(
+        () => { if (routeKey() === key) this.render(navigated); },
+        () => {
+          // (a page gone from the server after a release reloads the launcher by itself: autoUpdate.ts)
+          if (routeKey() === key) toast(navigator.onLine ? "That page wouldn't load. Try again in a moment." : "You're offline: that page will be here once you're back online.", "bad", 8000);
+        },
+      );
+      return;
+    }
     const scroll = window.scrollY;
     // Remember where the controller's choice was on the page being left.
     const leaving = this.main.lastElementChild as HTMLElement | null;
     if (navigated && leaving) this.spots.set(this.shownHash, focusIndex(leaving));
     this.shownHash = routeKey();
-    const page = viewFor(section)(ctx);
+    const page = view(ctx);
     // Arrive with motion on a new page; redraws of the same page (sign-in, settings) stay still.
     const animate = navigated || !this.drawn;
     this.drawn = true;
